@@ -13,6 +13,10 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Shows behind the transparent system bars until the page paints, and in the
+             bar-sized padding SystemBars adds on WebViews < 140: keep it the app's dark
+             background (capacitor.config.ts backgroundColor), never the light theme's white. -->
+        <item name="android:windowBackground">@color/orbitalWindowBackground</item>
     </style>
 
 
