@@ -1,20 +1,30 @@
 <template>
   <Teleport to="body">
+    <!-- safe-area-pad: teleported to <body>, this escapes #app's safe-area padding.
+         The backdrop still covers the system bars (absolute inset-0 ignores padding);
+         the top bar and the stage stay clear of them. -->
     <div
-      class="fixed inset-0 z-[100] flex flex-col"
+      class="fixed inset-0 z-[100] flex flex-col safe-area-pad"
       :class="{ 'pointer-events-none': closing }"
       role="dialog"
       aria-modal="true"
       :aria-label="current.filename"
       data-testid="attachment-lightbox">
       <div ref="backdrop" class="absolute inset-0 bg-black/90" aria-hidden="true" />
-      <div data-chrome class="relative flex items-center gap-2 px-4 py-2 text-sm text-white/90">
-        <span class="truncate">{{ current.filename }}</span>
-        <span class="text-white/50 flex-shrink-0">{{ formatBytes(current.size) }}</span>
-        <span v-if="images.length > 1" class="text-white/50 flex-shrink-0"
-          >{{ index + 1 }} / {{ images.length }}</span
-        >
-        <div class="ml-auto flex items-center gap-1">
+      <div
+        data-chrome
+        class="relative flex items-center gap-2 text-sm text-white/90"
+        :class="isMobile ? 'pl-4 pr-1 py-1' : 'px-4 py-2'">
+        <!-- Mobile: name and meta on two lines, so a long name truncates instead of
+             squeezing the buttons. -->
+        <div class="min-w-0 flex" :class="isMobile ? 'flex-col' : 'items-center gap-2'">
+          <span class="truncate">{{ current.filename }}</span>
+          <span class="text-white/50 flex-shrink-0" :class="isMobile ? 'text-xs' : ''">
+            {{ formatBytes(current.size)
+            }}<template v-if="images.length > 1"> · {{ index + 1 }} / {{ images.length }}</template>
+          </span>
+        </div>
+        <div class="ml-auto flex items-center flex-shrink-0" :class="isMobile ? '' : 'gap-1'">
           <button
             v-if="canCopy"
             type="button"
@@ -152,6 +162,7 @@ import { isMediaCached, mediaKey } from "@/services/attachments/mediaCache"
 import { clipboardImageSupported, copyImageToClipboard } from "@/services/attachments/clipboard"
 import { pushBackHandler } from "@/services/backButton"
 import { formatBytes } from "@/utils/formatBytes"
+import { useAppStore } from "@/stores/app"
 import type { TextAttachment } from "@/types/textChat"
 
 const props = defineProps<{
@@ -162,8 +173,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: [] }>()
 
-const btn =
-  "w-9 h-9 flex items-center justify-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+const appStore = useAppStore()
+const isMobile = computed(() => appStore.isMobile)
+// Touch-sized (44 px) on mobile.
+const btn = computed(
+  () =>
+    `${isMobile.value ? "w-11 h-11" : "w-9 h-9"} flex items-center justify-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors`,
+)
 const layer = "absolute inset-0 w-full h-full select-none"
 
 const index = ref(Math.min(props.startIndex, props.images.length - 1))
