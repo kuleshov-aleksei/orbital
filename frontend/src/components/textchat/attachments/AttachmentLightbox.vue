@@ -10,10 +10,16 @@
       aria-modal="true"
       :aria-label="current.filename"
       data-testid="attachment-lightbox">
-      <div ref="backdrop" class="absolute inset-0 bg-black/90" aria-hidden="true" />
+      <div
+        ref="backdrop"
+        class="absolute inset-0 bg-black/90"
+        :class="{ 'transition-opacity duration-200': smoothZoom }"
+        :style="{ opacity: backdropOpacity }"
+        aria-hidden="true" />
       <div
         data-chrome
         class="relative flex items-center gap-2 text-sm text-white/90"
+        :style="{ opacity: chromeOpacity }"
         :class="isMobile ? 'pl-4 pr-1 py-1' : 'px-4 py-2'">
         <!-- Mobile: name and meta on two lines, so a long name truncates instead of
              squeezing the buttons. -->
@@ -52,12 +58,13 @@
             @click="openAttachment(current.id, 'download')">
             <PhDownloadSimple class="w-5 h-5" />
           </button>
-          <button ref="closeBtn" type="button" :class="btn" title="Close (Esc)" @click="close">
+          <button ref="closeBtn" type="button" :class="btn" title="Close (Esc)" @click="close()">
             <PhX class="w-5 h-5" />
           </button>
         </div>
       </div>
-      <!-- Stage: owns the zoom/pan gestures; a tap on its empty area closes. -->
+      <!-- Stage: owns the gestures (zoom/pan; on touch, swipe sideways between images
+           and up/down to close); a tap on its empty area closes. -->
       <div
         ref="stage"
         class="relative flex-1 min-h-0 overflow-hidden touch-none select-none"
@@ -116,6 +123,7 @@
           data-chrome
           type="button"
           :class="[btn, 'absolute left-4 top-1/2 -translate-y-1/2 bg-black/40']"
+          :style="{ opacity: chromeOpacity }"
           aria-label="Previous image"
           @pointerdown.stop
           @click="step(-1)">
@@ -126,6 +134,7 @@
           data-chrome
           type="button"
           :class="[btn, 'absolute right-4 top-1/2 -translate-y-1/2 bg-black/40']"
+          :style="{ opacity: chromeOpacity }"
           aria-label="Next image"
           @pointerdown.stop
           @click="step(1)">
@@ -164,6 +173,7 @@ import { pushBackHandler } from "@/services/backButton"
 import { formatBytes } from "@/utils/formatBytes"
 import { useAppStore } from "@/stores/app"
 import type { TextAttachment } from "@/types/textChat"
+import { type SwipeAxis, swipeAxis, swipeOffset, swipeOutcome } from "./lightboxSwipe"
 
 const props = defineProps<{
   images: TextAttachment[]
@@ -261,6 +271,8 @@ watch(
     }
     copyState.value = "idle"
     resetZoom(false)
+    drag.x = 0
+    drag.y = 0
   },
 )
 function onImageLoad(e: Event) {
@@ -298,7 +310,19 @@ const fitClass = computed(() => (frame.value?.exact ? "object-cover" : "object-c
 // ── Zoom: translate (px, from the stage centre) + scale around the frame centre ──
 const zoom = reactive({ s: 1, x: 0, y: 0 })
 const smoothZoom = ref(false)
-const transform = computed(() => `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`)
+// Swipe offset (touch, not zoomed): sideways to change image, up/down to close.
+const drag = reactive({ x: 0, y: 0 })
+/** 0 → 1 as a vertical drag nears the point where it would close. */
+const dismissProgress = computed(() => {
+  const h = stageSize.value.h
+  return h ? Math.min(1, Math.abs(drag.y) / (h * 0.4)) : 0
+})
+const backdropOpacity = computed(() => 1 - 0.75 * dismissProgress.value)
+const chromeOpacity = computed(() => Math.max(0, 1 - 2 * dismissProgress.value))
+const transform = computed(
+  () =>
+    `translate(${zoom.x + drag.x}px, ${zoom.y + drag.y}px) scale(${zoom.s * (1 - 0.2 * dismissProgress.value)})`,
+)
 const frameStyle = computed(() => {
   const f = frame.value
   if (!f) return {}
@@ -350,6 +374,15 @@ const pointers = new Map<number, Point>()
 let gesture:
   | { kind: "pan"; start: Point; tx: number; ty: number }
   | { kind: "pinch"; dist: number; mid: Point; s: number; tx: number; ty: number }
+  | {
+      kind: "swipe"
+      start: Point
+      axis: SwipeAxis | null
+      last: Point
+      at: number
+      vx: number
+      vy: number
+    }
   | null = null
 let moved = false
 let lastTap = { t: 0, x: 0, y: 0 }
@@ -359,10 +392,27 @@ function local(e: PointerEvent | WheelEvent): Point {
   const r = stage.value!.getBoundingClientRect()
   return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }
 }
-function startGesture() {
+function settleDrag() {
+  if (!drag.x && !drag.y) return
+  smoothZoom.value = true
+  drag.x = 0
+  drag.y = 0
+}
+function startGesture(swipe = false) {
   const pts = [...pointers.values()]
   smoothZoom.value = false
-  if (pts.length >= 2) {
+  if (pts.length !== 1) settleDrag() // a second finger turns a swipe into a pinch
+  if (pts.length === 1 && swipe && zoom.s === 1) {
+    gesture = {
+      kind: "swipe",
+      start: pts[0],
+      axis: null,
+      last: pts[0],
+      at: performance.now(),
+      vx: 0,
+      vy: 0,
+    }
+  } else if (pts.length >= 2) {
     const [a, b] = pts
     gesture = {
       kind: "pinch",
@@ -380,10 +430,11 @@ function startGesture() {
 }
 function onPointerDown(e: PointerEvent) {
   if (e.pointerType === "mouse" && e.button !== 0) return
+  if (sliding || closing.value) return
   if (pointers.size === 0) moved = false
   else moved = true // a second finger: never a tap
   pointers.set(e.pointerId, local(e))
-  startGesture()
+  startGesture(e.pointerType !== "mouse")
 }
 function onPointerMove(e: PointerEvent) {
   if (!pointers.has(e.pointerId)) return
@@ -402,7 +453,43 @@ function onPointerMove(e: PointerEvent) {
     const dy = p.y - gesture.start.y
     if (!moved && Math.hypot(dx, dy) > TAP_SLOP) moved = true
     if (moved && zoom.s > 1) setZoom(zoom.s, gesture.tx + dx, gesture.ty + dy)
+  } else if (gesture?.kind === "swipe") {
+    const g = gesture
+    const dx = p.x - g.start.x
+    const dy = p.y - g.start.y
+    if (!g.axis) {
+      if (Math.hypot(dx, dy) <= TAP_SLOP) return
+      moved = true
+      g.axis = swipeAxis(dx, dy)
+    }
+    // Finger speed, lightly smoothed (px/ms).
+    const now = performance.now()
+    const dt = Math.max(1, now - g.at)
+    g.vx = 0.6 * ((p.x - g.last.x) / dt) + 0.4 * g.vx
+    g.vy = 0.6 * ((p.y - g.last.y) / dt) + 0.4 * g.vy
+    g.last = p
+    g.at = now
+    if (g.axis === "x") drag.x = swipeOffset(dx, index.value, props.images.length)
+    else drag.y = dy
   }
+}
+function finishSwipe(g: Extract<typeof gesture, { kind: "swipe" }>, cancelled: boolean) {
+  // A finger resting before lifting is no flick.
+  const still = performance.now() - g.at > 100
+  const outcome =
+    cancelled || !g.axis
+      ? { kind: "cancel" as const }
+      : swipeOutcome({
+          axis: g.axis,
+          d: g.axis === "x" ? drag.x : drag.y,
+          v: still ? 0 : g.axis === "x" ? g.vx : g.vy,
+          size: g.axis === "x" ? stageSize.value.w : stageSize.value.h,
+          index: index.value,
+          count: props.images.length,
+        })
+  if (outcome.kind === "step") void slideTo(outcome.dir)
+  else if (outcome.kind === "dismiss") close(outcome.dir)
+  else settleDrag()
 }
 function onPointerUp(e: PointerEvent) {
   const p = pointers.get(e.pointerId)
@@ -412,6 +499,7 @@ function onPointerUp(e: PointerEvent) {
     startGesture() // pinch → pan with the remaining finger
     return
   }
+  if (gesture?.kind === "swipe" && gesture.axis) finishSwipe(gesture, e.type !== "pointerup")
   gesture = null
   if (!moved && e.type === "pointerup") onTap(p)
 }
@@ -465,24 +553,31 @@ function tileKeyframe(r: DOMRect): Keyframe {
 function restKeyframe(): Keyframe {
   return { ...frameStyle.value, borderRadius: "0px" }
 }
-function fadeChrome(opacity: [number, number], options: KeyframeAnimationOptions) {
+/** Fades the backdrop and the buttons to `to`, from `from` (default: where they are now). */
+function fadeChrome(to: number, options: KeyframeAnimationOptions, from?: number) {
   const els = [
     backdrop.value,
     ...(stage.value?.parentElement?.querySelectorAll("[data-chrome]") ?? []),
   ]
-  return els.filter((el) => !!el).map((el) => el.animate({ opacity }, options))
+  return els
+    .filter((el) => !!el)
+    .map((el) =>
+      el.animate({ opacity: [from ?? Number(getComputedStyle(el).opacity), to] }, options),
+    )
 }
 
 function playOpen() {
   const fade = { duration: reduceMotion ? 0 : 220, easing: "ease-out" }
-  fadeChrome([0, 1], fade)
+  fadeChrome(1, fade, 0)
   const from = !reduceMotion && frame.value?.exact ? originRect() : null
   if (from)
     frameEl.value?.animate([tileKeyframe(from), restKeyframe()], { duration: 300, easing: EASE })
   else frameEl.value?.animate({ opacity: [0, 1] }, fade)
 }
 
-function close() {
+/** Closes, shrinking back into the tile; after a swipe (`flyDir` ±1) with no tile on
+ *  screen, the image keeps going up or down instead of fading in place. */
+function close(flyDir?: number) {
   if (closing.value) return
   closing.value = true
   const to = !reduceMotion && frame.value?.exact ? originRect() : null
@@ -491,13 +586,17 @@ function close() {
     easing: EASE,
     fill: "forwards",
   }
-  const anims = fadeChrome([1, 0], options)
-  if (frameEl.value) {
-    anims.push(
-      to
-        ? frameEl.value.animate([restKeyframe(), tileKeyframe(to)], options)
-        : frameEl.value.animate({ opacity: [1, 0] }, options),
-    )
+  const anims = fadeChrome(0, options)
+  const el = frameEl.value
+  if (el) {
+    const rest = restKeyframe()
+    if (to) anims.push(el.animate([rest, tileKeyframe(to)], options))
+    else if (flyDir && !reduceMotion) {
+      const away = `translate(${drag.x}px, ${drag.y + flyDir * stageSize.value.h}px) scale(${zoom.s})`
+      anims.push(
+        el.animate([rest, { ...rest, transform: away, opacity: 0 }], { ...options, duration: 200 }),
+      )
+    } else anims.push(el.animate({ opacity: [1, 0] }, options))
   }
   void Promise.allSettled(anims.map((a) => a.finished)).then(() => emit("close"))
 }
@@ -505,6 +604,37 @@ function close() {
 function step(delta: number) {
   const n = props.images.length
   index.value = (index.value + delta + n) % n
+}
+
+/** A committed sideways swipe: the image leaves with the finger, the next slides in. */
+let sliding = false
+async function slideTo(dir: 1 | -1) {
+  sliding = true
+  try {
+    const el = frameEl.value
+    const w = stageSize.value.w
+    if (el && !reduceMotion) {
+      const out = el.animate(
+        [{ transform: transform.value }, { transform: `translate(${-dir * w}px, 0px)` }],
+        { duration: 160, easing: "ease-in", fill: "forwards" },
+      )
+      await out.finished.catch(() => {})
+    }
+    smoothZoom.value = false
+    step(dir)
+    await nextTick()
+    if (!reduceMotion) {
+      frameEl.value?.animate(
+        [
+          { transform: `translate(${dir * w * 0.35}px, 0px)`, opacity: 0 },
+          { transform: "translate(0px, 0px)", opacity: 1 },
+        ],
+        { duration: 220, easing: EASE },
+      )
+    }
+  } finally {
+    sliding = false
+  }
 }
 
 function onKey(e: KeyboardEvent) {
@@ -524,7 +654,7 @@ let removeBack: (() => void) | null = null
 let resizeObserver: ResizeObserver | null = null
 onMounted(async () => {
   window.addEventListener("keydown", onKey, true)
-  removeBack = pushBackHandler(close)
+  removeBack = pushBackHandler(() => close())
   closeBtn.value?.focus()
   capturePlaceholder()
   measure()
