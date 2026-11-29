@@ -160,6 +160,8 @@ function describeLoadError(error: unknown): string {
   return "Failed to load messages."
 }
 
+export type ComposerPanel = "emoji" | "gif" | "gallery"
+
 export const useTextChatStore = defineStore("textChat", () => {
   const roomStore = useRoomStore()
   const userStore = useUserStore()
@@ -180,8 +182,9 @@ export const useTextChatStore = defineStore("textChat", () => {
   const pinsLoading = ref(false)
   /** Right-side panel of the channel view. */
   const sidePanel = ref<"pins" | "search" | null>(null)
-  /** Docked emoji/GIF panel under the composer (mobile layout only). */
-  const composerPanel = ref<"emoji" | "gif" | null>(null)
+  /** Docked panel under the composer (mobile layout only): emoji/GIF pickers,
+   * or the Android gallery (ComposerGalleryDock). */
+  const composerPanel = ref<ComposerPanel | null>(null)
   const systemLines = ref<Record<string, TextSystemLine[]>>({})
   /** room -> user -> time the indicator expires. */
   const typing = ref<Record<string, Record<string, number>>>({})
@@ -828,11 +831,11 @@ export const useTextChatStore = defineStore("textChat", () => {
   }
 
   /** Opens the docked emoji/GIF panel, or closes it when that tab is open. */
-  function toggleComposerPanel(panel: "emoji" | "gif") {
+  function toggleComposerPanel(panel: ComposerPanel) {
     composerPanel.value = composerPanel.value === panel ? null : panel
   }
 
-  function openComposerPanel(panel: "emoji" | "gif") {
+  function openComposerPanel(panel: ComposerPanel) {
     composerPanel.value = panel
   }
 

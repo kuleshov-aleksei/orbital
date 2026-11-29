@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CallKeepAlivePlugin.class);
         registerPlugin(KeyboardContentPlugin.class);
         registerPlugin(MediaCachePlugin.class);
+        registerPlugin(MediaPickerPlugin.class);
         registerPlugin(OtaBundlePlugin.class);
         super.onCreate(savedInstanceState);
         // Edge-to-edge on every Android version. Android 15+ enforces it, but on 14 and

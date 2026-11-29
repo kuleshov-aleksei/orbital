@@ -103,8 +103,10 @@
           :can-attach="canAttach"
           :can-poll="canSend"
           :online="serverOnline"
+          :gallery="galleryDock"
           @attach="fileInput?.click()"
-          @poll="pollModalOpen = true" />
+          @poll="pollModalOpen = true"
+          @gallery="textChatStore.toggleComposerPanel('gallery')" />
         <input
           ref="fileInput"
           type="file"
@@ -262,8 +264,23 @@
           @pointercancel="onDockHandleUp">
           <span class="dock-grabber" aria-hidden="true" />
         </div>
+        <!-- dockPanel outlives composerPanel while the dock collapses, so the
+             content doesn't switch mid-animation. The gallery remounts (and
+             reloads) on every open. -->
+        <ComposerGalleryDock
+          v-if="dockPanel === 'gallery'"
+          :key="galleryOpenCount"
+          :remaining="galleryRemaining"
+          :online="serverOnline"
+          :can-poll="canSend"
+          @attach="onGalleryAttach"
+          @files="onGalleryFiles"
+          @poll="onGalleryPoll"
+          @close="closeComposerPanel" />
         <ComposerPickerDock
-          :tab="composerPanel ?? 'emoji'"
+          v-if="pickerMounted"
+          v-show="dockPanel !== 'gallery'"
+          :tab="dockPanel === 'gif' ? 'gif' : 'emoji'"
           :gif-provider="gifProvider"
           @update:tab="textChatStore.openComposerPanel($event)"
           @select-emoji="insertEmoji"
@@ -291,6 +308,7 @@ import {
 import EmojiPicker from "@/components/EmojiPicker.vue"
 import GifPicker from "./GifPicker.vue"
 import ComposerPickerDock from "./ComposerPickerDock.vue"
+import ComposerGalleryDock from "./ComposerGalleryDock.vue"
 import ComposerSuggestions, { type Suggestion } from "./ComposerSuggestions.vue"
 import ComposerUploads from "./ComposerUploads.vue"
 import ComposerPlusMenu from "./ComposerPlusMenu.vue"
@@ -319,6 +337,7 @@ import {
   type KeyboardImageEvent,
 } from "@/services/platform"
 import { readKeyboardImage } from "@/services/attachments/keyboardContent"
+import { gallery } from "@/services/platform"
 import {
   CUSTOM_EMOJI_PREFIX,
   emojiShortcode,
@@ -340,6 +359,7 @@ import {
   useTextChatStore,
   useUsersStore,
   useConnectionStore,
+  useConfigStore,
 } from "@/stores"
 
 const props = defineProps<{
@@ -365,6 +385,7 @@ const usersStore = useUsersStore()
 const permissionsStore = usePermissionsStore()
 const attachmentsStore = useAttachmentsStore()
 const connectionStore = useConnectionStore()
+const configStore = useConfigStore()
 
 const input = useTemplateRef<HTMLTextAreaElement>("input")
 const box = useTemplateRef<HTMLDivElement>("box")
@@ -396,6 +417,11 @@ const gifPickerVisible = computed(() =>
 /** Created on the first open, then kept mounted (clipped to 0 height) so each
  * tab keeps its search, scroll position and loaded pages. */
 const dockMounted = ref(false)
+/** The panel the dock shows: the last one opened, kept while it collapses. */
+const dockPanel = ref<"emoji" | "gif" | "gallery">("emoji")
+const galleryOpenCount = ref(0)
+/** The emoji/GIF picker is created on its first use, then kept (search, scroll). */
+const pickerMounted = ref(false)
 /** Panel height in px: 44 % of the viewport when it opens. It is deliberately
  * not re-measured while the soft keyboard shrinks the viewport: the panel keeps
  * its size and moves up with the composer, covering the chat, instead of being
@@ -509,7 +535,7 @@ function closeComposerPanel() {
   textChatStore.closeComposerPanel()
 }
 
-watch(composerPanel, (panel) => {
+watch(composerPanel, (panel, prev) => {
   if (!panel) {
     stopDockBackHandler?.()
     stopDockBackHandler = null
@@ -524,6 +550,9 @@ watch(composerPanel, (panel) => {
     return
   }
   dockMounted.value = true
+  if (panel === "gallery" && prev !== "gallery") galleryOpenCount.value++
+  dockPanel.value = panel
+  if (panel !== "gallery") pickerMounted.value = true
   const el = input.value
   // Remember where the caret was, then hide the keyboard so it can't cover the
   // panel (emoji insertion continues from the saved caret).
@@ -670,7 +699,7 @@ function createPoll(poll: TextPollInput) {
   textChatStore.sendPoll(props.roomId, poll)
 }
 
-function addFiles(files: File[]) {
+function addFiles(files: File[], { focusAfter = true } = {}) {
   if (!files.length) return
   if (canAttach.value && !serverOnline.value) {
     attachmentsStore.composerError = "Attachments need a connection."
@@ -683,7 +712,30 @@ function addFiles(files: File[]) {
     return
   }
   attachmentsStore.addFiles(props.roomId, files)
-  focus()
+  if (focusAfter) focus()
+}
+
+// --- Android gallery dock -------------------------------------------------
+// ➕ opens it instead of the menu when the shell has the MediaPicker plugin.
+const galleryDock = computed(() => appStore.isMobile && gallery.available())
+const galleryRemaining = computed(() =>
+  Math.max(0, (configStore.attachments?.max_per_message ?? 0) - roomUploads.value.length),
+)
+
+/** Gallery picks close the dock; a camera shot keeps it open for more picks. */
+function onGalleryAttach(files: File[], close: boolean) {
+  if (close) closeComposerPanel()
+  addFiles(files, { focusAfter: close })
+}
+
+function onGalleryFiles() {
+  closeComposerPanel()
+  fileInput.value?.click()
+}
+
+function onGalleryPoll() {
+  closeComposerPanel()
+  pollModalOpen.value = true
 }
 
 let keyboardInputFocused = false

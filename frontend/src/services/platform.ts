@@ -48,6 +48,43 @@ interface KeyboardContentPlugin {
 }
 const KeyboardContent = registerPlugin<KeyboardContentPlugin>("KeyboardContent")
 
+/** One photo or video from the device gallery (MediaPickerPlugin.recent). */
+export interface GalleryItem {
+  /** MediaStore id; thumbnails and files are served under /_gallery/<id>/. */
+  id: string
+  kind: "image" | "video"
+  /** The type it is sent as (HEIC/HEIF are served as image/jpeg). */
+  mime: string
+  /** Bytes; 0 when only known once read (HEIC re-encoded as JPEG). */
+  size: number
+  width: number
+  height: number
+  durationMs: number
+  name: string
+}
+/** granted, limited (Android 14 "selected photos"), prompt, denied (don't ask again). */
+export type GalleryPermission = "granted" | "limited" | "prompt" | "denied"
+export interface CapturedPhoto {
+  uri: string
+  name: string
+  mime: string
+  size: number
+}
+
+/** Local Android plugin (mobile/android/.../MediaPickerPlugin.java). */
+interface MediaPickerPlugin {
+  mediaPermission(): Promise<{ state: GalleryPermission }>
+  requestMediaPermission(): Promise<{ state: GalleryPermission }>
+  recent(options: { offset: number; limit: number }): Promise<{
+    items: GalleryItem[]
+    hasMore: boolean
+  }>
+  takePhoto(): Promise<CapturedPhoto | { cancelled: true }>
+  release(options: { uri: string }): Promise<void>
+  openSettings(): Promise<void>
+}
+const MediaPicker = registerPlugin<MediaPickerPlugin>("MediaPicker")
+
 /**
  * Platform layer over the three shells the frontend runs in:
  * plain browser, Electron (services/electron.ts) and the Android app (Capacitor).
@@ -222,5 +259,52 @@ export const mediaCacheNative = {
   async onLog(listener: (level: string, message: string) => void): Promise<void> {
     if (!isCapacitor()) return
     await MediaCache.addListener("log", (event) => listener(event.level, event.message))
+  },
+}
+
+/**
+ * The composer's in-app gallery (Android shell 8+, MediaPickerPlugin). Feature
+ * detected: older shells and other platforms keep the plain file picker.
+ * Thumbnails and files load from /_gallery/ on the app origin; keep those URLs
+ * relative (never through resolveUrl()).
+ */
+export const gallery = {
+  available(): boolean {
+    return isCapacitor() && Capacitor.isPluginAvailable("MediaPicker")
+  },
+  async permission(): Promise<GalleryPermission> {
+    return (await MediaPicker.mediaPermission()).state
+  },
+  async requestPermission(): Promise<GalleryPermission> {
+    return (await MediaPicker.requestMediaPermission()).state
+  },
+  async recent(offset: number, limit: number): Promise<{ items: GalleryItem[]; hasMore: boolean }> {
+    return MediaPicker.recent({ offset, limit })
+  },
+  /** Opens the system camera (photo). Null when the user backed out. Rejects
+   * with code "camera_denied" or "no_camera_app". */
+  async takePhoto(): Promise<CapturedPhoto | null> {
+    const res = await MediaPicker.takePhoto()
+    return "cancelled" in res ? null : res
+  },
+  async release(uri: string): Promise<void> {
+    try {
+      await MediaPicker.release({ uri })
+    } catch {
+      // The native TTL and startup sweep remove leftovers.
+    }
+  },
+  async openSettings(): Promise<void> {
+    try {
+      await MediaPicker.openSettings()
+    } catch {
+      // Nothing better to offer.
+    }
+  },
+  thumbUrl(id: string): string {
+    return `/_gallery/${id}/thumb`
+  },
+  fileUrl(id: string): string {
+    return `/_gallery/${id}/file`
   },
 }

@@ -99,8 +99,10 @@ const props = defineProps<{
   canPoll: boolean
   /** Uploads need the server; polls queue in the outbox like messages. */
   online: boolean
+  /** Android in-app gallery: ➕ opens the gallery dock instead of this menu. */
+  gallery?: boolean
 }>()
-const emit = defineEmits<{ attach: []; poll: [] }>()
+const emit = defineEmits<{ attach: []; poll: []; gallery: [] }>()
 
 const appStore = useAppStore()
 const isMobile = computed(() => appStore.isMobile)
@@ -141,6 +143,11 @@ const open = ref(false)
 const root = useTemplateRef<HTMLDivElement>("root")
 
 function toggle() {
+  // The gallery dock has Files and Poll in its header, so it replaces the menu.
+  if (props.gallery && props.canAttach) {
+    emit("gallery")
+    return
+  }
   open.value = !open.value
 }
 function close() {

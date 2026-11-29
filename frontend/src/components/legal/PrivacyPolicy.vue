@@ -25,8 +25,7 @@
         </li>
         <li>
           You can delete your account yourself in Settings → Security. To get a copy of your data,
-          email <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a
-          >.
+          email <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a>.
         </li>
       </ul>
     </div>
@@ -37,8 +36,7 @@
       <a :href="LEGAL.serviceUrl" target="_blank" rel="noopener">{{ serviceHost }}</a>
       through the web app, the desktop app or the Android app, and what we do with it. "We" means
       the people who run that server. We are the data controller; you can reach us at
-      <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a
-      >.
+      <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a>.
     </p>
     <p>
       Orbital is open source, so anyone can run their own server. If you use a server run by someone
@@ -95,6 +93,14 @@
       Calls go through a media server (LiveKit) that we run ourselves. Audio, video and screen
       shares are relayed live and are never recorded or stored. Orbital asks for microphone and
       camera access through your browser or operating system, and you can revoke it at any time.
+    </p>
+
+    <p>
+      In the Android app, the attachment gallery asks for access to your photos and videos (only
+      after you press "Allow access") so it can show your recent ones. They are read on your device
+      only; a file is uploaded only when you attach it to a message. Photos you take from the
+      gallery's camera tile are kept on your device only until they are attached. You can revoke the
+      access in your phone's settings at any time.
     </p>
 
     <h3>2.6 Text channels</h3>
