@@ -106,6 +106,11 @@ export function useLiveKitCamera(state: LiveKitState) {
 
       const videoTrack = await createLocalVideoTrack(videoOptions)
 
+      // Camera permission is granted now, so the browser exposes the real
+      // camera list (before that, Android WebView shows a single placeholder).
+      // Refresh it so the switch-camera button can appear.
+      void videoSettingsStore.enumerateDevices()
+
       const trackToPublish = videoTrack
 
       const publication = await state.room.value.localParticipant.publishTrack(trackToPublish)
@@ -146,7 +151,10 @@ export function useLiveKitCamera(state: LiveKitState) {
   }
 
   const flipCamera = async (): Promise<void> => {
-    const devices = videoSettingsStore.availableDevices.filter((d) => d.deviceId)
+    if (videoSettingsStore.switchableDevices.length < 2) {
+      await videoSettingsStore.enumerateDevices()
+    }
+    const devices = videoSettingsStore.switchableDevices
     if (devices.length < 2) {
       return
     }

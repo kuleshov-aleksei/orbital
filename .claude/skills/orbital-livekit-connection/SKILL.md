@@ -32,6 +32,13 @@ description: Use when changing or debugging LiveKit join/reconnect, mute/deafen,
 - Snapshots go over the room WebSocket (ordered after `join_room`); while it is not open the latest snapshot is stored and replayed inside `join_room.media_state` on reconnect.
 - `presence.ts` forwards only `is_speaking` to the room store. Do not add another writer of media flags to `roomStore.updateUserStatus`.
 
+## Camera devices (switch camera)
+
+- Until the page has camera permission, `enumerateDevices()` lists one placeholder `videoinput` with an empty `deviceId` and label (always the case on a fresh Android WebView start). A list read at mount therefore says "one camera" even on a phone with two.
+- The list lives in `videoSettingsStore.availableDevices`. Use `switchableDevices` (non-empty `deviceId`) for anything that counts or picks cameras: the switch button (`AudioControls.vue` `hasMultipleCameras`) and `flipCamera` both do.
+- Re-enumerate after permission is granted: `startCamera` (`useLiveKitCamera.ts`) does it right after `createLocalVideoTrack`. Don't count on `devicechange`, which Android WebView doesn't reliably fire on a permission grant. `AudioControls` also refreshes on mount, `devicechange` and the app becoming visible again.
+- `enumerateDevices` keeps only the latest call's result, so overlapping refreshes can't restore a stale placeholder list.
+
 ## Guardrails
 
 - Do not rely on internal SDK fields without guarding them.

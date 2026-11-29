@@ -137,10 +137,19 @@ const videoSettingsStore = useVideoSettingsStore()
 const isSpatialRoom = computed(() => roomStore.activeRoom?.type === "spatial_audio")
 
 // Show the switch-camera button only when more than one camera is available
-const hasMultipleCameras = computed(() => videoSettingsStore.availableDevices.length > 1)
+// (placeholder entries without a deviceId, listed before camera permission, don't count)
+const hasMultipleCameras = computed(() => videoSettingsStore.switchableDevices.length > 1)
 
 const refreshCameras = async () => {
   await videoSettingsStore.enumerateDevices()
+}
+
+// Android can revoke/restore the WebView camera permission while the app is in
+// the background, which changes what enumerateDevices returns.
+const onVisibilityChange = () => {
+  if (document.visibilityState === "visible") {
+    void refreshCameras()
+  }
 }
 
 const handleFlipCamera = async () => {
@@ -149,14 +158,14 @@ const handleFlipCamera = async () => {
 }
 
 onMounted(async () => {
-  if (!isSpatialRoom.value) {
-    await refreshCameras()
-    navigator.mediaDevices?.addEventListener("devicechange", refreshCameras)
-  }
+  navigator.mediaDevices?.addEventListener("devicechange", refreshCameras)
+  document.addEventListener("visibilitychange", onVisibilityChange)
+  await refreshCameras()
 })
 
 onUnmounted(() => {
   navigator.mediaDevices?.removeEventListener("devicechange", refreshCameras)
+  document.removeEventListener("visibilitychange", onVisibilityChange)
 })
 
 // Methods
