@@ -58,7 +58,7 @@ Out of scope: voice messages, video "circles", DMs and threads, edit history, an
 | In-call chat | `service/chat.go`, `websocket/hub.go` (`handleSendMessage`, `chat_history`) | Unchanged, except a bug fix: the 2000 limit is counted with `len` (bytes); switch to runes |
 | RBAC | `permissions/permissions.go`, `handlers/permissions.go`, `hub.go` `canInRoom`, `PermissionService` | Highest bit in use is `UseSoundboard = 1 << 18`, so the next free one is `1 << 19` |
 | Custom emoji | `service/emojiservice.go` (local disk under `dataDir/emojis`, `/api/emojis/{id}/image`), frontend `EmojiGlyph`, `EmojiText`, `EmojiTextInput`, `services/emoji/inlineText.ts` | Reuse the token format `<:shortcode:id>` |
-| Markdown | `frontend/src/utils/markdown.ts` (`marked` + `DOMPurify`) | Full markdown. Text channels get a restricted renderer (§7.6). |
+| Markdown | `frontend/src/utils/messageMarkup.ts` + `components/textchat/MessageNodes.vue` | One renderer (§7.6) for text channels and the in-call chat; no `marked`, `DOMPurify` or `v-html`. |
 | Sounds | `frontend/src/services/sounds.ts` (sprite `/assets/sounds/sprite/default/*`) | Add a `mention` sound |
 | S3 | Releases only (Garage, public bucket, `aws` CLI scripts, `docs/notes/MIGRATION_TO_S3.md`) | **No S3 client in the Go backend yet.** Phase 3 adds `aws-sdk-go-v2` (§7.12). Dev Garage: `make garage-up`. |
 | Image processing | `h2non/bimg` (libvips), used by `emojivips.go` | Reuse for thumbnails and EXIF stripping |
@@ -304,7 +304,7 @@ New package `backend/internal/service/chatstore/`: the Meilisearch client (port 
 - **Supported blocks** (whole lines, Discord-like): fenced code blocks ```` ```lang ```` (an unclosed fence runs to the end; the closing fence may end the last code line), headings `#`, `##`, `###`, quotes `> ` (no nesting), one-level lists `- ` / `* ` / `1. ` (a numbered list keeps its first number), and GFM pipe tables (a header row plus a `|---|:-:|` delimiter row with the same column count; `\|` escapes a pipe in a cell). Ordinary lines between blocks go through the inline parser unchanged, so a message without blocks renders exactly as before.
 - **Code is literal:** markers, links and tokens inside code are not parsed. Mention and emoji tokens show as `@Name` / `:shortcode:` text. The backend skips code too (`chatstore.codeMask`): a mention inside code doesn't ping and a URL inside code gets no preview. Keep it in sync with the frontend rules.
 - **Not supported:** images, horizontal rules and nested lists or quotes. These render as literal text.
-- **New renderer** `frontend/src/utils/messageMarkup.ts`. It must not use full `marked`.
+- **Renderer** `frontend/src/utils/messageMarkup.ts`, shared with the in-call chat (`ChatWidget.vue`). Don't bring back `marked` or `v-html`.
   - A small tokenizer handles formatting, emoji tokens, mention tokens and links. It produces a token tree, which a Vue component renders (`MessageContent.vue`), so there is **no `v-html`** for message bodies.
   - Spoilers render blurred and are revealed on click.
 - **Search:** `content_search` keeps the markers. The Meilisearch tokenizer ignores the punctuation, so matching is not affected, and the frontend runs search snippets through the same renderer.
@@ -967,7 +967,6 @@ Resolved on 2026-11-11 (phase 3):
   - `service/emojiservice.go`, `emojivips.go`;
   - `frontend/src/services/emoji/inlineText.ts`, `components/common/EmojiText.vue`, `EmojiTextInput.vue`;
   - `services/sounds.ts`;
-  - `utils/markdown.ts` (as a reference only);
   - permission helpers in `handlers/permissions.go` and `hub.go`.
 - Meilisearch docs:
   - documents: add/update (`PUT` partial merge), fetch with filter, delete by batch and by filter;

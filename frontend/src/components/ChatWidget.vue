@@ -59,8 +59,9 @@
               </span>
             </div>
             <div
-              class="text-sm text-theme-text-secondary wrap-break-word leading-relaxed chat-message-body"
-              v-html="renderMarkdown(item.content)" />
+              class="text-sm text-theme-text-secondary whitespace-pre-wrap wrap-break-word leading-relaxed">
+              <MessageNodes :nodes="parseMessage(item.content)" :emoji-size="18" />
+            </div>
           </div>
         </div>
         <div
@@ -146,7 +147,8 @@ import {
 } from "@/stores"
 import { Permission } from "@/types/permissions"
 import { wsService } from "@/services/websocket"
-import { renderMarkdown } from "@/utils/markdown"
+import MessageNodes from "@/components/textchat/MessageNodes.vue"
+import { parseMessage } from "@/utils/messageMarkup"
 import UserAvatar from "@/components/UserAvatar.vue"
 
 defineProps<{
@@ -451,139 +453,5 @@ watch(
 
 .chat-input::-webkit-scrollbar {
   display: none;
-}
-
-/* Markdown rendered content */
-.chat-message-body :deep(a) {
-  color: #3b82f6;
-  text-decoration: none;
-  word-break: break-all;
-  overflow-wrap: break-word;
-}
-
-.chat-message-body :deep(a:hover) {
-  text-decoration: underline;
-}
-
-.chat-message-body :deep(code) {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
-  font-size: 0.875em;
-  padding: 0.1em 0.3em;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-}
-
-.chat-message-body :deep(pre) {
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
-  padding: 0.6em 0.8em;
-  overflow-x: auto;
-  font-size: 0.8em;
-}
-
-.chat-message-body :deep(pre code) {
-  background: none;
-  padding: 0;
-}
-
-.chat-message-body :deep(blockquote) {
-  border-left: 3px solid rgba(255, 255, 255, 0.2);
-  padding-left: 0.8em;
-  margin: 0.3em 0;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.chat-message-body :deep(ul),
-.chat-message-body :deep(ol) {
-  list-style: revert;
-  padding-left: 1.5em;
-  margin: 0.25em 0;
-}
-
-.chat-message-body :deep(ul) {
-  list-style-type: disc;
-}
-
-.chat-message-body :deep(ol) {
-  list-style-type: decimal;
-}
-
-.chat-message-body :deep(li) {
-  list-style: revert;
-  margin: 0.15em 0;
-  display: list-item;
-}
-
-.chat-message-body :deep(li > ul),
-.chat-message-body :deep(li > ol) {
-  margin: 0.1em 0;
-}
-
-.chat-message-body :deep(li p) {
-  margin: 0;
-}
-
-.chat-message-body :deep(h1),
-.chat-message-body :deep(h2),
-.chat-message-body :deep(h3),
-.chat-message-body :deep(h4),
-.chat-message-body :deep(h5),
-.chat-message-body :deep(h6) {
-  margin: 0.4em 0 0.2em;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.chat-message-body :deep(h1) {
-  font-size: 1.3em;
-}
-.chat-message-body :deep(h2) {
-  font-size: 1.15em;
-}
-.chat-message-body :deep(h3) {
-  font-size: 1.05em;
-}
-.chat-message-body :deep(h4),
-.chat-message-body :deep(h5),
-.chat-message-body :deep(h6) {
-  font-size: 1em;
-}
-
-.chat-message-body :deep(p) {
-  margin: 0;
-}
-
-.chat-message-body :deep(hr) {
-  border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  margin: 0.5em 0;
-}
-
-.chat-message-body :deep(img) {
-  max-width: 180px;
-  max-height: 120px;
-  border-radius: 4px;
-}
-
-.chat-message-body :deep(del),
-.chat-message-body :deep(s),
-.chat-message-body :deep(strike) {
-  text-decoration: line-through;
-  opacity: 0.7;
-}
-
-.chat-message-body :deep(u) {
-  text-decoration: underline;
-}
-
-.chat-message-body :deep(table) {
-  font-size: 0.85em;
-  border-collapse: collapse;
-}
-
-.chat-message-body :deep(th),
-.chat-message-body :deep(td) {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 0.3em 0.6em;
 }
 </style>
