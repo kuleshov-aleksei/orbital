@@ -8,10 +8,15 @@ const MaxMentions = 20
 var mentionCaptureRe = regexp.MustCompile(`<@(&?)(` + mentionIDChars + `)>`)
 
 // ParseMentions extracts unique user and role ids from mention tokens, in
-// order of appearance.
+// order of appearance. Tokens inside `code` are literal text and don't count.
 func ParseMentions(content string) (users, roles []string) {
 	seen := map[string]bool{}
-	for _, m := range mentionCaptureRe.FindAllStringSubmatch(content, -1) {
+	code := codeMask(content)
+	for _, loc := range mentionCaptureRe.FindAllStringSubmatchIndex(content, -1) {
+		if code[loc[0]] {
+			continue
+		}
+		m := []string{"", content[loc[2]:loc[3]], content[loc[4]:loc[5]]}
 		key := m[1] + m[2]
 		if seen[key] {
 			continue

@@ -300,8 +300,10 @@ New package `backend/internal/service/chatstore/`: the Meilisearch client (port 
 - `content_search` turns custom tokens into `:shortcode:` so you can search for them.
 
 ### 7.6 Formatting (F6)
-- **Supported:** `**bold**`, `*italic*` / `_italic_`, `~~strike~~`, `||spoiler||`, autolinked URLs, and line breaks. A backslash escapes a marker. Nesting is allowed (`**bold *italic***`).
-- **Not supported:** headings, lists, tables, images, code blocks and quotes. These render as literal text for now; inline code is a possible later addition.
+- **Supported inline:** `**bold**`, `*italic*` / `_italic_`, `~~strike~~`, `||spoiler||`, `` `code` `` (a backtick run closes on a run of the same length), masked links `[text](https://url)` (http(s) only, the real URL shows on hover; any other scheme stays literal), autolinked URLs, and line breaks. A backslash escapes a marker (`` * _ ~ | \ < ` [ ] # > - . ``). Nesting is allowed (`**bold *italic***`).
+- **Supported blocks** (whole lines, Discord-like): fenced code blocks ```` ```lang ```` (an unclosed fence runs to the end; the closing fence may end the last code line), headings `#`, `##`, `###`, quotes `> ` (no nesting), one-level lists `- ` / `* ` / `1. ` (a numbered list keeps its first number), and GFM pipe tables (a header row plus a `|---|:-:|` delimiter row with the same column count; `\|` escapes a pipe in a cell). Ordinary lines between blocks go through the inline parser unchanged, so a message without blocks renders exactly as before.
+- **Code is literal:** markers, links and tokens inside code are not parsed. Mention and emoji tokens show as `@Name` / `:shortcode:` text. The backend skips code too (`chatstore.codeMask`): a mention inside code doesn't ping and a URL inside code gets no preview. Keep it in sync with the frontend rules.
+- **Not supported:** images, horizontal rules and nested lists or quotes. These render as literal text.
 - **New renderer** `frontend/src/utils/messageMarkup.ts`. It must not use full `marked`.
   - A small tokenizer handles formatting, emoji tokens, mention tokens and links. It produces a token tree, which a Vue component renders (`MessageContent.vue`), so there is **no `v-html`** for message bodies.
   - Spoilers render blurred and are revealed on click.

@@ -106,3 +106,23 @@ func TestSuppressEmbeds(t *testing.T) {
 		t.Fatal("suppressed messages need no previews")
 	}
 }
+
+func TestPreviewURLsSkipCode(t *testing.T) {
+	cases := []struct {
+		in   string
+		want []string
+	}{
+		{"`https://inline.example` but https://b.example", []string{"https://b.example"}},
+		{"```\nhttps://fenced.example\n```\nhttps://after.example", []string{"https://after.example"}},
+		{"```go\nhttps://unclosed.example", nil},
+		{"> ```\n> https://quoted.example\n> ```", nil},
+		{"un`closed https://a.example", []string{"https://a.example"}},
+		{"\\`not code\\` https://escaped.example", []string{"https://escaped.example"}},
+		{"[docs](https://masked.example)", []string{"https://masked.example"}},
+	}
+	for _, c := range cases {
+		if got := PreviewURLs(c.in); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("PreviewURLs(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

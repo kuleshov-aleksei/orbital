@@ -49,9 +49,10 @@ var (
 
 // PreviewURLs lists the links of a message that get a preview, in order,
 // without duplicates, at most MaxEmbeds. Links written as <https://...> and
-// links inside ||spoilers|| get none.
+// links inside ||spoilers|| or `code` get none.
 func PreviewURLs(content string) []string {
 	spoiler := spoilerMask(content)
+	code := codeMask(content)
 	var out []string
 	seen := map[string]bool{}
 	for i := 0; i < len(content) && len(out) < MaxEmbeds; {
@@ -72,7 +73,7 @@ func PreviewURLs(content string) []string {
 		}
 		// The frontend renders <url> as a link (trailing punctuation included).
 		suppressed := i > 0 && content[i-1] == '<' && i+len(m) < len(content) && content[i+len(m)] == '>'
-		if !suppressed && !spoiler[i] && !seen[href] {
+		if !suppressed && !spoiler[i] && !code[i] && !seen[href] {
 			seen[href] = true
 			out = append(out, href)
 		}

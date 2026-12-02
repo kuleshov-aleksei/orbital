@@ -88,3 +88,10 @@ func TestPlainText(t *testing.T) {
 		t.Fatalf("PlainText = %q, want %q", got, want)
 	}
 }
+
+func TestParseMentionsSkipsCode(t *testing.T) {
+	users, roles := ParseMentions("`<@qkUrdzLDoqslx8EEy2cM7Q==>` ``<@&a1b2-c3>`` <@v8iilBQdJ2L0Y_FqOS45Wg==>\n```\n<@Zm9vYmFyYmF6cXV4MTIzNA==>\n```")
+	if fmt.Sprint(users) != "[v8iilBQdJ2L0Y_FqOS45Wg==]" || len(roles) != 0 {
+		t.Fatalf("users=%v roles=%v", users, roles)
+	}
+}
