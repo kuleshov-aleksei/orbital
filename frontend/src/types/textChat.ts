@@ -321,6 +321,9 @@ export interface TextCollabStateEvent {
   updates: string[]
   /** This client seeds the document from content. */
   seed: boolean
+  /** The session's document already holds the post. With seed and seeded
+   * both false, another editor is seeding: wait for its update. */
+  seeded?: boolean
   content?: string
 }
 

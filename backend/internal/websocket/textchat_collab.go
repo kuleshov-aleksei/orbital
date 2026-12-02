@@ -191,10 +191,18 @@ func (c *Client) handleTextCollabJoin(data interface{}) {
 		s.seeder = c
 		seed = true
 	}
+	// seeded false (and seed false): the seed is on its way; the client
+	// stays read-only until the first relayed update brings it.
 	h.sendCollab(c, "text_collab_state", map[string]any{
-		"message_id": msg.ID, "updates": s.log(), "seed": seed, "content": msg.Content,
+		"message_id": msg.ID, "updates": s.log(), "seed": seed, "seeded": s.seeded, "content": msg.Content,
 	})
 	h.broadcastParticipantsLocked(s)
+}
+
+// sendNotSeeded refuses a change made before the document was seeded: it
+// can't contain the post's text, so storing it would drop that text.
+func (c *Client) sendNotSeeded(messageID string) {
+	c.sendTextError(textErrInvalid, "The post is still loading, try again in a moment", "", messageID)
 }
 
 // handleTextCollabUpdate relays one Yjs update to the other participants.
@@ -216,6 +224,10 @@ func (c *Client) handleTextCollabUpdate(data interface{}) {
 	s := h.collab.sessions[req.MessageID]
 	if s == nil || s.participants[c] == "" {
 		c.hub.trySend(c, collabClosedMessage(req.MessageID, "not_joined"))
+		return
+	}
+	if !s.seeded && s.seeder != c {
+		c.sendNotSeeded(req.MessageID)
 		return
 	}
 	if !containsString(s.contributors, userID) {
@@ -265,6 +277,11 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 	if s == nil || s.participants[c] == "" {
 		h.collab.mu.Unlock()
 		c.hub.trySend(c, collabClosedMessage(req.MessageID, "not_joined"))
+		return
+	}
+	if !s.seeded {
+		h.collab.mu.Unlock()
+		c.sendNotSeeded(req.MessageID)
 		return
 	}
 	contributors := append([]string{}, s.contributors...)
@@ -360,7 +377,7 @@ func (h *Hub) leaveCollabLocked(s *collabSession, c *Client) {
 		for p := range s.participants {
 			s.seeder = p
 			h.sendCollab(p, "text_collab_state", map[string]any{
-				"message_id": s.messageID, "updates": []string{}, "seed": true,
+				"message_id": s.messageID, "updates": []string{}, "seed": true, "seeded": false,
 			})
 			break
 		}

@@ -35,6 +35,7 @@ const COMMIT_DEBOUNCE_MS = 1500
 const COMMIT_MAX_WAIT_MS = 5000
 const REMOTE = "remote"
 const LOCAL = "local"
+const SEED = "seed"
 
 export type CollabStatus = "connecting" | "saved" | "unsaved" | "saving" | "error" | "closed"
 
@@ -61,10 +62,15 @@ export function useCollabEdit(
   let commitTimer: ReturnType<typeof setTimeout> | null = null
   let firstDirtyAt = 0
   let disposed = false
+  /** The document holds the post's text (we seeded it or received the
+   * seed). Until then the editor is read-only: anything typed into an
+   * empty document would be saved without the post's text. */
+  let hasDoc = false
   const id = message().id
 
   function onDocUpdate(update: Uint8Array, origin: unknown) {
-    if (origin === REMOTE || disposed) return
+    // The seed is sent once, explicitly (see sendSeed).
+    if (origin === REMOTE || origin === SEED || disposed) return
     wsService.sendGlobalMessage("text_collab_update", {
       message_id: id,
       update: bytesToBase64(update),
@@ -180,7 +186,24 @@ export function useCollabEdit(
     doc.transact(() => {
       for (const [label, token] of decoded.map) ymentions.set(label, token)
       ytext.insert(0, emojiTextToPlain(decoded.text))
-    }, "seed")
+    }, SEED)
+  }
+
+  /** Sends the whole document as the session's seed. Always sent, even for
+   * a post with no text, so the server learns the session is seeded. */
+  function sendSeed() {
+    wsService.sendGlobalMessage("text_collab_update", {
+      message_id: id,
+      update: bytesToBase64(Y.encodeStateAsUpdate(doc)),
+    })
+  }
+
+  /** The document now holds the post: editing may start. */
+  function becomeReady() {
+    hasDoc = true
+    ready.value = true
+    if (status.value === "connecting") status.value = dirty ? "unsaved" : "saved"
+    if (dirty) markDirty()
   }
 
   const handlers: Array<[string, MessageCallback]> = [
@@ -191,19 +214,18 @@ export function useCollabEdit(
         if (data.message_id !== id) return
         applyRemote(data.updates.map(base64ToBytes))
         if (data.seed) {
-          if (ytext.length === 0 && ymentions.size === 0) {
-            seedFrom(data.content ?? message().content)
-          } else {
-            // Rejoining after a reconnect into a fresh session: our
-            // document is the seed.
-            onDocUpdate(Y.encodeStateAsUpdate(doc), LOCAL)
-          }
+          // Rejoining a fresh session after a reconnect: our document
+          // already holds the post (and maybe unsaved edits) and is the seed.
+          if (!hasDoc) seedFrom(data.content ?? message().content)
+          sendSeed()
           text.value = ytext.toString()
           if (textarea.value) textarea.value.value = text.value
+          becomeReady()
+        } else if (data.seeded || hasDoc) {
+          becomeReady()
         }
-        ready.value = true
-        if (status.value === "connecting") status.value = dirty ? "unsaved" : "saved"
-        if (dirty) markDirty()
+        // Otherwise another editor is seeding: stay read-only until the
+        // seed arrives as the first text_collab_update.
       },
     ],
     [
@@ -212,6 +234,7 @@ export function useCollabEdit(
         const data = m.data as TextCollabUpdateEvent
         if (data.message_id !== id) return
         applyRemote([base64ToBytes(data.update)])
+        if (!ready.value && status.value === "connecting" && !disposed) becomeReady()
       },
     ],
     [

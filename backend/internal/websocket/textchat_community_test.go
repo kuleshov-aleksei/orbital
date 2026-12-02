@@ -236,3 +236,46 @@ func TestCollabLeaveOnDisconnect(t *testing.T) {
 		t.Fatal("empty session kept")
 	}
 }
+
+// A second editor who joins before the seed arrived waits: they can't send
+// changes or commit a document that lacks the post's text.
+func TestCollabWaitsForSeed(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.postCommunity(t)
+	f.grant(t, id, []string{"bob"}, nil)
+
+	joinCollab(t, f.alice, id) // seeder, hasn't sent the seed yet
+	st := joinCollab(t, f.bob, id)
+	if st["seed"] != false || st["seeded"] != false {
+		t.Fatalf("second joiner before the seed: %v", st)
+	}
+	drain(f.alice)
+
+	f.bob.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "eA=="})
+	if code := errorCode(t, f.bob); code != textErrInvalid {
+		t.Fatalf("update before the seed: %s", code)
+	}
+	if got := messagesOfType(t, f.alice, "text_collab_update"); len(got) != 0 {
+		t.Fatal("an unseeded change was relayed")
+	}
+	f.bob.handleTextCollabCommit(map[string]interface{}{"message_id": id, "content": "only mine", "state": "eA=="})
+	if code := errorCode(t, f.bob); code != textErrInvalid {
+		t.Fatalf("commit before the seed: %s", code)
+	}
+	if msg, _ := f.store.Get(context.Background(), id); msg.Content != "draft" {
+		t.Fatalf("post overwritten before the seed: %q", msg.Content)
+	}
+
+	// The seed arrives: bob gets it and may edit.
+	f.alice.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "c2VlZA=="})
+	if got := messagesOfType(t, f.bob, "text_collab_update"); len(got) != 1 {
+		t.Fatalf("seed relayed %d times", len(got))
+	}
+	f.bob.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "eA=="})
+	if got := messagesOfType(t, f.alice, "text_collab_update"); len(got) != 1 {
+		t.Fatal("bob's change after the seed was not relayed")
+	}
+	if st := joinCollab(t, f.connect("bob"), id); st["seeded"] != true {
+		t.Fatalf("late joiner after the seed: %v", st)
+	}
+}
