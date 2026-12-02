@@ -125,6 +125,12 @@ export type WebSocketMessageType =
   | "text_poll_vote"
   | "text_poll_close"
   | "text_pin"
+  | "text_community_set"
+  | "text_community_editors"
+  | "text_collab_join"
+  | "text_collab_update"
+  | "text_collab_commit"
+  | "text_collab_leave"
   | "text_typing"
   | "client_state"
 

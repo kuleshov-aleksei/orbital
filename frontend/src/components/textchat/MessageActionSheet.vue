@@ -47,13 +47,34 @@
               <PhArrowBendUpLeft class="w-5 h-5" /> Reply
             </button>
             <button
-              v-if="isOwn && !message.command && !message.poll"
+              v-if="canEdit"
               type="button"
               role="menuitem"
               :class="row"
+              :disabled="message.community && !connectionStore.isOnline"
               @click="act('edit')">
               <PhPencilSimple class="w-5 h-5" /> Edit
             </button>
+            <template v-if="isOwn && !message.command && !message.poll">
+              <button
+                v-if="message.community"
+                type="button"
+                role="menuitem"
+                :class="row"
+                data-testid="sheet-community-editors"
+                @click="act('manage-editors')">
+                <PhUserPlus class="w-5 h-5" /> Who can edit
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                :class="row"
+                data-testid="sheet-toggle-community"
+                @click="act('community', !message.community)">
+                <PhUsersThree class="w-5 h-5" />
+                {{ message.community ? "Make a regular message" : "Make a community post" }}
+              </button>
+            </template>
             <button
               v-if="canManage"
               type="button"
@@ -96,12 +117,15 @@ import {
   PhPushPin,
   PhPushPinSlash,
   PhTrash,
+  PhUserPlus,
+  PhUsersThree,
 } from "@phosphor-icons/vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import SmileyPlusIcon from "./SmileyPlusIcon.vue"
 import { emojiShortcode, recentReactions, resolveEmoji } from "@/services/emoji"
 import type { TextMessage } from "@/types/textChat"
-import { useUserStore } from "@/stores"
+import { useConnectionStore, usePermissionsStore, useUserStore } from "@/stores"
+import { canEditMessage } from "./community/canEdit"
 
 const props = defineProps<{
   message: TextMessage | null
@@ -118,10 +142,24 @@ const emit = defineEmits<{
   pin: [pinned: boolean]
   copy: []
   delete: []
+  community: [community: boolean]
+  "manage-editors": []
   close: []
 }>()
 
 const userStore = useUserStore()
+const permissionsStore = usePermissionsStore()
+const connectionStore = useConnectionStore()
+const canEdit = computed(
+  () =>
+    !!props.message &&
+    canEditMessage(
+      props.message,
+      userStore.userId,
+      props.isOwn,
+      permissionsStore.roleIdsOf(userStore.userId),
+    ),
+)
 // A fired reminder may be dismissed by the user it reminds.
 const isMyReminder = computed(
   () =>
@@ -154,7 +192,16 @@ function close() {
   emit("close")
 }
 
-type Action = "react" | "add-reaction" | "reply" | "edit" | "pin" | "copy" | "delete"
+type Action =
+  | "react"
+  | "add-reaction"
+  | "reply"
+  | "edit"
+  | "pin"
+  | "copy"
+  | "delete"
+  | "community"
+  | "manage-editors"
 
 // The action goes out before close: the parent still knows the message.
 function act(action: Action, arg?: string | boolean) {
@@ -179,6 +226,12 @@ function act(action: Action, arg?: string | boolean) {
       break
     case "delete":
       emit("delete")
+      break
+    case "community":
+      emit("community", arg as boolean)
+      break
+    case "manage-editors":
+      emit("manage-editors")
       break
   }
   close()

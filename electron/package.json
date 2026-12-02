@@ -49,7 +49,8 @@
     "vue-chartjs": "^5.3.4",
     "vue-router": "^5.5.1",
     "vue-virtual-scroller": "^3.0.5",
-    "wavesurfer.js": "^8.1.0"
+    "wavesurfer.js": "^8.1.0",
+    "yjs": "^13.6.33"
   },
   "optionalDependencies": {
     "@vencord/venmic": "^7.2.5",

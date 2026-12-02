@@ -34,6 +34,14 @@ export interface TextMessage {
   command?: TextCommand
   /** A poll (docs/specs/CHAT_SYSTEM.md §7.18), as this user may see it. */
   poll?: TextPoll
+  /** Community post (docs/specs/CHAT_SYSTEM.md §7.19). The fields are
+   * missing on messages cached before community posts existed. */
+  community?: boolean
+  /** Everyone who edited it besides the sender, in the order they joined. */
+  co_author_ids?: string[]
+  /** Users and roles the author allowed to edit it. */
+  editor_user_ids?: string[]
+  editor_role_ids?: string[]
 }
 
 /** One poll answer. count is present only when results_visible; user_ids
@@ -304,6 +312,36 @@ export interface TextMessageUpdatedEvent {
   room_id: string
   id: string
   message: TextMessage
+}
+
+/** Live co-editing of a community post (§7.19). Updates are base64 Yjs
+ * updates the server relays without reading them. */
+export interface TextCollabStateEvent {
+  message_id: string
+  updates: string[]
+  /** This client seeds the document from content. */
+  seed: boolean
+  content?: string
+}
+
+export interface TextCollabUpdateEvent {
+  message_id: string
+  update: string
+  user_id: string
+}
+
+export interface TextCollabParticipantsEvent {
+  message_id: string
+  user_ids: string[]
+}
+
+export interface TextCollabClosedEvent {
+  message_id: string
+  reason: "deleted" | "not_community" | "access_revoked" | "not_joined" | string
+}
+
+export interface TextCollabMessageEvent {
+  message_id: string
 }
 
 export interface TextMessageDeletedEvent {

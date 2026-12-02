@@ -7,6 +7,7 @@
       pendingStatus === 'sending' || pendingStatus === 'queued' ? 'opacity-60' : '',
       mentionsMe ? 'mention-me' : message.pinned ? 'pinned-message' : '',
       isMobile && !editing ? 'touch-message' : '',
+      message.community ? 'community-post' : '',
     ]"
     :data-message-id="message.id"
     data-testid="text-message"
@@ -83,10 +84,22 @@
             weight="fill"
             aria-label="Pinned"
             data-testid="pinned-marker" />
+          <span
+            v-if="message.community"
+            class="self-center flex items-center gap-1 px-1.5 py-px rounded text-[10px] font-semibold uppercase tracking-wide text-theme-accent bg-theme-accent/10 flex-shrink-0"
+            data-testid="community-label">
+            <PhUsersThree class="w-3 h-3" weight="bold" />
+            Community post
+          </span>
         </div>
 
+        <!-- Community posts are edited live, together -->
+        <CommunityPostEditor
+          v-if="editing && message.community && !pendingStatus"
+          :message="message"
+          @done="$emit('cancel-edit')" />
         <!-- Inline edit -->
-        <div v-if="editing" class="mt-1">
+        <div v-else-if="editing" class="mt-1">
           <textarea
             ref="editInput"
             v-model="draft"
@@ -153,6 +166,10 @@
           :embeds="message.embeds"
           :removable="(isOwn || canManage) && !pendingStatus"
           @remove="$emit('remove-embeds')" />
+        <CommunityAuthors
+          v-if="message.community && authorIds.length > 1"
+          class="mt-2"
+          :author-ids="authorIds" />
 
         <ReactionBar
           v-if="message.reactions.length && !pendingStatus"
@@ -241,15 +258,38 @@
         <PhArrowBendUpLeft class="w-4 h-4" />
       </button>
       <button
-        v-if="isOwn && !message.command && !message.poll"
+        v-if="canEdit"
         type="button"
         :class="toolbarBtn"
-        title="Edit"
-        aria-label="Edit"
+        :title="editTitle"
+        :aria-label="editTitle"
+        :disabled="message.community && !connectionStore.isOnline"
         data-testid="edit-message"
         @click="$emit('edit')">
         <PhPencilSimple class="w-4 h-4" />
       </button>
+      <template v-if="isOwn && !message.command && !message.poll && !isSystem">
+        <button
+          v-if="message.community"
+          type="button"
+          :class="toolbarBtn"
+          title="Who can edit"
+          aria-label="Who can edit"
+          data-testid="community-editors"
+          @click="$emit('manage-editors')">
+          <PhUserPlus class="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          :class="[toolbarBtn, message.community ? '!text-theme-accent' : '']"
+          :title="message.community ? 'Make a regular message' : 'Make a community post'"
+          :aria-label="message.community ? 'Make a regular message' : 'Make a community post'"
+          :aria-pressed="!!message.community"
+          data-testid="toggle-community"
+          @click="$emit('community', !message.community)">
+          <PhUsersThree class="w-4 h-4" />
+        </button>
+      </template>
       <button
         v-if="canManage"
         type="button"
@@ -295,6 +335,8 @@ import {
   PhPushPinSlash,
   PhSmileyWink,
   PhTrash,
+  PhUserPlus,
+  PhUsersThree,
 } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
@@ -305,8 +347,11 @@ import MessageAttachments from "./attachments/MessageAttachments.vue"
 import MessageEmbeds from "./embeds/MessageEmbeds.vue"
 import MessageCommand from "./commands/MessageCommand.vue"
 import MessagePoll from "./polls/MessagePoll.vue"
+import CommunityAuthors from "./community/CommunityAuthors.vue"
+import CommunityPostEditor from "./community/CommunityPostEditor.vue"
 import {
   useAppStore,
+  useConnectionStore,
   useCustomEmojisStore,
   usePermissionsStore,
   useTextChatStore,
@@ -326,6 +371,7 @@ import { markupToPlain, parseMessage } from "@/utils/messageMarkup"
 import { decodeMentions, encodeMentions, type MentionMap } from "@/utils/mentionText"
 import { formatFullTime, formatMessageTime, formatShortTime } from "@/utils/messageGrouping"
 import { SYSTEM_SENDER_ID, type TextMessage } from "@/types/textChat"
+import { canEditMessage } from "./community/canEdit"
 
 const props = withDefaults(
   defineProps<{
@@ -376,6 +422,10 @@ const emit = defineEmits<{
   "show-voters": []
   /** Mobile long press on a reaction: show who reacted. */
   "show-reactions": [emoji: string]
+  /** Author: turn the message into a community post or back. */
+  community: [community: boolean]
+  /** Author: pick who may edit the community post. */
+  "manage-editors": []
 }>()
 
 const toolbarBtn =
@@ -385,6 +435,7 @@ const usersStore = useUsersStore()
 const permissionsStore = usePermissionsStore()
 const customEmojisStore = useCustomEmojisStore()
 const appStore = useAppStore()
+const connectionStore = useConnectionStore()
 const isMobile = computed(() => appStore.isMobile)
 
 // Slash commands: fired reminders come from the server ("system") and may be
@@ -413,6 +464,21 @@ function onContextMenu(e: MouseEvent) {
   if (target?.closest?.("[data-no-long-press]")) return
   e.preventDefault()
 }
+
+// --- Community posts (§7.19) ----------------------------------------------
+// The server decides; this only shows the Edit button to those it accepts.
+const canEdit = computed(() =>
+  canEditMessage(
+    props.message,
+    props.myUserId,
+    props.isOwn,
+    permissionsStore.roleIdsOf(props.myUserId),
+  ),
+)
+const editTitle = computed(() =>
+  props.message.community && !connectionStore.isOnline ? "Editing needs a connection" : "Edit",
+)
+const authorIds = computed(() => [props.message.sender_id, ...(props.message.co_author_ids ?? [])])
 
 function nameOf(userId: string): string {
   return usersStore.displayName(userId)
@@ -542,6 +608,18 @@ function copyText() {
   100% {
     background-color: transparent;
   }
+}
+
+/* Community post: a card, so it reads as a shared document. Its border
+   comes from the accent so it stays apart from mentions (amber). */
+.community-post {
+  --community-card-bg: var(--color-theme-bg-secondary);
+  margin: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-theme-accent) 30%, var(--color-theme-border));
+  border-radius: 0.5rem;
+  background-color: var(--community-card-bg);
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
 }
 
 .mention-me {

@@ -25,6 +25,10 @@ describe("isCompact", () => {
   it("groups the same author within 7 minutes", () => {
     expect(isCompact(msg("a", 0), msg("a", GROUP_WINDOW_MS - 1))).toBe(true)
   })
+  it("never groups community posts", () => {
+    expect(isCompact(msg("a", 0), { ...msg("a", 1000), community: true })).toBe(false)
+    expect(isCompact({ ...msg("a", 0), community: true }, msg("a", 1000))).toBe(false)
+  })
   it("starts a new group after 7 minutes", () => {
     expect(isCompact(msg("a", 0), msg("a", GROUP_WINDOW_MS))).toBe(false)
   })

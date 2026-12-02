@@ -77,6 +77,8 @@
           @add-reaction="(e) => openReactionPicker(item.message.id, e)"
           @open-actions="actionsFor = item.message"
           @pin="(pinned) => textChatStore.setPinned(item.message.id, pinned)"
+          @community="(on) => textChatStore.setCommunity(item.message.id, on)"
+          @manage-editors="editorsFor = item.message.id"
           @remove-embeds="textChatStore.suppressEmbeds(item.message.id)"
           @reply="textChatStore.startReply(item.message)"
           @edit="textChatStore.startEdit(item.message.id)"
@@ -150,7 +152,14 @@
       @edit="withActionsMessage((m) => textChatStore.startEdit(m.id))"
       @pin="(pinned) => withActionsMessage((m) => textChatStore.setPinned(m.id, pinned))"
       @copy="withActionsMessage(copyMessage)"
+      @community="(on) => withActionsMessage((m) => textChatStore.setCommunity(m.id, on))"
+      @manage-editors="withActionsMessage((m) => (editorsFor = m.id))"
       @delete="withActionsMessage((m) => requestDelete(m, false))" />
+
+    <CommunityEditorsModal
+      v-if="editorsMessage"
+      :message="editorsMessage"
+      @close="editorsFor = null" />
 
     <PollVotersModal v-if="votersPoll" :poll="votersPoll" @close="votersFor = null" />
 
@@ -180,6 +189,7 @@ import { emojiTextToPlain, type EmojiPickOptions } from "@/services/emoji"
 import MessageItem from "./MessageItem.vue"
 import MessageActionSheet from "./MessageActionSheet.vue"
 import DeleteMessageModal from "./DeleteMessageModal.vue"
+import CommunityEditorsModal from "./community/CommunityEditorsModal.vue"
 import PollVotersModal from "./polls/PollVotersModal.vue"
 import ReactionsModal from "./ReactionsModal.vue"
 import { useTextChatStore, type ChannelView, type PendingTextMessage } from "@/stores/textChat"
@@ -232,6 +242,7 @@ const pendingAsMessages = computed<TextMessage[]>(() =>
         attachments: p.attachments,
         gif: p.gif ?? null,
         ...(p.poll ? { poll: pendingPoll(p.poll) } : {}),
+        ...(p.community ? { community: true, co_author_ids: [] } : {}),
       })),
 )
 
@@ -266,6 +277,12 @@ watch(
   (n) => {
     if (n === 0) reactionsFor.value = null
   },
+)
+
+// The community post whose editors are being picked (looked up live).
+const editorsFor = ref<string | null>(null)
+const editorsMessage = computed(
+  () => props.view.messages.find((m) => m.id === editorsFor.value) ?? null,
 )
 
 const votersFor = ref<string | null>(null)

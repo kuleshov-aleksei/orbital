@@ -121,11 +121,13 @@
           rows="1"
           :disabled="!canSend"
           :placeholder="
-            canSend
-              ? `Message #${plainChannelName}`
-              : 'You do not have permission to send messages in this channel'
+            !canSend
+              ? 'You do not have permission to send messages in this channel'
+              : isCommunity
+                ? 'Write a community post…'
+                : `Message #${plainChannelName}`
           "
-          :maxlength="MAX_CHARS * 2"
+          :maxlength="maxChars * 2"
           :enterkeyhint="appStore.isMobile ? 'enter' : 'send'"
           class="composer-input flex-1 min-w-0 resize-none bg-transparent text-sm text-theme-text-primary placeholder-theme-text-muted focus:outline-none py-1 max-h-[50vh] disabled:cursor-not-allowed"
           data-testid="text-composer"
@@ -147,11 +149,32 @@
           >{{ Math.round(attachmentsStore.usageRatio * 100) }}% storage</span
         >
         <span
-          v-if="charCount > MAX_CHARS - 200"
+          v-if="charCount > maxChars - 200"
           class="text-[11px] self-center"
-          :class="charCount > MAX_CHARS ? 'text-red-400' : 'text-theme-text-muted'"
-          >{{ MAX_CHARS - charCount }}</span
+          :class="charCount > maxChars ? 'text-red-400' : 'text-theme-text-muted'"
+          >{{ maxChars - charCount }}</span
         >
+        <button
+          v-if="canSend"
+          type="button"
+          class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded transition-colors hover:bg-theme-bg-hover"
+          :class="
+            isCommunity
+              ? 'text-theme-accent bg-theme-accent/10'
+              : 'text-theme-text-muted hover:text-theme-text-primary'
+          "
+          :title="
+            isCommunity
+              ? 'Community post: on. People you pick can edit it with you.'
+              : 'Community post: people you pick can edit it with you'
+          "
+          aria-label="Community post"
+          :aria-pressed="isCommunity"
+          data-testid="community-toggle"
+          @mousedown.prevent
+          @click="textChatStore.toggleCommunityDraft(roomId)">
+          <PhUsersThree class="w-5 h-5" :weight="isCommunity ? 'fill' : 'regular'" />
+        </button>
         <button
           v-if="gifSearchEnabled"
           type="button"
@@ -185,7 +208,7 @@
           class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded text-theme-accent hover:bg-theme-bg-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           :title="appStore.isMobile ? 'Send' : 'Send (Enter)'"
           aria-label="Send message"
-          :disabled="charCount > MAX_CHARS"
+          :disabled="charCount > maxChars"
           data-testid="send-button"
           @mousedown.prevent
           @click="send">
@@ -300,6 +323,7 @@ import {
   PhInfo,
   PhPaperPlaneRight,
   PhSmiley,
+  PhUsersThree,
   PhTextB,
   PhTextItalic,
   PhTextStrikethrough,
@@ -313,6 +337,7 @@ import ComposerSuggestions, { type Suggestion } from "./ComposerSuggestions.vue"
 import ComposerUploads from "./ComposerUploads.vue"
 import ComposerPlusMenu from "./ComposerPlusMenu.vue"
 import CreatePollModal from "./polls/CreatePollModal.vue"
+import { COMMUNITY_MAX_LENGTH } from "@/composables/useCollabEdit"
 import { useGifSearch } from "@/composables/useGifSearch"
 import { pushBackHandler } from "@/services/backButton"
 import type { TextGIF, TextPollInput } from "@/types/textChat"
@@ -376,7 +401,9 @@ const emit = defineEmits<{
   escape: []
 }>()
 
-const MAX_CHARS = 2000
+// Community posts (§7.19) are long-form.
+const isCommunity = computed(() => !!textChatStore.communityDraft[props.roomId])
+const maxChars = computed(() => (isCommunity.value ? COMMUNITY_MAX_LENGTH : 2000))
 
 const textChatStore = useTextChatStore()
 const customEmojisStore = useCustomEmojisStore()
@@ -645,7 +672,7 @@ async function send() {
     sending = false
   }
   const content = encode(text)
-  if (charCount.value > MAX_CHARS || !props.canSend) return
+  if (charCount.value > maxChars.value || !props.canSend) return
   if (attachmentsStore.busy(props.roomId)) {
     attachmentsStore.composerError = "Wait for the uploads to finish."
     return

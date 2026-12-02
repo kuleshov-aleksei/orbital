@@ -226,6 +226,9 @@ type CreateInput struct {
 	// Poll is a validated poll (NormalizePoll); with one, the content may
 	// be empty, and attachments, GIFs and commands are not allowed.
 	Poll *Poll
+	// Community makes it a community post (§7.19): longer text, edits by
+	// users and roles the author grants. Not for polls or commands.
+	Community bool
 }
 
 // Create stores a message and returns it once Meilisearch accepted the write.
@@ -241,7 +244,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 	if in.Poll != nil && (len(in.Attachments) > 0 || in.GIF != nil || in.Command != nil) {
 		return nil, invalid("polls can't have attachments, GIFs or commands")
 	}
-	content, err := NormalizeContent(in.Content, len(in.Attachments) > 0 || in.GIF != nil || in.Poll != nil)
+	if in.Community && (in.Poll != nil || in.Command != nil || in.SenderID == SystemSenderID) {
+		return nil, invalid("polls and commands can't be community posts")
+	}
+	content, err := normalizeContent(in.Content, len(in.Attachments) > 0 || in.GIF != nil || in.Poll != nil, in.Community)
 	if err != nil {
 		return nil, err
 	}
@@ -286,6 +292,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 		Command:        in.Command.clone(),
 		GIF:            in.GIF.clone(),
 		Poll:           in.Poll.clone(),
+		Community:      in.Community,
 	}
 	if msg.Poll != nil {
 		msg.ContentSearch = strings.TrimSpace(SearchText(content + "\n" + msg.Poll.searchText()))
@@ -339,33 +346,52 @@ func (s *Service) mutate(ctx context.Context, id string, fn func(m *Message) (ma
 
 // Edit changes a message's text. Only the author may edit.
 func (s *Service) Edit(ctx context.Context, id, actorID, content string) (*Message, error) {
+	return s.EditAs(ctx, id, actorID, content, nil)
+}
+
+// EditAs changes a message's text. The author may always edit; on a
+// community post, so may anyone canEdit accepts (they become co-authors).
+func (s *Service) EditAs(ctx context.Context, id, actorID, content string, canEdit func(m *Message) bool) (*Message, error) {
 	return s.mutate(ctx, id, func(m *Message) (map[string]any, error) {
 		// A command result is fixed once posted (an edit can't re-roll).
-		if m.SenderID != actorID || m.Command != nil || m.Poll != nil {
+		if m.Command != nil || m.Poll != nil {
 			return nil, ErrForbidden
 		}
-		text, err := NormalizeContent(content, len(m.Attachments) > 0 || m.GIF != nil)
-		if err != nil {
-			return nil, err
+		if m.SenderID != actorID && (!m.Community || canEdit == nil || !canEdit(m)) {
+			return nil, ErrForbidden
 		}
-		if text == m.Content {
-			return nil, nil
-		}
-		now := s.opts.Now().UnixMilli()
-		// Mentions follow the new text; a reply ping stays. Edits never ping.
-		users, roles := s.mentionsFor(m.RoomID, text, replyPinged(m))
-		m.Content = text
-		m.ContentSearch = SearchText(text)
-		m.EditedAtTS = &now
-		m.MentionUserIDs, m.MentionRoleIDs = users, roles
-		// Previews of links that are gone go too; new links get theirs from
-		// the link preview worker.
-		m.Embeds = keepEmbeds(m.Embeds, text)
-		return map[string]any{
-			"content": m.Content, "content_search": m.ContentSearch, "edited_at_ts": now,
-			"mention_user_ids": users, "mention_role_ids": roles, "embeds": m.Embeds,
-		}, nil
+		return s.applyEdit(m, content, []string{actorID})
 	})
+}
+
+// applyEdit sets new text on m and credits authors (on a community post)
+// as co-authors. It returns the changed fields (nil: nothing changed).
+func (s *Service) applyEdit(m *Message, content string, authors []string) (map[string]any, error) {
+	text, err := normalizeContent(content, len(m.Attachments) > 0 || m.GIF != nil, m.Community)
+	if err != nil {
+		return nil, err
+	}
+	if text == m.Content {
+		return nil, nil
+	}
+	now := s.opts.Now().UnixMilli()
+	// Mentions follow the new text; a reply ping stays. Edits never ping.
+	users, roles := s.mentionsFor(m.RoomID, text, replyPinged(m))
+	m.Content = text
+	m.ContentSearch = SearchText(text)
+	m.EditedAtTS = &now
+	m.MentionUserIDs, m.MentionRoleIDs = users, roles
+	// Previews of links that are gone go too; new links get theirs from
+	// the link preview worker.
+	m.Embeds = keepEmbeds(m.Embeds, text)
+	fields := map[string]any{
+		"content": m.Content, "content_search": m.ContentSearch, "edited_at_ts": now,
+		"mention_user_ids": users, "mention_role_ids": roles, "embeds": m.Embeds,
+	}
+	if m.Community && addCoAuthors(m, authors) {
+		fields["co_author_ids"] = m.CoAuthorIDs
+	}
+	return fields, nil
 }
 
 // Delete soft-deletes a message. The author may always delete; others need

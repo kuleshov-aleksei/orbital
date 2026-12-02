@@ -671,6 +671,24 @@ A poll is a message with a `poll` field, created from the composer's ➕ menu ("
 - **Announcement:** closing (either way) posts a `system` message replying to the poll (no ping): content `Poll ended: <question>`, `command {name: "poll_closed", poll_id, options: <leading option(s)>, result: <their votes>, voters}`. Pushes read "created a poll: …" and "Poll: Poll ended: … — <winner> (N votes)".
 - **Client:** `MessagePoll.vue` (single choice votes on tap, multiple choice ticks then "Vote"; change/retract/end actions; "Vote to see results" until voted), `PollVotersModal.vue` (voters per option, public polls only, mounted from `MessageList`), the `poll_closed` card in `MessageCommand.vue`. Voting needs a connection.
 
+### 7.19 Community posts
+
+A community post is a message the author shares for editing: other users and roles they pick can edit it with them, live, and everyone who edits it is listed as an author (stacked avatars + "alice, bob and carol", like GitHub co-authors). Decided on 2026-12-02.
+
+- **Create:** a toggle in the composer (users icon next to GIF/emoji) sends the next message with `community: true` in `text_message_send`. It resets after sending and is ignored for slash commands. Polls and commands can't be community posts. The author can switch later with `text_community_set {message_id, community}` (toolbar / mobile sheet). Turning it off clears the grants, keeps the co-authors, and is refused (`invalid`) while the text is over 2000 characters.
+- **Limit:** 8000 characters (`chatstore.MaxCommunityContentRunes`), regular messages stay at 2000.
+- **Stored** in the message document: `community`, `co_author_ids` (everyone who edited besides the sender, in order, max 100), `editor_user_ids`, `editor_role_ids` (max 25 each). All are public fields.
+- **Grants:** `text_community_editors {message_id, user_ids, role_ids}` replaces them. **Only the author** may. Users who don't exist or can't view the channel, unknown roles, `@everyone` and Guest are dropped (`resolveMentions`). Editing needs a grant (user or a role the user holds) **and** `SendMessages` in the channel (`Hub.canEditCommunity`). There is no separate RBAC bit.
+- **Live editing** (`websocket/textchat_collab.go`, `composables/useCollabEdit.ts`): clients edit a Yjs document (`text`: the textarea form with `@Name` and `:shortcode:`; `mentions`: `@Name` → token). The hub relays the base64 updates without parsing them.
+  - `text_collab_join {message_id}` → `text_collab_state {message_id, updates[], seed, content}`. The first joiner of an empty session gets `seed: true` and inserts the stored text; the others wait for that update, so the text is never inserted twice. If the seeder leaves first, the seed passes to someone still waiting. A client rejoining after a reconnect sends its whole document as the seed instead.
+  - `text_collab_update {message_id, update}` is relayed to the other participants (`text_collab_update {message_id, update, user_id}`), ≤ 64 KB, and makes the sender a contributor.
+  - `text_collab_commit {message_id, content, state}`: any participant saves the encoded text (debounced 1.5 s, at least every 5 s while typing, and on Done). The server stores it (`chatstore.CommitCollab`), credits every contributor since the last commit as a co-author, relays `state` to the others (heals an update a full send buffer dropped), answers `text_collab_committed`, and broadcasts `text_message_updated`.
+  - The session keeps, for late joiners, the latest commit state per user plus updates from the last 10 s (Yjs updates are idempotent). Over 1 MB, or over the update rate limit (60 per 5 s), an update is not relayed and the sender gets `text_collab_commit_needed`.
+  - `text_collab_participants {message_id, user_ids}` lists who is editing. `text_collab_leave {message_id}` and a closed socket leave; an empty session is dropped and the next join seeds from the stored text.
+  - `text_collab_closed {message_id, reason}`: `access_revoked` (grants changed, role removed, `SendMessages` lost: re-checked on every grant change and `OnPermissionsChanged`), `deleted`, `not_community`, `not_joined` (the client rejoins).
+  - A plain `text_message_edit` of a community post is refused (`invalid`) while a session is open; the client always edits community posts live.
+- **Client:** the card treatment and "Community post" label in `MessageItem.vue`; community posts never group with neighbouring messages (`isCompact`). `community/CommunityAuthors.vue` (author line), `CommunityPostEditor.vue` (live editor: who is editing, Saving…/Saved, length counter), `CommunityEditorsModal.vue` (grants, mounted from `MessageList`). Editing needs a connection.
+
 ## 8. API
 
 JSON is snake_case (see AGENTS.md). Types go in `frontend/src/types/index.ts`; API calls go in `frontend/src/services/api.ts`.
@@ -707,6 +725,7 @@ WebSocket. Client → server:
 - `text_reaction_toggle {message_id, emoji}`
 - `text_poll_vote {message_id, option_ids}`, `text_poll_close {message_id}` (§7.18)
 - `text_pin {message_id, pinned}`
+- `text_community_set {message_id, community}`, `text_community_editors {message_id, user_ids, role_ids}`, `text_collab_join|update|commit|leave` (§7.19)
 - `text_channel_read {room_id, seq}`
 - `text_typing {room_id}` (optional; typing indicator; throttled to 1 every 3 s)
 
@@ -718,6 +737,7 @@ Server → client:
 - `text_read_state {room_id, last_read_seq}`
 - `text_notify_settings {room_id, mode, muted_until}` (to the user's own sessions; also sent when a mute expires)
 - `text_typing {room_id, user_id}`
+- `text_collab_state`, `text_collab_update`, `text_collab_participants`, `text_collab_committed`, `text_collab_commit_needed`, `text_collab_closed` (to the session's participants only, §7.19)
 - errors: `text_error {code, message, nonce?, message_id?}` with `code` one of `chat_unavailable`, `rate_limited`, `invalid`, `not_found`, `forbidden`, `write_failed` (a reverted write); plus the existing `permission_denied` reply for missing permissions.
 
 Room events go to **global sockets only** (`/ws`, not the per-call `/ws/{room}`), re-checking `ViewRoom` per event, so a user in a call does not get every event twice (`websocket/textchat.go` `broadcastText`). Mentions, read state and notification settings go to the target user's sessions only. Add a send rate limit of about 5 messages per 5 s per user and channel.
@@ -868,7 +888,7 @@ Original plan:
 - Backend:
   - `chatstore`: `mentions.go` (`ParseMentions`, `MentionResolver`, cap 20, the reply ping survives edits), `reactions.go` (`ToggleReaction`, `SetPinned`, `Pins`), `query.go` (`ParseQuery`, `TimeBounds`), `search.go` (`Search`, `MentionCounts`), `notify.go` (`NotifyStore`, lazy expiry).
   - `repository/textnotify.go` with migration 43 (`text_notify_settings`).
-  - `websocket/textchat_*.go`, one file per role (`textchat.go` holds the wiring and shared helpers): `textchat_messages.go` (send/edit/delete/read), `textchat_mentions.go` (mention fan-out, `mentionTargets`), `textchat_reactions.go` (`text_reaction_toggle`), `textchat_polls.go` (`text_poll_vote`, `text_poll_close`, `ClosePollsDue`), `textchat_pins.go` (`text_pin`), `textchat_typing.go` (`text_typing`), `textchat_notify.go` (`StartMuteExpiry`, a 10 s ticker that deletes expired mutes and pushes `text_notify_settings`).
+  - `websocket/textchat_*.go`, one file per role (`textchat.go` holds the wiring and shared helpers): `textchat_messages.go` (send/edit/delete/read), `textchat_mentions.go` (mention fan-out, `mentionTargets`), `textchat_reactions.go` (`text_reaction_toggle`), `textchat_polls.go` (`text_poll_vote`, `text_poll_close`, `ClosePollsDue`), `textchat_pins.go` (`text_pin`), `textchat_community.go` (`text_community_*`, `canEditCommunity`), `textchat_collab.go` (live co-editing sessions), `textchat_typing.go` (`text_typing`), `textchat_notify.go` (`StartMuteExpiry`, a 10 s ticker that deletes expired mutes and pushes `text_notify_settings`).
   - `handlers/textchat*.go`, also one file per role: `textchathandler.go` (type, deps, shared helpers), `textchatmessages.go` (history, context, pins), `textchatunread.go`, `textchatnotify.go`, `textchatsearch.go`.
 - **Mention token ids are padded URL-safe base64** (`…Wg==`), so the token charset is `[A-Za-z0-9_=+/-]` (`chatstore.mentionIDChars`, frontend `MENTION_ID`). Unit tests with short ids did not catch this; the live check did.
 - `has:` returned no results plus a hint until phase 3.

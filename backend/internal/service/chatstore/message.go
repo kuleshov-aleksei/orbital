@@ -5,6 +5,7 @@ package chatstore
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"regexp"
@@ -15,6 +16,10 @@ import (
 
 // MaxContentRunes is the per-message character limit.
 const MaxContentRunes = 2000
+
+// MaxCommunityContentRunes is the limit of a community post (long-form,
+// edited together).
+const MaxCommunityContentRunes = 8000
 
 var (
 	// ErrNotFound: the message does not exist or is deleted.
@@ -104,6 +109,13 @@ type Message struct {
 	GIF *GIF `json:"gif"`
 	// Poll (docs/specs/CHAT_SYSTEM.md §7.18); clients get PublicFor's view.
 	Poll *Poll `json:"poll,omitempty"`
+	// Community post (docs/specs/CHAT_SYSTEM.md §7.19): users and roles the
+	// author granted edit access, and everyone who edited it (never the
+	// sender), in the order they first edited.
+	Community     bool     `json:"community"`
+	CoAuthorIDs   []string `json:"co_author_ids"`
+	EditorUserIDs []string `json:"editor_user_ids"`
+	EditorRoleIDs []string `json:"editor_role_ids"`
 }
 
 // PublicMessage is what clients receive: no search-only or moderation fields.
@@ -130,6 +142,11 @@ type PublicMessage struct {
 	GIF              *GIF     `json:"gif"`
 	// Poll is the view of one viewer (results hidden until they voted).
 	Poll *PublicPoll `json:"poll,omitempty"`
+	// Community post fields (see Message).
+	Community     bool     `json:"community"`
+	CoAuthorIDs   []string `json:"co_author_ids"`
+	EditorUserIDs []string `json:"editor_user_ids"`
+	EditorRoleIDs []string `json:"editor_role_ids"`
 }
 
 // Public converts a stored message to its client representation for no
@@ -149,6 +166,11 @@ func (m *Message) PublicFor(viewerID string) PublicMessage {
 		Command: m.Command.clone(),
 		GIF:     m.GIF.clone(),
 		Poll:    m.Poll.public(viewerID),
+
+		Community:     m.Community,
+		CoAuthorIDs:   append([]string{}, m.CoAuthorIDs...),
+		EditorUserIDs: append([]string{}, m.EditorUserIDs...),
+		EditorRoleIDs: append([]string{}, m.EditorRoleIDs...),
 	}
 }
 
@@ -161,6 +183,9 @@ func (m *Message) normalize() {
 	m.AttachmentKinds = nonNil(m.AttachmentKinds)
 	m.AttachmentNames = nonNil(m.AttachmentNames)
 	m.Embeds = nonNilEmbeds(m.Embeds)
+	m.CoAuthorIDs = nonNil(m.CoAuthorIDs)
+	m.EditorUserIDs = nonNil(m.EditorUserIDs)
+	m.EditorRoleIDs = nonNil(m.EditorRoleIDs)
 }
 
 func (m *Message) clone() *Message {
@@ -181,6 +206,9 @@ func (m *Message) clone() *Message {
 	c.Command = m.Command.clone()
 	c.GIF = m.GIF.clone()
 	c.Poll = m.Poll.clone()
+	c.CoAuthorIDs = append([]string(nil), m.CoAuthorIDs...)
+	c.EditorUserIDs = append([]string(nil), m.EditorUserIDs...)
+	c.EditorRoleIDs = append([]string(nil), m.EditorRoleIDs...)
 	c.normalize()
 	return &c
 }
@@ -229,19 +257,32 @@ func SearchText(content string) string {
 // NormalizeContent trims and validates message text. allowEmpty is for
 // messages that carry attachments.
 func NormalizeContent(content string, allowEmpty bool) (string, error) {
+	return normalizeContent(content, allowEmpty, false)
+}
+
+// normalizeContent applies the limit of a regular message or, with
+// community, of a community post.
+func normalizeContent(content string, allowEmpty, community bool) (string, error) {
 	content = strings.TrimSpace(strings.ToValidUTF8(content, "�"))
 	if content == "" && !allowEmpty {
 		return "", invalid("message content cannot be empty")
 	}
-	if len(content) > maxContentBytes || EmojiTextLength(content) > MaxContentRunes {
-		return "", invalid("message content exceeds 2000 characters")
+	maxRunes, maxBytes := MaxContentRunes, maxContentBytes
+	if community {
+		maxRunes, maxBytes = MaxCommunityContentRunes, maxCommunityContentBytes
+	}
+	if len(content) > maxBytes || EmojiTextLength(content) > maxRunes {
+		return "", invalid(fmt.Sprintf("message content exceeds %d characters", maxRunes))
 	}
 	return content, nil
 }
 
 // maxContentBytes bounds the stored text: custom emoji tokens count as one
 // character each but are ~50 bytes long.
-const maxContentBytes = 32 * 1024
+const (
+	maxContentBytes          = 32 * 1024
+	maxCommunityContentBytes = 128 * 1024
+)
 
 // EmojiTextLength counts characters (not bytes), with each custom emoji
 // token counted as one, as the frontend emojiTextLength does.

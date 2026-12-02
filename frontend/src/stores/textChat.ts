@@ -72,6 +72,8 @@ export interface PendingTextMessage {
   gif?: TextGIF
   /** A poll created with this message (docs/specs/CHAT_SYSTEM.md §7.18). */
   poll?: TextPollInput
+  /** Sent as a community post (§7.19). */
+  community?: boolean
   created_at_ts: number
   /** queued: written offline (or the link dropped), sent on reconnect. */
   status: "queued" | "sending" | "failed"
@@ -588,6 +590,7 @@ export const useTextChatStore = defineStore("textChat", () => {
       ...(p.spoiler_ids?.length ? { spoiler_ids: p.spoiler_ids } : {}),
       ...(p.gif ? { gif: p.gif } : {}),
       ...(p.poll ? { poll: p.poll } : {}),
+      ...(p.community ? { community: true } : {}),
       ...(p.reply_to_id ? { reply_to_id: p.reply_to_id, reply_ping: p.reply_ping } : {}),
       ...(p.tz ? { tz: p.tz } : {}),
     })
@@ -616,6 +619,8 @@ export const useTextChatStore = defineStore("textChat", () => {
     const text = content.trim()
     if (!text && !files.ids.length && !gif) return
     const reply = replyTarget.value?.room_id === roomId ? replyTarget.value : null
+    // A slash command is never a community post (its result is fixed).
+    const community = !!communityDraft.value[roomId] && !text.startsWith("/")
     // A rejected command's usage error has been read once the user sends again.
     for (const old of pending.value.filter((x) => x.room_id === roomId && x.rejected)) {
       discardPending(old.nonce)
@@ -630,6 +635,7 @@ export const useTextChatStore = defineStore("textChat", () => {
       ...(files.spoilerIds?.length ? { spoiler_ids: files.spoilerIds } : {}),
       attachments: files.attachments,
       ...(gif ? { gif } : {}),
+      ...(community ? { community: true } : {}),
       created_at_ts: Date.now(),
       status: "sending",
       // /remindme reads times in the zone the user is in right now.
@@ -637,6 +643,7 @@ export const useTextChatStore = defineStore("textChat", () => {
     }
     pending.value.push(p)
     replyTarget.value = null
+    delete communityDraft.value[roomId]
     // Sending always shows the newest messages.
     const view = viewFor(roomId)
     if (view.hasMoreAfter) void loadLatest(roomId)
@@ -803,6 +810,20 @@ export const useTextChatStore = defineStore("textChat", () => {
     wsService.sendGlobalMessage("text_reaction_toggle", { message_id: messageId, emoji })
   }
 
+  /** Turns your message into a community post or back (§7.19). */
+  function setCommunity(messageId: string, community: boolean) {
+    wsService.sendGlobalMessage("text_community_set", { message_id: messageId, community })
+  }
+
+  /** Replaces who may edit your community post. */
+  function setCommunityEditors(messageId: string, userIds: string[], roleIds: string[]) {
+    wsService.sendGlobalMessage("text_community_editors", {
+      message_id: messageId,
+      user_ids: userIds,
+      role_ids: roleIds,
+    })
+  }
+
   function setPinned(messageId: string, pinned: boolean) {
     wsService.sendGlobalMessage("text_pin", { message_id: messageId, pinned })
   }
@@ -893,6 +914,14 @@ export const useTextChatStore = defineStore("textChat", () => {
   }
 
   const replyPing = ref(true)
+
+  /** Per channel: the next message is sent as a community post (§7.19). */
+  const communityDraft = ref<Record<string, boolean>>({})
+
+  function toggleCommunityDraft(roomId: string) {
+    if (communityDraft.value[roomId]) delete communityDraft.value[roomId]
+    else communityDraft.value[roomId] = true
+  }
 
   function startReply(message: TextMessage) {
     editingId.value = null
@@ -1147,6 +1176,10 @@ export const useTextChatStore = defineStore("textChat", () => {
     available,
     replyTarget,
     replyPing,
+    communityDraft,
+    toggleCommunityDraft,
+    setCommunity,
+    setCommunityEditors,
     pendingGif,
     editingId,
     lastError,

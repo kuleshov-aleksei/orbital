@@ -57,6 +57,8 @@ type Hub struct {
 	textNonces *sentNonces
 	// Per (user, channel) push cooldown (see textchat_push.go).
 	textPushes *pushThrottle
+	// Live co-editing sessions of community posts (textchat_collab.go).
+	collab collabRegistry
 
 	// Presence: users shown as "away" or "on mobile" (see presence.go)
 	presenceMu sync.Mutex
@@ -588,6 +590,9 @@ func (c *Client) readPump() {
 		// Clean up admin stats subscription
 		c.hub.UnsubscribeAdmin(c)
 
+		// Leave live co-editing sessions (community posts)
+		c.hub.leaveCollabAll(c)
+
 		// Finalize the call session (abrupt disconnect, e.g. page close)
 		c.hub.updateSessionLastSeen(userID, roomID)
 
@@ -719,6 +724,18 @@ func (c *Client) handleMessage(message models.WebSocketMessage) {
 		c.handleTextPollClose(message.Data)
 	case "text_pin":
 		c.handleTextPin(message.Data)
+	case "text_community_set":
+		c.handleTextCommunitySet(message.Data)
+	case "text_community_editors":
+		c.handleTextCommunityEditors(message.Data)
+	case "text_collab_join":
+		c.handleTextCollabJoin(message.Data)
+	case "text_collab_update":
+		c.handleTextCollabUpdate(message.Data)
+	case "text_collab_commit":
+		c.handleTextCollabCommit(message.Data)
+	case "text_collab_leave":
+		c.handleTextCollabLeave(message.Data)
 	case "text_typing":
 		c.handleTextTyping(message.Data)
 	case "client_state":

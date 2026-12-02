@@ -270,6 +270,9 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 		}
 	}
 
+	// Live co-editors who lost a role grant or SendMessages leave.
+	h.revalidateCollab("")
+
 	h.BroadcastPermissionsUpdated(change.Reason)
 }
 

@@ -28,6 +28,8 @@ type textSendRequest struct {
 	GIF *chatstore.GIF `json:"gif"`
 	// Poll makes the message a poll (docs/specs/CHAT_SYSTEM.md §7.18).
 	Poll *chatstore.PollInput `json:"poll"`
+	// Community makes it a community post (§7.19).
+	Community bool `json:"community"`
 }
 
 func (c *Client) handleTextMessageSend(data interface{}) {
@@ -93,6 +95,7 @@ func (c *Client) handleTextMessageSend(data interface{}) {
 	in := chatstore.CreateInput{
 		RoomID: req.RoomID, SenderID: userID, Content: req.Content,
 		ReplyToID: req.ReplyToID, ReplyPing: replyPing, GIF: gif, Poll: poll,
+		Community: req.Community && poll == nil,
 	}
 	var reminder *chatcmd.ReminderSpec
 	if poll == nil {
@@ -100,6 +103,9 @@ func (c *Client) handleTextMessageSend(data interface{}) {
 		var ok bool
 		if reminder, ok = c.runCommand(tc, userID, &req, &in); !ok {
 			return
+		}
+		if in.Command != nil {
+			in.Community = false // a command result is never edited
 		}
 	}
 	var msg *chatstore.Message
@@ -302,7 +308,15 @@ func (c *Client) handleTextMessageEdit(data interface{}) {
 		c.sendTextError(textErrForbidden, "You don't have permission to send messages here", "", req.MessageID)
 		return
 	}
-	msg, err := tc.Store.Edit(context.Background(), req.MessageID, userID, req.Content)
+	// Community posts are edited live; a plain edit would be overwritten
+	// by the session's next commit.
+	if current.Community && c.hub.collabActive(current.ID) {
+		c.sendTextError(textErrInvalid, "This post is being edited live; open the editor to join", "", req.MessageID)
+		return
+	}
+	msg, err := tc.Store.EditAs(context.Background(), req.MessageID, userID, req.Content, func(m *chatstore.Message) bool {
+		return c.hub.canEditCommunity(c, m)
+	})
 	if err != nil {
 		c.sendStoreError(err, "", req.MessageID)
 		return
@@ -391,6 +405,7 @@ func (c *Client) handleTextMessageDelete(data interface{}) {
 		Type: "text_message_deleted",
 		Data: map[string]any{"room_id": msg.RoomID, "id": msg.ID, "newest_seq": tc.Store.NewestSeq(msg.RoomID)},
 	})
+	c.hub.closeCollab(msg.ID, "deleted")
 	if tc.Media != nil && len(msg.Attachments) > 0 {
 		if err := tc.Media.RemoveForMessage(msg.ID); err != nil {
 			log.Printf("[TextChat] Failed to remove attachments of deleted message %s: %v", msg.ID, err)
