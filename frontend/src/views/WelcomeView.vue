@@ -77,7 +77,7 @@
               class="group flex items-center gap-3 px-3 py-2.5 rounded-lg bg-theme-bg-secondary border border-theme-border hover:border-theme-accent hover:bg-theme-bg-hover transition-colors text-left cursor-pointer"
               @click="$emit('room-selected', room.id)">
               <component
-                :is="room.type === 'spatial_audio' ? PhGlobe : PhSpeakerHigh"
+                :is="room.type === 'spatial_audio' ? PhGameController : PhWaveform"
                 class="w-4 h-4 shrink-0 text-theme-text-muted" />
               <span class="min-w-0 flex-1">
                 <span class="block text-sm font-medium text-theme-text-primary truncate">
@@ -99,7 +99,7 @@
 
         <!-- No rooms at all -->
         <div
-          v-if="rooms.length === 0"
+          v-if="voiceRooms.length === 0"
           class="flex flex-col items-center justify-center py-16 px-4 rounded-xl border border-dashed border-theme-border">
           <div
             class="w-16 h-16 bg-theme-bg-secondary rounded-full flex items-center justify-center mb-5">
@@ -131,7 +131,7 @@
 import EmojiText from "@/components/common/EmojiText.vue"
 import { computed } from "vue"
 import { storeToRefs } from "pinia"
-import { PhGlobe, PhMicrophone, PhSpeakerHigh } from "@phosphor-icons/vue"
+import { PhGameController, PhMicrophone, PhWaveform } from "@phosphor-icons/vue"
 import { useRoomStore, usePermissionsStore, useUsersStore, useUserStore } from "@/stores"
 import UserAvatar from "@/components/UserAvatar.vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
@@ -151,8 +151,10 @@ const { rooms } = storeToRefs(roomStore)
 const permissionsStore = usePermissionsStore()
 const { canManageAnyRooms } = storeToRefs(permissionsStore)
 
-const lobby = computed(() => partitionRooms(rooms.value ?? []))
-const inVoice = computed(() => inVoiceUserIds(rooms.value ?? []))
+// The lobby is about voice: text channels live in the sidebar only.
+const voiceRooms = computed(() => (rooms.value ?? []).filter((r) => r.type !== "text"))
+const lobby = computed(() => partitionRooms(voiceRooms.value))
+const inVoice = computed(() => inVoiceUserIds(voiceRooms.value))
 const idleUsers = computed(() =>
   onlineIdleUsers(usersStore.sortedUsers, inVoice.value, userStore.userId),
 )

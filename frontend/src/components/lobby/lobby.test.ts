@@ -35,6 +35,17 @@ describe("lobby helpers", () => {
     expect(idle.map((r) => r.id)).toEqual(["a"])
   })
 
+  it("orders idle rooms and equally busy rooms by id, whatever the input order", () => {
+    const ids = ["20261110145113MiTbtB", "20250102030405AbCdEf", "20261231235959zZ09_-"]
+    const shuffled = [ids[2], ids[0], ids[1]]
+    const expected = [...ids].sort()
+    expect(partitionRooms(shuffled.map((id) => makeRoom(id))).idle.map((r) => r.id)).toEqual(
+      expected,
+    )
+    const busy = shuffled.map((id) => makeRoom(id, [`${id}-user`]))
+    expect(partitionRooms(busy).active.map((r) => r.id)).toEqual(expected)
+  })
+
   it("lists online users that are not in voice, excluding self", () => {
     const rooms = [makeRoom("a", ["u1"])]
     const users = [

@@ -78,10 +78,10 @@
 import EmojiText from "@/components/common/EmojiText.vue"
 import { computed } from "vue"
 import {
-  PhGlobe,
+  PhGameController,
   PhMicrophoneSlash,
   PhMonitor,
-  PhSpeakerHigh,
+  PhWaveform,
   PhSpeakerSlash,
   PhVideoCamera,
 } from "@phosphor-icons/vue"
@@ -99,7 +99,9 @@ const count = computed(() => users.value.length || props.room.user_count)
 const visibleUsers = computed(() => users.value.slice(0, MAX_AVATARS))
 const overflow = computed(() => Math.max(0, users.value.length - MAX_AVATARS))
 
-const typeIcon = computed(() => (props.room.type === "spatial_audio" ? PhGlobe : PhSpeakerHigh))
+const typeIcon = computed(() =>
+  props.room.type === "spatial_audio" ? PhGameController : PhWaveform,
+)
 const hasScreenShare = computed(() => users.value.some((u) => u.is_screen_sharing))
 const hasCamera = computed(() => users.value.some((u) => u.is_camera_enabled))
 

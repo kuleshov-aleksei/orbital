@@ -3,12 +3,19 @@ import type { PublicUser, Room } from "@/types"
 export interface LobbyRooms {
   /** Rooms with at least one participant, busiest first. */
   active: Room[]
-  /** Empty rooms, in their original order. */
+  /** Empty rooms, by id (creation order). */
   idle: Room[]
 }
 
 function occupancy(room: Room): number {
   return room.users?.length ?? room.user_count ?? 0
+}
+
+// Room ids start with a creation timestamp (`20261110145113MiTbtB`), so a plain
+// code-unit comparison is creation order. The server list order isn't stable
+// across reloads, so never rely on it.
+function byId(a: Room, b: Room): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
 export function partitionRooms(rooms: readonly Room[]): LobbyRooms {
@@ -18,7 +25,8 @@ export function partitionRooms(rooms: readonly Room[]): LobbyRooms {
     if (occupancy(room) > 0) active.push(room)
     else idle.push(room)
   }
-  active.sort((a, b) => occupancy(b) - occupancy(a) || a.name.localeCompare(b.name))
+  active.sort((a, b) => occupancy(b) - occupancy(a) || byId(a, b))
+  idle.sort(byId)
   return { active, idle }
 }
 
