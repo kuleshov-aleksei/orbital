@@ -107,6 +107,21 @@ test("post, grant, co-edit live, show authors, revoke", async ({ page, browser, 
     const theirSaved = editorPage.getByTestId("text-message").filter({ hasText: merged })
     await theirSaved.hover()
     await expect(theirSaved.getByTestId("edit-message")).toHaveCount(0)
+
+    // Done that can't save (over the limit) keeps the editor and the text.
+    await saved.hover()
+    await saved.getByTestId("edit-message").click()
+    const input = page.getByTestId("community-editor-input")
+    await expect(input).toHaveValue(merged)
+    const tooLong = "x".repeat(8001)
+    await input.fill(tooLong)
+    await page.getByTestId("community-editor-done").click()
+    await expect(page.getByTestId("community-editor-status")).toContainText("8000")
+    await expect(input).toHaveValue(tooLong)
+    // Leaving without saving is an explicit choice.
+    await page.getByTestId("community-editor-discard").click()
+    await expect(page.getByTestId("community-editor")).toHaveCount(0)
+    await expect(saved).toContainText(merged)
   } finally {
     await editorContext.close()
     await deleteRoom(request, room.id, admin.token)

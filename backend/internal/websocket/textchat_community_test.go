@@ -279,3 +279,96 @@ func TestCollabWaitsForSeed(t *testing.T) {
 		t.Fatalf("late joiner after the seed: %v", st)
 	}
 }
+
+// Seeding is not editing: a granted editor who only opened the editor
+// first is not credited.
+func TestCollabSeedCreditsNobody(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.postCommunity(t)
+	f.grant(t, id, []string{"bob"}, nil)
+	joinCollab(t, f.bob, id)
+	f.bob.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "c2VlZA=="})
+	joinCollab(t, f.alice, id)
+	f.alice.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "YQ=="})
+	f.alice.handleTextCollabCommit(map[string]interface{}{"message_id": id, "content": "draft!", "state": "YQ=="})
+	if msg, _ := f.store.Get(context.Background(), id); len(msg.CoAuthorIDs) != 0 {
+		t.Fatalf("seeding credited %v", msg.CoAuthorIDs)
+	}
+}
+
+// A typist who leaves before saving makes the others save their change.
+func TestCollabLeavingContributorTriggersSave(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.postCommunity(t)
+	f.grant(t, id, []string{"bob"}, nil)
+	joinCollab(t, f.alice, id)
+	f.alice.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "c2VlZA=="})
+	joinCollab(t, f.bob, id)
+	drain(f.alice)
+
+	// bob types and drops before his debounced save.
+	f.bob.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "Ym9i"})
+	drain(f.alice)
+	f.hub.leaveCollabAll(f.bob)
+	if got := messagesOfType(t, f.alice, "text_collab_commit_needed"); len(got) != 1 {
+		t.Fatalf("remaining editor asked to save %d times", len(got))
+	}
+}
+
+func TestCollabLeavingReaderDoesNotTriggerSave(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.postCommunity(t)
+	f.grant(t, id, []string{"bob"}, nil)
+	joinCollab(t, f.alice, id)
+	f.alice.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "c2VlZA=="})
+	f.alice.handleTextCollabCommit(map[string]interface{}{"message_id": id, "content": "draft", "state": "c2VlZA=="})
+	joinCollab(t, f.bob, id)
+	drain(f.alice)
+	f.hub.leaveCollabAll(f.bob)
+	if got := messagesOfType(t, f.alice, "text_collab_commit_needed"); len(got) != 0 {
+		t.Fatal("a reader leaving asked for a save")
+	}
+}
+
+// Each new session is a new document lineage; the handover carries the
+// stored text.
+func TestCollabSessionIDs(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.postCommunity(t)
+	f.grant(t, id, []string{"bob"}, nil)
+	first := joinCollab(t, f.alice, id)["session_id"]
+	if second := joinCollab(t, f.bob, id)["session_id"]; second != first {
+		t.Fatalf("same session, different ids: %v %v", first, second)
+	}
+	f.alice.handleTextCollabLeave(map[string]interface{}{"message_id": id})
+	handover := messagesOfType(t, f.bob, "text_collab_state")
+	if len(handover) != 1 {
+		t.Fatal("no seed handover")
+	}
+	data := handover[0].Data.(map[string]interface{})
+	if data["session_id"] != first || data["content"] != "draft" || data["seed"] != true {
+		t.Fatalf("handover = %v", data)
+	}
+	f.bob.handleTextCollabLeave(map[string]interface{}{"message_id": id})
+	if third := joinCollab(t, f.alice, id)["session_id"]; third == first || third == "" {
+		t.Fatalf("a new session reused id %v", third)
+	}
+}
+
+// Saving text that is already stored acks without a broadcast.
+func TestCollabUnchangedCommitIsQuiet(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.postCommunity(t)
+	joinCollab(t, f.alice, id)
+	f.alice.handleTextCollabUpdate(map[string]interface{}{"message_id": id, "update": "c2VlZA=="})
+	f.alice.handleTextCollabCommit(map[string]interface{}{"message_id": id, "content": "changed", "state": "c2VlZA=="})
+	drain(f.alice)
+	drain(f.bob)
+	f.alice.handleTextCollabCommit(map[string]interface{}{"message_id": id, "content": "changed", "state": "c2VlZA=="})
+	if got := messagesOfType(t, f.alice, "text_collab_committed"); len(got) != 1 {
+		t.Fatal("repeated commit not acknowledged")
+	}
+	if got := messagesOfType(t, f.bob, "text_message_updated"); len(got) != 0 {
+		t.Fatal("repeated commit broadcast an update")
+	}
+}

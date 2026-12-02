@@ -166,6 +166,18 @@
           :embeds="message.embeds"
           :removable="(isOwn || canManage) && !pendingStatus"
           @remove="$emit('remove-embeds')" />
+        <p
+          v-if="hasCollabDraft && !editing"
+          class="text-xs text-amber-300 mt-1 flex items-center gap-2"
+          data-testid="community-draft-hint">
+          You have unsaved changes to this post.
+          <button
+            type="button"
+            class="font-semibold text-theme-accent hover:underline"
+            @click="$emit('edit')">
+            Continue editing
+          </button>
+        </p>
         <CommunityAuthors
           v-if="message.community && authorIds.length > 1"
           class="mt-2"
@@ -434,6 +446,7 @@ const toolbarBtn =
 const usersStore = useUsersStore()
 const permissionsStore = usePermissionsStore()
 const customEmojisStore = useCustomEmojisStore()
+const textChatStore = useTextChatStore()
 const appStore = useAppStore()
 const connectionStore = useConnectionStore()
 const isMobile = computed(() => appStore.isMobile)
@@ -449,7 +462,7 @@ const isMyReminder = computed(
     props.message.command.reminder_for === props.myUserId,
 )
 const liveCommand = props.message.command
-  ? useTextChatStore().consumeLiveCommand(props.message.id)
+  ? textChatStore.consumeLiveCommand(props.message.id)
   : false
 
 // --- Mobile long press ---------------------------------------------------
@@ -478,6 +491,7 @@ const canEdit = computed(() =>
 const editTitle = computed(() =>
   props.message.community && !connectionStore.isOnline ? "Editing needs a connection" : "Edit",
 )
+const hasCollabDraft = computed(() => !!textChatStore.collabDrafts[props.message.id])
 const authorIds = computed(() => [props.message.sender_id, ...(props.message.co_author_ids ?? [])])
 
 function nameOf(userId: string): string {

@@ -11,6 +11,7 @@ import {
   offlineCacheUser,
 } from "@/services/offlineCache"
 import { addRecentReaction } from "@/services/emoji"
+import type { CollabDraft } from "@/services/collab/session"
 import { useRoomStore } from "./room"
 import { useUserStore } from "./user"
 import { useTextNotifyStore } from "./textNotify"
@@ -918,6 +919,11 @@ export const useTextChatStore = defineStore("textChat", () => {
   /** Per channel: the next message is sent as a community post (§7.19). */
   const communityDraft = ref<Record<string, boolean>>({})
 
+  /** Unsaved text of community post editors that were closed by leaving
+   * the view, per message; re-applied when the editor opens again. In
+   * memory only. Dropped once the stored text matches. */
+  const collabDrafts = ref<Record<string, CollabDraft>>({})
+
   function toggleCommunityDraft(roomId: string) {
     if (communityDraft.value[roomId]) delete communityDraft.value[roomId]
     else communityDraft.value[roomId] = true
@@ -995,6 +1001,8 @@ export const useTextChatStore = defineStore("textChat", () => {
   function onMessageUpdated(data: TextMessageUpdatedEvent) {
     const msg = data.message
     delete pollBusy.value[data.id]
+    // The editor's last-moment save landed: nothing left to restore.
+    if (collabDrafts.value[data.id]?.content === msg.content) delete collabDrafts.value[data.id]
     forEachView((view) => {
       const i = view.messages.findIndex((m) => m.id === data.id)
       if (i !== -1) view.messages[i] = msg
@@ -1033,6 +1041,7 @@ export const useTextChatStore = defineStore("textChat", () => {
   }
 
   function onMessageDeleted(data: TextMessageDeletedEvent) {
+    delete collabDrafts.value[data.id]
     forEachView((view) => {
       view.messages = view.messages.filter((m) => m.id !== data.id)
       delete view.replied[data.id]
@@ -1155,6 +1164,7 @@ export const useTextChatStore = defineStore("textChat", () => {
     pending.value = []
     outboxRestore = null
     pins.value = {}
+    collabDrafts.value = {}
     systemLines.value = {}
     typing.value = {}
     viewers.value = null
@@ -1177,6 +1187,7 @@ export const useTextChatStore = defineStore("textChat", () => {
     replyTarget,
     replyPing,
     communityDraft,
+    collabDrafts,
     toggleCommunityDraft,
     setCommunity,
     setCommunityEditors,

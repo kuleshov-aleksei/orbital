@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"log"
@@ -48,8 +49,14 @@ type collabUpdate struct {
 }
 
 type collabSession struct {
+	// id names this session's document lineage: a client whose document
+	// came from another session must not merge it (it would duplicate the
+	// text) and starts from this session's state instead.
+	id        string
 	messageID string
 	roomID    string
+	// content is the stored text when the session started (the seed).
+	content string
 	// participants: client -> user id.
 	participants map[*Client]string
 	// seeder is the client asked to seed an empty document; nil once the
@@ -180,7 +187,7 @@ func (c *Client) handleTextCollabJoin(data interface{}) {
 	s := h.collab.sessions[msg.ID]
 	if s == nil {
 		s = &collabSession{
-			messageID: msg.ID, roomID: msg.RoomID,
+			id: newCollabSessionID(), messageID: msg.ID, roomID: msg.RoomID, content: msg.Content,
 			participants: map[*Client]string{}, states: map[string]collabUpdate{},
 		}
 		h.collab.sessions[msg.ID] = s
@@ -194,7 +201,10 @@ func (c *Client) handleTextCollabJoin(data interface{}) {
 	// seeded false (and seed false): the seed is on its way; the client
 	// stays read-only until the first relayed update brings it.
 	h.sendCollab(c, "text_collab_state", map[string]any{
-		"message_id": msg.ID, "updates": s.log(), "seed": seed, "seeded": s.seeded, "content": msg.Content,
+		"message_id": msg.ID, "session_id": s.id, "updates": s.log(), "seed": seed, "seeded": s.seeded,
+		// The stored text now (fresher than the client's copy after a
+		// disconnect); a seeder seeds from it.
+		"content": msg.Content,
 	})
 	h.broadcastParticipantsLocked(s)
 }
@@ -230,17 +240,21 @@ func (c *Client) handleTextCollabUpdate(data interface{}) {
 		c.sendNotSeeded(req.MessageID)
 		return
 	}
-	if !containsString(s.contributors, userID) {
-		s.contributors = append(s.contributors, userID)
-	}
-	if !allowed || s.logBytes()+size > collabMaxLog {
-		// Not relayed, but the client still has the change: its commit
-		// carries it (and compacts the log).
-		h.sendCollab(c, "text_collab_commit_needed", map[string]any{"message_id": req.MessageID})
-		return
-	}
-	if s.seeder == c {
+	// The seed is the stored text, not an edit: it credits nobody and is
+	// never refused (the waiting editors need it).
+	isSeed := !s.seeded && s.seeder == c
+	if isSeed {
 		s.seeded, s.seeder = true, nil
+	} else {
+		if !containsString(s.contributors, userID) {
+			s.contributors = append(s.contributors, userID)
+		}
+		if !allowed || s.logBytes()+size > collabMaxLog {
+			// Not relayed, but the client still has the change: its commit
+			// carries it (and compacts the log).
+			h.sendCollab(c, "text_collab_commit_needed", map[string]any{"message_id": req.MessageID})
+			return
+		}
 	}
 	s.recent = append(s.recent, collabUpdate{data: req.Update, size: size, at: time.Now()})
 	relay := marshalMessage(models.WebSocketMessage{
@@ -287,7 +301,7 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 	contributors := append([]string{}, s.contributors...)
 	h.collab.mu.Unlock()
 
-	msg, err := tc.Store.CommitCollab(context.Background(), req.MessageID, req.Content, contributors)
+	msg, changed, err := tc.Store.CommitCollab(context.Background(), req.MessageID, req.Content, contributors)
 	if err != nil {
 		if !errors.Is(err, chatstore.ErrInvalid) && !errors.Is(err, chatstore.ErrForbidden) && !errors.Is(err, chatstore.ErrNotFound) {
 			log.Printf("[TextChat] Failed to commit live edit of %s: %v", req.MessageID, err)
@@ -331,6 +345,9 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 		h.sendCollab(c, "text_collab_committed", map[string]any{"message_id": req.MessageID})
 	}
 	h.collab.mu.Unlock()
+	if !changed {
+		return // same text saved by someone else already
+	}
 	h.broadcastUpdated(msg)
 	if tc.Previews != nil {
 		tc.Previews.Schedule(msg, h.broadcastUpdated)
@@ -366,6 +383,7 @@ func (h *Hub) leaveCollabLocked(s *collabSession, c *Client) {
 	if _, ok := s.participants[c]; !ok {
 		return
 	}
+	userID := s.participants[c]
 	delete(s.participants, c)
 	if len(s.participants) == 0 {
 		// The next join seeds again from the stored text.
@@ -377,12 +395,38 @@ func (h *Hub) leaveCollabLocked(s *collabSession, c *Client) {
 		for p := range s.participants {
 			s.seeder = p
 			h.sendCollab(p, "text_collab_state", map[string]any{
-				"message_id": s.messageID, "updates": []string{}, "seed": true, "seeded": false,
+				"message_id": s.messageID, "session_id": s.id, "updates": []string{},
+				"seed": true, "seeded": false, "content": s.content,
 			})
 			break
 		}
 	}
+	if containsString(s.contributors, userID) && !s.hasUser(userID) {
+		// They typed and left before saving: the others' documents hold
+		// the change, so one of them saves it (commits are idempotent).
+		data := marshalMessage(models.WebSocketMessage{
+			Type: "text_collab_commit_needed", Data: map[string]any{"message_id": s.messageID},
+		})
+		for p := range s.participants {
+			h.trySend(p, data)
+		}
+	}
 	h.broadcastParticipantsLocked(s)
+}
+
+func (s *collabSession) hasUser(userID string) bool {
+	for _, id := range s.participants {
+		if id == userID {
+			return true
+		}
+	}
+	return false
+}
+
+func newCollabSessionID() string {
+	b := make([]byte, 9)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 // closeCollab ends a session for everyone (post deleted or no longer a

@@ -39,7 +39,7 @@ func TestMeiliCommunityFieldsIntegration(t *testing.T) {
 	if _, err := s.SetEditors(ctx, m.ID, communityAuthor, []string{communityEditor}, []string{"role-1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CommitCollab(ctx, m.ID, "draft, together", []string{communityEditor}); err != nil {
+	if _, _, err := s.CommitCollab(ctx, m.ID, "draft, together", []string{communityEditor}); err != nil {
 		t.Fatal(err)
 	}
 

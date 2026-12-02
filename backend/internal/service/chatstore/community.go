@@ -29,22 +29,26 @@ func addCoAuthors(m *Message, users []string) bool {
 
 // CommitCollab stores the text of a live co-editing session and credits
 // every contributor as a co-author. The caller checked that the committing
-// user may edit.
-func (s *Service) CommitCollab(ctx context.Context, id, content string, contributors []string) (*Message, error) {
-	return s.mutate(ctx, id, func(m *Message) (map[string]any, error) {
+// user may edit. changed reports whether anything was written (several
+// participants may commit the same text).
+func (s *Service) CommitCollab(ctx context.Context, id, content string, contributors []string) (msg *Message, changed bool, err error) {
+	msg, err = s.mutate(ctx, id, func(m *Message) (map[string]any, error) {
 		if !m.Community {
 			return nil, ErrForbidden
 		}
 		fields, err := s.applyEdit(m, content, contributors)
 		if err != nil || fields != nil {
+			changed = fields != nil
 			return fields, err
 		}
 		// Same text (e.g. typed and undone) still credits the contributors.
 		if addCoAuthors(m, contributors) {
+			changed = true
 			return map[string]any{"co_author_ids": m.CoAuthorIDs}, nil
 		}
 		return nil, nil
 	})
+	return msg, changed, err
 }
 
 // SetCommunity turns a message into a community post or back. Only the

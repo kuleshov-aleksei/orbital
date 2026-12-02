@@ -1,5 +1,37 @@
 <template>
   <div class="mt-1" data-testid="community-editor">
+    <!-- Our text from before a reconnect that couldn't be merged safely -->
+    <div
+      v-if="collab.conflictText.value"
+      class="mb-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-theme-text-secondary"
+      role="alert"
+      data-testid="community-editor-conflict">
+      <p>
+        The post changed while you were away, so your unsaved changes weren't applied. The editor
+        shows the current version.
+      </p>
+      <p class="flex gap-3 mt-1">
+        <button
+          type="button"
+          class="text-theme-accent font-semibold hover:underline"
+          @click="copyConflict">
+          {{ copied ? "Copied" : "Copy my version" }}
+        </button>
+        <button
+          type="button"
+          class="hover:underline"
+          data-testid="community-editor-conflict-dismiss"
+          @click="collab.dismissConflict()">
+          Dismiss
+        </button>
+      </p>
+      <details class="mt-1">
+        <summary class="cursor-pointer select-none">Show my version</summary>
+        <pre
+          class="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans text-theme-text-primary select-text"
+          >{{ collab.conflictText.value }}</pre>
+      </details>
+    </div>
     <textarea
       ref="input"
       :value="collab.text.value"
@@ -31,14 +63,24 @@
       </span>
       <span :class="statusClass" data-testid="community-editor-status">{{ statusText }}</span>
       <span :class="overLimit ? 'text-red-400' : ''">{{ length }}/{{ COMMUNITY_MAX_LENGTH }}</span>
-      <span class="ml-auto flex gap-3">
+      <span class="ml-auto flex items-center gap-3">
+        <!-- A failed Done keeps the editor open; leaving then loses the text -->
+        <button
+          v-if="saveFailed"
+          type="button"
+          class="text-red-400 hover:underline"
+          data-testid="community-editor-discard"
+          @click="discard">
+          Discard changes
+        </button>
         <span v-if="!isMobile">Esc or</span>
         <button
           type="button"
-          class="text-theme-accent font-semibold hover:underline"
+          class="text-theme-accent font-semibold hover:underline disabled:opacity-50"
+          :disabled="closing"
           data-testid="community-editor-done"
           @click="done">
-          Done
+          {{ closing ? "Saving…" : "Done" }}
         </button>
       </span>
     </div>
@@ -46,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from "vue"
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import { useAppStore, useTextChatStore, useUserStore, useUsersStore } from "@/stores"
 import { COMMUNITY_MAX_LENGTH, useCollabEdit } from "@/composables/useCollabEdit"
@@ -127,11 +169,42 @@ const statusText = computed(() => {
       return "Saved"
   }
 })
+// A later successful save clears the "Discard changes" offer.
+watch(collab.status, (value) => {
+  if (value === "saved") saveFailed.value = false
+})
 const statusClass = computed(() => (collab.status.value === "error" ? "text-red-400" : ""))
 
+const closing = ref(false)
+/** Done couldn't save: offer to leave without saving. */
+const saveFailed = ref(false)
+
 async function done() {
-  await collab.close()
+  if (closing.value) return
+  closing.value = true
+  try {
+    if (await collab.close()) emit("done")
+    else saveFailed.value = true
+  } finally {
+    closing.value = false
+  }
+}
+
+function discard() {
+  collab.discard()
   emit("done")
+}
+
+const copied = ref(false)
+async function copyConflict() {
+  const value = collab.conflictText.value
+  if (!value) return
+  try {
+    await navigator.clipboard?.writeText(value)
+    copied.value = true
+  } catch {
+    // Clipboard blocked: "Show my version" still has the text.
+  }
 }
 </script>
 

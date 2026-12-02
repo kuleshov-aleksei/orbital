@@ -116,16 +116,20 @@ func TestCommitCollabCreditsContributors(t *testing.T) {
 	s, _, _ := newTestService(t)
 	ctx := context.Background()
 	m := mustCommunity(t, s, "draft")
-	got, err := s.CommitCollab(ctx, m.ID, "draft", []string{communityAuthor, communityEditor})
-	if err != nil || !slices.Equal(got.CoAuthorIDs, []string{communityEditor}) {
-		t.Fatalf("unchanged text: %v, co-authors %v", err, got.CoAuthorIDs)
+	got, changed, err := s.CommitCollab(ctx, m.ID, "draft", []string{communityAuthor, communityEditor})
+	if err != nil || !changed || !slices.Equal(got.CoAuthorIDs, []string{communityEditor}) {
+		t.Fatalf("unchanged text: %v, changed %v, co-authors %v", err, changed, got.CoAuthorIDs)
 	}
-	got, err = s.CommitCollab(ctx, m.ID, "draft, together", []string{communityOther})
-	if err != nil || got.Content != "draft, together" || !slices.Equal(got.CoAuthorIDs, []string{communityEditor, communityOther}) {
+	got, changed, err = s.CommitCollab(ctx, m.ID, "draft, together", []string{communityOther})
+	if err != nil || !changed || got.Content != "draft, together" || !slices.Equal(got.CoAuthorIDs, []string{communityEditor, communityOther}) {
 		t.Fatalf("changed text: %v, %q, co-authors %v", err, got.Content, got.CoAuthorIDs)
 	}
+	// A second participant committing the same text writes nothing.
+	if _, changed, err = s.CommitCollab(ctx, m.ID, "draft, together", []string{communityOther}); err != nil || changed {
+		t.Fatalf("repeated commit: %v, changed %v", err, changed)
+	}
 	plain := mustCreate(t, s, communityRoom, communityAuthor, "plain")
-	if _, err := s.CommitCollab(ctx, plain.ID, "x", nil); !errors.Is(err, ErrForbidden) {
+	if _, _, err := s.CommitCollab(ctx, plain.ID, "x", nil); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("collab commit on a regular message: %v", err)
 	}
 }
