@@ -39,7 +39,7 @@ beforeEach(() => {
 })
 
 describe("app update store", () => {
-  it("offers a newer release until it is dismissed", async () => {
+  it("hides a dismissed release for this launch only", async () => {
     api.getLatestRelease.mockResolvedValue(release())
     const store = useAppUpdateStore()
     await store.check()
@@ -48,16 +48,29 @@ describe("app update store", () => {
 
     store.dismiss()
     expect(store.updateAvailable).toBe(false)
-    // Dismissal is remembered across launches...
+    // Resume / periodic checks in the same launch keep it hidden...
+    await store.check()
+    expect(store.updateAvailable).toBe(false)
+    // ...but a newer version is offered right away.
+    api.getLatestRelease.mockResolvedValue(release({ version: "1.7.0", android_url: "x.apk" }))
+    await store.check()
+    expect(store.updateAvailable).toBe(true)
+
+    // A declined update is offered again on the next launch.
+    store.dismiss()
     setActivePinia(createPinia())
     const relaunched = useAppUpdateStore()
     await relaunched.check()
-    expect(relaunched.updateAvailable).toBe(false)
-
-    // ...until a newer version comes out.
-    api.getLatestRelease.mockResolvedValue(release({ version: "1.7.0", android_url: "x.apk" }))
-    await relaunched.check()
     expect(relaunched.updateAvailable).toBe(true)
+  })
+
+  it("forgets a dismissal stored by older builds", async () => {
+    localStorage.setItem("orbital_update_dismissed_version", "1.6.0")
+    api.getLatestRelease.mockResolvedValue(release())
+    const store = useAppUpdateStore()
+    await store.check()
+    expect(store.updateAvailable).toBe(true)
+    expect(localStorage.getItem("orbital_update_dismissed_version")).toBeNull()
   })
 
   it("does not offer the same or an older version", async () => {

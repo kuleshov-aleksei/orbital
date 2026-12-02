@@ -7,21 +7,16 @@ import { stage as stageOta } from "@/services/ota"
 import { useOtaStore } from "@/stores/ota"
 import { debugLog } from "@/utils/debug"
 
-const DISMISSED_KEY = "orbital_update_dismissed_version"
+// Older builds kept the dismissed version here forever, so a declined update
+// was never offered again. Drop it so those users get asked again; this
+// cleanup can go once every client has run a build with it.
+const LEGACY_DISMISSED_KEY = "orbital_update_dismissed_version"
 
-function readDismissed(): string | null {
+function clearLegacyDismissed(): void {
   try {
-    return localStorage.getItem(DISMISSED_KEY)
+    localStorage.removeItem(LEGACY_DISMISSED_KEY)
   } catch {
-    return null
-  }
-}
-
-function writeDismissed(version: string): void {
-  try {
-    localStorage.setItem(DISMISSED_KEY, version)
-  } catch {
-    // Private mode / blocked storage: the prompt just comes back next launch.
+    // Blocked storage: nothing to clean up.
   }
 }
 
@@ -31,6 +26,7 @@ function writeDismissed(version: string): void {
  * shows the APK prompt. Otherwise the app offers the APK link, which opens in
  * the system browser, and Android's installer takes over.
  * - `updateAvailable`: a newer release exists → dismissible AppUpdatePrompt.
+ *   Dismissing hides it only until the next app launch (kept in memory).
  * - `required`: this build is below the admin-set minimum (from the release
  *   info, or a 426 / WS 4426 from the backend) → blocking AppOutdatedScreen.
  */
@@ -41,7 +37,9 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
   const minVersion = ref<string | null>(null)
   /** Refused by the backend; cleared by a check that finds the build allowed again. */
   const refused = ref(false)
-  const dismissedVersion = ref<string | null>(readDismissed())
+  clearLegacyDismissed()
+  /** In memory on purpose: a declined update is offered again on the next launch. */
+  const dismissedVersion = ref<string | null>(null)
   const checking = ref(false)
   /** The bundle download broke this time: retry it instead of offering the APK. */
   const stageFailed = ref(false)
@@ -107,11 +105,13 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
     }
   }
 
-  /** "Later": hide the prompt until a newer version than this one comes out. */
+  /**
+   * "Later" / "Download": hide the prompt for this version until the app is
+   * started again. Resume and the periodic check keep it hidden.
+   */
   function dismiss(): void {
     if (!latestVersion.value) return
     dismissedVersion.value = latestVersion.value
-    writeDismissed(latestVersion.value)
   }
 
   return {

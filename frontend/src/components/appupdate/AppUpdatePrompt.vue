@@ -50,7 +50,7 @@ function later() {
 
 function download() {
   if (store.downloadUrl) void openExternal(store.downloadUrl)
-  // Don't nag again for this version; the installer takes it from here.
+  // Don't nag again this session; if the install didn't happen, ask on the next launch.
   store.dismiss()
 }
 </script>

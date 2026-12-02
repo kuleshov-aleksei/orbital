@@ -23,8 +23,10 @@ satisfies the minimum-version gate. Details: `MIGRATION_TO_S3.md` "OTA frontend"
   uploads next to the desktop installers) and `android_min_version`.
 - The app checks on launch, on resume and every 6 hours in the foreground
   (`frontend/src/stores/appUpdate.ts`, wired in `App.vue`).
-- A newer version shows `AppUpdatePrompt` (not during a call). "Later" hides it
-  until an even newer version is out (`orbital_update_dismissed_version` in localStorage).
+- A newer version shows `AppUpdatePrompt` (not during a call). "Later" (and
+  "Download") hide it only until the app is started again, so a declined or
+  failed install is offered again on the next launch. Resume and the 6 h check
+  keep it hidden; the dismissal lives in memory, not in storage.
 - The release only appears once the draft release is **published**: that promotes
   `latest.yml` on S3, which the backend reads to find the version.
 
