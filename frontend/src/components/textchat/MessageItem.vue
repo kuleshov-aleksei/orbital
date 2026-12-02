@@ -5,7 +5,7 @@
       compact ? 'py-0.5' : 'pt-2 pb-0.5 mt-2',
       highlighted ? 'message-flash' : isMobile ? '' : 'hover:bg-theme-bg-secondary/60',
       pendingStatus === 'sending' || pendingStatus === 'queued' ? 'opacity-60' : '',
-      mentionsMe ? 'mention-me' : '',
+      mentionsMe ? 'mention-me' : message.pinned ? 'pinned-message' : '',
       isMobile && !editing ? 'touch-message' : '',
     ]"
     :data-message-id="message.id"
@@ -547,6 +547,12 @@ function copyText() {
 .mention-me {
   background-color: color-mix(in srgb, #f0b232 9%, transparent);
   box-shadow: inset 2px 0 0 #f0b232;
+}
+
+/* Pinned: accent tint so it reads apart from the amber mention highlight. */
+.pinned-message {
+  background-color: color-mix(in srgb, var(--color-theme-accent) 7%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-theme-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
