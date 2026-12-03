@@ -330,7 +330,10 @@ test("swipe between images in the lightbox", async ({ page, request }) => {
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test("tap a picked photo to preview it full screen and crop it", async ({ page, request }) => {
+  test("preview picked photos full screen, swipe between them and crop one", async ({
+    page,
+    request,
+  }) => {
     const health = await (await request.get(`${BACKEND_URL}/api/health`)).text()
     test.skip(!health.includes('"text_channels":"ok"'), "text channels are off (make meili-up)")
     const config = (await (await request.get(`${BACKEND_URL}/api/config`)).json()) as {
@@ -352,30 +355,58 @@ test.describe("mobile", () => {
       await page.locator(".room-card:visible").filter({ hasText: name }).click()
       await expect(page.getByTestId("text-channel-view")).toBeVisible()
 
-      // A 300x200 PNG.
-      const png = await page.evaluate(async () => {
-        const canvas = document.createElement("canvas")
-        canvas.width = 300
-        canvas.height = 200
-        const ctx = canvas.getContext("2d")!
-        ctx.fillStyle = "#37a"
-        ctx.fillRect(0, 0, 300, 200)
-        const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"))
-        const bytes = new Uint8Array(await blob.arrayBuffer())
-        let bin = ""
-        for (const b of bytes) bin += String.fromCharCode(b)
-        return btoa(bin)
+      // Two PNGs: 300x200 and 200x300.
+      const pngs = await page.evaluate(async () => {
+        const out: string[] = []
+        for (const [w, h, color] of [
+          [300, 200, "#37a"],
+          [200, 300, "#a73"],
+        ] as const) {
+          const canvas = document.createElement("canvas")
+          canvas.width = w
+          canvas.height = h
+          const ctx = canvas.getContext("2d")!
+          ctx.fillStyle = color
+          ctx.fillRect(0, 0, w, h)
+          const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"))
+          const bytes = new Uint8Array(await blob.arrayBuffer())
+          let bin = ""
+          for (const b of bytes) bin += String.fromCharCode(b)
+          out.push(btoa(bin))
+        }
+        return out
       })
-      await page
-        .getByTestId("attach-input")
-        .setInputFiles({ name: "m.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") })
-      const chip = page.getByTestId("composer-upload")
-      await expect(chip.getByRole("progressbar")).toHaveCount(0)
+      await page.getByTestId("attach-input").setInputFiles([
+        { name: "m.png", mimeType: "image/png", buffer: Buffer.from(pngs[0], "base64") },
+        { name: "n.png", mimeType: "image/png", buffer: Buffer.from(pngs[1], "base64") },
+      ])
+      const chips = page.getByTestId("composer-upload")
+      await expect(chips).toHaveCount(2)
+      await expect(chips.getByRole("progressbar")).toHaveCount(0)
+      const chip = chips.first()
 
       // A tap on the thumbnail opens the photo full screen.
       await chip.getByTestId("composer-upload-preview").tap()
       const preview = page.getByTestId("mobile-image-preview")
       await expect(preview).toBeVisible()
+      await expect(preview.getByTestId("mobile-preview-position")).toHaveText("1 / 2")
+      await expect(preview.getByTestId("mobile-preview-image")).toHaveAttribute("alt", "m.png")
+
+      // Swipe left to the next photo, then right back to the first.
+      const stage = preview.getByTestId("mobile-preview-stage")
+      const next = await touchDrag(stage)
+      await next.down()
+      await next.move(-next.box.width * 0.4, 0, 8)
+      await page.waitForTimeout(150)
+      await next.up()
+      await expect(preview.getByTestId("mobile-preview-position")).toHaveText("2 / 2")
+      await expect(preview.getByTestId("mobile-preview-image")).toHaveAttribute("alt", "n.png")
+      const prev = await touchDrag(stage, 8)
+      await prev.down()
+      await prev.move(prev.box.width * 0.4, 0, 8)
+      await page.waitForTimeout(150)
+      await prev.up()
+      await expect(preview.getByTestId("mobile-preview-position")).toHaveText("1 / 2")
       await expect(preview.getByTestId("mobile-preview-image")).toHaveJSProperty("complete", true)
 
       // Crop it square and go back to the preview.
@@ -389,11 +420,17 @@ test.describe("mobile", () => {
       await expect(preview).toHaveCount(0)
 
       await expect(chip).toContainText("Edited")
-      await expect(chip.getByRole("progressbar")).toHaveCount(0)
+      await expect(chips.nth(1)).not.toContainText("Edited")
+      await expect(chips.getByRole("progressbar")).toHaveCount(0)
       await page.getByTestId("send-button").tap()
       await expect(page.getByTestId("composer-upload")).toHaveCount(0)
-      const tile = page.getByTestId("text-message").getByTestId("attachment-image")
-      await expect(tile).toHaveAttribute("style", /aspect-ratio: 200 \/ 200/)
+      const tiles = page.getByTestId("text-message").getByTestId("attachment-image")
+      await expect(tiles).toHaveCount(2)
+      // A grid of two shows square tiles anyway: check the sent image itself.
+      const img = tiles.first().locator("img")
+      await expect(img).toHaveJSProperty("complete", true)
+      const [w, h] = await img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])
+      expect(w).toBe(h)
     } finally {
       await deleteRoom(request, room.id, admin.token)
     }

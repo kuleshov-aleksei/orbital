@@ -105,13 +105,12 @@
     </div>
     <ImageEditModal v-if="editingUpload" :upload="editingUpload" @close="editing = null" />
     <MobileImagePreview
-      v-if="previewUpload && previewUpload.previewUrl"
-      :src="previewUpload.previewUrl"
-      :name="previewUpload.sourceFile.name"
-      :edit="previewUpload.edit"
-      :editable="canEdit(previewUpload)"
+      v-if="previewing && previewItems.some((i) => i.key === previewing!.id)"
+      :current="previewing.id"
+      :items="previewItems"
       :load-file="loadSource"
-      :start-in-crop="previewing?.crop"
+      :start-in-crop="previewing.crop"
+      @update:current="(id) => (previewing = { id, crop: false })"
       @edit="onPreviewEdit"
       @close="previewing = null" />
   </div>
@@ -122,6 +121,7 @@ import { computed, ref } from "vue"
 import { PhCrop, PhEyeSlash, PhFilmSlate, PhWaveform, PhX } from "@phosphor-icons/vue"
 import ImageEditModal from "./ImageEditModal.vue"
 import MobileImagePreview from "./MobileImagePreview.vue"
+import type { MobilePreviewItem } from "./mobileImagePreview"
 import {
   canEdit,
   canSendOriginal,
@@ -144,7 +144,16 @@ const editingUpload = computed(() => props.uploads.find((u) => u.localId === edi
 const appStore = useAppStore()
 const isMobile = computed(() => appStore.isMobile)
 const previewing = ref<{ id: string; crop: boolean } | null>(null)
-const previewUpload = computed(() => props.uploads.find((u) => u.localId === previewing.value?.id))
+/** The photos the preview pages through, as they will be sent. */
+const previewItems = computed<MobilePreviewItem[]>(() =>
+  props.uploads.filter(canPreview).map((u) => ({
+    key: u.localId,
+    src: u.previewUrl!,
+    name: u.sourceFile.name,
+    edit: u.edit,
+    editable: canEdit(u),
+  })),
+)
 
 function canPreview(u: ComposerUpload): boolean {
   return isMobile.value && u.kind === "image" && !!u.previewUrl
@@ -154,17 +163,15 @@ function openPreview(localId: string, crop: boolean) {
   previewing.value = { id: localId, crop }
 }
 
-async function loadSource(): Promise<File> {
-  const u = previewUpload.value
+async function loadSource(localId: string): Promise<File> {
+  const u = props.uploads.find((x) => x.localId === localId)
   if (!u) throw new Error("upload removed")
   return u.sourceFile
 }
 
-function onPreviewEdit(edit: ImageEdit | null, file: File) {
-  const u = previewUpload.value
-  if (!u) return
+function onPreviewEdit(localId: string, edit: ImageEdit | null, file: File) {
   // Errors here only lose the edit: the upload keeps its current file.
-  void store.applyEdit(u.localId, edit, file).catch(() => {})
+  void store.applyEdit(localId, edit, file).catch(() => {})
 }
 
 function hdTitle(u: ComposerUpload): string {

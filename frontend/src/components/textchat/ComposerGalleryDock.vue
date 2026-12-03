@@ -223,21 +223,17 @@
     </div>
 
     <MobileImagePreview
-      v-if="previewItem"
-      :key="previewItem.id"
-      :src="gallery.fileUrl(previewItem.id)"
-      :name="previewItem.name"
-      :edit="edits.get(previewItem.id) ?? null"
-      preview-edit
-      :editable="previewItem.mime !== 'image/gif'"
+      v-if="previewId"
+      v-model:current="previewId"
+      :items="previewItems"
       :load-file="loadPreviewFile"
       :notice="hint"
-      :selection-order="order(previewItem.id)"
       :action-label="previewAction"
       :action-disabled="!online || reading"
       @edit="onPreviewEdit"
-      @toggle-select="toggle(previewItem)"
+      @toggle-select="toggleById"
       @action="attachFromPreview"
+      @near-end="onScrollEnd"
       @close="previewId = null" />
   </div>
 </template>
@@ -255,6 +251,7 @@ import {
   PhX,
 } from "@phosphor-icons/vue"
 import MobileImagePreview from "./MobileImagePreview.vue"
+import type { MobilePreviewItem } from "./mobileImagePreview"
 import { gallery, type GalleryItem, type GalleryPermission } from "@/services/platform"
 import { formatDuration, readCapturedPhoto, readGalleryItem } from "@/services/attachments/gallery"
 import { useAttachmentsStore } from "@/stores"
@@ -298,10 +295,45 @@ let disposed = false
 
 // --- Full-screen preview and crops (applied before upload) ------------------
 const previewId = ref<string | null>(null)
-const previewItem = computed(() => items.value.find((i) => i.id === previewId.value) ?? null)
 /** Crops chosen in the preview, by item id, with the files they produced. */
 const edits = reactive(new Map<string, ImageEdit>())
 const editedFiles = new Map<string, File>()
+/** Object URLs of the edited files, so the preview shows the crop (revoked on unmount). */
+const editedUrls = reactive(new Map<string, string>())
+
+/** Photos the preview pages through (videos are picked directly). */
+const previewItems = computed<MobilePreviewItem[]>(() =>
+  items.value
+    .filter((i) => i.kind === "image")
+    .map((i) => ({
+      key: i.id,
+      src: editedUrls.get(i.id) ?? gallery.fileUrl(i.id),
+      name: i.name,
+      edit: edits.get(i.id) ?? null,
+      editable: i.mime !== "image/gif",
+      selectionOrder: order(i.id),
+    })),
+)
+
+function itemById(id: string): GalleryItem | undefined {
+  return items.value.find((i) => i.id === id)
+}
+
+function toggleById(id: string) {
+  const item = itemById(id)
+  if (item) toggle(item)
+}
+
+function onScrollEnd() {
+  if (hasMore.value && !loading.value) void loadPage()
+}
+
+function setEditedUrl(id: string, file: File | null) {
+  const old = editedUrls.get(id)
+  if (old) URL.revokeObjectURL(old)
+  if (file) editedUrls.set(id, URL.createObjectURL(file))
+  else editedUrls.delete(id)
+}
 /** Files already read for a crop, reused when attaching. */
 const readFiles = new Map<string, File>()
 
@@ -324,28 +356,30 @@ async function readItem(item: GalleryItem): Promise<File> {
   return file
 }
 
-function loadPreviewFile(): Promise<File> {
-  const item = previewItem.value
+function loadPreviewFile(id: string): Promise<File> {
+  const item = itemById(id)
   return item ? readItem(item) : Promise.reject(new Error("gallery item gone"))
 }
 
-function onPreviewEdit(edit: ImageEdit | null, file: File) {
-  const item = previewItem.value
+function onPreviewEdit(id: string, edit: ImageEdit | null, file: File) {
+  const item = itemById(id)
   if (!item) return
   if (edit) {
-    edits.set(item.id, edit)
-    editedFiles.set(item.id, file)
+    edits.set(id, edit)
+    editedFiles.set(id, file)
+    setEditedUrl(id, file)
     // Like Telegram: editing a photo picks it.
-    if (order(item.id) === 0) toggle(item)
+    if (order(id) === 0) toggle(item)
   } else {
-    edits.delete(item.id)
-    editedFiles.delete(item.id)
+    edits.delete(id)
+    editedFiles.delete(id)
+    setEditedUrl(id, null)
   }
 }
 
 /** "Attach" in the preview: the picks, or just this photo when nothing is picked. */
-async function attachFromPreview() {
-  const item = previewItem.value
+async function attachFromPreview(id: string) {
+  const item = itemById(id)
   if (!item) return
   if (!selected.value.length) toggle(item)
   if (!selected.value.length) return // refused (size/count): the hint says why
@@ -520,6 +554,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   disposed = true
   document.removeEventListener("visibilitychange", onVisibility)
+  for (const url of editedUrls.values()) URL.revokeObjectURL(url)
 })
 </script>
 
