@@ -1,40 +1,15 @@
 import { test, expect } from "@playwright/test"
-import type { Locator, Page } from "@playwright/test"
 import {
   ADMIN_EMAIL,
-  TEST_PASSWORD,
   deleteRoom,
   ensureAdmin,
   ensureUser,
+  loginMobile,
+  longPress,
   seedRoom,
 } from "./_helpers"
 
 const BACKEND_URL = "http://127.0.0.1:8080"
-
-// Touch long press: useLongPress fires after 450 ms of a still finger.
-async function longPress(target: Locator) {
-  const box = await target.boundingBox()
-  if (!box) throw new Error("long press target is not visible")
-  const init = {
-    pointerType: "touch",
-    button: 0,
-    isPrimary: true,
-    bubbles: true,
-    clientX: box.x + box.width / 2,
-    clientY: box.y + Math.min(box.height / 2, 14),
-  }
-  await target.dispatchEvent("pointerdown", init)
-  await target.page().waitForTimeout(600)
-  await target.dispatchEvent("pointerup", init)
-}
-
-async function loginMobile(page: Page, login: string) {
-  // The mobile layout lands on the room list.
-  await page.goto("/")
-  await page.locator("#login").fill(login)
-  await page.locator("#password").fill(TEST_PASSWORD)
-  await page.locator('form button[type="submit"]').click()
-}
 
 test.describe("channel permissions on mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -45,7 +20,7 @@ test.describe("channel permissions on mobile", () => {
 
     try {
       await loginMobile(page, ADMIN_EMAIL)
-      const card = page.getByTestId(`sidebar-room-${room.id}`)
+      const card = page.getByTestId(`sidebar-room-${room.id}`).locator("visible=true")
       await expect(card).toBeVisible()
 
       await longPress(card)
@@ -89,7 +64,7 @@ test.describe("channel permissions on mobile", () => {
 
     try {
       await loginMobile(page, "mobile-perms-member@orbital-e2e.test")
-      const card = page.getByTestId(`sidebar-room-${room.id}`)
+      const card = page.getByTestId(`sidebar-room-${room.id}`).locator("visible=true")
       await expect(card).toBeVisible()
 
       await longPress(card)

@@ -249,6 +249,23 @@ describe("text chat store", () => {
       expect(store.pending[0].content).toBe("")
       expect((sends()[0][1] as { gif: unknown }).gif).toEqual(gif)
     })
+
+    it("sends a community post when asked, without the draft toggle", () => {
+      const store = useTextChatStore()
+      const none = { ids: [], attachments: [] }
+      store.sendMessage(ROOM, "long read", none, null, { community: true })
+      store.sendMessage(ROOM, "plain")
+
+      expect(store.pending.map((p) => !!p.community)).toEqual([true, false])
+      expect((sends()[0][1] as { community?: boolean }).community).toBe(true)
+    })
+
+    it("never sends a slash command as a community post", () => {
+      const store = useTextChatStore()
+      store.sendMessage(ROOM, "/d20", { ids: [], attachments: [] }, null, { community: true })
+
+      expect(store.pending[0].community).toBeUndefined()
+    })
   })
 
   describe("composer picker dock", () => {

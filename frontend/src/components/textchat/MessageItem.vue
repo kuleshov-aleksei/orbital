@@ -5,7 +5,13 @@
       compact ? 'py-0.5' : 'pt-2 pb-0.5 mt-2',
       highlighted ? 'message-flash' : isMobile ? '' : 'hover:bg-theme-bg-secondary/60',
       pendingStatus === 'sending' || pendingStatus === 'queued' ? 'opacity-60' : '',
-      mentionsMe ? 'mention-me' : message.pinned ? 'pinned-message' : '',
+      editingInComposer
+        ? 'editing-in-composer'
+        : mentionsMe
+          ? 'mention-me'
+          : message.pinned
+            ? 'pinned-message'
+            : '',
       isMobile && !editing ? 'touch-message' : '',
       message.community ? 'community-post' : '',
     ]"
@@ -372,15 +378,14 @@ import {
 import { useLongPress } from "@/composables/useLongPress"
 import {
   emojiShortcode,
-  emojiTextLength,
   emojiTextToPlain,
-  encodeShortcodes,
   extractShortcodes,
   recentReactions,
   resolveEmoji,
 } from "@/services/emoji"
 import { markupToPlain, parseMessage } from "@/utils/messageMarkup"
-import { decodeMentions, encodeMentions, type MentionMap } from "@/utils/mentionText"
+import type { MentionMap } from "@/utils/mentionText"
+import { buildEdit, editDraftFor } from "./editText"
 import { formatFullTime, formatMessageTime, formatShortTime } from "@/utils/messageGrouping"
 import { SYSTEM_SENDER_ID, type TextMessage } from "@/types/textChat"
 import { canEditMessage } from "./community/canEdit"
@@ -396,6 +401,8 @@ const props = withDefaults(
     canReply?: boolean
     highlighted?: boolean
     editing?: boolean
+    /** Mobile: the bottom composer is editing this message (highlight only). */
+    editingInComposer?: boolean
     pendingStatus?: "queued" | "sending" | "failed" | null
     pendingError?: string
     myUserId?: string
@@ -408,6 +415,7 @@ const props = withDefaults(
     canReply: true,
     highlighted: false,
     editing: false,
+    editingInComposer: false,
     pendingStatus: null,
     pendingError: "",
     myUserId: "",
@@ -546,13 +554,13 @@ watch(
   () => props.editing,
   async (editing) => {
     if (!editing) return
-    const decoded = decodeMentions(
+    const start = editDraftFor(
       props.message.content,
       (id) => usersStore.allUsers.find((u) => u.id === id)?.nickname,
       roleName,
     )
-    editMentions = decoded.map
-    draft.value = emojiTextToPlain(decoded.text)
+    editMentions = start.mentions
+    draft.value = start.text
     editError.value = ""
     await nextTick()
     autosize()
@@ -574,23 +582,12 @@ async function saveEdit() {
   const text = draft.value.trim()
   // Custom emojis load on demand: resolve typed :shortcode:s before encoding.
   await customEmojisStore.resolveShortcodes(extractShortcodes(text))
-  const content = encodeMentions(
-    encodeShortcodes(text, (code) => customEmojisStore.idForShortcode(code)),
-    editMentions,
+  const result = buildEdit(props.message, text, editMentions, (code) =>
+    customEmojisStore.idForShortcode(code),
   )
-  if (!content && !props.message.attachments.some((a) => !a.removed) && !props.message.gif) {
-    editError.value = "A message can't be empty. Delete it instead."
-    return
-  }
-  if (emojiTextLength(content) > 2000) {
-    editError.value = "Messages are limited to 2000 characters."
-    return
-  }
-  if (content === props.message.content) {
-    emit("cancel-edit")
-    return
-  }
-  emit("save-edit", content)
+  if ("error" in result) editError.value = result.error
+  else if ("unchanged" in result) emit("cancel-edit")
+  else emit("save-edit", result.content)
 }
 
 function copyText() {
@@ -639,6 +636,12 @@ function copyText() {
 .mention-me {
   background-color: color-mix(in srgb, #f0b232 9%, transparent);
   box-shadow: inset 2px 0 0 #f0b232;
+}
+
+/* Being edited in the bottom composer (mobile). */
+.editing-in-composer {
+  background-color: color-mix(in srgb, var(--color-theme-accent) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-theme-accent);
 }
 
 /* Pinned: accent tint so it reads apart from the amber mention highlight. */

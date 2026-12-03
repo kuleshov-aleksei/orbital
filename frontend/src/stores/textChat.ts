@@ -616,12 +616,15 @@ export const useTextChatStore = defineStore("textChat", () => {
       attachments: [],
     },
     gif: TextGIF | null = null,
+    /** community: send as a community post regardless of the draft toggle
+     * (the mobile Send long-press menu). */
+    opts: { community?: boolean } = {},
   ) {
     const text = content.trim()
     if (!text && !files.ids.length && !gif) return
     const reply = replyTarget.value?.room_id === roomId ? replyTarget.value : null
     // A slash command is never a community post (its result is fixed).
-    const community = !!communityDraft.value[roomId] && !text.startsWith("/")
+    const community = (opts.community ?? !!communityDraft.value[roomId]) && !text.startsWith("/")
     // A rejected command's usage error has been read once the user sends again.
     for (const old of pending.value.filter((x) => x.room_id === roomId && x.rejected)) {
       discardPending(old.nonce)

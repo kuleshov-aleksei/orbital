@@ -43,9 +43,31 @@
       </button>
     </div>
 
+    <!-- Editing a message in the composer (mobile) -->
+    <div
+      v-if="editTarget"
+      class="flex items-center gap-2 px-3 py-1.5 rounded-t-lg bg-theme-bg-tertiary/70 border border-b-0 border-theme-border text-xs text-theme-text-secondary"
+      data-testid="edit-bar">
+      <PhPencilSimple class="w-4 h-4 flex-shrink-0 text-theme-accent" />
+      <span class="min-w-0 flex-1">
+        <span class="block font-semibold text-theme-accent">Editing message</span>
+        <span v-if="editError" class="block text-red-400" role="alert">{{ editError }}</span>
+        <span v-else class="block truncate">{{ editPreview }}</span>
+      </span>
+      <button
+        type="button"
+        class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-full hover:bg-theme-bg-hover"
+        aria-label="Cancel edit"
+        data-testid="cancel-edit"
+        @mousedown.prevent
+        @click="textChatStore.cancelEdit()">
+        <PhX class="w-4 h-4" />
+      </button>
+    </div>
+
     <!-- Reply bar -->
     <div
-      v-if="replyTarget"
+      v-else-if="replyTarget"
       class="flex items-center gap-2 px-3 py-1.5 rounded-t-lg bg-theme-bg-tertiary/70 border border-b-0 border-theme-border text-xs text-theme-text-secondary"
       data-testid="reply-bar">
       <span class="truncate flex-1">
@@ -77,12 +99,16 @@
     <div
       class="bg-theme-bg-tertiary border transition-colors focus-within:border-theme-accent"
       :class="[
-        replyTarget ? 'rounded-b-lg' : 'rounded-lg',
+        replyTarget || editTarget ? 'rounded-b-lg' : 'rounded-lg',
         dragging ? 'border-theme-accent border-dashed' : 'border-theme-border',
       ]">
-      <ComposerUploads v-if="roomUploads.length" :uploads="roomUploads" />
+      <!-- Uploads and a picked GIF wait (hidden) while a message is edited. -->
+      <ComposerUploads v-if="roomUploads.length && !editTarget" :uploads="roomUploads" />
       <!-- A GIF picked from the provider, sent with the next message -->
-      <div v-if="pendingGif" class="flex items-center gap-2 px-3 pt-2" data-testid="composer-gif">
+      <div
+        v-if="pendingGif && !editTarget"
+        class="flex items-center gap-2 px-3 pt-2"
+        data-testid="composer-gif">
         <div
           class="relative w-24 rounded-md border border-theme-border bg-theme-bg-secondary overflow-hidden">
           <img :src="pendingGif.preview_url" alt="" class="block w-full h-16 object-cover" />
@@ -99,7 +125,7 @@
       </div>
       <div ref="box" class="relative flex items-end gap-2 px-3 py-2">
         <ComposerPlusMenu
-          v-if="canAttach || canSend"
+          v-if="(canAttach || canSend) && !editTarget"
           :can-attach="canAttach"
           :can-poll="canSend"
           :online="serverOnline"
@@ -154,8 +180,9 @@
           :class="charCount > maxChars ? 'text-red-400' : 'text-theme-text-muted'"
           >{{ maxChars - charCount }}</span
         >
+        <!-- Mobile: community posts are sent from the Send long-press menu. -->
         <button
-          v-if="canSend"
+          v-if="canSend && !appStore.isMobile"
           type="button"
           class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded transition-colors hover:bg-theme-bg-hover"
           :class="
@@ -176,7 +203,7 @@
           <PhUsersThree class="w-5 h-5" :weight="isCommunity ? 'fill' : 'regular'" />
         </button>
         <button
-          v-if="gifSearchEnabled"
+          v-if="gifSearchEnabled && !appStore.isMobile"
           type="button"
           class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded text-theme-text-muted hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"
           :class="{ 'text-theme-text-primary bg-theme-bg-hover': gifPickerVisible }"
@@ -202,18 +229,44 @@
           @click="toggleEmojiPicker">
           <PhSmiley class="w-5 h-5" />
         </button>
+        <!-- Saves while editing; on mobile a long press opens more ways to send. -->
         <button
-          v-if="showSend"
+          v-if="editTarget"
+          type="button"
+          class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded text-theme-accent hover:bg-theme-bg-hover transition-colors"
+          title="Save"
+          aria-label="Save edit"
+          data-testid="save-edit"
+          @mousedown.prevent
+          @click="saveComposerEdit">
+          <PhCheck class="w-5 h-5" weight="bold" />
+        </button>
+        <button
+          v-else-if="showSend"
           type="button"
           class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded text-theme-accent hover:bg-theme-bg-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          :title="appStore.isMobile ? 'Send' : 'Send (Enter)'"
+          :class="{ 'bg-theme-bg-hover': sendMenuOpen }"
+          :title="appStore.isMobile ? 'Send (hold for more)' : 'Send (Enter)'"
           aria-label="Send message"
-          :disabled="charCount > maxChars"
+          :aria-haspopup="appStore.isMobile ? 'menu' : undefined"
+          :aria-expanded="appStore.isMobile ? sendMenuOpen : undefined"
+          :disabled="charCount > sendLimit"
           data-testid="send-button"
           @mousedown.prevent
-          @click="send">
+          @contextmenu.prevent
+          @pointerdown="sendLongPress.onPointerdown"
+          @pointermove="sendLongPress.onPointermove"
+          @pointerup="sendLongPress.onPointerup"
+          @pointercancel="sendLongPress.onPointercancel"
+          @click.capture="sendLongPress.onClickCapture"
+          @click="send()">
           <PhPaperPlaneRight class="w-5 h-5" weight="fill" />
         </button>
+        <ComposerSendMenu
+          v-if="sendMenuOpen && showSend && !editTarget"
+          :items="sendMenuItems"
+          @select="onSendMenu"
+          @close="sendMenuOpen = false" />
         <ComposerSuggestions
           v-if="suggestions.length"
           :items="suggestions"
@@ -318,10 +371,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue"
 import {
+  PhCheck,
   PhEyeSlash,
   PhGif,
   PhInfo,
   PhPaperPlaneRight,
+  PhPencilSimple,
   PhSmiley,
   PhUsersThree,
   PhTextB,
@@ -336,11 +391,14 @@ import ComposerGalleryDock from "./ComposerGalleryDock.vue"
 import ComposerSuggestions, { type Suggestion } from "./ComposerSuggestions.vue"
 import ComposerUploads from "./ComposerUploads.vue"
 import ComposerPlusMenu from "./ComposerPlusMenu.vue"
+import ComposerSendMenu, { type SendMenuItem } from "./ComposerSendMenu.vue"
+import { buildEdit, editDraftFor, MESSAGE_MAX_LENGTH } from "./editText"
 import CreatePollModal from "./polls/CreatePollModal.vue"
 import { COMMUNITY_MAX_LENGTH } from "@/composables/useCollabEdit"
 import { useGifSearch } from "@/composables/useGifSearch"
+import { useLongPress } from "@/composables/useLongPress"
 import { pushBackHandler } from "@/services/backButton"
-import type { TextGIF, TextPollInput } from "@/types/textChat"
+import type { TextGIF, TextMessage, TextPollInput } from "@/types/textChat"
 import { openStoragePage } from "@/services/attachments/urls"
 import { formatBytes } from "@/utils/formatBytes"
 import { Permission } from "@/types/permissions"
@@ -401,10 +459,6 @@ const emit = defineEmits<{
   escape: []
 }>()
 
-// Community posts (§7.19) are long-form.
-const isCommunity = computed(() => !!textChatStore.communityDraft[props.roomId])
-const maxChars = computed(() => (isCommunity.value ? COMMUNITY_MAX_LENGTH : 2000))
-
 const textChatStore = useTextChatStore()
 const customEmojisStore = useCustomEmojisStore()
 const appStore = useAppStore()
@@ -413,6 +467,30 @@ const permissionsStore = usePermissionsStore()
 const attachmentsStore = useAttachmentsStore()
 const connectionStore = useConnectionStore()
 const configStore = useConfigStore()
+
+// --- Edit in the composer (mobile) ----------------------------------------
+// On the mobile layout a plain message is edited here instead of in the list
+// (MessageList hands it over); community posts keep their live co-editor.
+const editTarget = computed<TextMessage | null>(() => {
+  const id = textChatStore.editingId
+  if (!appStore.isMobile || !id) return null
+  const message = textChatStore.views[props.roomId]?.messages.find((m) => m.id === id)
+  return message && !message.community ? message : null
+})
+/** The channel draft the edit replaced; restored when the edit ends. */
+let editStash: { roomId: string; draft: string } | null = null
+/** "@Name" → token for the message being edited (see mentionMap). */
+let editMentions: MentionMap | null = null
+
+// Community posts (§7.19) are long-form. The desktop toggle sets the draft
+// flag; on mobile the Send long-press menu picks it per send.
+const isCommunity = computed(
+  () => !editTarget.value && !!textChatStore.communityDraft[props.roomId],
+)
+const maxChars = computed(() => (isCommunity.value ? COMMUNITY_MAX_LENGTH : MESSAGE_MAX_LENGTH))
+/** Send stays enabled up to the community limit on mobile, so a long draft can
+ * still be posted from the long-press menu. */
+const sendLimit = computed(() => (appStore.isMobile ? COMMUNITY_MAX_LENGTH : maxChars.value))
 
 const input = useTemplateRef<HTMLTextAreaElement>("input")
 const box = useTemplateRef<HTMLDivElement>("box")
@@ -436,8 +514,12 @@ void ensureGifSearch()
 // popover over the chat (see the template and ComposerPickerDock).
 const composerPanel = computed(() => textChatStore.composerPanel)
 const emojiPickerVisible = computed(() =>
-  appStore.isMobile ? composerPanel.value === "emoji" : isPickerOpen.value,
+  appStore.isMobile
+    ? composerPanel.value === "emoji" || composerPanel.value === "gif"
+    : isPickerOpen.value,
 )
+/** Mobile has one button for the emoji/GIF dock: it reopens the last tab. */
+const lastPickerTab = ref<"emoji" | "gif">("emoji")
 const gifPickerVisible = computed(() =>
   appStore.isMobile ? composerPanel.value === "gif" : isGifPickerOpen.value,
 )
@@ -579,7 +661,10 @@ watch(composerPanel, (panel, prev) => {
   dockMounted.value = true
   if (panel === "gallery" && prev !== "gallery") galleryOpenCount.value++
   dockPanel.value = panel
-  if (panel !== "gallery") pickerMounted.value = true
+  if (panel !== "gallery") {
+    pickerMounted.value = true
+    lastPickerTab.value = panel
+  }
   const el = input.value
   // Remember where the caret was, then hide the keyboard so it can't cover the
   // panel (emoji insertion continues from the saved caret).
@@ -598,7 +683,14 @@ const draft = ref(drafts.get(props.roomId) ?? "")
 watch(
   () => props.roomId,
   async (roomId, previous) => {
-    if (previous) drafts.set(previous, draft.value)
+    // An edit belongs to its channel: drop it and keep the draft it replaced.
+    const stash = editStash
+    if (stash) {
+      editStash = null
+      finishComposerEdit()
+      textChatStore.cancelEdit()
+    }
+    if (previous) drafts.set(previous, stash?.roomId === previous ? stash.draft : draft.value)
     draft.value = drafts.get(roomId) ?? ""
     // A picked GIF belongs to the channel it was picked in.
     textChatStore.pendingGif = null
@@ -614,6 +706,7 @@ watch(
 
 /** "@Name" texts picked from the autocomplete in this channel's draft. */
 function mentionMap(): MentionMap {
+  if (editMentions) return editMentions
   let map = mentionMaps.get(props.roomId)
   if (!map) {
     map = new Map()
@@ -621,7 +714,10 @@ function mentionMap(): MentionMap {
   }
   return map
 }
-watch(draft, (value) => drafts.set(props.roomId, value))
+// The text being edited is not the channel's draft (that waits in editStash).
+watch(draft, (value) => {
+  if (!editStash) drafts.set(props.roomId, value)
+})
 
 const replyTarget = computed(() =>
   textChatStore.replyTarget?.room_id === props.roomId ? textChatStore.replyTarget : null,
@@ -662,8 +758,9 @@ function focus() {
 }
 
 let sending = false
-async function send() {
-  if (sending) return
+/** community: send as a community post (the mobile Send long-press menu). */
+async function send(opts: { community?: boolean } = {}) {
+  if (sending || editTarget.value) return
   const text = draft.value.trim()
   sending = true
   try {
@@ -672,7 +769,14 @@ async function send() {
     sending = false
   }
   const content = encode(text)
-  if (charCount.value > maxChars.value || !props.canSend) return
+  if (!props.canSend) return
+  const limit = opts.community ? COMMUNITY_MAX_LENGTH : maxChars.value
+  if (charCount.value > limit) {
+    if (appStore.isMobile && !opts.community && charCount.value <= COMMUNITY_MAX_LENGTH) {
+      attachmentsStore.composerError = `Messages are limited to ${MESSAGE_MAX_LENGTH} characters. Hold Send to post it as a community post.`
+    }
+    return
+  }
   if (attachmentsStore.busy(props.roomId)) {
     attachmentsStore.composerError = "Wait for the uploads to finish."
     return
@@ -682,7 +786,14 @@ async function send() {
   if (!content && !hasFiles && !gif) return
   const files = attachmentsStore.takeReady(props.roomId)
   attachmentsStore.composerError = null
-  textChatStore.sendMessage(props.roomId, content, files, gif)
+  textChatStore.sendMessage(
+    props.roomId,
+    content,
+    files,
+    gif,
+    opts.community ? { community: true } : {},
+  )
+  sendMenuOpen.value = false
   pendingGif.value = null
   isGifPickerOpen.value = false
   closeComposerPanel()
@@ -822,6 +933,10 @@ onBeforeUnmount(() => {
   window.removeEventListener("orientationchange", onDockResize)
   stopDockBackHandler?.()
   stopDockBackHandler = null
+  // Unmounting mid-edit (leaving the channel view): keep the real draft.
+  if (editStash) drafts.set(editStash.roomId, editStash.draft)
+  stopEditBack?.()
+  stopEditBack = null
   composerDisposed = true
   keyboardInputFocused = false
   syncKeyboardContent()
@@ -861,7 +976,7 @@ function onDrop(e: DragEvent) {
 function onInput() {
   autosize()
   updateSuggestions()
-  if (draft.value.trim()) textChatStore.notifyTyping(props.roomId)
+  if (draft.value.trim() && !editTarget.value) textChatStore.notifyTyping(props.roomId)
 }
 
 // --- Autocomplete (@mentions, :emoji) ----------------------------------
@@ -1061,6 +1176,8 @@ function onKeydown(event: KeyboardEvent) {
       isPickerOpen.value = false
     } else if (formatBarLeft.value !== null) {
       formatBarLeft.value = null
+    } else if (editTarget.value) {
+      textChatStore.cancelEdit()
     } else if (replyTarget.value) {
       textChatStore.cancelReply()
     } else {
@@ -1174,7 +1291,8 @@ function closePicker() {
  * the same dock (mobile). */
 function toggleEmojiPicker() {
   if (appStore.isMobile) {
-    textChatStore.toggleComposerPanel("emoji")
+    if (emojiPickerVisible.value) closeComposerPanel()
+    else textChatStore.openComposerPanel(gifProvider.value ? lastPickerTab.value : "emoji")
     return
   }
   isGifPickerOpen.value = false
@@ -1205,6 +1323,112 @@ function pickGif(gif: TextGIF) {
 function closeGifPicker() {
   isGifPickerOpen.value = false
   focus()
+}
+
+// --- Send long-press menu (mobile) --------------------------------------
+const sendMenuOpen = ref(false)
+const sendLongPress = useLongPress(() => (sendMenuOpen.value = true), {
+  enabled: () => appStore.isMobile && !editTarget.value,
+})
+const sendMenuItems = computed<SendMenuItem[]>(() => {
+  const items: SendMenuItem[] = []
+  // A slash command is never a community post (its result is fixed).
+  if (!draft.value.trimStart().startsWith("/")) {
+    items.push({
+      key: "community",
+      label: "Send as community post",
+      hint: "People you pick can edit it with you",
+      icon: PhUsersThree,
+      disabled: charCount.value > COMMUNITY_MAX_LENGTH,
+      testid: "send-community",
+    })
+  }
+  return items
+})
+watch(sendMenuItems, (items) => {
+  if (!items.length) sendMenuOpen.value = false
+})
+
+function onSendMenu(key: string) {
+  sendMenuOpen.value = false
+  if (key === "community") void send({ community: true })
+}
+
+// --- Edit in the composer (mobile), continued ------------------------------
+const editError = ref("")
+const editPreview = ref("")
+let stopEditBack: (() => void) | null = null
+
+function roleName(id: string): string | undefined {
+  return permissionsStore.roles.find((r) => r.id === id)?.name
+}
+
+function finishComposerEdit() {
+  stopEditBack?.()
+  stopEditBack = null
+  editMentions = null
+  editError.value = ""
+  const stash = editStash
+  editStash = null
+  if (!stash) return
+  if (stash.roomId === props.roomId) {
+    draft.value = stash.draft
+    void nextTick(autosize)
+  } else {
+    drafts.set(stash.roomId, stash.draft)
+  }
+}
+
+watch(
+  () => editTarget.value?.id ?? null,
+  async (id) => {
+    const message = editTarget.value
+    if (!id || !message) {
+      finishComposerEdit()
+      return
+    }
+    // Switching straight to another message keeps the original draft.
+    if (!editStash) editStash = { roomId: props.roomId, draft: draft.value }
+    const start = editDraftFor(
+      message.content,
+      (uid) => usersStore.allUsers.find((u) => u.id === uid)?.nickname,
+      roleName,
+    )
+    editMentions = start.mentions
+    editError.value = ""
+    editPreview.value = start.text.replace(/\s+/g, " ").slice(0, 200)
+    draft.value = start.text
+    sendMenuOpen.value = false
+    closeComposerPanel()
+    closeSuggestions()
+    stopEditBack ??= pushBackHandler(() => textChatStore.cancelEdit())
+    await nextTick()
+    autosize()
+    // Editing means typing: the keyboard is wanted here.
+    const el = input.value
+    el?.focus()
+    el?.setSelectionRange(draft.value.length, draft.value.length)
+  },
+  { immediate: true },
+)
+
+async function saveComposerEdit() {
+  const message = editTarget.value
+  if (!message || sending) return
+  const text = draft.value
+  sending = true
+  try {
+    await customEmojisStore.resolveShortcodes(extractShortcodes(text))
+  } finally {
+    sending = false
+  }
+  if (editTarget.value?.id !== message.id) return
+  const result = buildEdit(message, text, editMentions ?? new Map(), (code) =>
+    customEmojisStore.idForShortcode(code),
+  )
+  if ("error" in result) editError.value = result.error
+  else if ("unchanged" in result) textChatStore.cancelEdit()
+  else textChatStore.editMessage(message.id, result.content)
 }
 
 defineExpose({ focus })

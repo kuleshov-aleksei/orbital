@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test"
-import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
+import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test"
 
 // make screenshots-seed points the helpers at its throwaway backend.
 const BACKEND_URL = process.env.SEED_BACKEND_URL ?? "http://127.0.0.1:8080"
@@ -289,4 +289,32 @@ export async function setUserIdentity(
     },
     user,
   )
+}
+/**
+ * Touch long press (useLongPress fires after 450 ms of a still finger).
+ * Playwright has no long-press gesture, so this sends touch pointer events.
+ * Aims near the top of tall targets (cards, messages) so it hits their text.
+ */
+export async function longPress(target: Locator) {
+  const box = await target.boundingBox()
+  if (!box) throw new Error("long press target is not visible")
+  const init = {
+    pointerType: "touch",
+    button: 0,
+    isPrimary: true,
+    bubbles: true,
+    clientX: box.x + box.width / 2,
+    clientY: box.y + Math.min(box.height / 2, 14),
+  }
+  await target.dispatchEvent("pointerdown", init)
+  await target.page().waitForTimeout(600)
+  await target.dispatchEvent("pointerup", init)
+}
+
+/** Signs in through the form on the mobile layout (it lands on the room list). */
+export async function loginMobile(page: Page, login: string, password = TEST_PASSWORD) {
+  await page.goto("/")
+  await page.locator("#login").fill(login)
+  await page.locator("#password").fill(password)
+  await page.locator('form button[type="submit"]').click()
 }

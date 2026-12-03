@@ -70,9 +70,12 @@ async function mockGifSearch(page: Page) {
   await page.route("https://api.klipy.com/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(KLIPY_PAGE) }),
   )
-  await page.route("https://static.klipy.com/**", (route) =>
-    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
-  )
+  await page.route("https://static.klipy.com/**", (route) => {
+    // Video renditions are left loading: a PNG served as mp4 fires the
+    // <video> error event, and MessageGif swaps in "GIF unavailable".
+    if (/\.(mp4|webm)(\?|$)/.test(route.request().url())) return
+    return route.fulfill({ status: 200, contentType: "image/png", body: PIXEL })
+  })
 }
 
 test("send a GIF from the picker", async ({ page, request }) => {
@@ -175,8 +178,10 @@ test.describe("mobile composer pickers", () => {
         "aria-selected",
         "true",
       )
-      const after = (await list.boundingBox())?.height ?? 0
-      expect(after).toBeLessThan(before - 200)
+      // The dock slides open (a height transition): wait for it to settle.
+      await expect
+        .poll(async () => (await list.boundingBox())?.height ?? 0)
+        .toBeLessThan(before - 200)
 
       // Picking an emoji inserts it and keeps the dock open for more.
       await page.locator('[data-testid="emoji-picker"] .emoji-cell').first().click()
@@ -195,8 +200,9 @@ test.describe("mobile composer pickers", () => {
       await expect.poll(async () => (await dock.boundingBox())?.height).toBe(0)
       await expect(page.getByTestId("emoji-button")).toHaveAttribute("aria-expanded", "false")
 
-      // Opening with the GIF button starts on the GIF tab.
-      await page.getByTestId("gif-button").click()
+      // Mobile has one emoji/GIF button: it reopens the last tab (GIF).
+      await expect(page.getByTestId("gif-button")).toHaveCount(0)
+      await page.getByTestId("emoji-button").click()
       await expect(page.getByTestId("composer-tab-gif")).toHaveAttribute("aria-selected", "true")
       await page.getByTestId("composer-picker-close").click()
       await expect.poll(async () => (await dock.boundingBox())?.height).toBe(0)

@@ -69,7 +69,10 @@
           :can-manage="canManage"
           :can-reply="canSend"
           :highlighted="view.highlightId === item.message.id"
-          :editing="textChatStore.editingId === item.message.id"
+          :editing="textChatStore.editingId === item.message.id && !editsInComposer(item.message)"
+          :editing-in-composer="
+            textChatStore.editingId === item.message.id && editsInComposer(item.message)
+          "
           :pending-status="pendingById.get(item.message.id)?.status ?? null"
           :pending-error="pendingById.get(item.message.id)?.error"
           :my-user-id="myUserId"
@@ -210,6 +213,11 @@ const textChatStore = useTextChatStore()
 const permissionsStore = usePermissionsStore()
 const usersStore = useUsersStore()
 const appStore = useAppStore()
+/** Mobile edits plain messages in the bottom composer (MessageComposer);
+ * community posts keep their live co-editor in the list. */
+function editsInComposer(message: TextMessage): boolean {
+  return appStore.isMobile && !message.community
+}
 
 function nameOf(userId: string): string {
   return usersStore.displayName(userId)

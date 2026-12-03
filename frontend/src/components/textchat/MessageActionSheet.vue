@@ -43,6 +43,7 @@
               type="button"
               role="menuitem"
               :class="row"
+              data-testid="sheet-reply"
               @click="act('reply')">
               <PhArrowBendUpLeft class="w-5 h-5" /> Reply
             </button>
@@ -52,6 +53,7 @@
               role="menuitem"
               :class="row"
               :disabled="message.community && !connectionStore.isOnline"
+              data-testid="sheet-edit"
               @click="act('edit')">
               <PhPencilSimple class="w-5 h-5" /> Edit
             </button>
@@ -80,6 +82,7 @@
               type="button"
               role="menuitem"
               :class="row"
+              data-testid="sheet-pin"
               @click="act('pin', !message.pinned)">
               <template v-if="message.pinned"><PhPushPinSlash class="w-5 h-5" /> Unpin</template>
               <template v-else><PhPushPin class="w-5 h-5" /> Pin</template>
@@ -89,6 +92,7 @@
               type="button"
               role="menuitem"
               :class="row"
+              data-testid="sheet-copy"
               @click="act('copy')">
               <PhCopy class="w-5 h-5" /> Copy text
             </button>
