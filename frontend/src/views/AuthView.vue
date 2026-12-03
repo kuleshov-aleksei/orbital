@@ -281,21 +281,13 @@
                 <div class="flex-1 border-t border-theme-border" />
               </div>
 
-              <!-- These buttons can create an account, so they need the same
-                   explicit consent as registration. Unchecked by default. -->
-              <div class="mb-3">
-                <TermsCheckbox
-                  v-model="acceptedTerms"
-                  testid="auth-accept-terms-quick"
-                  @open="legalDoc = $event" />
-              </div>
-
+              <!-- A click on Discord, Google or guest is the explicit agreement
+                   (clickwrap), so the notice below must stay next to them. -->
               <div class="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   data-testid="auth-oauth-discord"
-                  :disabled="!acceptedTerms"
-                  class="flex items-center justify-center gap-2 px-3 py-3 bg-[#5865F2] hover:bg-[#4752C4] text-white rounded-lg transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="flex items-center justify-center gap-2 px-3 py-3 bg-[#5865F2] hover:bg-[#4752C4] text-white rounded-lg transition-colors duration-200 font-medium"
                   @click="handleLoginWithDiscord">
                   <DiscordIcon class="w-5 h-5" />
                   Discord
@@ -303,25 +295,44 @@
                 <button
                   type="button"
                   data-testid="auth-oauth-google"
-                  :disabled="!acceptedTerms"
-                  class="flex items-center justify-center gap-2 px-3 py-3 bg-theme-text-primary hover:bg-theme-text-secondary text-theme-bg-primary rounded-lg transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="flex items-center justify-center gap-2 px-3 py-3 bg-theme-text-primary hover:bg-theme-text-secondary text-theme-bg-primary rounded-lg transition-colors duration-200 font-medium"
                   @click="handleLoginWithGoogle">
                   <GoogleIcon class="w-5 h-5" />
                   Google
                 </button>
               </div>
-
               <button
                 type="button"
                 data-testid="auth-guest"
-                :disabled="!acceptedTerms"
-                class="mt-2 w-full flex items-center justify-center gap-2 px-4 py-3 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                class="mt-2 w-full flex items-center justify-center gap-2 px-4 py-3 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors duration-200 font-medium"
                 @click="handleContinueAsGuest">
                 <PhUser class="w-5 h-5" />
                 Continue as guest
               </button>
               <p class="mt-2 text-center text-xs text-theme-text-muted">
                 Guests can join voice rooms but can't share their screen.
+              </p>
+
+              <p
+                class="mt-3 text-center text-xs text-theme-text-muted"
+                data-testid="auth-quick-notice">
+                By continuing with Discord, Google or as a guest, you confirm you are at least
+                {{ LEGAL.minimumAge }} and agree to the
+                <button
+                  type="button"
+                  data-testid="auth-quick-terms"
+                  class="text-theme-accent hover:text-theme-accent-hover font-medium"
+                  @click="legalDoc = 'terms'">
+                  Terms of Service
+                </button>
+                and
+                <button
+                  type="button"
+                  data-testid="auth-quick-privacy"
+                  class="text-theme-accent hover:text-theme-accent-hover font-medium"
+                  @click="legalDoc = 'privacy'">
+                  Privacy Policy</button
+                >.
               </p>
 
               <p v-if="!isMobile" class="mt-4 text-center text-sm text-theme-text-muted">
@@ -377,6 +388,7 @@ import { appOAuthError } from "@/services/oauthApp"
 import LegalModal from "@/components/legal/LegalModal.vue"
 import TermsCheckbox from "@/components/legal/TermsCheckbox.vue"
 import type { LegalDocId } from "@/components/legal/legal"
+import { LEGAL } from "@/components/legal/legalInfo"
 
 const userStore = useUserStore()
 const appStore = useAppStore()
@@ -467,28 +479,17 @@ const isPasswordValid = computed(() => {
 
 const termsRequiredMessage = "Please accept the Terms of Service and Privacy Policy"
 
+// Clicking Discord, Google or guest next to the notice is the acceptance.
 const handleLoginWithDiscord = () => {
-  if (!acceptedTerms.value) {
-    errorMessage.value = termsRequiredMessage
-    return
-  }
   userStore.loginWithProvider("discord", true)
 }
 
 const handleLoginWithGoogle = () => {
-  if (!acceptedTerms.value) {
-    errorMessage.value = termsRequiredMessage
-    return
-  }
   userStore.loginWithProvider("google", true)
 }
 
 const handleContinueAsGuest = async () => {
   try {
-    if (!acceptedTerms.value) {
-      errorMessage.value = termsRequiredMessage
-      return
-    }
     await userStore.continueAsGuest(true)
   } catch (error: unknown) {
     const err = error as Error
