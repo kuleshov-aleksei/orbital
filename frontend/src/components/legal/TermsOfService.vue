@@ -22,7 +22,7 @@
         </li>
         <li>
           There are no uptime guarantees and we may lose or remove data, so keep copies of anything
-          important. We can suspend accounts that break these rules.
+          important.
         </li>
         <li>
           To delete your account or ask anything, email
