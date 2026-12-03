@@ -6,8 +6,13 @@
       class="relative w-28 rounded-md border bg-theme-bg-secondary overflow-hidden"
       :class="u.status === 'error' ? 'border-red-500/60' : 'border-theme-border'"
       data-testid="composer-upload">
+      <!-- Mobile: a tap on a photo opens it full screen (crop from there). -->
       <div
-        class="relative h-16 flex items-center justify-center overflow-hidden bg-theme-bg-tertiary text-theme-text-muted">
+        class="relative h-16 flex items-center justify-center overflow-hidden bg-theme-bg-tertiary text-theme-text-muted"
+        :role="canPreview(u) ? 'button' : undefined"
+        :aria-label="canPreview(u) ? `Open ${u.file.name}` : undefined"
+        :data-testid="canPreview(u) ? 'composer-upload-preview' : undefined"
+        @click="canPreview(u) && openPreview(u.localId, false)">
         <img
           v-if="u.previewUrl"
           :src="u.previewUrl"
@@ -87,7 +92,7 @@
         :aria-label="`Crop or rotate ${u.file.name}`"
         title="Crop / rotate"
         data-testid="composer-upload-edit"
-        @click="editing = u.localId">
+        @click="isMobile ? openPreview(u.localId, true) : (editing = u.localId)">
         <PhCrop class="w-3 h-3" weight="bold" />
       </button>
       <button
@@ -99,6 +104,16 @@
       </button>
     </div>
     <ImageEditModal v-if="editingUpload" :upload="editingUpload" @close="editing = null" />
+    <MobileImagePreview
+      v-if="previewUpload && previewUpload.previewUrl"
+      :src="previewUpload.previewUrl"
+      :name="previewUpload.sourceFile.name"
+      :edit="previewUpload.edit"
+      :editable="canEdit(previewUpload)"
+      :load-file="loadSource"
+      :start-in-crop="previewing?.crop"
+      @edit="onPreviewEdit"
+      @close="previewing = null" />
   </div>
 </template>
 
@@ -106,6 +121,7 @@
 import { computed, ref } from "vue"
 import { PhCrop, PhEyeSlash, PhFilmSlate, PhWaveform, PhX } from "@phosphor-icons/vue"
 import ImageEditModal from "./ImageEditModal.vue"
+import MobileImagePreview from "./MobileImagePreview.vue"
 import {
   canEdit,
   canSendOriginal,
@@ -113,6 +129,8 @@ import {
   useAttachmentsStore,
   type ComposerUpload,
 } from "@/stores/attachments"
+import { useAppStore } from "@/stores/app"
+import type { ImageEdit } from "@/utils/editImage"
 import { formatBytes } from "@/utils/formatBytes"
 
 const props = defineProps<{ uploads: ComposerUpload[] }>()
@@ -121,6 +139,33 @@ const store = useAttachmentsStore()
 /** The upload open in the image editor (closes if it is removed or sent). */
 const editing = ref<string | null>(null)
 const editingUpload = computed(() => props.uploads.find((u) => u.localId === editing.value))
+
+// Mobile: the full-screen preview (closes if the upload is removed or sent).
+const appStore = useAppStore()
+const isMobile = computed(() => appStore.isMobile)
+const previewing = ref<{ id: string; crop: boolean } | null>(null)
+const previewUpload = computed(() => props.uploads.find((u) => u.localId === previewing.value?.id))
+
+function canPreview(u: ComposerUpload): boolean {
+  return isMobile.value && u.kind === "image" && !!u.previewUrl
+}
+
+function openPreview(localId: string, crop: boolean) {
+  previewing.value = { id: localId, crop }
+}
+
+async function loadSource(): Promise<File> {
+  const u = previewUpload.value
+  if (!u) throw new Error("upload removed")
+  return u.sourceFile
+}
+
+function onPreviewEdit(edit: ImageEdit | null, file: File) {
+  const u = previewUpload.value
+  if (!u) return
+  // Errors here only lose the edit: the upload keeps its current file.
+  void store.applyEdit(u.localId, edit, file).catch(() => {})
+}
 
 function hdTitle(u: ComposerUpload): string {
   const full = formatBytes(u.file.size)

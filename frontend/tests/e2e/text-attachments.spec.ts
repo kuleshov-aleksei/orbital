@@ -4,6 +4,7 @@ import {
   TEST_PASSWORD,
   deleteRoom,
   ensureAdmin,
+  loginMobile,
   loginViaUi,
   touchDrag,
 } from "./_helpers"
@@ -324,4 +325,77 @@ test("swipe between images in the lightbox", async ({ page, request }) => {
   } finally {
     await deleteRoom(request, room.id, admin.token)
   }
+})
+
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test("tap a picked photo to preview it full screen and crop it", async ({ page, request }) => {
+    const health = await (await request.get(`${BACKEND_URL}/api/health`)).text()
+    test.skip(!health.includes('"text_channels":"ok"'), "text channels are off (make meili-up)")
+    const config = (await (await request.get(`${BACKEND_URL}/api/config`)).json()) as {
+      attachments?: unknown
+    }
+    test.skip(!config.attachments, "attachments are off (make garage-up, GARAGE_DEFAULT_* in .env)")
+
+    const admin = await ensureAdmin(request)
+    const name = `e2e-mcrop-${Date.now().toString(36)}`
+    const res = await request.post(`${BACKEND_URL}/api/rooms`, {
+      data: { name, type: "text", max_users: 10 },
+      headers: { Authorization: `Bearer ${admin.token}` },
+    })
+    expect(res.ok(), await res.text()).toBeTruthy()
+    const room = (await res.json()) as { id: string }
+
+    try {
+      await loginMobile(page, ADMIN_EMAIL)
+      await page.locator(".room-card:visible").filter({ hasText: name }).click()
+      await expect(page.getByTestId("text-channel-view")).toBeVisible()
+
+      // A 300x200 PNG.
+      const png = await page.evaluate(async () => {
+        const canvas = document.createElement("canvas")
+        canvas.width = 300
+        canvas.height = 200
+        const ctx = canvas.getContext("2d")!
+        ctx.fillStyle = "#37a"
+        ctx.fillRect(0, 0, 300, 200)
+        const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"))
+        const bytes = new Uint8Array(await blob.arrayBuffer())
+        let bin = ""
+        for (const b of bytes) bin += String.fromCharCode(b)
+        return btoa(bin)
+      })
+      await page
+        .getByTestId("attach-input")
+        .setInputFiles({ name: "m.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") })
+      const chip = page.getByTestId("composer-upload")
+      await expect(chip.getByRole("progressbar")).toHaveCount(0)
+
+      // A tap on the thumbnail opens the photo full screen.
+      await chip.getByTestId("composer-upload-preview").tap()
+      const preview = page.getByTestId("mobile-image-preview")
+      await expect(preview).toBeVisible()
+      await expect(preview.getByTestId("mobile-preview-image")).toHaveJSProperty("complete", true)
+
+      // Crop it square and go back to the preview.
+      await preview.getByTestId("mobile-preview-crop").tap()
+      await expect(preview.getByTestId("image-edit-crop")).toBeVisible()
+      await preview.getByTestId("image-edit-ratio-1:1").tap()
+      await preview.getByTestId("mobile-preview-crop-done").tap()
+      await expect(preview.getByTestId("image-edit-crop")).toHaveCount(0)
+      await expect(preview).toContainText("Edited")
+      await preview.getByTestId("mobile-preview-close").tap()
+      await expect(preview).toHaveCount(0)
+
+      await expect(chip).toContainText("Edited")
+      await expect(chip.getByRole("progressbar")).toHaveCount(0)
+      await page.getByTestId("send-button").tap()
+      await expect(page.getByTestId("composer-upload")).toHaveCount(0)
+      const tile = page.getByTestId("text-message").getByTestId("attachment-image")
+      await expect(tile).toHaveAttribute("style", /aspect-ratio: 200 \/ 200/)
+    } finally {
+      await deleteRoom(request, room.id, admin.token)
+    }
+  })
 })

@@ -118,4 +118,20 @@ describe("attachments store", () => {
     expect(cur.edit).toBeNull()
     expect(cur.uploadId).toBe(IDS[2])
   })
+
+  it("uploads only the edited copy of an image cropped before attaching", async () => {
+    const store = useAttachmentsStore()
+    const picked = new File(["original"], "g.jpg", { type: "image/jpeg" })
+    const edit = { rotation: 0 as const, crop: { x: 0, y: 0, w: 4, h: 4 } }
+    store.addFiles(ROOM, [{ file: picked, edit }])
+    await flush()
+    const cur = store.forRoom(ROOM)[0]
+    expect(edited.calls).toBe(1)
+    expect(cur.sourceFile).toBe(picked)
+    expect(cur.file).not.toBe(picked)
+    expect(cur.edit).toEqual(edit)
+    expect(cur.status).toBe("done")
+    expect(api.uploads).toHaveLength(1) // the picked file never went up
+    expect(api.deleted).toEqual([])
+  })
 })

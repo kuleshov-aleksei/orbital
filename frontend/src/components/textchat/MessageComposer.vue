@@ -434,6 +434,7 @@ import {
   type EmojiPickOptions,
   type EmojiRef,
 } from "@/services/emoji"
+import type { AttachInput } from "@/stores/attachments"
 import {
   useAppStore,
   useAttachmentsStore,
@@ -837,7 +838,7 @@ function createPoll(poll: TextPollInput) {
   textChatStore.sendPoll(props.roomId, poll)
 }
 
-function addFiles(files: File[], { focusAfter = true } = {}) {
+function addFiles(files: AttachInput[], { focusAfter = true } = {}) {
   if (!files.length) return
   if (canAttach.value && !serverOnline.value) {
     attachmentsStore.composerError = "Attachments need a connection."
@@ -861,7 +862,7 @@ const galleryRemaining = computed(() =>
 )
 
 /** Gallery picks close the dock; a camera shot keeps it open for more picks. */
-function onGalleryAttach(files: File[], close: boolean) {
+function onGalleryAttach(files: AttachInput[], close: boolean) {
   if (close) closeComposerPanel()
   addFiles(files, { focusAfter: close })
 }

@@ -1,7 +1,8 @@
 <template>
   <!-- Android gallery dock (docs: AGENTS.md "Mobile"): the camera tile, then
-       the newest photos and videos. Tiles are picked in order and attached
-       together; the camera only opens on a tap on its tile. -->
+       the newest photos and videos. A tap on a photo opens it full screen (crop
+       there, applied before upload); the corner circle picks it. Tiles are picked
+       in order and attached together; the camera only opens on a tap on its tile. -->
   <div class="flex flex-1 flex-col min-h-0" data-testid="composer-gallery-dock">
     <div class="flex items-center gap-1 px-2 pt-1.5 pb-1.5 shrink-0">
       <span class="px-2 text-sm font-semibold text-theme-text-primary">Gallery</span>
@@ -113,46 +114,66 @@
           </span>
         </button>
 
-        <button
+        <div
           v-for="item in items"
           :key="item.id"
-          type="button"
-          class="tile relative overflow-hidden bg-theme-bg-tertiary"
-          :aria-pressed="order(item.id) > 0"
-          :aria-label="`${item.kind === 'video' ? 'Video' : 'Photo'} ${item.name}`"
-          data-testid="gallery-tile"
-          @click="toggle(item)">
-          <img
-            v-if="!broken.has(item.id)"
-            :src="gallery.thumbUrl(item.id)"
-            alt=""
-            loading="lazy"
-            decoding="async"
-            draggable="false"
-            class="w-full h-full object-cover transition-transform duration-150"
-            :class="{ 'scale-90 rounded-md': order(item.id) > 0 }"
-            @error="broken.add(item.id)" />
-          <PhImageBroken
-            v-else
-            class="absolute inset-0 m-auto w-6 h-6 text-theme-text-muted"
-            aria-hidden="true" />
-          <span
-            v-if="item.kind === 'video'"
-            class="absolute bottom-1 left-1 flex items-center gap-0.5 rounded bg-black/60 px-1 text-[10px] font-medium text-white">
-            <PhVideoCamera class="w-3 h-3" aria-hidden="true" />
-            {{ formatDuration(item.durationMs) }}
-          </span>
-          <span
-            class="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-full border-2 text-xs font-bold"
-            :class="
-              order(item.id) > 0
-                ? 'border-white bg-theme-accent text-white'
-                : 'border-white/90 bg-black/25 text-transparent'
-            "
-            aria-hidden="true">
-            {{ order(item.id) || "" }}
-          </span>
-        </button>
+          class="tile relative overflow-hidden bg-theme-bg-tertiary">
+          <!-- Photos open the preview; videos (no preview) are picked directly. -->
+          <button
+            type="button"
+            class="absolute inset-0 w-full h-full"
+            :aria-pressed="item.kind === 'video' ? order(item.id) > 0 : undefined"
+            :aria-label="item.kind === 'video' ? `Video ${item.name}` : `Open photo ${item.name}`"
+            data-testid="gallery-tile"
+            @click="item.kind === 'video' ? toggle(item) : openPreview(item)">
+            <img
+              v-if="!broken.has(item.id)"
+              :src="gallery.thumbUrl(item.id)"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+              class="w-full h-full object-cover transition-transform duration-150"
+              :class="{ 'scale-90 rounded-md': order(item.id) > 0 }"
+              @error="broken.add(item.id)" />
+            <PhImageBroken
+              v-else
+              class="absolute inset-0 m-auto w-6 h-6 text-theme-text-muted"
+              aria-hidden="true" />
+            <span
+              v-if="item.kind === 'video'"
+              class="absolute bottom-1 left-1 flex items-center gap-0.5 rounded bg-black/60 px-1 text-[10px] font-medium text-white">
+              <PhVideoCamera class="w-3 h-3" aria-hidden="true" />
+              {{ formatDuration(item.durationMs) }}
+            </span>
+            <span
+              v-if="edits.has(item.id)"
+              class="absolute bottom-1 right-1 flex items-center rounded bg-black/60 p-0.5 text-white"
+              title="Edited"
+              data-testid="gallery-tile-edited">
+              <PhCrop class="w-3 h-3" aria-hidden="true" />
+            </span>
+          </button>
+          <!-- The pick circle has its own (larger) hit area over the corner. -->
+          <button
+            type="button"
+            class="absolute top-0 right-0 w-11 h-11 flex items-start justify-end p-1"
+            :aria-pressed="order(item.id) > 0"
+            :aria-label="`${order(item.id) > 0 ? 'Unselect' : 'Select'} ${item.name}`"
+            data-testid="gallery-tile-select"
+            @click="toggle(item)">
+            <span
+              class="w-6 h-6 flex items-center justify-center rounded-full border-2 text-xs font-bold"
+              :class="
+                order(item.id) > 0
+                  ? 'border-white bg-theme-accent text-white'
+                  : 'border-white/90 bg-black/25 text-transparent'
+              "
+              aria-hidden="true">
+              {{ order(item.id) || "" }}
+            </span>
+          </button>
+        </div>
       </div>
 
       <p v-if="loading" class="py-3 text-center text-xs text-theme-text-muted">Loading…</p>
@@ -200,23 +221,45 @@
         }}
       </button>
     </div>
+
+    <MobileImagePreview
+      v-if="previewItem"
+      :key="previewItem.id"
+      :src="gallery.fileUrl(previewItem.id)"
+      :name="previewItem.name"
+      :edit="edits.get(previewItem.id) ?? null"
+      preview-edit
+      :editable="previewItem.mime !== 'image/gif'"
+      :load-file="loadPreviewFile"
+      :notice="hint"
+      :selection-order="order(previewItem.id)"
+      :action-label="previewAction"
+      :action-disabled="!online || reading"
+      @edit="onPreviewEdit"
+      @toggle-select="toggle(previewItem)"
+      @action="attachFromPreview"
+      @close="previewId = null" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from "vue"
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from "vue"
 import {
   PhCamera,
   PhChartBarHorizontal,
+  PhCrop,
   PhFolderOpen,
   PhImageBroken,
   PhImages,
   PhVideoCamera,
   PhX,
 } from "@phosphor-icons/vue"
+import MobileImagePreview from "./MobileImagePreview.vue"
 import { gallery, type GalleryItem, type GalleryPermission } from "@/services/platform"
 import { formatDuration, readCapturedPhoto, readGalleryItem } from "@/services/attachments/gallery"
 import { useAttachmentsStore } from "@/stores"
+import type { AttachInput } from "@/stores/attachments"
+import type { ImageEdit } from "@/utils/editImage"
 import { formatBytes } from "@/utils/formatBytes"
 
 const props = defineProps<{
@@ -228,7 +271,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   /** Files to add to the composer; close: the dock should close afterwards. */
-  attach: [files: File[], close: boolean]
+  attach: [files: AttachInput[], close: boolean]
   files: []
   poll: []
   close: []
@@ -252,6 +295,63 @@ const cameraNote = ref<string | null>(null)
 const cameraDenied = ref(false)
 const scroller = useTemplateRef<HTMLDivElement>("scroller")
 let disposed = false
+
+// --- Full-screen preview and crops (applied before upload) ------------------
+const previewId = ref<string | null>(null)
+const previewItem = computed(() => items.value.find((i) => i.id === previewId.value) ?? null)
+/** Crops chosen in the preview, by item id, with the files they produced. */
+const edits = reactive(new Map<string, ImageEdit>())
+const editedFiles = new Map<string, File>()
+/** Files already read for a crop, reused when attaching. */
+const readFiles = new Map<string, File>()
+
+const previewAction = computed(() => {
+  if (!props.online) return "Uploads need a connection"
+  if (reading.value) return "Adding…"
+  return `Attach ${Math.max(1, selected.value.length)}`
+})
+
+function openPreview(item: GalleryItem) {
+  hint.value = null
+  previewId.value = item.id
+}
+
+async function readItem(item: GalleryItem): Promise<File> {
+  const cached = readFiles.get(item.id)
+  if (cached) return cached
+  const file = await readGalleryItem(item)
+  readFiles.set(item.id, file)
+  return file
+}
+
+function loadPreviewFile(): Promise<File> {
+  const item = previewItem.value
+  return item ? readItem(item) : Promise.reject(new Error("gallery item gone"))
+}
+
+function onPreviewEdit(edit: ImageEdit | null, file: File) {
+  const item = previewItem.value
+  if (!item) return
+  if (edit) {
+    edits.set(item.id, edit)
+    editedFiles.set(item.id, file)
+    // Like Telegram: editing a photo picks it.
+    if (order(item.id) === 0) toggle(item)
+  } else {
+    edits.delete(item.id)
+    editedFiles.delete(item.id)
+  }
+}
+
+/** "Attach" in the preview: the picks, or just this photo when nothing is picked. */
+async function attachFromPreview() {
+  const item = previewItem.value
+  if (!item) return
+  if (!selected.value.length) toggle(item)
+  if (!selected.value.length) return // refused (size/count): the hint says why
+  await attachSelected()
+  if (!disposed && !reading.value && !hint.value) previewId.value = null
+}
 /** Bumped on reload so a stale page from before can't land in the new list. */
 let generation = 0
 
@@ -354,11 +454,13 @@ async function attachSelected() {
   const picked = selected.value.map((id) => byId.get(id)).filter((i) => !!i)
   reading.value = true
   hint.value = null
-  const files: File[] = []
+  const files: AttachInput[] = []
   let failed = 0
   for (const item of picked) {
     try {
-      files.push(await readGalleryItem(item))
+      const file = await readItem(item)
+      const edit = edits.get(item.id)
+      files.push(edit ? { file, edit, edited: editedFiles.get(item.id) } : file)
     } catch {
       failed++
     }

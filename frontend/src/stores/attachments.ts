@@ -62,6 +62,16 @@ export function canEdit(u: ComposerUpload): boolean {
   return canSendOriginal(u)
 }
 
+/** A file to attach, optionally with a crop/rotation to apply before it is uploaded. */
+export type AttachInput =
+  | File
+  | {
+      file: File
+      edit: ImageEdit | null
+      /** The edit already applied (the preview encoded it); skips a second encode. */
+      edited?: File
+    }
+
 /** Finished uploads handed to a message being sent. */
 export interface ReadyFiles {
   ids: string[]
@@ -209,12 +219,19 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     return uploads.value.find((u) => u.localId === localId)
   }
 
-  /** Validate and start uploading picked, pasted or dropped files. */
-  function addFiles(roomId: string, files: File[]) {
+  /**
+   * Validate and start uploading picked, pasted or dropped files. An entry with
+   * an edit (the mobile gallery's crop) is edited first: the picked file is
+   * never uploaded, and "Reset to original" still has it as `sourceFile`.
+   */
+  function addFiles(roomId: string, files: AttachInput[]) {
     composerError.value = null
     const cfg = configStore.attachments
     if (!cfg) return
-    for (const file of files) {
+    for (const input of files) {
+      const file = input instanceof File ? input : input.file
+      const edit = input instanceof File ? null : input.edit
+      const edited = input instanceof File ? undefined : input.edited
       if (forRoom(roomId).length >= cfg.max_per_message) {
         composerError.value = `You can attach up to ${cfg.max_per_message} files to a message.`
         break
@@ -247,8 +264,31 @@ export const useAttachmentsStore = defineStore("attachments", () => {
         sentBytes: null,
       }
       uploads.value.push(item)
-      void start(find(item.localId)!)
+      if (edit && canEdit(item)) void startEdited(item.localId, edit, edited)
+      else void start(find(item.localId)!)
     }
+  }
+
+  /** Applies an edit chosen before attaching, then uploads the result. */
+  async function startEdited(localId: string, edit: ImageEdit, edited?: File) {
+    const item = find(localId)
+    if (!item) return
+    const signal = item.abort.signal
+    try {
+      const file = edited ?? (await editImage(item.sourceFile, edit))
+      const cur = find(localId)
+      if (!cur || signal.aborted) return
+      if (file !== cur.sourceFile) {
+        if (cur.previewUrl) URL.revokeObjectURL(cur.previewUrl)
+        cur.file = file
+        cur.edit = edit
+        cur.previewUrl = URL.createObjectURL(file)
+      }
+    } catch {
+      composerError.value = `${item.sourceFile.name} could not be edited, so it is sent as picked.`
+    }
+    const cur = find(localId)
+    if (cur && !signal.aborted) void start(cur)
   }
 
   function release(item: ComposerUpload) {
@@ -309,12 +349,13 @@ export const useAttachmentsStore = defineStore("attachments", () => {
 
   /**
    * Crop/rotate an image (null resets to the picked file) and upload the
-   * result instead. Throws when the image can't be edited.
+   * result instead. Throws when the image can't be edited. `edited`: the
+   * result, when the caller already encoded it.
    */
-  async function applyEdit(localId: string, edit: ImageEdit | null) {
+  async function applyEdit(localId: string, edit: ImageEdit | null, edited?: File) {
     const item = find(localId)
     if (!item || !canEdit(item)) return
-    const file = edit ? await editImage(item.sourceFile, edit) : item.sourceFile
+    const file = !edit ? item.sourceFile : (edited ?? (await editImage(item.sourceFile, edit)))
     const cur = find(localId)
     if (!cur) return // removed while encoding
     const unchanged = file === cur.sourceFile
