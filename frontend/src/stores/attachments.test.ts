@@ -41,10 +41,11 @@ vi.mock("@/utils/audioPeaks", () => ({
   analyzeAudioFile: vi.fn(async () => null),
   analyzeVideoFile: vi.fn(async () => null),
 }))
-const edited = vi.hoisted(() => ({ calls: 0 }))
+const edited = vi.hoisted(() => ({ calls: 0, fail: false }))
 vi.mock("@/utils/editImage", () => ({
   editImage: vi.fn(async (file: File) => {
     edited.calls++
+    if (edited.fail) throw new Error("decode failed")
     return new File(["cropped"], file.name, { type: file.type })
   }),
 }))
@@ -70,6 +71,7 @@ describe("attachments store", () => {
     api.uploads = []
     api.deleted = []
     edited.calls = 0
+    edited.fail = false
     globalThis.URL.createObjectURL = vi.fn(() => "blob:x")
     globalThis.URL.revokeObjectURL = vi.fn()
   })
@@ -133,5 +135,60 @@ describe("attachments store", () => {
     expect(cur.status).toBe("done")
     expect(api.uploads).toHaveLength(1) // the picked file never went up
     expect(api.deleted).toEqual([])
+  })
+
+  describe("when the edit chosen before attaching fails", () => {
+    const edit = { rotation: 0 as const, crop: { x: 0, y: 0, w: 4, h: 4 } }
+    const attachFailing = async () => {
+      const store = useAttachmentsStore()
+      const picked = new File(["original"], "s.jpg", { type: "image/jpeg" })
+      edited.fail = true
+      store.addFiles(ROOM, [{ file: picked, edit }])
+      await flush()
+      return { store, picked, id: store.forRoom(ROOM)[0].localId }
+    }
+
+    it("keeps the upload in an error state and never sends the picked file", async () => {
+      const { store } = await attachFailing()
+      const cur = store.forRoom(ROOM)[0]
+      expect(cur.status).toBe("error")
+      expect(cur.edit).toEqual(edit)
+      expect(api.uploads).toHaveLength(0)
+    })
+
+    it("retries the edit, not the upload of the picked file", async () => {
+      const { store, picked, id } = await attachFailing()
+      store.retry(id)
+      await flush()
+      expect(store.forRoom(ROOM)[0].status).toBe("error")
+      expect(api.uploads).toHaveLength(0)
+
+      edited.fail = false
+      store.retry(id)
+      await flush()
+      const cur = store.forRoom(ROOM)[0]
+      expect(cur.status).toBe("done")
+      expect(cur.file).not.toBe(picked)
+      expect(api.uploads).toHaveLength(1)
+    })
+
+    it("does not send the picked file when switching to original quality", async () => {
+      const { store, id } = await attachFailing()
+      store.setOriginal(id, true)
+      await flush()
+      expect(store.forRoom(ROOM)[0].status).toBe("error")
+      expect(api.uploads).toHaveLength(0)
+    })
+
+    it("sends the picked file once the user resets to it", async () => {
+      const { store, picked, id } = await attachFailing()
+      await store.applyEdit(id, null)
+      await flush()
+      const cur = store.forRoom(ROOM)[0]
+      expect(cur.edit).toBeNull()
+      expect(cur.file).toBe(picked)
+      expect(cur.status).toBe("done")
+      expect(api.uploads).toHaveLength(1)
+    })
   })
 })

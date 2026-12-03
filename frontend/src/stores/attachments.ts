@@ -122,6 +122,8 @@ const ERROR_TEXT: Record<string, string> = {
   network_error: "Upload failed. Check your connection.",
 }
 
+const EDIT_FAILED_TEXT = "This image could not be edited. Retry, crop it again or remove it."
+
 export function uploadErrorText(code: string): string {
   return ERROR_TEXT[code] ?? "Upload failed."
 }
@@ -178,7 +180,31 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     }
   }
 
+  /**
+   * An edit was chosen but not applied (encoding failed): `file` is still the
+   * picked file, which must never be uploaded in its place.
+   */
+  function editPending(u: ComposerUpload): boolean {
+    return u.edit !== null && u.file === u.sourceFile
+  }
+
+  function failEdit(u: ComposerUpload) {
+    u.status = "error"
+    u.error = EDIT_FAILED_TEXT
+  }
+
+  /** Upload the item, applying its pending edit first if it has one. */
+  function send(item: ComposerUpload) {
+    if (editPending(item)) void startEdited(item.localId, item.edit!)
+    else void start(item)
+  }
+
   async function start(item: ComposerUpload) {
+    // Never send the picked file in place of an edit that wasn't applied.
+    if (editPending(item)) {
+      failEdit(item)
+      return
+    }
     // setOriginal swaps item.abort while this run is in flight: keep ours.
     const signal = item.abort.signal
     try {
@@ -269,26 +295,36 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     }
   }
 
-  /** Applies an edit chosen before attaching, then uploads the result. */
+  /**
+   * Applies an edit chosen before attaching, then uploads the result. If the
+   * edit fails the item stays in an error state: the picked file is never sent
+   * instead, since the crop may have removed content the user meant to hide.
+   */
   async function startEdited(localId: string, edit: ImageEdit, edited?: File) {
     const item = find(localId)
     if (!item) return
     const signal = item.abort.signal
+    let file: File
     try {
-      const file = edited ?? (await editImage(item.sourceFile, edit))
+      file = edited ?? (await editImage(item.sourceFile, edit))
+    } catch {
       const cur = find(localId)
       if (!cur || signal.aborted) return
-      if (file !== cur.sourceFile) {
-        if (cur.previewUrl) URL.revokeObjectURL(cur.previewUrl)
-        cur.file = file
-        cur.edit = edit
-        cur.previewUrl = URL.createObjectURL(file)
-      }
-    } catch {
-      composerError.value = `${item.sourceFile.name} could not be edited, so it is sent as picked.`
+      cur.edit = edit // kept for Retry and to reopen the editor with it
+      failEdit(cur)
+      return
     }
     const cur = find(localId)
-    if (cur && !signal.aborted) void start(cur)
+    if (!cur || signal.aborted) return
+    if (file !== cur.sourceFile) {
+      if (cur.previewUrl) URL.revokeObjectURL(cur.previewUrl)
+      cur.file = file
+      cur.edit = edit
+      cur.previewUrl = URL.createObjectURL(file)
+    } else {
+      cur.edit = null // the edit changed nothing
+    }
+    void start(cur)
   }
 
   function release(item: ComposerUpload) {
@@ -311,7 +347,7 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     item.error = null
     item.progress = 0
     item.abort = new AbortController()
-    void start(item)
+    send(item)
   }
 
   /**
@@ -331,7 +367,7 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     item.attachment = null
     item.sentBytes = null
     item.abort = new AbortController()
-    void start(item)
+    send(item)
   }
 
   /** Switch an image between compressed and original quality. */
@@ -360,7 +396,10 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     if (!cur) return // removed while encoding
     const unchanged = file === cur.sourceFile
     if (file === cur.file) {
+      // A failed pre-attach edit reset to the picked file: send that now.
+      const wasPending = editPending(cur)
       cur.edit = unchanged ? null : edit
+      if (wasPending) restart(cur)
       return
     }
     if (cur.previewUrl) URL.revokeObjectURL(cur.previewUrl)
