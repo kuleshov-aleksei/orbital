@@ -52,6 +52,20 @@ export async function confirmBoot(): Promise<void> {
   }
 }
 
+/**
+ * The Android shell's API number (shell-api.json "android"), or null outside
+ * the app or on an APK without the OtaBundle plugin.
+ */
+export async function androidShellApi(): Promise<number | null> {
+  if (!isCapacitor()) return null
+  try {
+    return (await OtaBundle.getInfo()).shellApi
+  } catch (err) {
+    debugLog("[OTA] shell API unavailable", err)
+    return null
+  }
+}
+
 /** A downloaded bundle waiting to be applied, if any. */
 export async function pendingVersion(): Promise<string | null> {
   try {

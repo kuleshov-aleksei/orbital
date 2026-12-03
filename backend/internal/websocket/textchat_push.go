@@ -3,6 +3,7 @@ package websocket
 import (
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,11 +16,17 @@ import (
 // Push notifications for text channels (docs/specs/CHAT_SYSTEM.md §7.4).
 //
 // Every message pushes to users with no active session whose channel is not
-// muted. Mentions push at once (channel "mentions"). Other messages push the
-// first one as a preview, then stay quiet for pushCooldown; messages that
-// arrive meanwhile are summed up in one "N new messages" push when the
-// cooldown ends, which replaces the preview (same tag). Reading the channel
-// resets the count.
+// muted. Devices come in two formats (push.Format*):
+//
+//   - messaging (current apps): every message goes out as a data-only push
+//     and the app adds it to one conversation notification per channel,
+//     alerting once (ConversationMessagingService.java). Reading the channel
+//     anywhere sends a data-only "text_read" that removes it.
+//   - notification (older apps): mentions push at once (channel "mentions").
+//     Other messages push the first one as a preview, then stay quiet for
+//     pushCooldown; messages that arrive meanwhile are summed up in one
+//     "N new messages" push when the cooldown ends, which replaces the
+//     preview (same tag). Reading the channel resets the count.
 
 // pushCooldown is the minimum gap between two message pushes of a channel.
 const pushCooldown = 60 * time.Second
@@ -126,19 +133,23 @@ func (t *pushThrottle) restart(k pushKey, flush func()) {
 	}
 }
 
-// reset forgets a channel's count (the user read it).
-func (t *pushThrottle) reset(k pushKey) {
+// reset forgets a channel's count (the user read it). It reports whether
+// anything was pushed for the channel since the last reset.
+func (t *pushThrottle) reset(k pushKey) bool {
 	if t == nil {
-		return
+		return false
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if st := t.states[k]; st != nil {
-		if st.timer != nil {
-			st.timer.Stop()
-		}
-		delete(t.states, k)
+	st := t.states[k]
+	if st == nil {
+		return false
 	}
+	if st.timer != nil {
+		st.timer.Stop()
+	}
+	delete(t.states, k)
+	return true
 }
 
 // pushMessage sends the pushes for a new message. mentioned are the users
@@ -172,19 +183,36 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 		if !h.wantsMessagePush(tc, userID, msg.RoomID) || h.userIsActive(userID) {
 			continue
 		}
-		if !h.textPushes.message(k, msg.ID, msg.SenderID, func() { h.flushPush(tc, k) }) {
-			continue
-		}
 		if previewNote == nil {
 			n := h.messageNotification(tc, msg, false)
 			previewNote = &n
 		}
-		tc.Push.NotifyUser(userID, *previewNote)
+		if h.textPushes.message(k, msg.ID, msg.SenderID, func() { h.flushPush(tc, k) }) {
+			tc.Push.NotifyUser(userID, *previewNote)
+			continue
+		}
+		// Cooling down: older apps wait for the summary, conversation
+		// notifications still get the message (they alert only once).
+		tc.Push.NotifyUser(userID, push.Notification{Conversation: previewNote.Conversation})
 	}
 }
 
+// pushRead removes a channel's conversation notification from the user's
+// devices after they read it anywhere. Only sent when something was pushed
+// for it since the last read, so reading along on the desktop doesn't
+// push to the phone on every message.
+func (h *Hub) pushRead(tc *TextChat, userID, roomID string) {
+	if !h.textPushes.reset(pushKey{userID: userID, roomID: roomID}) || tc == nil || !tc.Push.Enabled() {
+		return
+	}
+	tc.Push.NotifyUser(userID, push.Notification{
+		Conversation: map[string]string{"type": "text_read", "room_id": roomID},
+	})
+}
+
 // flushPush runs when a cooldown ends: it sums up the messages that
-// arrived during it, if the user still can't see them.
+// arrived during it, if the user still can't see them. Only older apps
+// (push.FormatNotification) get the summary; it has no Conversation.
 func (h *Hub) flushPush(tc *TextChat, k pushKey) {
 	sum, ok := h.textPushes.take(k)
 	if !ok || !h.wantsMessagePush(tc, k.userID, k.roomID) || h.userIsActive(k.userID) {
@@ -323,16 +351,30 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 	if text != "" {
 		body += ": " + text
 	}
+	title := h.pushTitle(msg.RoomID)
 	n := push.Notification{
-		Title:     h.pushTitle(msg.RoomID),
+		Title:     title,
 		Body:      body,
 		Tag:       msg.RoomID,
 		Data:      map[string]string{"type": "text_message", "room_id": msg.RoomID, "message_id": msg.ID},
 		ChannelID: push.MessagesChannelID,
+		// One line of the channel's conversation notification
+		// (ConversationMessagingService.java reads these keys).
+		Conversation: map[string]string{
+			"type":       "text_message",
+			"room_id":    msg.RoomID,
+			"message_id": msg.ID,
+			"title":      title,
+			"sender_id":  msg.SenderID,
+			"sender":     sender,
+			"text":       text,
+			"ts":         strconv.FormatInt(msg.CreatedAtTS, 10),
+		},
 	}
 	if mention {
 		n.Tag = "mention:" + msg.RoomID
 		n.Data["type"] = "text_mention"
+		n.Conversation["type"] = "text_mention"
 		n.ChannelID = push.AndroidChannelID
 	}
 	return n

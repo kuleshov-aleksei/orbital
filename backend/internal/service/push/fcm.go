@@ -60,15 +60,17 @@ func (f *FCMSender) Send(ctx context.Context, tokens []string, n Notification) (
 			// Capacitor hands out FCM registration tokens, which go in Tokens.
 			Tokens: batch, //nolint:staticcheck // registration tokens, not installation IDs
 			Data:   n.Data,
-			Android: &messaging.AndroidConfig{
-				Priority: "high",
-				Notification: &messaging.AndroidNotification{
-					Title:     n.Title,
-					Body:      n.Body,
-					Tag:       n.Tag,
-					ChannelID: channel,
-				},
-			},
+			// High priority wakes the app, so a data-only message reaches
+			// ConversationMessagingService even in Doze.
+			Android: &messaging.AndroidConfig{Priority: "high"},
+		}
+		if !n.DataOnly() {
+			msg.Android.Notification = &messaging.AndroidNotification{
+				Title:     n.Title,
+				Body:      n.Body,
+				Tag:       n.Tag,
+				ChannelID: channel,
+			}
 		}
 		resp, err := f.client.SendEachForMulticast(ctx, msg)
 		if err != nil {

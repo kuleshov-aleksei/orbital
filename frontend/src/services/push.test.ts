@@ -8,6 +8,8 @@ vi.mock("@/services/api", () => ({ apiService: api }))
 const platform = vi.hoisted(() => ({ isCapacitor: vi.fn(() => true) }))
 vi.mock("@/services/platform", () => platform)
 vi.mock("@/utils/debug", () => ({ debugLog: vi.fn(), debugWarn: vi.fn() }))
+const ota = vi.hoisted(() => ({ androidShellApi: vi.fn(async (): Promise<number | null> => 9) }))
+vi.mock("@/services/ota", () => ota)
 
 type Listener = (event: unknown) => void
 const native = vi.hoisted(() => {
@@ -48,6 +50,7 @@ describe("push service", () => {
     native.permission = "granted"
     vi.clearAllMocks()
     platform.isCapacitor.mockReturnValue(true)
+    ota.androidShellApi.mockResolvedValue(9)
     localStorage.clear()
   })
 
@@ -62,7 +65,19 @@ describe("push service", () => {
     )
     expect(native.PushNotifications.register).toHaveBeenCalled()
     fire("registration", { value: "fcm-token" })
-    expect(api.registerPushDevice).toHaveBeenCalledWith("fcm-token", "android")
+    expect(api.registerPushDevice).toHaveBeenCalledWith("fcm-token", "android", "messaging")
+  })
+
+  it("asks older shells for notifications Android draws itself", async () => {
+    for (const shellApi of [8, null]) {
+      resetPushForTests()
+      api.registerPushDevice.mockClear()
+      ota.androidShellApi.mockResolvedValue(shellApi)
+      await setupPush(vi.fn())
+      await registerPush()
+      fire("registration", { value: "fcm-token" })
+      expect(api.registerPushDevice).toHaveBeenCalledWith("fcm-token", "android", "notification")
+    }
   })
 
   it("does not register without the notification permission", async () => {

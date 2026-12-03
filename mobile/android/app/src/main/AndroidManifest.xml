@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -39,6 +40,21 @@
             android:name=".CallKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="microphone|mediaPlayback" />
+
+        <!-- Text channel pushes (FCM). Data-only pushes become one conversation
+             notification per channel (ConversationMessagingService). It extends the
+             Capacitor plugin's MessagingService, whose own entry is removed so only one
+             service receives MESSAGING_EVENT. -->
+        <service
+            android:name="com.capacitorjs.plugins.pushnotifications.MessagingService"
+            tools:node="remove" />
+        <service
+            android:name=".ConversationMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Text channel pushes (FCM): status-bar icon and default channel. The "mentions"
              and "messages" channels are created by services/push.ts; the backend names

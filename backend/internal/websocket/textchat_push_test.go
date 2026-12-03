@@ -40,12 +40,36 @@ func (s *fakeSender) take() []sentPush {
 type fakeDevices struct {
 	mu     sync.Mutex
 	tokens map[string][]string
+	// formats maps a token to its push format; missing = notification.
+	formats map[string]string
 }
 
 func (d *fakeDevices) TokensForUser(userID string) ([]string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.tokens[userID], nil
+}
+
+func (d *fakeDevices) DevicesForUser(userID string) ([]push.Device, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []push.Device
+	for _, t := range d.tokens[userID] {
+		f := d.formats[t]
+		if f == "" {
+			f = push.FormatNotification
+		}
+		out = append(out, push.Device{Token: t, Format: f})
+	}
+	return out, nil
+}
+
+// addDevice registers another token of a user with a push format.
+func (d *fakeDevices) addDevice(userID, token, format string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.tokens[userID] = append(d.tokens[userID], token)
+	d.formats[token] = format
 }
 
 func (d *fakeDevices) UserIDs() ([]string, error) {
@@ -78,7 +102,10 @@ func (d *fakeDevices) Delete(token string) error {
 
 func withPush(f *textFixture) (*fakeSender, *fakeDevices) {
 	sender := &fakeSender{}
-	devices := &fakeDevices{tokens: map[string][]string{"alice": {"tok-alice"}, "bob": {"tok-bob"}}}
+	devices := &fakeDevices{
+		tokens:  map[string][]string{"alice": {"tok-alice"}, "bob": {"tok-bob"}},
+		formats: map[string]string{},
+	}
 	tc := f.hub.textChatService()
 	tc.Push = push.NewSyncService(sender, devices)
 	tc.UserName = func(id string) string {
@@ -372,5 +399,121 @@ func TestMessagePushSummaryListsEverySender(t *testing.T) {
 	got := waitPushes(sender, 300*time.Millisecond)
 	if len(got) != 1 || got[0].note.Body != "3 new messages from Alice and Bob" {
 		t.Fatalf("summary = %+v", got)
+	}
+}
+
+// withMessagingBob gives bob a single device that draws conversation
+// notifications (data-only pushes).
+func withMessagingBob(f *textFixture) *fakeSender {
+	sender, devices := withPush(f)
+	devices.mu.Lock()
+	devices.tokens["bob"] = nil
+	devices.mu.Unlock()
+	devices.addDevice("bob", "tok-bob-conv", push.FormatMessaging)
+	return sender
+}
+
+func TestConversationPushEveryMessage(t *testing.T) {
+	f := newTextFixture(t)
+	sender := withMessagingBob(f)
+	shortCooldown(f, 100*time.Millisecond)
+	setActive(f.bob, false)
+
+	for _, text := range []string{"one", "two", "three"} {
+		f.send(f.alice, f.text.ID, text)
+	}
+	f.send(f.alice, f.text.ID, "look <@bob>")
+	got := sender.take()
+	if len(got) != 4 {
+		t.Fatalf("pushes = %+v", got)
+	}
+	for i, want := range []string{"one", "two", "three", "look @Bob"} {
+		n := got[i].note
+		if !n.DataOnly() || got[i].tokens[0] != "tok-bob-conv" {
+			t.Fatalf("push %d is not data-only for the conversation device: %+v", i, got[i])
+		}
+		d := n.Data
+		if d["text"] != want || d["sender"] != "Alice" || d["sender_id"] != "alice" ||
+			d["title"] != "#general" || d["room_id"] != f.text.ID || d["message_id"] == "" || d["ts"] == "" {
+			t.Fatalf("push %d data = %+v", i, d)
+		}
+	}
+	if got[0].note.Data["type"] != "text_message" || got[3].note.Data["type"] != "text_mention" {
+		t.Fatalf("types = %q, %q", got[0].note.Data["type"], got[3].note.Data["type"])
+	}
+	// No "N new messages" summary: the conversation already shows them.
+	if got := waitPushes(sender, 300*time.Millisecond); len(got) != 0 {
+		t.Fatalf("summary to a conversation device: %+v", got)
+	}
+}
+
+func TestConversationPushClearedOnRead(t *testing.T) {
+	f := newTextFixture(t)
+	sender := withMessagingBob(f)
+	setActive(f.bob, false)
+
+	read := func() {
+		f.bob.handleTextChannelRead(map[string]any{"room_id": f.text.ID, "seq": f.store.NewestSeq(f.text.ID)})
+	}
+	f.send(f.alice, f.text.ID, "hello")
+	sender.take()
+	read()
+	got := sender.take()
+	if len(got) != 1 || !got[0].note.DataOnly() ||
+		got[0].note.Data["type"] != "text_read" || got[0].note.Data["room_id"] != f.text.ID {
+		t.Fatalf("read pushes = %+v", got)
+	}
+	// Reading again with nothing pushed since sends nothing (reading along
+	// on the desktop must not push to the phone).
+	read()
+	if got := sender.take(); len(got) != 0 {
+		t.Fatalf("read without pushes: %+v", got)
+	}
+}
+
+func TestReadSendsNothingToOlderApps(t *testing.T) {
+	f := newTextFixture(t)
+	sender, _ := withPush(f)
+	setActive(f.bob, false)
+
+	f.send(f.alice, f.text.ID, "hello")
+	sender.take()
+	f.bob.handleTextChannelRead(map[string]any{"room_id": f.text.ID, "seq": f.store.NewestSeq(f.text.ID)})
+	if got := sender.take(); len(got) != 0 {
+		t.Fatalf("text_read to a notification device: %+v", got)
+	}
+}
+
+func TestPushFormatsMixed(t *testing.T) {
+	f := newTextFixture(t)
+	sender, devices := withPush(f)
+	devices.addDevice("bob", "tok-bob-conv", push.FormatMessaging)
+	shortCooldown(f, time.Hour)
+	setActive(f.bob, false)
+
+	// First message: a preview for the old app, a line for the new one.
+	f.send(f.alice, f.text.ID, "hello")
+	got := sender.take()
+	if len(got) != 2 {
+		t.Fatalf("pushes = %+v", got)
+	}
+	byToken := map[string]push.Notification{}
+	for _, p := range got {
+		if len(p.tokens) != 1 {
+			t.Fatalf("tokens = %v", p.tokens)
+		}
+		byToken[p.tokens[0]] = p.note
+	}
+	if n := byToken["tok-bob"]; n.Body != "Alice: hello" || n.DataOnly() || n.Conversation != nil {
+		t.Fatalf("old app push = %+v", n)
+	}
+	if n := byToken["tok-bob-conv"]; !n.DataOnly() || n.Data["text"] != "hello" {
+		t.Fatalf("conversation push = %+v", n)
+	}
+	// During the cooldown only the conversation device hears about it.
+	f.send(f.alice, f.text.ID, "again")
+	got = sender.take()
+	if len(got) != 1 || got[0].tokens[0] != "tok-bob-conv" || got[0].note.Data["text"] != "again" {
+		t.Fatalf("cooldown pushes = %+v", got)
 	}
 }

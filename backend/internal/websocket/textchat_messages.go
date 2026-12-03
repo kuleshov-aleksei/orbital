@@ -440,8 +440,9 @@ func (c *Client) handleTextChannelRead(data interface{}) {
 		log.Printf("[TextChat] Failed to store read state for %s in %s: %v", userID, req.RoomID, err)
 		return
 	}
-	// Reading the channel anywhere ends its push summaries.
-	c.hub.textPushes.reset(pushKey{userID: userID, roomID: req.RoomID})
+	// Reading the channel anywhere ends its push summaries and removes its
+	// conversation notification from the phones.
+	c.hub.pushRead(tc, userID, req.RoomID)
 	c.hub.sendTextToUser(userID, models.WebSocketMessage{
 		Type: "text_read_state",
 		Data: map[string]any{"room_id": req.RoomID, "last_read_seq": stored},

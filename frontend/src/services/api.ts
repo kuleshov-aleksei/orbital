@@ -213,6 +213,13 @@ export function tokenHasSession(): boolean {
 }
 
 // TURN server configuration types
+/**
+ * How a device wants its pushes (backend push.Format*): "messaging" shells
+ * draw conversation notifications from data-only pushes, "notification" ones
+ * get notifications Android draws itself.
+ */
+export type PushFormat = "notification" | "messaging"
+
 export interface ICEServer {
   urls: string[]
   username?: string
@@ -1138,10 +1145,10 @@ export const apiService = {
   },
 
   /** Registers this device's FCM token for mention pushes (Android app). */
-  async registerPushDevice(token: string, platform: "android"): Promise<void> {
+  async registerPushDevice(token: string, platform: "android", format: PushFormat): Promise<void> {
     await apiRequest<void>("/push/devices", {
       method: "POST",
-      body: JSON.stringify({ token, platform }),
+      body: JSON.stringify({ token, platform, format }),
     })
   },
 

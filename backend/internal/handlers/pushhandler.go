@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+
+	"github.com/kuleshov-aleksei/orbital/internal/service/push"
 )
 
 // PushDeviceStore stores push tokens (repository.PushDeviceRepository).
 type PushDeviceStore interface {
-	Upsert(token, userID, platform, sessionID string) error
+	Upsert(token, userID, platform, sessionID, format string) error
 	DeleteForUser(userID, token string) error
 }
 
@@ -27,6 +29,9 @@ const maxPushTokenLen = 4096
 type pushDeviceRequest struct {
 	Token    string `json:"token"`
 	Platform string `json:"platform"`
+	// Format is push.FormatNotification (default, older apps) or
+	// push.FormatMessaging (the app draws conversation notifications).
+	Format string `json:"format"`
 }
 
 func decodePushDevice(w http.ResponseWriter, r *http.Request) (pushDeviceRequest, bool) {
@@ -42,7 +47,7 @@ func decodePushDevice(w http.ResponseWriter, r *http.Request) (pushDeviceRequest
 	return req, true
 }
 
-// RegisterDevice handles POST /api/push/devices {token, platform}.
+// RegisterDevice handles POST /api/push/devices {token, platform, format?}.
 func (h *PushHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 	userID := UserIDFromContext(r.Context())
 	if userID == "" {
@@ -57,7 +62,11 @@ func (h *PushHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "platform must be android", http.StatusBadRequest)
 		return
 	}
-	if err := h.devices.Upsert(req.Token, userID, req.Platform, SessionIDFromContext(r.Context())); err != nil {
+	if !push.ValidFormat(req.Format) {
+		http.Error(w, "unknown format", http.StatusBadRequest)
+		return
+	}
+	if err := h.devices.Upsert(req.Token, userID, req.Platform, SessionIDFromContext(r.Context()), req.Format); err != nil {
 		log.Printf("[Push] Failed to register device of %s: %v", userID, err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return

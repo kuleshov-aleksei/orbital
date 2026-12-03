@@ -7,7 +7,32 @@ import (
 	"time"
 )
 
-// Notification is one push shown by the Android app.
+// Device push formats (push_devices.format).
+const (
+	// FormatNotification devices get a notification Android draws itself
+	// (apps without ConversationMessagingService).
+	FormatNotification = "notification"
+	// FormatMessaging devices get data-only pushes and draw one
+	// conversation notification per channel themselves.
+	FormatMessaging = "messaging"
+)
+
+// ValidFormat reports whether f is a known device format ("" counts as
+// FormatNotification).
+func ValidFormat(f string) bool {
+	return f == "" || f == FormatNotification || f == FormatMessaging
+}
+
+// Device is a registered push token and how it wants its pushes.
+type Device struct {
+	Token  string
+	Format string
+}
+
+// Notification is one push. Title/Body/Tag/ChannelID/Data are the
+// notification for FormatNotification devices; Conversation is the
+// data-only payload for FormatMessaging devices. Either part may be empty,
+// and then those devices get nothing.
 type Notification struct {
 	Title string
 	Body  string
@@ -19,6 +44,21 @@ type Notification struct {
 	// ChannelID is the Android notification channel; "" means
 	// AndroidChannelID (mentions).
 	ChannelID string
+	// Conversation is sent as FCM data only to FormatMessaging devices;
+	// the app builds the notification from it
+	// (ConversationMessagingService.java).
+	Conversation map[string]string
+}
+
+// shown reports whether n has a notification for FormatNotification devices.
+func (n Notification) shown() bool {
+	return n.Title != "" || n.Body != ""
+}
+
+// DataOnly reports whether n carries no notification (the FCM message is
+// data only).
+func (n Notification) DataOnly() bool {
+	return !n.shown()
 }
 
 // Sender delivers a notification to device tokens. It returns the tokens
@@ -29,7 +69,7 @@ type Sender interface {
 
 // DeviceStore is the token storage (repository.PushDeviceRepository).
 type DeviceStore interface {
-	TokensForUser(userID string) ([]string, error)
+	DevicesForUser(userID string) ([]Device, error)
 	// UserIDs lists the users with at least one registered device.
 	UserIDs() ([]string, error)
 	Delete(token string) error
@@ -80,31 +120,55 @@ func (s *Service) NotifyUser(userID string, n Notification) {
 	if !s.Enabled() {
 		return
 	}
-	tokens, err := s.devices.TokensForUser(userID)
+	devices, err := s.devices.DevicesForUser(userID)
 	if err != nil {
 		log.Printf("[Push] Failed to load devices of %s: %v", userID, err)
 		return
 	}
-	if len(tokens) == 0 {
+	var shown, data []string
+	for _, d := range devices {
+		if d.Format == FormatMessaging {
+			data = append(data, d.Token)
+		} else {
+			shown = append(shown, d.Token)
+		}
+	}
+	var batches []batch
+	if len(shown) > 0 && n.shown() {
+		batches = append(batches, batch{tokens: shown, note: Notification{
+			Title: n.Title, Body: n.Body, Tag: n.Tag, Data: n.Data, ChannelID: n.ChannelID,
+		}})
+	}
+	if len(data) > 0 && n.Conversation != nil {
+		batches = append(batches, batch{tokens: data, note: Notification{Data: n.Conversation}})
+	}
+	if len(batches) == 0 {
 		return
 	}
 	if s.sync {
-		s.send(userID, tokens, n)
+		s.send(userID, batches)
 		return
 	}
-	go s.send(userID, tokens, n)
+	go s.send(userID, batches)
 }
 
-func (s *Service) send(userID string, tokens []string, n Notification) {
+type batch struct {
+	tokens []string
+	note   Notification
+}
+
+func (s *Service) send(userID string, batches []batch) {
 	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
 	defer cancel()
-	invalid, err := s.sender.Send(ctx, tokens, n)
-	if err != nil {
-		log.Printf("[Push] Failed to notify %s: %v", userID, err)
-	}
-	for _, t := range invalid {
-		if err := s.devices.Delete(t); err != nil {
-			log.Printf("[Push] Failed to drop invalid token: %v", err)
+	for _, b := range batches {
+		invalid, err := s.sender.Send(ctx, b.tokens, b.note)
+		if err != nil {
+			log.Printf("[Push] Failed to notify %s: %v", userID, err)
+		}
+		for _, t := range invalid {
+			if err := s.devices.Delete(t); err != nil {
+				log.Printf("[Push] Failed to drop invalid token: %v", err)
+			}
 		}
 	}
 }

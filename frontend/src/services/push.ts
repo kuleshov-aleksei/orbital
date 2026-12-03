@@ -1,5 +1,6 @@
 import type { PluginListenerHandle } from "@capacitor/core"
-import { apiService } from "@/services/api"
+import { apiService, type PushFormat } from "@/services/api"
+import { androidShellApi } from "@/services/ota"
 import { isCapacitor } from "@/services/platform"
 import { debugLog, debugWarn } from "@/utils/debug"
 
@@ -10,6 +11,11 @@ import { debugLog, debugWarn } from "@/utils/debug"
  * muted channels and throttles chatter (backend websocket/textchat_push.go).
  * This module only registers the device, creates the notification channels
  * and opens the channel when a notification is tapped.
+ *
+ * Shells from CONVERSATION_SHELL_API on register as "messaging": they get
+ * data-only pushes and draw one conversation notification per channel
+ * (ConversationMessagingService.java). Older shells get notifications Android
+ * draws itself.
  * Every function is a no-op outside the Android app.
  */
 
@@ -19,6 +25,11 @@ const MESSAGES_CHANNEL_ID = "messages"
 /** Push data types that open a text channel when tapped. */
 const OPENABLE_TYPES = new Set(["text_mention", "text_message"])
 const TOKEN_KEY = "orbital_push_token"
+/** First Android shell (shell-api.json) with ConversationMessagingService. */
+const CONVERSATION_SHELL_API = 9
+
+/** How this shell wants its pushes, found once in setupPush. */
+let deviceFormat: PushFormat = "notification"
 
 type OpenHandler = (roomId: string, messageId: string | null) => void
 
@@ -64,6 +75,9 @@ export function setupPush(onOpen: OpenHandler): Promise<void> {
   if (!isCapacitor()) return Promise.resolve()
   if (listenersReady) return listenersReady
   listenersReady = (async () => {
+    const shellApi = await androidShellApi()
+    deviceFormat =
+      shellApi !== null && shellApi >= CONVERSATION_SHELL_API ? "messaging" : "notification"
     const { PushNotifications: push } = await pushModule()
     handles = await Promise.all([
       // Fires after register() and whenever FCM rotates the token.
@@ -71,7 +85,7 @@ export function setupPush(onOpen: OpenHandler): Promise<void> {
         storeToken(value)
         if (!wantRegistered) return
         apiService
-          .registerPushDevice(value, "android")
+          .registerPushDevice(value, "android", deviceFormat)
           .then(() => debugLog("[Push] Device registered"))
           .catch((err) => debugWarn("[Push] Failed to register device", err))
       }),
@@ -169,4 +183,5 @@ export function resetPushForTests() {
   handles = []
   listenersReady = null
   wantRegistered = false
+  deviceFormat = "notification"
 }

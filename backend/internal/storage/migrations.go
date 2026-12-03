@@ -767,6 +767,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_password_email ON users(LOWER(email)
 		// with the token.
 		SQL: `ALTER TABLE email_tokens ADD COLUMN data TEXT NOT NULL DEFAULT '';`,
 	},
+	{
+		Version: 60,
+		Name:    "push_devices_format",
+		// How a device wants its pushes: 'notification' (drawn by Android,
+		// apps before the conversation notifications) or 'messaging'
+		// (data-only, the app draws a conversation per channel).
+		SQL: `ALTER TABLE push_devices ADD COLUMN format TEXT NOT NULL DEFAULT 'notification';`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

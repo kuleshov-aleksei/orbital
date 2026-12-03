@@ -3,6 +3,7 @@ package repository
 import (
 	"time"
 
+	"github.com/kuleshov-aleksei/orbital/internal/service/push"
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
 )
 
@@ -17,15 +18,20 @@ func NewPushDeviceRepository(db *storage.DB) *PushDeviceRepository {
 
 // Upsert registers a token for a user and the auth session that registered
 // it. A token already registered by another user moves to this one (shared
-// device, account switch).
-func (r *PushDeviceRepository) Upsert(token, userID, platform, sessionID string) error {
+// device, account switch). format is push.FormatNotification or
+// push.FormatMessaging ("" means FormatNotification).
+func (r *PushDeviceRepository) Upsert(token, userID, platform, sessionID, format string) error {
+	if format == "" {
+		format = push.FormatNotification
+	}
 	now := time.Now().UnixMilli()
-	_, err := r.db.Exec(`INSERT INTO push_devices (token, user_id, platform, created_at, last_seen_at, session_id)
-		VALUES (?, ?, ?, ?, ?, ?)
+	_, err := r.db.Exec(`INSERT INTO push_devices (token, user_id, platform, created_at, last_seen_at, session_id, format)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(token) DO UPDATE SET
 			user_id = excluded.user_id, platform = excluded.platform,
-			last_seen_at = excluded.last_seen_at, session_id = excluded.session_id`,
-		token, userID, platform, now, now, sessionID)
+			last_seen_at = excluded.last_seen_at, session_id = excluded.session_id,
+			format = excluded.format`,
+		token, userID, platform, now, now, sessionID, format)
 	return err
 }
 
@@ -78,6 +84,24 @@ func (r *PushDeviceRepository) TokensForUser(userID string) ([]string, error) {
 			return nil, err
 		}
 		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// DevicesForUser lists the devices registered by a user with their push format.
+func (r *PushDeviceRepository) DevicesForUser(userID string) ([]push.Device, error) {
+	rows, err := r.db.Query(`SELECT token, format FROM push_devices WHERE user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []push.Device
+	for rows.Next() {
+		var d push.Device
+		if err := rows.Scan(&d.Token, &d.Format); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
 	}
 	return out, rows.Err()
 }
