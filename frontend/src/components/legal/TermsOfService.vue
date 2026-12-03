@@ -25,6 +25,9 @@
           important.
         </li>
         <li>
+          We can suspend accounts that break these rules.
+        </li>
+        <li>
           To delete your account or ask anything, email
           <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a
           >.
