@@ -1,10 +1,15 @@
 name: Build Desktop & Android
 
 on:
+  push:
+    tags:
+      - '[0-9]*.[0-9]*.[0-9]*'
+      - 'v[0-9]*.[0-9]*.[0-9]*'
   workflow_dispatch:
 
 jobs:
   build:
+    if: github.ref_type == 'tag'
     runs-on: [self-hosted, linux, x64]
 
     env:
@@ -28,7 +33,35 @@ jobs:
           git config --global --add safe.directory /opt/actions-runner/_work/orbital/orbital
           git fetch --prune --unshallow --tags
 
+      - name: Decide whether to build apps
+        id: build_check
+        run: |
+          CURRENT=${GITHUB_REF_NAME#v}
+          if [[ ! "$CURRENT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Not a stable release tag: $GITHUB_REF_NAME; skipping app build"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Only consider release tags reachable from this commit. Sort by version
+          # rather than tag creation date, and ignore auxiliary tags (desktop-...).
+          PREVIOUS=$(git tag --merged HEAD \
+            | sed -nE 's/^v?([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' \
+            | sort -Vu \
+            | awk -v current="$CURRENT" '$0 == current { print previous; exit } { previous = $0 }')
+          if [[ -z "$PREVIOUS" ]]; then
+            echo "No preceding release tag; building $CURRENT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${PREVIOUS%.*}" == "${CURRENT%.*}" ]]; then
+            echo "Patch release $PREVIOUS -> $CURRENT; skipping app build"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Major/minor release $PREVIOUS -> $CURRENT; building apps"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Extract version
+        if: steps.build_check.outputs.build == 'true'
         id: get_version
         run: |
           VERSION=${GITHUB_REF_NAME#v}
@@ -44,6 +77,7 @@ jobs:
           echo "Android versionCode: $VERSION_CODE"
 
       - name: Validate version
+        if: steps.build_check.outputs.build == 'true'
         run: |
           if [ "$VERSION" = "0.0.0-unknown" ]; then
             echo "ERROR: Failed to extract version. Aborting deployment."
@@ -51,6 +85,7 @@ jobs:
           fi
 
       - name: Build Electron in Docker
+        if: steps.build_check.outputs.build == 'true'
         env:
           DOCKER_BUILDKIT: 1
         run: |
@@ -62,12 +97,14 @@ jobs:
             -f docker/Dockerfile.electron .
 
       - name: Copy artifacts
+        if: steps.build_check.outputs.build == 'true'
         run: |
           docker create --name orbital-extract orbital-electron-build
           docker cp orbital-extract:/app/electron/release ./electron
           docker rm orbital-extract
 
       - name: Prepare Android keystore
+        if: steps.build_check.outputs.build == 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -75,6 +112,7 @@ jobs:
           test -s "$RUNNER_TEMP/orbital-release.jks"
 
       - name: Prepare Firebase config
+        if: steps.build_check.outputs.build == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -82,6 +120,7 @@ jobs:
           test -s "$RUNNER_TEMP/google-services.json"
 
       - name: Build Android in Docker
+        if: steps.build_check.outputs.build == 'true'
         env:
           DOCKER_BUILDKIT: 1
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -99,6 +138,7 @@ jobs:
             -f docker/Dockerfile.android .
 
       - name: Copy APK
+        if: steps.build_check.outputs.build == 'true'
         run: |
           docker create --name orbital-android-extract orbital-android-build
           docker cp "orbital-android-extract:/app/release/Orbital-${VERSION}.apk" ./electron/release/
@@ -107,7 +147,7 @@ jobs:
           docker rm orbital-android-extract
 
       - name: Upload binaries to S3
-        if: github.ref_type == 'tag'
+        if: steps.build_check.outputs.build == 'true'
         run: |
           for f in \
             "Orbital-Setup-${VERSION}.exe" \
@@ -129,7 +169,7 @@ jobs:
           done
 
       - name: Upload OTA frontend files to S3
-        if: github.ref_type == 'tag'
+        if: steps.build_check.outputs.build == 'true'
         run: |
           # Content-addressed (ota/<platform>/files/<sha256>): immutable and inert
           # until ota-<platform>.json is promoted, so uploading early is safe.
@@ -141,7 +181,7 @@ jobs:
             --size-only --content-type application/octet-stream
 
       - name: Stage update manifests on S3
-        if: github.ref_type == 'tag'
+        if: steps.build_check.outputs.build == 'true'
         run: |
           for f in ota-electron.json ota-android.json; do
             docker run --rm -v "$PWD/electron/release/ota:/data" \
@@ -158,24 +198,24 @@ jobs:
           done
 
       - name: Prune old S3 releases (keep 3)
-        if: github.ref_type == 'tag'
+        if: steps.build_check.outputs.build == 'true'
         run: ./scripts/prune-s3-releases.sh "${S3_BUCKET}" 3
 
       - name: Create draft release
-        if: github.ref_type == 'tag'
+        if: steps.build_check.outputs.build == 'true'
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
         with:
           token: ${{ secrets.UAT_TOKEN }}
           commit: ${{ github.sha }}
-          tag: ${{ env.VERSION }}
+          tag: ${{ github.ref_name }}
           name: Release v${{ env.VERSION }}
           body: "Automated build"
           draft: true
           
       - name: Remove Android signing and Firebase files
-        if: always()
+        if: always() && steps.build_check.outputs.build == 'true'
         run: rm -f "$RUNNER_TEMP/orbital-release.jks" "$RUNNER_TEMP/google-services.json"
 
       - name: Remove old builder images (keep build cache)
-        if: always()
+        if: always() && steps.build_check.outputs.build == 'true'
         run: docker image rm orbital-electron-build orbital-android-build || true

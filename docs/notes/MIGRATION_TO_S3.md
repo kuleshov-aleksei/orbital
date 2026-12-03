@@ -99,7 +99,8 @@ against the hostname endpoint.
 ### Release flow
 
 ```
-manual workflow_dispatch (on tag) — .github/workflows/build-electron.yml
+push release tag (or manual workflow_dispatch on tag) — .github/workflows/build-electron.yml
+  ├─ compare with preceding release tag; skip app work when major.minor is unchanged
   ├─ docker build --build-arg UPDATE_URL=...        # bakes app-update.yml → S3
   ├─ aws s3 cp binaries → S3 root                    # inert (no latest.yml yet)
   ├─ aws s3 cp manifests → S3 _staging/<version>/    # staged
@@ -115,6 +116,13 @@ update only goes live when the manifests are promoted to the S3 root on publish.
 The draft itself carries no files — installers, APKs and blockmaps are only on
 S3, and the download page and `/api/releases/latest` link straight to
 `UPDATE_URL`.
+
+The app build runs when the major or minor version changes from the preceding
+reachable release tag (for example, `3.11.2` → `3.12.0`). Patch tags in the
+same series skip both native artifacts and OTA bundles, S3 staging, and draft
+release creation; their frontend changes reach installed apps with the next
+major/minor app build. If there is no preceding release tag, build rather than
+skip. The production deploy still runs for every tag.
 
 Both `docker build` steps reuse the runner's local BuildKit cache;
 `docs/notes/build-cache-prewarm.md` covers the nightly prewarm that keeps the
