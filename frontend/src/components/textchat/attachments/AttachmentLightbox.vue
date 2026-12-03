@@ -74,47 +74,25 @@
         @pointerup="onPointerUp"
         @pointercancel="onPointerUp"
         @wheel.prevent="onWheel">
-        <!-- Frame: sized to the fitted image, so a grid tile's object-cover crop
-             grows into it without distortion. Layers, bottom to top: the tile's
-             own image (instant), the thumbnail, then the original once loaded. -->
-        <div
-          v-if="frame"
-          ref="frameEl"
-          :key="current.id"
-          class="absolute overflow-hidden"
+        <!-- Track: the current image with its neighbours beside it, off-stage until a
+             swipe drags them in. Keyed by id, so the neighbour that slides in is the
+             same (already loaded) element afterwards. -->
+        <LightboxSlide
+          v-for="s in slides"
+          :key="s.att.id"
+          :attachment="s.att"
+          :exact="s.frame.exact"
+          :active="s.offset === 0"
+          :placeholder-src="placeholder?.id === s.att.id ? placeholder.src : null"
           :class="[
-            zoom.s > 1 ? 'cursor-grab' : 'cursor-zoom-in',
+            s.offset === 0 && (zoom.s > 1 ? 'cursor-grab' : 'cursor-zoom-in'),
             { 'transition-transform duration-200 ease-out': smoothZoom },
           ]"
-          :style="frameStyle">
-          <img
-            v-if="placeholderSrc"
-            :src="placeholderSrc"
-            alt=""
-            aria-hidden="true"
-            :class="[layer, fitClass]"
-            draggable="false" />
-          <img
-            v-if="thumbUrl && !originalLoaded"
-            :src="thumbUrl"
-            alt=""
-            aria-hidden="true"
-            :class="[layer, fitClass]"
-            draggable="false" />
-          <img
-            v-if="url"
-            :src="url"
-            :alt="current.filename"
-            :class="[layer, fitClass, { 'opacity-0': !originalLoaded }]"
-            draggable="false"
-            @load="onImageLoad"
-            @error="onError" />
-        </div>
+          :style="slideStyle(s)"
+          @natural="(d) => (naturals[s.att.id] = d)"
+          @loaded="loadedIds.add(s.att.id)" />
         <PhSpinner
-          v-if="!url && !thumbUrl && !placeholderSrc"
-          class="absolute inset-0 m-auto w-8 h-8 text-white/60 animate-spin" />
-        <PhSpinner
-          v-else-if="!originalLoaded"
+          v-if="frame && !loadedIds.has(current.id)"
           data-chrome
           class="absolute bottom-3 right-3 w-5 h-5 text-white/70 animate-spin"
           aria-label="Loading full image" />
@@ -126,7 +104,7 @@
           :style="{ opacity: chromeOpacity }"
           aria-label="Previous image"
           @pointerdown.stop
-          @click="step(-1)">
+          @click="go(-1)">
           <PhCaretLeft class="w-6 h-6" />
         </button>
         <button
@@ -137,7 +115,7 @@
           :style="{ opacity: chromeOpacity }"
           aria-label="Next image"
           @pointerdown.stop
-          @click="step(1)">
+          @click="go(1)">
           <PhCaretRight class="w-6 h-6" />
         </button>
       </div>
@@ -166,14 +144,15 @@ import {
   PhSpinner,
   PhX,
 } from "@phosphor-icons/vue"
-import { openAttachment, useAttachmentUrl } from "@/services/attachments/urls"
-import { isMediaCached, mediaKey } from "@/services/attachments/mediaCache"
+import { openAttachment } from "@/services/attachments/urls"
 import { clipboardImageSupported, copyImageToClipboard } from "@/services/attachments/clipboard"
 import { pushBackHandler } from "@/services/backButton"
 import { formatBytes } from "@/utils/formatBytes"
 import { useAppStore } from "@/stores/app"
 import type { TextAttachment } from "@/types/textChat"
-import { type SwipeAxis, swipeAxis, swipeOffset, swipeOutcome } from "./lightboxSwipe"
+import LightboxSlide from "./LightboxSlide.vue"
+import { type Frame, type Size, fitFrame, slideDuration, slidePitch } from "./lightboxLayout"
+import { type SwipeAxis, canStep, swipeAxis, swipeOffset, swipeOutcome } from "./lightboxSwipe"
 
 const props = defineProps<{
   images: TextAttachment[]
@@ -190,18 +169,15 @@ const btn = computed(
   () =>
     `${isMobile.value ? "w-11 h-11" : "w-9 h-9"} flex items-center justify-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors`,
 )
-const layer = "absolute inset-0 w-full h-full select-none"
-
 const index = ref(Math.min(props.startIndex, props.images.length - 1))
 const current = computed(() => props.images[index.value])
-const { url, onError } = useAttachmentUrl(
-  () => current.value?.id ?? null,
-  () => "original",
-)
 const closeBtn = useTemplateRef<HTMLButtonElement>("closeBtn")
 const backdrop = useTemplateRef<HTMLDivElement>("backdrop")
 const stage = useTemplateRef<HTMLDivElement>("stage")
-const frameEl = useTemplateRef<HTMLDivElement>("frameEl")
+/** The current image's frame (the open/close animations move it). */
+function frameEl(): HTMLElement | null {
+  return stage.value?.querySelector<HTMLElement>("[data-active]") ?? null
+}
 
 // Copying the shown image (web Clipboard API; hidden in the Android app).
 const canCopy = clipboardImageSupported()
@@ -230,17 +206,10 @@ async function copyCurrent() {
   }, 1800)
 }
 
-// Progressive loading: the thumbnail fills in while the original downloads. Skipped
-// when the original is already cached on the device (it loads at once).
-const originalLoaded = ref(false)
-const natural = ref<{ w: number; h: number } | null>(null)
-const showThumb = computed(
-  () => !!current.value?.has_thumb && !isMediaCached(mediaKey(current.value.id, "original")),
-)
-const { url: thumbUrl } = useAttachmentUrl(
-  () => (showThumb.value ? current.value.id : null),
-  () => "thumb",
-)
+// Per image, as its slide reports them: the original's natural size (for images
+// without stored dimensions) and whether the original has loaded.
+const naturals = reactive<Record<string, Size>>({})
+const loadedIds = reactive(new Set<string>())
 
 function tileFor(id: string): HTMLElement | null {
   return (
@@ -251,9 +220,6 @@ function tileFor(id: string): HTMLElement | null {
 // The tile's already-decoded image, shown under everything else so the frame
 // is never empty while it grows (the URLs below may still be resolving).
 const placeholder = ref<{ id: string; src: string } | null>(null)
-const placeholderSrc = computed(() =>
-  placeholder.value?.id === current.value?.id ? placeholder.value.src : null,
-)
 function capturePlaceholder() {
   const id = current.value?.id
   const img = id ? tileFor(id)?.querySelector("img") : null
@@ -263,8 +229,6 @@ function capturePlaceholder() {
 watch(
   () => current.value?.id,
   () => {
-    originalLoaded.value = false
-    natural.value = null
     if (copyTimer) {
       clearTimeout(copyTimer)
       copyTimer = null
@@ -275,37 +239,19 @@ watch(
     drag.y = 0
   },
 )
-function onImageLoad(e: Event) {
-  const img = e.target as HTMLImageElement
-  natural.value = { w: img.naturalWidth, h: img.naturalHeight }
-  originalLoaded.value = true
-}
 
-// ── Layout: the frame is the image fitted into the stage (never upscaled) ──
-const MARGIN = 16
+// ── Layout: each frame is its image fitted into the stage (never upscaled) ──
 const stageSize = ref({ w: 0, h: 0 })
 function measure() {
   const r = stage.value?.getBoundingClientRect()
   if (r) stageSize.value = { w: r.width, h: r.height }
 }
-const dims = computed(() => {
-  const a = current.value
-  return a?.width && a?.height ? { w: a.width, h: a.height } : natural.value
-})
-const frame = computed(() => {
-  const { w: sw, h: sh } = stageSize.value
-  if (!sw || !sh) return null
-  const aw = Math.max(1, sw - 2 * MARGIN)
-  const ah = Math.max(1, sh - 2 * MARGIN)
-  const d = dims.value
-  // Unknown size: fill the stage and let object-contain fit the image.
-  if (!d) return { left: MARGIN, top: MARGIN, width: aw, height: ah, exact: false }
-  const scale = Math.min(1, aw / d.w, ah / d.h)
-  const width = d.w * scale
-  const height = d.h * scale
-  return { left: (sw - width) / 2, top: (sh - height) / 2, width, height, exact: true }
-})
-const fitClass = computed(() => (frame.value?.exact ? "object-cover" : "object-contain"))
+function dimsOf(a: TextAttachment | undefined): Size | null {
+  if (!a) return null
+  return a.width && a.height ? { w: a.width, h: a.height } : (naturals[a.id] ?? null)
+}
+const dims = computed(() => dimsOf(current.value))
+const frame = computed(() => fitFrame(stageSize.value, dims.value))
 
 // ── Zoom: translate (px, from the stage centre) + scale around the frame centre ──
 const zoom = reactive({ s: 1, x: 0, y: 0 })
@@ -323,17 +269,38 @@ const transform = computed(
   () =>
     `translate(${zoom.x + drag.x}px, ${zoom.y + drag.y}px) scale(${zoom.s * (1 - 0.2 * dismissProgress.value)})`,
 )
+function boxStyle(f: Frame) {
+  return { left: `${f.left}px`, top: `${f.top}px`, width: `${f.width}px`, height: `${f.height}px` }
+}
 const frameStyle = computed(() => {
   const f = frame.value
-  if (!f) return {}
-  return {
-    left: `${f.left}px`,
-    top: `${f.top}px`,
-    width: `${f.width}px`,
-    height: `${f.height}px`,
-    transform: transform.value,
-  }
+  return f ? { ...boxStyle(f), transform: transform.value } : {}
 })
+
+// ── Track: the current image and, beside it, its neighbours (swipes don't wrap) ──
+type Slide = { att: TextAttachment; offset: number; frame: Frame }
+const slides = computed<Slide[]>(() => {
+  const out: Slide[] = []
+  for (const offset of [-1, 0, 1]) {
+    const att = props.images[index.value + offset]
+    const f = att && fitFrame(stageSize.value, dimsOf(att))
+    if (att && f) out.push({ att, offset, frame: f })
+  }
+  return out
+})
+/** Set while a committed swipe finishes: the track's transition length (ms). */
+const slideMs = ref(0)
+function slideStyle(s: Slide) {
+  const style: Record<string, string> =
+    s.offset === 0
+      ? { ...frameStyle.value }
+      : {
+          ...boxStyle(s.frame),
+          transform: `translate(${s.offset * slidePitch(stageSize.value.w) + drag.x}px, 0px)`,
+        }
+  if (slideMs.value) style.transition = `transform ${slideMs.value}ms ${EASE}`
+  return style
+}
 // Up to 1:1 pixels for big photos, at least 4×.
 const maxZoom = computed(() => {
   const d = dims.value
@@ -487,7 +454,7 @@ function finishSwipe(g: Extract<typeof gesture, { kind: "swipe" }>, cancelled: b
           index: index.value,
           count: props.images.length,
         })
-  if (outcome.kind === "step") void slideTo(outcome.dir)
+  if (outcome.kind === "step") void slideTo(outcome.dir, still ? 0 : g.vx)
   else if (outcome.kind === "dismiss") close(outcome.dir)
   else settleDrag()
 }
@@ -571,8 +538,8 @@ function playOpen() {
   fadeChrome(1, fade, 0)
   const from = !reduceMotion && frame.value?.exact ? originRect() : null
   if (from)
-    frameEl.value?.animate([tileKeyframe(from), restKeyframe()], { duration: 300, easing: EASE })
-  else frameEl.value?.animate({ opacity: [0, 1] }, fade)
+    frameEl()?.animate([tileKeyframe(from), restKeyframe()], { duration: 300, easing: EASE })
+  else frameEl()?.animate({ opacity: [0, 1] }, fade)
 }
 
 /** Closes, shrinking back into the tile; after a swipe (`flyDir` ±1) with no tile on
@@ -587,7 +554,7 @@ function close(flyDir?: number) {
     fill: "forwards",
   }
   const anims = fadeChrome(0, options)
-  const el = frameEl.value
+  const el = frameEl()
   if (el) {
     const rest = restKeyframe()
     if (to) anims.push(el.animate([rest, tileKeyframe(to)], options))
@@ -606,32 +573,37 @@ function step(delta: number) {
   index.value = (index.value + delta + n) % n
 }
 
-/** A committed sideways swipe: the image leaves with the finger, the next slides in. */
+/** Previous/next from the buttons and arrow keys: slides to a neighbour, wraps
+ *  around (instantly) from the last image to the first and back. */
+function go(delta: 1 | -1) {
+  if (sliding) return
+  if (canStep(index.value, props.images.length, delta)) void slideTo(delta, 0)
+  else step(delta)
+}
+
+/**
+ * Moves the track by one image: the neighbour already beside the current one slides
+ * into place (continuing a swipe at the finger's speed `speed`, px/ms). Then the
+ * index changes with the offsets reset in the same render, so the slide that came
+ * in becomes the current one without moving or reloading.
+ */
 let sliding = false
-async function slideTo(dir: 1 | -1) {
+async function slideTo(dir: 1 | -1, speed: number) {
+  if (sliding) return
   sliding = true
   try {
-    const el = frameEl.value
-    const w = stageSize.value.w
-    if (el && !reduceMotion) {
-      const out = el.animate(
-        [{ transform: transform.value }, { transform: `translate(${-dir * w}px, 0px)` }],
-        { duration: 160, easing: "ease-in", fill: "forwards" },
-      )
-      await out.finished.catch(() => {})
-    }
-    smoothZoom.value = false
-    step(dir)
-    await nextTick()
     if (!reduceMotion) {
-      frameEl.value?.animate(
-        [
-          { transform: `translate(${dir * w * 0.35}px, 0px)`, opacity: 0 },
-          { transform: "translate(0px, 0px)", opacity: 1 },
-        ],
-        { duration: 220, easing: EASE },
-      )
+      const target = -dir * slidePitch(stageSize.value.w)
+      const ms = slideDuration(target - drag.x, speed)
+      smoothZoom.value = false
+      slideMs.value = ms
+      resetZoom(false)
+      drag.x = target
+      await new Promise((resolve) => setTimeout(resolve, ms))
     }
+    slideMs.value = 0
+    step(dir)
+    drag.x = 0
   } finally {
     sliding = false
   }
@@ -646,8 +618,8 @@ function onKey(e: KeyboardEvent) {
     if (!canCopy) return
     e.preventDefault()
     void copyCurrent()
-  } else if (e.key === "ArrowLeft") step(-1)
-  else if (e.key === "ArrowRight") step(1)
+  } else if (e.key === "ArrowLeft") go(-1)
+  else if (e.key === "ArrowRight") go(1)
 }
 
 let removeBack: (() => void) | null = null

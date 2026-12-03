@@ -203,7 +203,14 @@ export function useAttachmentUrl(
 
   watch(
     [id, variant],
-    () => {
+    ([nextId], [prevId]) => {
+      // Another attachment: drop the old URL at once, or the element keeps showing
+      // (and reporting the size of) the previous file until the lookup resolves.
+      // A new variant of the same one keeps it, so the image doesn't blink.
+      if (nextId !== prevId) {
+        url.value = null
+        gone.value = false
+      }
       retried = false
       failedOffline = false
       void load()

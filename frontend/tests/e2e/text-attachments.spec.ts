@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test"
-import { ADMIN_EMAIL, TEST_PASSWORD, deleteRoom, ensureAdmin, loginViaUi } from "./_helpers"
+import {
+  ADMIN_EMAIL,
+  TEST_PASSWORD,
+  deleteRoom,
+  ensureAdmin,
+  loginViaUi,
+  touchDrag,
+} from "./_helpers"
 
 const BACKEND_URL = "http://127.0.0.1:8080"
 
@@ -208,6 +215,112 @@ test("crop/rotate an image and send it as a spoiler", async ({ page, request }) 
     await expect(page.getByTestId("attachment-menu")).toHaveCount(0)
     await tile.click()
     await expect(page.getByTestId("attachment-lightbox")).toBeVisible()
+  } finally {
+    await deleteRoom(request, room.id, admin.token)
+  }
+})
+
+test("swipe between images in the lightbox", async ({ page, request }) => {
+  const health = await (await request.get(`${BACKEND_URL}/api/health`)).text()
+  test.skip(!health.includes('"text_channels":"ok"'), "text channels are off (make meili-up)")
+  const config = (await (await request.get(`${BACKEND_URL}/api/config`)).json()) as {
+    attachments?: unknown
+  }
+  test.skip(!config.attachments, "attachments are off (make garage-up, GARAGE_DEFAULT_* in .env)")
+
+  const admin = await ensureAdmin(request)
+  const name = `e2e-swipe-${Date.now().toString(36)}`
+  const res = await request.post(`${BACKEND_URL}/api/rooms`, {
+    data: { name, type: "text", max_users: 10 },
+    headers: { Authorization: `Bearer ${admin.token}` },
+  })
+  expect(res.ok(), await res.text()).toBeTruthy()
+  const room = (await res.json()) as { id: string }
+
+  try {
+    await loginViaUi(page, ADMIN_EMAIL, TEST_PASSWORD)
+    await page.locator(".room-card").filter({ hasText: name }).click()
+    await expect(page.getByTestId("text-channel-view")).toBeVisible()
+
+    // Three solid images of different sizes and colours.
+    const files = await page.evaluate(async () => {
+      const specs = [
+        { name: "one.png", w: 400, h: 300, color: "#c33" },
+        { name: "two.png", w: 300, h: 500, color: "#3c3" },
+        { name: "three.png", w: 500, h: 250, color: "#33c" },
+      ]
+      const out: { name: string; data: string }[] = []
+      for (const s of specs) {
+        const canvas = document.createElement("canvas")
+        canvas.width = s.w
+        canvas.height = s.h
+        const ctx = canvas.getContext("2d")!
+        ctx.fillStyle = s.color
+        ctx.fillRect(0, 0, s.w, s.h)
+        const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"))
+        const bytes = new Uint8Array(await blob.arrayBuffer())
+        let bin = ""
+        for (const b of bytes) bin += String.fromCharCode(b)
+        out.push({ name: s.name, data: btoa(bin) })
+      }
+      return out
+    })
+    await page.getByTestId("attach-input").setInputFiles(
+      files.map((f) => ({
+        name: f.name,
+        mimeType: "image/png",
+        buffer: Buffer.from(f.data, "base64"),
+      })),
+    )
+    const chips = page.getByTestId("composer-upload")
+    await expect(chips).toHaveCount(3)
+    await expect(page.getByTestId("composer-upload").getByRole("progressbar")).toHaveCount(0)
+    await page.getByTestId("text-composer").press("Enter")
+    await expect(page.getByTestId("composer-upload")).toHaveCount(0)
+
+    const tiles = page.getByTestId("text-message").getByTestId("attachment-image")
+    await expect(tiles).toHaveCount(3)
+    await tiles.first().click()
+    const lightbox = page.getByTestId("attachment-lightbox")
+    await expect(lightbox).toBeVisible()
+    await expect(lightbox).toContainText("1 / 3")
+    const active = lightbox.locator("[data-active]")
+    await expect(active.locator('img[alt="one.webp"]')).toHaveJSProperty("complete", true)
+
+    // A touch drag to the left: the next image follows the finger into view.
+    const drag = await touchDrag(lightbox.locator(".touch-none"))
+    const box = drag.box
+    // The next image waits, already rendered, to the right of the stage.
+    const nextLeft = () =>
+      lightbox.evaluate((root, right) => {
+        const el = [...root.querySelectorAll<HTMLElement>(".touch-none > div")].find(
+          (f) => !f.hasAttribute("data-active") && f.getBoundingClientRect().left >= right - 400,
+        )
+        if (!el) return null
+        el.dataset.probe = "next"
+        return el.getBoundingClientRect().left
+      }, box.x + box.width)
+    const restLeft = await nextLeft()
+    expect(restLeft).not.toBeNull()
+    expect(restLeft!).toBeGreaterThanOrEqual(box.x + box.width)
+
+    // It follows the finger while dragging.
+    await drag.down()
+    await drag.move(-200, 0, 10)
+    expect((await nextLeft())!).toBeCloseTo(restLeft! - 200, 0)
+
+    // Past a fifth of the stage and released at rest: it commits to the next image,
+    // and the element that slid in stays (no remount, no stale image).
+    await drag.move(-box.width * 0.3)
+    await page.waitForTimeout(150)
+    await drag.up()
+    await expect(lightbox).toContainText("2 / 3")
+    await expect(active).toHaveAttribute("data-probe", "next")
+    await expect(active.locator('img[alt="two.webp"]')).toHaveJSProperty("complete", true)
+    // Settled in place: the frame sits inside the stage.
+    const frame = (await active.boundingBox())!
+    expect(frame.x).toBeGreaterThanOrEqual(box.x)
+    expect(frame.x + frame.width).toBeLessThanOrEqual(box.x + box.width)
   } finally {
     await deleteRoom(request, room.id, admin.token)
   }

@@ -311,6 +311,48 @@ export async function longPress(target: Locator) {
   await target.dispatchEvent("pointerup", init)
 }
 
+/**
+ * A one-finger touch drag on `target`, started at its centre. Playwright's mouse
+ * sends `pointerType: "mouse"`, which touch-only gestures (lightbox swipes) ignore,
+ * so this sends touch pointer events. Offsets are relative to the start point, and
+ * each step can be checked before the next, e.g. mid-drag positions:
+ *
+ *   const drag = await touchDrag(stage)
+ *   await drag.down()
+ *   await drag.move(-200, 0, 10) // ten moves, as a finger would
+ *   await drag.up()
+ */
+export async function touchDrag(target: Locator, pointerId = 7) {
+  const box = await target.boundingBox()
+  if (!box) throw new Error("touch drag target is not visible")
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  let at = { dx: 0, dy: 0 }
+  const send = (type: string) =>
+    target.dispatchEvent(type, {
+      pointerId,
+      pointerType: "touch",
+      button: 0,
+      isPrimary: true,
+      bubbles: true,
+      clientX: start.x + at.dx,
+      clientY: start.y + at.dy,
+    })
+  return {
+    /** The target's box when the drag was set up. */
+    box,
+    down: () => send("pointerdown"),
+    /** Moves to (dx, dy) from the start in `steps` even moves. */
+    async move(dx: number, dy = 0, steps = 1) {
+      const from = at
+      for (let i = 1; i <= steps; i++) {
+        at = { dx: from.dx + ((dx - from.dx) * i) / steps, dy: from.dy + ((dy - from.dy) * i) / steps }
+        await send("pointermove")
+      }
+    },
+    up: () => send("pointerup"),
+  }
+}
+
 /** Signs in through the form on the mobile layout (it lands on the room list). */
 export async function loginMobile(page: Page, login: string, password = TEST_PASSWORD) {
   await page.goto("/")
