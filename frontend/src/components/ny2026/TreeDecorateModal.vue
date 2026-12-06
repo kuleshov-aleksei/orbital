@@ -36,7 +36,7 @@
 
           <!-- Own tree: view only -->
           <div v-if="isOwn" class="md:w-64 flex flex-col gap-3 text-sm text-theme-text-secondary">
-            <p>Your tree is decorated by your friends. Every toy shows who hung it.</p>
+            <p>Your tree is decorated by your friends.</p>
             <p v-if="!ornaments.length" class="text-theme-text-muted">No toys yet.</p>
           </div>
 

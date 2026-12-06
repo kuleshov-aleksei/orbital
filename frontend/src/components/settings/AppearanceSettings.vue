@@ -71,6 +71,31 @@
       </button>
     </div>
 
+    <!-- Winter 2026 seasonal overlay (components/ny2026/SnowOverlay.vue) -->
+    <div class="flex items-center justify-between gap-4 pt-4 border-t border-theme-border">
+      <div>
+        <label id="seasonal-snow-label" class="text-sm font-medium text-theme-text-primary block">
+          Falling snow
+        </label>
+        <p class="text-xs text-theme-text-muted mt-0.5">
+          Winter seasonal effect: snowflakes drifting over the app.
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        :aria-checked="seasonalSnow"
+        aria-labelledby="seasonal-snow-label"
+        data-testid="seasonal-snow-toggle"
+        class="relative inline-flex h-6 w-12 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-theme-accent focus:ring-offset-2 focus:ring-offset-theme-bg-primary"
+        :class="seasonalSnow ? 'bg-theme-accent' : 'bg-theme-bg-hover'"
+        @click="appSettingsStore.setSeasonalSnow(!seasonalSnow)">
+        <span
+          class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
+          :class="seasonalSnow ? 'translate-x-7' : 'translate-x-1'" />
+      </button>
+    </div>
+
     <div class="pt-4 border-t border-theme-border">
       <p class="text-xs text-theme-text-muted">
         Appearance preferences are saved locally and will persist across sessions.
@@ -94,6 +119,7 @@ const currentTheme = computed(() => themeStore.currentTheme)
 
 const appSettingsStore = useAppSettingsStore()
 const reduceEmojiMotion = computed(() => appSettingsStore.reduceEmojiMotion)
+const seasonalSnow = computed(() => appSettingsStore.seasonalSnow)
 
 function selectTheme(theme: Theme) {
   themeStore.setTheme(theme)

@@ -25,6 +25,8 @@ export interface AppSettings {
   mentionSoundVolume: number // 0..1
   // Desktop app: flash the taskbar entry on a text channel mention
   mentionTaskbarFlash: boolean
+  // Winter 2026 seasonal overlay: falling snow over the app (components/ny2026/SnowOverlay.vue)
+  seasonalSnow: boolean
 }
 
 const DEFAULT_HOTKEYS: HotkeysConfig = {
@@ -41,6 +43,7 @@ const defaultSettings: AppSettings = {
   mentionSound: true,
   mentionSoundVolume: 0.6,
   mentionTaskbarFlash: true,
+  seasonalSnow: true,
 }
 
 export const useAppSettingsStore = defineStore("appSettings", () => {
@@ -109,6 +112,13 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
     saveSettings()
   }
 
+  const seasonalSnow = computed(() => settings.value.seasonalSnow)
+
+  const setSeasonalSnow = (value: boolean): void => {
+    settings.value.seasonalSnow = value
+    saveSettings()
+  }
+
   const setMentionSoundVolume = (value: number): void => {
     settings.value.mentionSoundVolume = Math.min(1, Math.max(0, value))
     saveSettings()
@@ -154,6 +164,8 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
     setMentionSoundVolume,
     mentionTaskbarFlash,
     setMentionTaskbarFlash,
+    seasonalSnow,
+    setSeasonalSnow,
     loadSettings,
     saveSettings,
     setCloseToTray,

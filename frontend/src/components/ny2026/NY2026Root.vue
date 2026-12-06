@@ -5,6 +5,7 @@
     :owner-id="ny.decorateTargetUserId"
     @close="ny.closeDecorate()" />
   <AdventCalendarModal v-if="ny.calendarOpen" @close="ny.calendarOpen = false" />
+  <SnowOverlay v-if="appSettings.seasonalSnow" />
 </template>
 
 <script setup lang="ts">
@@ -13,13 +14,16 @@
 // sunset only removes this component from App.vue.
 import { onUnmounted, watch } from "vue"
 import { useAppUpdateStore, useConnectionStore, useNY2026Store, useUserStore } from "@/stores"
+import { useAppSettingsStore } from "@/stores/appSettings"
 import { wsService } from "@/services/websocket"
 import type { ConnectionCallback, MessageCallback } from "@/services/websocket"
 import type { NY2026Ornament } from "@/types/ny2026"
 import TreeDecorateModal from "./TreeDecorateModal.vue"
 import AdventCalendarModal from "./AdventCalendarModal.vue"
+import SnowOverlay from "./SnowOverlay.vue"
 
 const ny = useNY2026Store()
+const appSettings = useAppSettingsStore()
 const userStore = useUserStore()
 const appUpdateStore = useAppUpdateStore()
 const connection = useConnectionStore()
