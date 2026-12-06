@@ -228,6 +228,9 @@ var eraseStatements = []string{
 	`DELETE FROM debug_logs WHERE user_id = ?`,
 	`DELETE FROM email_tokens WHERE user_id = ?`,
 	`DELETE FROM email_log WHERE user_id = ?`,
+	`DELETE FROM ny2026_unlocks WHERE user_id = ?`,
+	`DELETE FROM ny2026_ornaments WHERE tree_owner_id = ?`,
+	`DELETE FROM ny2026_ornaments WHERE placed_by = ?`,
 }
 
 // Erase turns the user into an anonymous tombstone: the row and its id stay

@@ -246,6 +246,16 @@
                 <EmojiText :text="voiceRoom.name" class="truncate" />
               </div>
             </div>
+            <!-- Christmas 2026 seasonal update -->
+            <button
+              v-if="!isSelf && ny2026Store.active"
+              type="button"
+              class="w-full mt-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-theme-bg-primary border border-theme-border text-sm text-theme-text-secondary hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"
+              data-testid="profile-decorate-tree"
+              @click="decorateTree">
+              <PhTreeEvergreen class="w-4 h-4 text-green-400" weight="fill" />
+              Decorate tree
+            </button>
           </div>
         </div>
       </div>
@@ -262,6 +272,7 @@ import {
   PhPlus,
   PhSmiley,
   PhSpeakerHigh,
+  PhTreeEvergreen,
   PhX,
 } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
@@ -275,6 +286,7 @@ import {
   useRoomStore,
   usePermissionsStore,
   useBadgesStore,
+  useNY2026Store,
 } from "@/stores"
 import type { PublicUser } from "@/types"
 
@@ -294,6 +306,14 @@ const usersStore = useUsersStore()
 const permissionsStore = usePermissionsStore()
 const roomStore = useRoomStore()
 const badgesStore = useBadgesStore()
+const ny2026Store = useNY2026Store()
+
+// The modal lives at the app root (popovers close on any outside click).
+function decorateTree() {
+  if (!props.userId) return
+  ny2026Store.openDecorate(props.userId)
+  emit("close")
+}
 
 const popoverRef = useTemplateRef<HTMLElement>("popoverRef")
 const statusInput = useTemplateRef<HTMLInputElement>("statusInput")

@@ -775,6 +775,40 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_password_email ON users(LOWER(email)
 		// (data-only, the app draws a conversation per channel).
 		SQL: `ALTER TABLE push_devices ADD COLUMN format TEXT NOT NULL DEFAULT 'notification';`,
 	},
+	{
+		Version: 61,
+		Name:    "create_ny2026",
+		// Christmas 2026 seasonal update (service/ny2026): advent calendar
+		// unlocks (one toy per opened day, never the same toy twice) and toys
+		// placed on other users' trees. Dropped by the sunset migration.
+		SQL: `CREATE TABLE IF NOT EXISTS ny2026_unlocks (
+			user_id TEXT NOT NULL,
+			day INTEGER NOT NULL,
+			toy_id TEXT NOT NULL,
+			opened_at DATETIME NOT NULL,
+			PRIMARY KEY (user_id, day),
+			UNIQUE (user_id, toy_id)
+		);
+CREATE TABLE IF NOT EXISTS ny2026_ornaments (
+			id TEXT PRIMARY KEY,
+			tree_owner_id TEXT NOT NULL,
+			placed_by TEXT NOT NULL,
+			toy_id TEXT NOT NULL,
+			x REAL NOT NULL,
+			y REAL NOT NULL,
+			rotation REAL NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
+		);
+CREATE INDEX IF NOT EXISTS idx_ny2026_ornaments_owner ON ny2026_ornaments(tree_owner_id);
+CREATE INDEX IF NOT EXISTS idx_ny2026_ornaments_placed_by ON ny2026_ornaments(placed_by);`,
+	},
+	{
+		Version: 62,
+		Name:    "ny2026_ornament_scale",
+		// Per-toy size multiplier (0.5..1.5, 1 = default size).
+		SQL: `ALTER TABLE ny2026_ornaments ADD COLUMN scale REAL NOT NULL DEFAULT 1;`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

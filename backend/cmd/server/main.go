@@ -27,6 +27,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/service/immichml"
 	"github.com/kuleshov-aleksei/orbital/internal/service/linkpreview"
 	"github.com/kuleshov-aleksei/orbital/internal/service/mail"
+	"github.com/kuleshov-aleksei/orbital/internal/service/ny2026"
 	"github.com/kuleshov-aleksei/orbital/internal/service/outbound"
 	"github.com/kuleshov-aleksei/orbital/internal/service/push"
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
@@ -77,6 +78,7 @@ func main() {
 	var soundboardService *service.SoundboardService
 	var emojiService *service.EmojiService
 	var badgeService *service.BadgeService
+	var ny2026Service *ny2026.Service
 	var sessionRepo *repository.SessionRepository
 	var qrLoginRepo *repository.QRLoginRepository
 	var analyticsService *service.AnalyticsService
@@ -130,6 +132,7 @@ func main() {
 		soundboardService = service.NewSoundboardService(repository.NewSoundboardRepository(db), "data")
 		emojiService = service.NewEmojiService(repository.NewEmojiRepository(db), "data", cfg.Emoji.MaxCustom)
 		badgeService = service.NewBadgeService(repository.NewBadgeRepository(db), userRepo, "data")
+		ny2026Service = ny2026.NewService(repository.NewNY2026Repository(db), userRepo)
 		analyticsService = service.NewAnalyticsService(sessionRepo)
 
 		// Load data from database
@@ -390,6 +393,11 @@ func main() {
 		badgeHandler = handlers.NewBadgeHandler(badgeService, wsHub)
 	}
 
+	var ny2026Handler *handlers.NY2026Handler
+	if ny2026Service != nil {
+		ny2026Handler = handlers.NewNY2026Handler(ny2026Service, wsHub)
+	}
+
 	// Setup router
 	r := mux.NewRouter()
 
@@ -644,6 +652,15 @@ func main() {
 		r.Handle("/api/badges/assignments", auth(http.HandlerFunc(badgeHandler.GetAssignments))).Methods("GET")
 		r.HandleFunc("/api/badges/{id}/image", badgeHandler.GetBadgeImage).Methods("GET")
 		r.Handle("/api/users/me/displayed-badge", auth(http.HandlerFunc(badgeHandler.SetMyDisplayedBadge))).Methods("PUT")
+	}
+
+	// Christmas 2026 seasonal update: advent calendar and trees. Every
+	// signed-in user takes part (no permission bit).
+	if ny2026Handler != nil {
+		r.Handle("/api/ny2026/me", auth(http.HandlerFunc(ny2026Handler.GetState))).Methods("GET")
+		r.Handle("/api/ny2026/calendar/{date}/open", auth(withRateLimit("ny2026-open", 30, time.Minute, userOrIPKey, http.HandlerFunc(ny2026Handler.OpenDay)))).Methods("POST")
+		r.Handle("/api/ny2026/trees/{userId}", auth(http.HandlerFunc(ny2026Handler.GetTree))).Methods("GET")
+		r.Handle("/api/ny2026/trees/{userId}/ornaments", auth(withRateLimit("ny2026-decorate", 30, time.Minute, userOrIPKey, http.HandlerFunc(ny2026Handler.SaveOrnaments)))).Methods("PUT")
 	}
 
 	// Shared audio management (manage_audio)

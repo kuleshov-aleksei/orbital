@@ -47,6 +47,20 @@
         </div>
       </div>
 
+      <!-- Christmas 2026 seasonal update -->
+      <template
+        v-if="ny2026Store.active && effectiveUserId && effectiveUserId !== userStore.userId">
+        <div class="border-t border-theme-border my-1"></div>
+        <button
+          type="button"
+          class="w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2"
+          data-testid="context-decorate-tree"
+          @click="handleDecorateTree">
+          <PhTreeEvergreen class="w-4 h-4 text-green-400" weight="fill" />
+          <span>Decorate tree</span>
+        </button>
+      </template>
+
       <!-- Role Management (manage_roles; only roles below your highest role) -->
       <template
         v-if="permissionsStore.canManageRoles && (targetUserIsOwner || assignableRoles.length > 0)">
@@ -135,6 +149,7 @@ import {
   PhSignOut,
   PhWarning,
   PhBug,
+  PhTreeEvergreen,
 } from "@phosphor-icons/vue"
 import {
   useUsersStore,
@@ -143,6 +158,7 @@ import {
   useCallStore,
   usePermissionsStore,
   useAppStore,
+  useNY2026Store,
 } from "@/stores"
 import { Permission } from "@/types/permissions"
 import { apiService } from "@/services/api"
@@ -253,6 +269,13 @@ const show = (event: MouseEvent, userId?: string) => {
 const hideMenu = () => {
   visible.value = false
   closeContextMenu()
+}
+
+const ny2026Store = useNY2026Store()
+const handleDecorateTree = () => {
+  const target = effectiveUserId.value
+  hideMenu()
+  if (target) ny2026Store.openDecorate(target)
 }
 
 const handleVolumeInput = (event: Event) => {

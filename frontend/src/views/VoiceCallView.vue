@@ -146,6 +146,9 @@
           :current-user-camera-enabled="isCameraEnabled"
           :get-participant-stats="getParticipantStats" />
 
+        <!-- Christmas 2026: my tree on the right (desktop), a button on mobile -->
+        <TreeOverlay :users="users" :is-mobile="isMobile" />
+
         <!-- Audio Controls: floating pill centered at the bottom on desktop,
              a full-width bar with a pull-up settings sheet on mobile -->
         <div
@@ -183,6 +186,7 @@ import ChatWidget from "@/components/ChatWidget.vue"
 import ChatToggleButton from "@/components/ChatToggleButton.vue"
 import { PhWarning, PhX } from "@phosphor-icons/vue"
 import ChatPreviewNotification from "@/components/ChatPreviewNotification.vue"
+import TreeOverlay from "@/components/ny2026/TreeOverlay.vue"
 import { useLiveKit, useVoiceActivity } from "@/composables"
 import { useStatsCollector } from "@/composables/useStatsCollector"
 import {

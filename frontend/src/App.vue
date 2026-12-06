@@ -11,6 +11,8 @@
       v-if="textNotifyStore.muteModalRoomId"
       :room-id="textNotifyStore.muteModalRoomId"
       @close="textNotifyStore.closeMuteModal()" />
+    <!-- Christmas 2026 seasonal update: advent calendar + tree modals. -->
+    <NY2026Root />
     <!-- Android app updates (stores/appUpdate.ts); the prompt waits until no call is active. -->
     <AppOutdatedScreen v-if="appUpdateStore.required" />
     <AppUpdatePrompt v-else-if="appUpdateStore.updateAvailable && !roomStore.isInRoom" />
@@ -41,6 +43,7 @@ import {
 } from "@/stores"
 import CustomEmojiUploadModal from "@/components/emoji/CustomEmojiUploadModal.vue"
 import MuteChannelModal from "@/components/textchat/MuteChannelModal.vue"
+import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"
 import OtaReadyToast from "@/components/appupdate/OtaReadyToast.vue"
