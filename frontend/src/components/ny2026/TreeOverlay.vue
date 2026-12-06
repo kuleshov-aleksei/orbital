@@ -123,9 +123,9 @@ watch(
 <style scoped>
 .ny-overlay-tree {
   /* Sized by width so the aspect ratio (and toy positions) hold: at most
-     ~26rem tall, a quarter of the screen wide, and never taller than the
+     ~18rem tall, a sixth of the screen wide, and no taller than 70% of the
      call area. */
-  width: min(21rem, 24vw, calc((100vh - 16rem) * 0.82));
+  width: min(14.7rem, 16.8vw, calc((100vh - 16rem) * 0.574));
   filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.35));
 }
 </style>
