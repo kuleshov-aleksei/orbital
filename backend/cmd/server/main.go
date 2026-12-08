@@ -302,7 +302,19 @@ func main() {
 	}
 
 	// Initialize avatar service
-	avatarService := service.NewAvatarService("data")
+	avatarService := service.NewAvatarService("data", outboundProxy)
+	// Discord/Google pictures are stored on our server at sign-in, never
+	// linked; convert accounts that still link to them.
+	authService.SetAvatarImporter(avatarService)
+	go func() {
+		res, err := service.BackfillProviderAvatars(context.Background(), userRepo, avatarService)
+		if err != nil {
+			log.Printf("[Avatars] Backfill stopped: %v", err)
+		}
+		if res.Cached+res.Cleared+res.Failed > 0 {
+			log.Printf("[Avatars] Backfill: %d cached, %d cleared (gone), %d to retry", res.Cached, res.Cleared, res.Failed)
+		}
+	}()
 
 	// Initialize handlers with config
 	roomHandler := handlers.NewRoomHandler(roomService, categoryService, livekitService, permissionService, wsHub)

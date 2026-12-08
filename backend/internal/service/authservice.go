@@ -64,6 +64,16 @@ type AuthService struct {
 
 	appCodeMu sync.Mutex
 	appCodes  map[string]appLoginCodeEntry
+
+	// avatars caches provider profile pictures locally; nil keeps the
+	// provider URL as is (tests, no avatar service).
+	avatars AvatarImporter
+}
+
+// SetAvatarImporter makes OAuth sign-ins store the provider's profile
+// picture on our server instead of linking to it.
+func (s *AuthService) SetAvatarImporter(a AvatarImporter) {
+	s.avatars = a
 }
 
 // NewAuthService creates a new auth service
@@ -405,15 +415,14 @@ func (s *AuthService) CreateOrUpdateUser(oauthInfo *models.OAuthUserInfo) (*mode
 	if existingUser != nil {
 		// Update existing user - preserve custom nickname, only update display nickname
 		existingUser.Email = oauthInfo.Email
-		// Only update avatar if user doesn't have a custom avatar
-		if existingUser.AvatarURL == "" || !strings.HasPrefix(existingUser.AvatarURL, "/api/avatars/") {
-			existingUser.AvatarURL = oauthInfo.AvatarURL
-		}
+		// Custom (uploaded) avatars are kept; provider pictures follow the provider.
+		stale := s.syncProviderAvatar(existingUser, oauthInfo.AvatarURL)
 		existingUser.LastSeen = now
 
 		if err := s.userRepo.Update(existingUser); err != nil {
 			return nil, fmt.Errorf("failed to update user: %w", err)
 		}
+		s.dropStaleAvatar(stale)
 		return existingUser, nil
 	}
 
@@ -428,10 +437,10 @@ func (s *AuthService) CreateOrUpdateUser(oauthInfo *models.OAuthUserInfo) (*mode
 		AuthProvider:     oauthInfo.Provider,
 		ProviderID:       oauthInfo.ID,
 		Email:            oauthInfo.Email,
-		AvatarURL:        oauthInfo.AvatarURL,
 		IsGuest:          false,
 		Role:             models.RoleUser,
 	}
+	s.syncProviderAvatar(user, oauthInfo.AvatarURL)
 
 	if err := s.userRepo.Create(user); err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)

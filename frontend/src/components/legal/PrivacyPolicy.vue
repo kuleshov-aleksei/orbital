@@ -138,15 +138,12 @@
         <strong>Klipy or Giphy</strong>, which receive your GIF searches and serve the GIFs shown in
         chat.
       </li>
-      <li>
-        <strong>Discord and Google</strong> serve the profile pictures of people who signed in with
-        them, and <strong>YouTube</strong> serves a video only after you press play.
-      </li>
+      <li><strong>YouTube</strong>, which serves a video only after you press play.</li>
     </ul>
     <p>
-      GIFs, these profile pictures and YouTube videos load straight from those companies to your
-      device, so they see your IP address and basic browser details. Link previews work the other
-      way: our server visits the linked site, so the site sees our server, not you.
+      GIFs and YouTube videos load straight from those companies to your device, so they see your IP
+      address and basic browser details. Link previews work the other way: our server visits the
+      linked site, so the site sees our server, not you.
     </p>
     <p>
       Everything else (the app, database, file storage, search, media server) runs on servers we

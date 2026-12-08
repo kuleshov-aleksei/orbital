@@ -24,10 +24,10 @@ func NewUserRepository(db *storage.DB) *UserRepository {
 // Create inserts a new user into the database
 func (r *UserRepository) Create(user *models.User) error {
 	_, err := r.db.Exec(
-		`INSERT INTO users (id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at) 
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO users (id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, avatar_source_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at) 
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		user.ID, user.Nickname, user.OriginalNickname, user.CreatedAt, user.LastSeen,
-		user.AuthProvider, user.ProviderID, user.Email, user.AvatarURL, user.IsGuest, user.Role, user.PasswordHash, user.SoundPack, user.TokenVersion, user.CustomStatus, user.CustomStatusEmoji, user.AcceptedTermsAt,
+		user.AuthProvider, user.ProviderID, user.Email, user.AvatarURL, user.AvatarSourceURL, user.IsGuest, user.Role, user.PasswordHash, user.SoundPack, user.TokenVersion, user.CustomStatus, user.CustomStatusEmoji, user.AcceptedTermsAt,
 	)
 	return err
 }
@@ -37,7 +37,7 @@ func scanUser(scanner interface {
 	Scan(dest ...interface{}) error
 }) (*models.User, error) {
 	user := &models.User{}
-	var providerID, email, avatarURL, originalNickname, role, passwordHash, soundPack, customStatus, customStatusEmoji, typingPhrases sql.NullString
+	var providerID, email, avatarURL, avatarSourceURL, originalNickname, role, passwordHash, soundPack, customStatus, customStatusEmoji, typingPhrases sql.NullString
 	var authProvider sql.NullString
 	var isGuest sql.NullBool
 	var tokenVersion sql.NullInt64
@@ -64,6 +64,7 @@ func scanUser(scanner interface {
 		&acceptedTermsAt,
 		&deletedAt,
 		&emailVerifiedAt,
+		&avatarSourceURL,
 	)
 	if err != nil {
 		return nil, err
@@ -83,6 +84,9 @@ func scanUser(scanner interface {
 	}
 	if avatarURL.Valid {
 		user.AvatarURL = avatarURL.String
+	}
+	if avatarSourceURL.Valid {
+		user.AvatarSourceURL = avatarSourceURL.String
 	}
 	if originalNickname.Valid {
 		user.OriginalNickname = originalNickname.String
@@ -137,7 +141,7 @@ func scanUser(scanner interface {
 // GetByID retrieves a user by ID
 func (r *UserRepository) GetByID(id string) (*models.User, error) {
 	user, err := scanUser(r.db.QueryRow(
-		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
+		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url 
 		 FROM users WHERE id = ?`,
 		id,
 	))
@@ -159,7 +163,7 @@ func (r *UserRepository) GetByProviderID(provider string, providerID string) (*m
 	}
 
 	user, err := scanUser(r.db.QueryRow(
-		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
+		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url 
 		 FROM users WHERE auth_provider = ? AND provider_id = ?`,
 		provider, providerID,
 	))
@@ -180,19 +184,59 @@ func (r *UserRepository) Update(user *models.User) error {
 		// A changed email is no longer verified.
 		`UPDATE users SET nickname = ?, original_nickname = ?, last_seen = ?,
 		        email_verified_at = CASE WHEN LOWER(COALESCE(email, '')) = LOWER(?) THEN email_verified_at ELSE NULL END,
-		        email = ?, avatar_url = ? WHERE id = ?`,
-		user.Nickname, user.OriginalNickname, user.LastSeen, user.Email, user.Email, user.AvatarURL, user.ID,
+		        email = ?, avatar_url = ?, avatar_source_url = ? WHERE id = ?`,
+		user.Nickname, user.OriginalNickname, user.LastSeen, user.Email, user.Email, user.AvatarURL, user.AvatarSourceURL, user.ID,
 	)
 	return err
 }
 
-// UpdateAvatarURL updates only the avatar_url field
+// UpdateAvatarURL sets a custom (uploaded) avatar. It clears
+// avatar_source_url, so later OAuth sign-ins leave the avatar alone.
 func (r *UserRepository) UpdateAvatarURL(userID string, avatarURL string) error {
 	_, err := r.db.Exec(
-		`UPDATE users SET avatar_url = ? WHERE id = ?`,
+		`UPDATE users SET avatar_url = ?, avatar_source_url = '' WHERE id = ?`,
 		avatarURL, userID,
 	)
 	return err
+}
+
+// SetCachedAvatar stores a provider picture cached on our server: avatarURL
+// is the local /api/avatars/ URL, sourceURL the Discord/Google URL it was
+// downloaded from. Both empty clears the avatar.
+func (r *UserRepository) SetCachedAvatar(userID, avatarURL, sourceURL string) error {
+	_, err := r.db.Exec(
+		`UPDATE users SET avatar_url = ?, avatar_source_url = ? WHERE id = ?`,
+		avatarURL, sourceURL, userID,
+	)
+	return err
+}
+
+// ExternalAvatar is a user whose avatar_url still points at another site.
+type ExternalAvatar struct {
+	UserID    string
+	AvatarURL string
+}
+
+// ListExternalAvatars returns live users whose avatar_url is a remote
+// http(s) URL (provider pictures stored before they were cached locally).
+func (r *UserRepository) ListExternalAvatars() ([]ExternalAvatar, error) {
+	rows, err := r.db.Query(
+		`SELECT id, avatar_url FROM users
+		  WHERE deleted_at IS NULL AND (avatar_url LIKE 'http://%' OR avatar_url LIKE 'https://%')`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ExternalAvatar
+	for rows.Next() {
+		var a ExternalAvatar
+		if err := rows.Scan(&a.UserID, &a.AvatarURL); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // UpdateLastSeen updates only the last_seen timestamp
@@ -256,7 +300,7 @@ func (r *UserRepository) Erase(id string, now time.Time) error {
 		// unique index, so the name can be registered again.
 		_, err := tx.Exec(
 			`UPDATE users SET deleted_at = ?, nickname = ?, original_nickname = NULL, email = NULL,
-			        provider_id = NULL, auth_provider = ?, password_hash = NULL, avatar_url = NULL,
+			        provider_id = NULL, auth_provider = ?, password_hash = NULL, avatar_url = NULL, avatar_source_url = '',
 			        custom_status = '', custom_status_emoji = '', typing_phrases = '', accepted_terms_at = NULL, email_verified_at = NULL,
 			        role = ?, is_guest = 0, sound_pack = 'default', token_version = token_version + 1
 			  WHERE id = ?`,
@@ -268,7 +312,7 @@ func (r *UserRepository) Erase(id string, now time.Time) error {
 
 // GetAll retrieves all users from the database (deleted accounts excluded)
 func (r *UserRepository) GetAll() ([]*models.User, error) {
-	rows, err := r.db.Query(`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at FROM users WHERE deleted_at IS NULL`)
+	rows, err := r.db.Query(`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url FROM users WHERE deleted_at IS NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -376,11 +420,11 @@ func (r *UserRepository) GetByEmail(email string, authProvider *models.AuthProvi
 	var args []interface{}
 
 	if authProvider != nil {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url 
 		 FROM users WHERE LOWER(email) = LOWER(?) AND auth_provider = ?`
 		args = []interface{}{email, *authProvider}
 	} else {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url 
 		 FROM users WHERE LOWER(email) = LOWER(?)`
 		args = []interface{}{email}
 	}
@@ -407,11 +451,11 @@ func (r *UserRepository) GetByOriginalNickname(originalNickname string, authProv
 	var args []interface{}
 
 	if authProvider != nil {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url 
 		 FROM users WHERE LOWER(original_nickname) = LOWER(?) AND auth_provider = ?`
 		args = []interface{}{originalNickname, *authProvider}
 	} else {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url 
 		 FROM users WHERE LOWER(original_nickname) = LOWER(?)`
 		args = []interface{}{originalNickname}
 	}

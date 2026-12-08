@@ -45,6 +45,9 @@ type User struct {
 	ProviderID        string       `json:"provider_id,omitempty"`
 	Email             string       `json:"email,omitempty"`
 	AvatarURL         string       `json:"avatar_url,omitempty"`
+	// Provider (Discord/Google) URL the cached avatar was downloaded from;
+	// empty when the avatar is a custom upload or there is none.
+	AvatarSourceURL string `json:"-"`
 	IsGuest           bool         `json:"is_guest"`
 	Role              string       `json:"role"` // guest, user, super_admin (owner)
 	PasswordHash      string       `json:"-"`    // Never exposed to frontend

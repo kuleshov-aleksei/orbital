@@ -829,6 +829,15 @@ CREATE INDEX IF NOT EXISTS idx_ny2026_ornaments_placed_by ON ny2026_ornaments(pl
 		);
 CREATE INDEX IF NOT EXISTS idx_user_aliases_target ON user_aliases(target_id);`,
 	},
+	{
+		Version: 65,
+		Name:    "add_avatar_source_url_to_users",
+		// Discord/Google picture URL a cached avatar was downloaded from
+		// (service.AvatarService.ImportRemote); '' for custom uploads. Old
+		// rows that still hold remote URLs are converted at startup
+		// (service.BackfillProviderAvatars).
+		SQL: `ALTER TABLE users ADD COLUMN avatar_source_url TEXT NOT NULL DEFAULT '';`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.
