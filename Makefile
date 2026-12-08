@@ -276,12 +276,16 @@ mail-down:
 
 # Backend integration tests (build tag `integration`), e.g. the Meilisearch
 # engine. Not part of PR CI; each test uses its own throwaway index.
+# Run one test: make test-integration RUN=TestMeiliEngineIntegration
+# (add PKG=./internal/service/chatstore/ to limit packages, V=1 for -v).
+RUN ?= Integration
+PKG ?= ./...
 test-integration: meili-up garage-up
 	@echo "Running backend integration tests..."
 	@# The S3 test uses the dev Garage key from .env (skips without it).
 	@cd backend && export $$(grep -E '^GARAGE_DEFAULT_(ACCESS_KEY|SECRET_KEY|BUCKET)=' ../.env 2>/dev/null | tr -d '"' | xargs) && \
 		MEILI_TEST_URL=$(MEILI_TEST_URL) MEILI_TEST_KEY=$(MEILI_TEST_KEY) \
-		go test -count=1 -tags integration -run Integration ./...
+		go test -count=1 -tags integration $(if $(V),-v) -run '$(RUN)' $(PKG)
 
 # Live text channel check: throwaway backend (own DB + index) driven over
 # REST/WS by scripts/e2e-textchat.mjs. Run it after chatstore or text chat

@@ -307,7 +307,7 @@ The project uses a Makefile for common operations:
 - `make lint` - Run code quality checks
 - `make test` - Run full test suite (Playwright e2e in Docker)
 - `make test-backend` - Run backend Go unit tests (what PR CI runs)
-- `make test-integration` - Run backend integration tests (starts Meilisearch via `make meili-up`)
+- `make test-integration` - Run backend integration tests (starts Meilisearch via `make meili-up`). One test: `make test-integration RUN=TestMeiliEngineIntegration PKG=./internal/service/chatstore/ V=1` (sets the Meili test URL/key for you)
 - `make e2e-textchat` - Live text channel check on a throwaway backend + Meilisearch index
 - `make screenshots-seed` - Seeded demo server for screenshots (throwaway backend + index, frontend on :3090; Ctrl+C deletes it)
 - `make test-headed` - Run tests in headed mode
