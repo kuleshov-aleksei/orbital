@@ -17,221 +17,241 @@
     ]"
     :data-message-id="message.id"
     data-testid="text-message"
-    @pointerdown="longPress.onPointerdown"
-    @pointermove="longPress.onPointermove"
-    @pointerup="longPress.onPointerup"
-    @pointercancel="longPress.onPointercancel"
-    @click.capture="longPress.onClickCapture"
+    @pointerdown="onPointerdown"
+    @pointermove="onPointermove"
+    @pointerup="onPointerup"
+    @pointercancel="onPointercancel"
+    @click.capture="onClickCapture"
+    @dblclick="onDoubleClick"
     @contextmenu="onContextMenu">
-    <!-- Reply quote -->
+    <!-- Swipe to reply (mobile): the icon shows behind the message -->
     <div
-      v-if="message.reply_to_id"
-      class="reply-quote flex items-center gap-1.5 ml-[52px] mb-0.5 text-xs text-theme-text-muted min-w-0">
-      <button
-        v-if="replied"
-        type="button"
-        class="flex items-center gap-1.5 min-w-0 hover:text-theme-text-primary"
-        data-testid="reply-quote"
-        @click="$emit('jump-to-reply', replied.id)">
-        <UserAvatar :user-id="replied.sender_id" :size="16" :show-status="false" />
-        <span
-          class="font-medium flex-shrink-0"
-          :style="permissionsStore.nameStyleOf(replied.sender_id)"
-          >@{{ nameOf(replied.sender_id) }}</span
-        >
-        <span class="truncate">{{ replyPreview }}</span>
-      </button>
-      <span v-else class="italic" data-testid="reply-quote-deleted"
-        >Original message was deleted</span
-      >
+      v-if="replySwipe.dx < 0"
+      class="absolute right-4 top-1/2 w-8 h-8 rounded-full flex items-center justify-center pointer-events-none"
+      :class="
+        replySwipe.armed
+          ? 'bg-theme-accent text-theme-text-on-accent'
+          : 'bg-theme-bg-tertiary text-theme-text-secondary'
+      "
+      :style="replyIconStyle"
+      aria-hidden="true"
+      data-testid="swipe-reply-icon">
+      <PhArrowBendUpLeft class="w-4 h-4" weight="bold" />
     </div>
-
-    <div class="flex gap-3 min-w-0">
-      <!-- Gutter: avatar or hover time -->
-      <div class="w-10 flex-shrink-0">
-        <div
-          v-if="!compact && isSystem"
-          class="w-10 h-10 rounded-full bg-theme-accent flex items-center justify-center text-theme-text-on-accent"
-          aria-hidden="true">
-          <PhChartBarHorizontal
-            v-if="message.command?.name === 'poll_closed'"
-            class="w-5 h-5"
-            weight="bold" />
-          <PhAlarm v-else class="w-5 h-5" weight="fill" />
-        </div>
-        <UserAvatar
-          v-else-if="!compact"
-          :user-id="message.sender_id"
-          :size="40"
-          :show-status="false" />
-        <span
-          v-else
-          class="block whitespace-nowrap text-[10px] leading-5 tabular-nums text-right text-theme-text-muted opacity-0 group-hover:opacity-100 select-none"
-          :title="formatFullTime(message.created_at_ts)"
-          >{{ formatShortTime(message.created_at_ts) }}</span
+    <div :style="replyBodyStyle">
+      <!-- Reply quote -->
+      <div
+        v-if="message.reply_to_id"
+        class="reply-quote flex items-center gap-1.5 ml-[52px] mb-0.5 text-xs text-theme-text-muted min-w-0">
+        <button
+          v-if="replied"
+          type="button"
+          class="flex items-center gap-1.5 min-w-0 hover:text-theme-text-primary"
+          data-testid="reply-quote"
+          @click="$emit('jump-to-reply', replied.id)">
+          <UserAvatar :user-id="replied.sender_id" :size="16" :show-status="false" />
+          <span
+            class="font-medium flex-shrink-0"
+            :style="permissionsStore.nameStyleOf(replied.sender_id)"
+            >@{{ nameOf(replied.sender_id) }}</span
+          >
+          <span class="truncate">{{ replyPreview }}</span>
+        </button>
+        <span v-else class="italic" data-testid="reply-quote-deleted"
+          >Original message was deleted</span
         >
       </div>
 
-      <div class="flex-1 min-w-0">
-        <div v-if="!compact" class="flex items-baseline gap-2">
+      <div class="flex gap-3 min-w-0">
+        <!-- Gutter: avatar or hover time -->
+        <div class="w-10 flex-shrink-0">
+          <div
+            v-if="!compact && isSystem"
+            class="w-10 h-10 rounded-full bg-theme-accent flex items-center justify-center text-theme-text-on-accent"
+            aria-hidden="true">
+            <PhChartBarHorizontal
+              v-if="message.command?.name === 'poll_closed'"
+              class="w-5 h-5"
+              weight="bold" />
+            <PhAlarm v-else class="w-5 h-5" weight="fill" />
+          </div>
+          <UserAvatar
+            v-else-if="!compact"
+            :user-id="message.sender_id"
+            :size="40"
+            :show-status="false" />
           <span
-            class="font-semibold text-sm text-theme-text-primary truncate"
-            :style="permissionsStore.nameStyleOf(message.sender_id)"
-            >{{ nameOf(message.sender_id) }}</span
-          >
-          <span
-            class="text-[11px] text-theme-text-muted flex-shrink-0"
+            v-else
+            class="block whitespace-nowrap text-[10px] leading-5 tabular-nums text-right text-theme-text-muted opacity-0 group-hover:opacity-100 select-none"
             :title="formatFullTime(message.created_at_ts)"
-            >{{ formatMessageTime(message.created_at_ts) }}</span
+            >{{ formatShortTime(message.created_at_ts) }}</span
           >
-          <PhPushPin
-            v-if="message.pinned"
-            class="w-3 h-3 text-theme-text-muted self-center flex-shrink-0"
-            weight="fill"
-            aria-label="Pinned"
-            data-testid="pinned-marker" />
-          <span
-            v-if="message.community"
-            class="self-center flex items-center gap-1 px-1.5 py-px rounded text-[10px] font-semibold uppercase tracking-wide text-theme-accent bg-theme-accent/10 flex-shrink-0"
-            data-testid="community-label">
-            <PhUsersThree class="w-3 h-3" weight="bold" />
-            Community post
-          </span>
         </div>
 
-        <!-- Community posts are edited live, together -->
-        <CommunityPostEditor
-          v-if="editing && message.community && !pendingStatus"
-          :message="message"
-          @done="$emit('cancel-edit')" />
-        <!-- Inline edit -->
-        <div v-else-if="editing" class="mt-1">
-          <textarea
-            ref="editInput"
-            v-model="draft"
-            rows="1"
-            class="edit-input w-full resize-none rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent"
-            data-testid="edit-message-input"
-            @input="autosize"
-            @keydown.enter.exact="onEditEnter"
-            @keydown.escape.prevent.stop="$emit('cancel-edit')" />
-          <p v-if="isMobile" class="flex gap-4 text-xs mt-1">
-            <button type="button" class="text-theme-text-muted py-1" @click="$emit('cancel-edit')">
-              Cancel
-            </button>
+        <div class="flex-1 min-w-0">
+          <div v-if="!compact" class="flex items-baseline gap-2">
+            <span
+              class="font-semibold text-sm text-theme-text-primary truncate"
+              :style="permissionsStore.nameStyleOf(message.sender_id)"
+              >{{ nameOf(message.sender_id) }}</span
+            >
+            <span
+              class="text-[11px] text-theme-text-muted flex-shrink-0"
+              :title="formatFullTime(message.created_at_ts)"
+              >{{ formatMessageTime(message.created_at_ts) }}</span
+            >
+            <PhPushPin
+              v-if="message.pinned"
+              class="w-3 h-3 text-theme-text-muted self-center flex-shrink-0"
+              weight="fill"
+              aria-label="Pinned"
+              data-testid="pinned-marker" />
+            <span
+              v-if="message.community"
+              class="self-center flex items-center gap-1 px-1.5 py-px rounded text-[10px] font-semibold uppercase tracking-wide text-theme-accent bg-theme-accent/10 flex-shrink-0"
+              data-testid="community-label">
+              <PhUsersThree class="w-3 h-3" weight="bold" />
+              Community post
+            </span>
+          </div>
+
+          <!-- Community posts are edited live, together -->
+          <CommunityPostEditor
+            v-if="editing && message.community && !pendingStatus"
+            :message="message"
+            @done="$emit('cancel-edit')" />
+          <!-- Inline edit -->
+          <div v-else-if="editing" class="mt-1">
+            <textarea
+              ref="editInput"
+              v-model="draft"
+              rows="1"
+              class="edit-input w-full resize-none rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent"
+              data-testid="edit-message-input"
+              @input="autosize"
+              @keydown.enter.exact="onEditEnter"
+              @keydown.escape.prevent.stop="$emit('cancel-edit')" />
+            <p v-if="isMobile" class="flex gap-4 text-xs mt-1">
+              <button
+                type="button"
+                class="text-theme-text-muted py-1"
+                @click="$emit('cancel-edit')">
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="text-theme-accent font-semibold py-1"
+                data-testid="save-edit"
+                @click="saveEdit">
+                Save
+              </button>
+              <span v-if="editError" class="text-red-400 self-center">{{ editError }}</span>
+            </p>
+            <p v-else class="text-[11px] text-theme-text-muted mt-0.5">
+              Escape to
+              <button
+                type="button"
+                class="text-theme-accent hover:underline"
+                @click="$emit('cancel-edit')">
+                cancel
+              </button>
+              · Enter to
+              <button type="button" class="text-theme-accent hover:underline" @click="saveEdit">
+                save
+              </button>
+              <span v-if="editError" class="text-red-400 ml-2">{{ editError }}</span>
+            </p>
+          </div>
+          <MessageContent
+            v-else-if="message.content || message.edited_at_ts"
+            :content="message.content"
+            :edited-at="message.edited_at_ts" />
+          <MessageGif v-if="message.gif" :gif="message.gif" />
+          <MessageCommand
+            v-if="message.command && !editing && !pendingStatus"
+            :command="message.command"
+            :message-id="message.id"
+            :animate="liveCommand"
+            :is-own="isOwn" />
+          <MessagePoll
+            v-if="message.poll"
+            :message-id="message.id"
+            :poll="message.poll"
+            :can-vote="canReply"
+            :can-end="isOwn || canManage"
+            :pending="!!pendingStatus"
+            @show-voters="$emit('show-voters')" />
+          <MessageAttachments
+            v-if="message.attachments.length"
+            :attachments="message.attachments"
+            :is-own="isOwn"
+            :can-manage="canManage"
+            :pending="!!pendingStatus" />
+          <MessageEmbeds
+            v-if="message.embeds?.length && !message.embeds_suppressed && !editing"
+            :embeds="message.embeds"
+            :removable="(isOwn || canManage) && !pendingStatus"
+            @remove="$emit('remove-embeds')" />
+          <p
+            v-if="hasCollabDraft && !editing"
+            class="text-xs text-amber-300 mt-1 flex items-center gap-2"
+            data-testid="community-draft-hint">
+            You have unsaved changes to this post.
             <button
               type="button"
-              class="text-theme-accent font-semibold py-1"
-              data-testid="save-edit"
-              @click="saveEdit">
-              Save
+              class="font-semibold text-theme-accent hover:underline"
+              @click="$emit('edit')">
+              Continue editing
             </button>
-            <span v-if="editError" class="text-red-400 self-center">{{ editError }}</span>
           </p>
-          <p v-else class="text-[11px] text-theme-text-muted mt-0.5">
-            Escape to
+          <CommunityAuthors
+            v-if="message.community && authorIds.length > 1"
+            class="mt-2"
+            :author-ids="authorIds" />
+
+          <ReactionBar
+            v-if="message.reactions.length && !pendingStatus"
+            :reactions="message.reactions"
+            :my-user-id="myUserId"
+            :can-react="canReply"
+            @toggle="(emoji) => $emit('react', emoji)"
+            @add="(e) => $emit('add-reaction', e)"
+            @show-reactors="(emoji) => $emit('show-reactions', emoji)" />
+
+          <div
+            v-if="pendingStatus === 'queued'"
+            class="text-xs text-theme-text-muted mt-0.5 flex items-center gap-1"
+            data-testid="queued-message">
+            <svg
+              class="w-3 h-3"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <path stroke-linecap="round" d="M12 7v5l3 2" />
+            </svg>
+            <span>Waiting for connection</span>
             <button
               type="button"
-              class="text-theme-accent hover:underline"
-              @click="$emit('cancel-edit')">
-              cancel
+              class="underline hover:text-theme-text-secondary ml-1"
+              @click="$emit('discard')">
+              Discard
             </button>
-            · Enter to
-            <button type="button" class="text-theme-accent hover:underline" @click="saveEdit">
-              save
+          </div>
+          <div v-if="pendingStatus === 'failed'" class="text-xs text-red-400 mt-0.5 flex gap-2">
+            <span>{{ pendingError || "Not delivered." }}</span>
+            <button
+              type="button"
+              class="underline hover:text-red-300"
+              data-testid="retry-message"
+              @click="$emit('retry')">
+              Retry
             </button>
-            <span v-if="editError" class="text-red-400 ml-2">{{ editError }}</span>
-          </p>
-        </div>
-        <MessageContent
-          v-else-if="message.content || message.edited_at_ts"
-          :content="message.content"
-          :edited-at="message.edited_at_ts" />
-        <MessageGif v-if="message.gif" :gif="message.gif" />
-        <MessageCommand
-          v-if="message.command && !editing && !pendingStatus"
-          :command="message.command"
-          :message-id="message.id"
-          :animate="liveCommand"
-          :is-own="isOwn" />
-        <MessagePoll
-          v-if="message.poll"
-          :message-id="message.id"
-          :poll="message.poll"
-          :can-vote="canReply"
-          :can-end="isOwn || canManage"
-          :pending="!!pendingStatus"
-          @show-voters="$emit('show-voters')" />
-        <MessageAttachments
-          v-if="message.attachments.length"
-          :attachments="message.attachments"
-          :is-own="isOwn"
-          :can-manage="canManage"
-          :pending="!!pendingStatus" />
-        <MessageEmbeds
-          v-if="message.embeds?.length && !message.embeds_suppressed && !editing"
-          :embeds="message.embeds"
-          :removable="(isOwn || canManage) && !pendingStatus"
-          @remove="$emit('remove-embeds')" />
-        <p
-          v-if="hasCollabDraft && !editing"
-          class="text-xs text-amber-300 mt-1 flex items-center gap-2"
-          data-testid="community-draft-hint">
-          You have unsaved changes to this post.
-          <button
-            type="button"
-            class="font-semibold text-theme-accent hover:underline"
-            @click="$emit('edit')">
-            Continue editing
-          </button>
-        </p>
-        <CommunityAuthors
-          v-if="message.community && authorIds.length > 1"
-          class="mt-2"
-          :author-ids="authorIds" />
-
-        <ReactionBar
-          v-if="message.reactions.length && !pendingStatus"
-          :reactions="message.reactions"
-          :my-user-id="myUserId"
-          :can-react="canReply"
-          @toggle="(emoji) => $emit('react', emoji)"
-          @add="(e) => $emit('add-reaction', e)"
-          @show-reactors="(emoji) => $emit('show-reactions', emoji)" />
-
-        <div
-          v-if="pendingStatus === 'queued'"
-          class="text-xs text-theme-text-muted mt-0.5 flex items-center gap-1"
-          data-testid="queued-message">
-          <svg
-            class="w-3 h-3"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2">
-            <circle cx="12" cy="12" r="9" />
-            <path stroke-linecap="round" d="M12 7v5l3 2" />
-          </svg>
-          <span>Waiting for connection</span>
-          <button
-            type="button"
-            class="underline hover:text-theme-text-secondary ml-1"
-            @click="$emit('discard')">
-            Discard
-          </button>
-        </div>
-        <div v-if="pendingStatus === 'failed'" class="text-xs text-red-400 mt-0.5 flex gap-2">
-          <span>{{ pendingError || "Not delivered." }}</span>
-          <button
-            type="button"
-            class="underline hover:text-red-300"
-            data-testid="retry-message"
-            @click="$emit('retry')">
-            Retry
-          </button>
-          <button type="button" class="underline hover:text-red-300" @click="$emit('discard')">
-            Discard
-          </button>
+            <button type="button" class="underline hover:text-red-300" @click="$emit('discard')">
+              Discard
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -343,7 +363,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef, watch } from "vue"
 import {
   PhAlarm,
   PhArrowBendUpLeft,
@@ -377,6 +397,7 @@ import {
   useUsersStore,
 } from "@/stores"
 import { useLongPress } from "@/composables/useLongPress"
+import { REPLY_TRIGGER, createSwipeTracker, replyFires, replyOffset } from "./chatSwipe"
 import {
   emojiShortcode,
   emojiTextToPlain,
@@ -477,6 +498,94 @@ const liveCommand = props.message.command
 // --- Mobile long press ---------------------------------------------------
 const canOpenActions = () => isMobile.value && !props.pendingStatus && !props.editing
 const longPress = useLongPress(() => emit("open-actions"), { enabled: canOpenActions })
+
+// --- Mobile swipe left to reply -----------------------------------------
+const replySwipe = reactive({ dx: 0, armed: false, settling: false })
+const swipe = createSwipeTracker({
+  want: "reply",
+  enabled: () =>
+    isMobile.value && props.canReply && !props.pendingStatus && !props.editing && !isSystem.value,
+  onStart: () => {
+    longPress.cancel()
+    replySwipe.settling = false
+  },
+  onMove: (dx) => {
+    const armed = replyFires(dx)
+    if (armed && !replySwipe.armed) navigator.vibrate?.(10)
+    replySwipe.armed = armed
+    replySwipe.dx = replyOffset(dx)
+  },
+  onEnd: (dx) => {
+    if (replyFires(dx)) emit("reply")
+    settleReplySwipe()
+  },
+  onCancel: settleReplySwipe,
+})
+
+let settleTimer: ReturnType<typeof setTimeout> | null = null
+function settleReplySwipe() {
+  replySwipe.settling = true
+  replySwipe.armed = false
+  replySwipe.dx = 0
+  // Drop the transform once it has slid back: a lingering one would make the
+  // body the containing block of fixed-position children.
+  if (settleTimer) clearTimeout(settleTimer)
+  settleTimer = setTimeout(() => {
+    settleTimer = null
+    if (!replySwipe.dx) replySwipe.settling = false
+  }, 200)
+}
+onBeforeUnmount(() => {
+  if (settleTimer) clearTimeout(settleTimer)
+})
+
+const replyBodyStyle = computed(() =>
+  replySwipe.dx || replySwipe.settling
+    ? {
+        transform: `translateX(${replySwipe.dx}px)`,
+        transition: replySwipe.settling ? "transform 180ms ease-out" : "none",
+      }
+    : undefined,
+)
+const replyIconStyle = computed(() => {
+  const p = Math.min(1, -replySwipe.dx / REPLY_TRIGGER)
+  return { opacity: p, transform: `translateY(-50%) scale(${0.6 + 0.4 * p})` }
+})
+
+function onPointerdown(e: PointerEvent) {
+  longPress.onPointerdown(e)
+  swipe.onPointerdown(e)
+}
+function onPointermove(e: PointerEvent) {
+  longPress.onPointermove(e)
+  swipe.onPointermove(e)
+}
+function onPointerup(e: PointerEvent) {
+  longPress.onPointerup()
+  swipe.onPointerup(e)
+}
+function onPointercancel(e: PointerEvent) {
+  longPress.onPointercancel()
+  swipe.onPointercancel(e)
+}
+function onClickCapture(e: MouseEvent) {
+  longPress.onClickCapture(e)
+  swipe.onClickCapture(e)
+}
+
+// --- Desktop double-click to reply ----------------------------------------
+const NO_DBLCLICK_REPLY =
+  "a, button, input, textarea, select, video, audio, img, [contenteditable], [data-no-long-press]"
+
+function onDoubleClick(e: MouseEvent) {
+  if (isMobile.value || !props.canReply || props.pendingStatus || props.editing || isSystem.value)
+    return
+  const target = e.target as Element | null
+  if (target?.closest?.(NO_DBLCLICK_REPLY)) return
+  // The double-click also selected a word; the reply replaces that.
+  window.getSelection()?.removeAllRanges()
+  emit("reply")
+}
 
 // Android also reports a long press as contextmenu (text selection / link
 // callout); the action sheet replaces it. Attachments keep their own menu.

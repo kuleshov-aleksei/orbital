@@ -1,8 +1,16 @@
 <template>
   <section
+    ref="section"
     class="flex-1 flex flex-col min-h-0 min-w-0 bg-theme-bg-primary"
+    :class="{ 'chat-swipe-surface': appStore.isMobile }"
+    :style="backSwipeStyle"
     data-testid="text-channel-view"
-    @keydown.escape="onEscape">
+    @keydown.escape="onEscape"
+    @pointerdown="backSwipe.onPointerdown"
+    @pointermove="backSwipe.onPointermove"
+    @pointerup="backSwipe.onPointerup"
+    @pointercancel="backSwipe.onPointercancel"
+    @click.capture="backSwipe.onClickCapture">
     <header
       class="flex items-center gap-3 px-4 h-16 flex-shrink-0 border-b border-theme-border bg-theme-bg-secondary">
       <button
@@ -118,7 +126,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue"
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  useTemplateRef,
+  watch,
+} from "vue"
 import { PhArrowLeft, PhMagnifyingGlass, PhPushPin, PhUsers, PhX } from "@phosphor-icons/vue"
 import TextChannelIcon from "@/components/textchat/TextChannelIcon.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
@@ -132,6 +148,7 @@ import TypingIndicator from "@/components/textchat/TypingIndicator.vue"
 import { useAppStore, usePermissionsStore, useTextChatStore, useUserStore } from "@/stores"
 import { Permission } from "@/types/permissions"
 import { isCapacitor } from "@/services/platform"
+import { backOutcome, createSwipeTracker } from "@/components/textchat/chatSwipe"
 import type { Room } from "@/types"
 
 const props = defineProps<{ channel: Room }>()
@@ -146,6 +163,7 @@ const userStore = useUserStore()
 const appStore = useAppStore()
 const composer = useTemplateRef<InstanceType<typeof MessageComposer>>("composer")
 const searchBox = useTemplateRef<InstanceType<typeof SearchBox>>("searchBox")
+const section = useTemplateRef<HTMLElement>("section")
 
 const view = computed(() => textChatStore.views[props.channel.id] ?? null)
 // On a phone the open search box needs the header's width for itself.
@@ -224,6 +242,64 @@ function autofocusComposer() {
   if (!isCapacitor()) composer.value?.focus()
 }
 
+// --- Mobile: swipe right to go back to the channel list ----------------------
+// The chat follows the finger; appStore.mobileBackPeek mounts the room list
+// under it (MobileRoomView, MainContent).
+const SETTLE_MS = 200
+const swipeState = reactive({ dx: 0, settling: false })
+let settleTimer: ReturnType<typeof setTimeout> | null = null
+
+const backSwipe = createSwipeTracker({
+  want: "back",
+  enabled: () =>
+    appStore.isMobile &&
+    !textChatStore.sidePanel &&
+    !textChatStore.composerPanel &&
+    !textChatStore.editingId &&
+    !swipeState.settling,
+  onStart: () => {
+    appStore.mobileBackPeek = true
+  },
+  onMove: (dx) => {
+    swipeState.dx = Math.max(0, dx)
+  },
+  onEnd: (dx, v) => {
+    const width = section.value?.offsetWidth ?? window.innerWidth
+    if (backOutcome({ dx, v, width }) === "close") settle(width, backToList)
+    else settle(0)
+  },
+  onCancel: () => settle(0),
+})
+
+/** Slides the chat to `to` px, then runs `done` and hides the room list. */
+function settle(to: number, done?: () => void) {
+  swipeState.settling = true
+  swipeState.dx = to
+  if (settleTimer) clearTimeout(settleTimer)
+  settleTimer = setTimeout(() => {
+    settleTimer = null
+    done?.()
+    swipeState.settling = false
+    swipeState.dx = 0
+    appStore.mobileBackPeek = false
+  }, SETTLE_MS)
+}
+
+const backSwipeStyle = computed(() =>
+  swipeState.dx || swipeState.settling
+    ? {
+        transform: `translateX(${swipeState.dx}px)`,
+        transition: swipeState.settling ? `transform ${SETTLE_MS}ms ease-out` : "none",
+        boxShadow: "-8px 0 24px rgb(0 0 0 / 0.35)",
+      }
+    : undefined,
+)
+
+onBeforeUnmount(() => {
+  if (settleTimer) clearTimeout(settleTimer)
+  appStore.mobileBackPeek = false
+})
+
 onMounted(() => {
   autofocusComposer()
   window.addEventListener("keydown", onGlobalKeydown)
@@ -231,3 +307,11 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener("keydown", onGlobalKeydown))
 watch(() => props.channel.id, autofocusComposer)
 </script>
+
+<style scoped>
+/* Horizontal drags reach the swipe handlers instead of the browser. */
+.chat-swipe-surface,
+.chat-swipe-surface :deep([data-testid="text-message-list"]) {
+  touch-action: pan-y pinch-zoom;
+}
+</style>

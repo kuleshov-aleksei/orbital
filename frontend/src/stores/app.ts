@@ -17,6 +17,8 @@ export const useAppStore = defineStore("app", () => {
   const mobileView = ref<MobileView>("rooms")
   const mobileUserSidebarOpen = ref(false)
   const mobileSidebarOpen = ref(false)
+  // A swipe is dragging the open chat aside: the room list shows under it.
+  const mobileBackPeek = ref(false)
 
   // Connection state
   const connectionPing = ref(0)
@@ -120,6 +122,7 @@ export const useAppStore = defineStore("app", () => {
     mobileView,
     mobileUserSidebarOpen,
     mobileSidebarOpen,
+    mobileBackPeek,
     connectionPing,
     connectionQuality,
     hasError,

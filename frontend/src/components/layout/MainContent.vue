@@ -1,7 +1,12 @@
 <template>
   <main
     v-if="!appStore.isMobile || appStore.mobileView === 'room'"
-    class="relative flex-1 flex flex-col min-h-0 min-w-0 bg-theme-bg-primary">
+    class="flex-1 flex flex-col min-h-0 min-w-0"
+    :class="
+      appStore.mobileBackPeek
+        ? 'absolute inset-0 z-20 overflow-hidden'
+        : 'relative bg-theme-bg-primary'
+    ">
     <!-- Drops down from under the channel header while the server is unreachable. -->
     <ConnectionStatusPill />
 

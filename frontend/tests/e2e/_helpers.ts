@@ -353,6 +353,51 @@ export async function touchDrag(target: Locator, pointerId = 7) {
   }
 }
 
+export interface SwipeOptions {
+  /** Vertical drift (px) during the swipe. */
+  dy?: number
+  /** Pointer moves sent along the way. */
+  steps?: number
+  /**
+   * Pause (ms) between the last move and lifting the finger. Over ~80 ms the
+   * release counts as a stopped finger, not a flick (`chatSwipe.ts`), so the
+   * distance alone decides; 0 makes a fast flick.
+   */
+  holdMs?: number
+}
+
+/** A complete one-finger swipe of `dx` px from the centre of `target`. */
+export async function swipe(target: Locator, dx: number, opts: SwipeOptions = {}) {
+  const drag = await touchDrag(target)
+  await drag.down()
+  await drag.move(dx, opts.dy ?? 0, opts.steps ?? 8)
+  if (opts.holdMs) await target.page().waitForTimeout(opts.holdMs)
+  await drag.up()
+}
+
+/**
+ * Mobile: swipes a text message to the left to reply to it. `distance` past
+ * the trigger (64 px) replies; pass less to check that a short drag doesn't.
+ */
+export async function swipeToReply(message: Locator, distance = 120) {
+  await swipe(message, -distance, { holdMs: 120 })
+}
+
+/**
+ * Mobile: swipes the open text channel to the right, back to the channel list.
+ * Starts on the message list. The default drag covers most of the screen and
+ * closes the channel; pass `{ fraction: 0.15 }` to check that it snaps back.
+ */
+export async function swipeBack(page: Page, opts: { fraction?: number; flick?: boolean } = {}) {
+  const list = page.getByTestId("text-message-list")
+  const box = await list.boundingBox()
+  if (!box) throw new Error("text message list is not visible")
+  const dx = box.width * (opts.fraction ?? 0.45)
+  await swipe(list, dx, { holdMs: opts.flick ? 0 : 120 })
+  // Closing animates for 200 ms before the channel list takes over.
+  await page.waitForTimeout(300)
+}
+
 /** Signs in through the form on the mobile layout (it lands on the room list). */
 export async function loginMobile(page: Page, login: string, password = TEST_PASSWORD) {
   await page.goto("/")

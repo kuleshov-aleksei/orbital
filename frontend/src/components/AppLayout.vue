@@ -6,7 +6,8 @@
 
     <!-- Main App Content - Only visible after auth -->
     <template v-else>
-      <div class="flex flex-1 overflow-hidden">
+      <!-- relative: a back swipe lays the open chat over the mobile room list -->
+      <div class="relative flex flex-1 overflow-hidden">
         <!-- Desktop Sidebar -->
         <DesktopSidebar
           :active-room-id="roomStore.activeRoomId"

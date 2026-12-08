@@ -1,9 +1,11 @@
 <template>
   <div
-    v-if="appStore.isMobile && appStore.mobileView === 'rooms'"
+    v-if="appStore.isMobile && (appStore.mobileView === 'rooms' || appStore.mobileBackPeek)"
     class="lg:hidden flex-1 flex flex-col bg-theme-bg-primary">
-    <!-- Floating Toggle Button for User Sidebar -->
+    <!-- Floating Toggle Button for User Sidebar (hidden while a swipe drags
+         the chat over this list) -->
     <button
+      v-if="!appStore.mobileBackPeek"
       type="button"
       class="fixed safe-top-4 right-4 z-30 w-10 h-10 rounded-full bg-gray-700/90 hover:bg-gray-600 text-gray-300 hover:text-white shadow-lg flex items-center justify-center transition-all duration-200"
       title="Open user list"
