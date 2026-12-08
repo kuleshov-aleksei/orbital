@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/color/palette"
 	"image/gif"
+	"image/jpeg"
 	"image/png"
 	"mime/multipart"
 	"net/http"
@@ -35,6 +36,19 @@ func testPNG(t *testing.T, w, h int) []byte {
 	}
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func testJPEG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for x := 0; x < w; x++ {
+		img.Set(x, x%h, color.RGBA{R: 255, G: 128, A: 255})
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
@@ -172,6 +186,27 @@ func TestEmojiUploadAndList(t *testing.T) {
 	// Static emojis have no still variant; the image itself is served.
 	if still := f.doQuery(t, h.GetEmojiImage, map[string]string{"id": emoji.ID}, "still=1"); still.Header().Get("Content-Type") != "image/webp" {
 		t.Fatalf("still of static emoji: %q", still.Header().Get("Content-Type"))
+	}
+}
+
+func TestEmojiUploadJPEG(t *testing.T) {
+	f, h, _, _ := newEmojiFixture(t)
+	rec := uploadEmoji(t, f, h, "owner", testJPEG(t, 300, 200), emojiFields())
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("upload: %d %s", rec.Code, rec.Body.String())
+	}
+	var emoji models.CustomEmoji
+	_ = json.Unmarshal(rec.Body.Bytes(), &emoji)
+	if emoji.Animated {
+		t.Fatal("jpeg emoji must not be marked animated")
+	}
+	// Stored as WebP like every other upload, scaled to fit 128x128.
+	img := f.do(t, "", h.GetEmojiImage, http.MethodGet, map[string]string{"id": emoji.ID}, nil)
+	if img.Code != http.StatusOK || img.Header().Get("Content-Type") != "image/webp" {
+		t.Fatalf("image: %d %q", img.Code, img.Header().Get("Content-Type"))
+	}
+	if w, h, frames := webpInfo(t, img.Body.Bytes()); w != 128 || h != 85 || frames != 1 {
+		t.Fatalf("stored = %dx%d %d frames, want 128x85 still", w, h, frames)
 	}
 }
 
@@ -320,7 +355,9 @@ func TestEmojiUploadValidation(t *testing.T) {
 		want   int
 	}{
 		{"missing file", nil, emojiFields(), http.StatusBadRequest},
-		{"jpeg", append([]byte{0xFF, 0xD8, 0xFF}, make([]byte, 64)...), emojiFields(), http.StatusBadRequest},
+		{"corrupt jpeg", append([]byte{0xFF, 0xD8, 0xFF}, make([]byte, 64)...), emojiFields(), http.StatusBadRequest},
+		{"truncated jpeg", testJPEG(t, 64, 64)[:40], emojiFields(), http.StatusBadRequest},
+		{"jpeg too big", testJPEG(t, 4100, 8), emojiFields(), http.StatusBadRequest},
 		{"truncated png", testPNG(t, 16, 16)[:20], emojiFields(), http.StatusBadRequest},
 		{"too large", append(testPNG(t, 16, 16), make([]byte, service.MaxEmojiFileSize)...), emojiFields(), http.StatusRequestEntityTooLarge},
 		{"truncated gif", testGIF(t, 16, 16, 2)[:30], emojiFields(), http.StatusBadRequest},

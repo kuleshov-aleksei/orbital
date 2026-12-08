@@ -39,7 +39,7 @@ var gifMagics = [][]byte{[]byte("GIF87a"), []byte("GIF89a")}
 
 var (
 	ErrEmojiTooLarge     = errors.New("emoji image exceeds 256KB limit")
-	ErrEmojiInvalidType  = errors.New("invalid file type, only PNG, GIF and WebP images are allowed")
+	ErrEmojiInvalidType  = errors.New("invalid file type, only PNG, JPEG, GIF and WebP images are allowed")
 	ErrEmojiInvalidImage = fmt.Errorf("invalid image, must be up to %dx%d (animated: up to %dx%d with at most %d frames)",
 		maxEmojiSourceDimension, maxEmojiSourceDimension, maxAnimatedSourceDimension, maxAnimatedSourceDimension, maxEmojiFrames)
 	ErrEmojiNotFound = errors.New("emoji not found")
@@ -99,13 +99,19 @@ func isAllowedImageType(data []byte) bool {
 	return false
 }
 
-// processEmojiImage validates a PNG, GIF or WebP and re-encodes it as WebP
-// fitting MaxEmojiDimension (aspect ratio, transparency and animation kept).
+// isAllowedEmojiImageType is isAllowedImageType plus JPEG, which only custom
+// emoji uploads accept.
+func isAllowedEmojiImageType(data []byte) bool {
+	return isAllowedImageType(data) || bytes.HasPrefix(data, jpegMagic)
+}
+
+// processEmojiImage validates a PNG, JPEG, GIF or WebP and re-encodes it as
+// WebP fitting MaxEmojiDimension (aspect ratio, transparency and animation kept).
 func processEmojiImage(data []byte) (encoded []byte, animated bool, err error) {
 	if len(data) > MaxEmojiFileSize {
 		return nil, false, ErrEmojiTooLarge
 	}
-	if !isAllowedImageType(data) {
+	if !isAllowedEmojiImageType(data) {
 		return nil, false, ErrEmojiInvalidType
 	}
 	return encodeEmojiWebP(data)

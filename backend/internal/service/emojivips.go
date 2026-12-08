@@ -84,9 +84,9 @@ func vipsLoadEmoji(data []byte) (*C.VipsImage, emojiImageInfo, error) {
 		return nil, emojiImageInfo{}, ErrEmojiInvalidImage
 	}
 	bimg.Initialize() // idempotent; starts libvips
-	// The PNG loader has no "n" option; GIF and WebP do.
+	// The PNG and JPEG loaders have no "n" option; GIF and WebP do.
 	multipage := C.int(0)
-	if !bytes.HasPrefix(data, pngMagic) {
+	if isWebP(data) || bytes.HasPrefix(data, []byte("GIF")) {
 		multipage = 1
 	}
 	in := C.orbital_emoji_load(unsafe.Pointer(&data[0]), C.size_t(len(data)), multipage)
@@ -149,7 +149,7 @@ func checkImageSource(info emojiImageInfo, opts webpEncodeOptions) error {
 	return nil
 }
 
-// encodeWebPImage decodes a PNG, GIF or WebP (all frames) with libvips, scales
+// encodeWebPImage decodes a PNG, JPEG, GIF or WebP (all frames) with libvips, scales
 // it to fit opts.dimension and re-encodes it as WebP: lossless for static
 // images, the smaller of lossy and lossless for animated ones. Metadata is
 // dropped, and so is anything appended to or embedded in the upload. Callers

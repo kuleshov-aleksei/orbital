@@ -72,7 +72,7 @@
                     </button>
                   </template>
                   <template v-else>
-                    PNG, GIF or WebP (animated OK) up to {{ MAX_UPLOAD_KB }} KB. Scaled to fit
+                    PNG, JPEG, GIF or WebP (animated OK) up to {{ MAX_UPLOAD_KB }} KB. Scaled to fit
                     {{ MAX_DIMENSION }}×{{ MAX_DIMENSION }}. Select or drop several to upload in
                     bulk.
                   </template>
@@ -206,7 +206,7 @@ const MAX_UPLOAD_BYTES = MAX_UPLOAD_KB * 1024
 const MAX_DIMENSION = 128
 const MAX_NAME = 32
 const MAX_ALIASES = 10
-const ACCEPTED_TYPES = ["image/png", "image/gif", "image/webp"]
+const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"]
 
 interface UploadItem {
   id: number
@@ -284,7 +284,8 @@ function nameFromFile(filename: string): string {
 }
 
 function checkFile(file: File): string | null {
-  if (!ACCEPTED_TYPES.includes(file.type)) return "Only PNG, GIF and WebP images are supported."
+  if (!ACCEPTED_TYPES.includes(file.type))
+    return "Only PNG, JPEG, GIF and WebP images are supported."
   if (file.size > MAX_UPLOAD_BYTES) return `Image is too large (max ${MAX_UPLOAD_KB} KB).`
   return null
 }
