@@ -83,6 +83,16 @@ func (s *EmailAuthService) Enabled() bool { return s != nil && s.mailer.Enabled(
 // Mailer exposes the mailer (admin test send).
 func (s *EmailAuthService) Mailer() *mail.Mailer { return s.mailer }
 
+// Wait blocks until background reset lookups and the mail they queue are
+// done (tests, before closing the database).
+func (s *EmailAuthService) Wait() {
+	if s == nil {
+		return
+	}
+	s.pending.Wait()
+	s.mailer.Wait()
+}
+
 // SendVerification mails a verification link to a password account.
 func (s *EmailAuthService) SendVerification(user *models.User) error {
 	if !s.Enabled() {

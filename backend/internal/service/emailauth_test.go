@@ -80,6 +80,8 @@ func newEmailEnv(t *testing.T) *emailEnv {
 	env.svc = NewEmailAuthService(users, repository.NewEmailTokenRepository(db), logs, auth, mailer, "https://orb.example.com/")
 	env.svc.now = func() time.Time { return env.clock }
 	env.svc.sleep = func(_ context.Context, d time.Duration) { env.sleeps = append(env.sleeps, d) }
+	// Background mail writes email_log: finish it before db.Close (LIFO).
+	t.Cleanup(env.svc.Wait)
 	return env
 }
 

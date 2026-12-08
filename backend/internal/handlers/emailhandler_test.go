@@ -76,7 +76,11 @@ func newEmailHandlerEnv(t *testing.T, withSMTP bool) *emailHandlerEnv {
 	}
 	logs := repository.NewEmailLogRepository(db)
 	mailer := mail.NewMailer(s, logs, "Orbital")
-	handler.SetEmailAuth(service.NewEmailAuthService(users, repository.NewEmailTokenRepository(db), logs, auth, mailer, "https://orb.example.com"))
+	emailAuth := service.NewEmailAuthService(users, repository.NewEmailTokenRepository(db), logs, auth, mailer, "https://orb.example.com")
+	// Mail is sent (and logged to the database) in the background: let it
+	// finish before db.Close and the temp dir removal run (cleanups are LIFO).
+	t.Cleanup(emailAuth.Wait)
+	handler.SetEmailAuth(emailAuth)
 	return &emailHandlerEnv{handler: handler, mailer: mailer, sender: sender, closer: closer, users: users}
 }
 
