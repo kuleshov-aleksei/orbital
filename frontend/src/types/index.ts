@@ -124,6 +124,7 @@ export type WebSocketMessageType =
   | "text_reaction_toggle"
   | "text_poll_vote"
   | "text_poll_close"
+  | "text_reminder_update"
   | "text_pin"
   | "text_community_set"
   | "text_community_editors"

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"log"
 	"time"
+	"unicode"
 
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatcmd"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -95,4 +97,103 @@ func (h *Hub) postReminder(tc *TextChat, r chatstore.Reminder) (*chatstore.Messa
 		in.ReplyToID = ""
 	}
 	return tc.Store.Create(ctx, in)
+}
+
+// textReminderUpdateRequest reschedules (DueAtTS, TZ) or cancels a pending
+// /remindme (docs/specs/CHAT_SYSTEM.md §7.16).
+type textReminderUpdateRequest struct {
+	MessageID string `json:"message_id"`
+	DueAtTS   int64  `json:"due_at_ts"`
+	TZ        string `json:"tz"`
+	Cancel    bool   `json:"cancel"`
+}
+
+// handleTextReminderUpdate lets the owner of a pending /remindme move or
+// cancel it. The reminder store is changed first, so a reminder that fires
+// meanwhile is reported as fired instead of showing a date it won't keep;
+// the message is updated second and the store change is undone if that fails.
+func (c *Client) handleTextReminderUpdate(data interface{}) {
+	tc := c.hub.textChatService()
+	userID := c.identity()
+	var req textReminderUpdateRequest
+	if err := decodeData(data, &req); err != nil || userID == "" || req.MessageID == "" {
+		return
+	}
+	if tc == nil || tc.Reminders == nil {
+		c.sendTextError(textErrUnavailable, "Text channels are disabled", "", req.MessageID)
+		return
+	}
+	msg, err := c.visibleMessage(tc, req.MessageID)
+	if err != nil {
+		c.sendStoreError(err, "", req.MessageID)
+		return
+	}
+	if err := chatstore.CheckReminderOwner(msg, userID); err != nil {
+		if errors.Is(err, chatstore.ErrForbidden) {
+			sendPermissionDenied(c, "text_reminder_update", msg.RoomID)
+		}
+		c.sendStoreError(err, "", req.MessageID)
+		return
+	}
+	if ok, _ := c.hub.textLimiter.Allow("reminder|"+userID, 10, 10*time.Second); !ok {
+		c.sendTextError(textErrRateLimited, "You are changing reminders too fast", "", req.MessageID)
+		return
+	}
+
+	change := chatstore.ReminderChange{Cancel: req.Cancel}
+	var cancelled *chatstore.Reminder
+	if req.Cancel {
+		cancelled, err = tc.Reminders.Cancel(msg.ID)
+		if err == nil && cancelled == nil {
+			c.sendTextError(textErrInvalid, "This reminder already fired", "", req.MessageID)
+			return
+		}
+	} else {
+		loc, zone := chatcmd.LoadZone(req.TZ)
+		if err := chatcmd.ValidateDue(time.UnixMilli(req.DueAtTS), tc.Store.Now().In(loc)); err != nil {
+			c.sendTextError(textErrInvalid, capitalize(err.Error()), "", req.MessageID)
+			return
+		}
+		change.DueAtMS, change.TZ = req.DueAtTS, zone
+		var found bool
+		found, err = tc.Reminders.Reschedule(msg.ID, change.DueAtMS, change.TZ)
+		if err == nil && !found {
+			c.sendTextError(textErrInvalid, "This reminder already fired", "", req.MessageID)
+			return
+		}
+	}
+	if err != nil {
+		log.Printf("[TextChat] Failed to update the reminder of %s: %v", msg.ID, err)
+		c.sendTextError(textErrWriteFailed, "Couldn't save the reminder", "", req.MessageID)
+		return
+	}
+
+	updated, err := tc.Store.UpdateReminder(context.Background(), msg.ID, userID, change)
+	if err != nil {
+		c.undoReminderChange(tc, msg, cancelled)
+		c.sendStoreError(err, "", req.MessageID)
+		return
+	}
+	c.hub.broadcastUpdated(updated)
+}
+
+// undoReminderChange restores the store after the message update failed.
+func (c *Client) undoReminderChange(tc *TextChat, msg *chatstore.Message, cancelled *chatstore.Reminder) {
+	var err error
+	if cancelled != nil {
+		err = tc.Reminders.Add(*cancelled)
+	} else {
+		_, err = tc.Reminders.Reschedule(msg.ID, msg.Command.DueAtTS, msg.Command.TZ)
+	}
+	if err != nil {
+		log.Printf("[TextChat] Failed to restore the reminder of %s: %v", msg.ID, err)
+	}
+}
+
+func capitalize(s string) string {
+	r := []rune(s)
+	if len(r) > 0 {
+		r[0] = unicode.ToUpper(r[0])
+	}
+	return string(r)
 }

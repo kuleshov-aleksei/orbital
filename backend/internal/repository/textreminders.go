@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
@@ -69,4 +71,40 @@ func (r *TextReminderRepository) TakeDue(nowMS int64) ([]chatstore.Reminder, err
 func (r *TextReminderRepository) DeleteByMessage(messageID string) error {
 	_, err := r.db.Exec(`DELETE FROM chat_reminders WHERE message_id = ?`, messageID)
 	return err
+}
+
+// Reschedule moves a pending reminder; false when none is pending (it fired
+// or was cancelled).
+func (r *TextReminderRepository) Reschedule(messageID string, dueAtMS int64, tz string) (bool, error) {
+	res, err := r.db.Exec(`UPDATE chat_reminders SET due_at = ?, tz = ? WHERE message_id = ?`, dueAtMS, tz, messageID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// Cancel deletes the pending reminder of a /remindme message and returns
+// it (nil when none is pending). Select and delete share a transaction, so
+// it can't race a firing tick.
+func (r *TextReminderRepository) Cancel(messageID string) (*chatstore.Reminder, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var rem chatstore.Reminder
+	err = tx.QueryRow(`SELECT id, user_id, room_id, message_id, due_at, tz, note
+		FROM chat_reminders WHERE message_id = ? LIMIT 1`, messageID).
+		Scan(&rem.ID, &rem.UserID, &rem.RoomID, &rem.MessageID, &rem.DueAtMS, &rem.TZ, &rem.Note)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(`DELETE FROM chat_reminders WHERE message_id = ?`, messageID); err != nil {
+		return nil, err
+	}
+	return &rem, tx.Commit()
 }

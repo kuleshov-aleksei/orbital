@@ -441,6 +441,57 @@ async function pollChecks() {
   wsBob.take("text_message_new")
 }
 
+async function reminderChecks() {
+  wsAlice.send("text_message_send", {
+    room_id: roomId,
+    content: "/remindme 2h renew the cert",
+    nonce: "remind1",
+    tz: "Europe/Berlin",
+  })
+  await sleep(400)
+  const set = wsAlice.take("text_message_new")[0]?.data?.message
+  check("/remindme created", set?.command?.name === "remindme" && set.command.due_at_ts > Date.now())
+  wsBob.take("text_message_new")
+  wsOwner.take("text_message_new")
+
+  const due = Date.now() + 5 * 3600_000
+  wsBob.send("text_reminder_update", { message_id: set.id, cancel: true })
+  await sleep(300)
+  check(
+    "reminder change by non-owner rejected",
+    wsBob.take("text_error").some((m) => m.data.code === "forbidden"),
+  )
+  wsAlice.send("text_reminder_update", { message_id: set.id, due_at_ts: Date.now() - 60_000 })
+  await sleep(300)
+  check(
+    "reminder moved into the past rejected",
+    wsAlice.take("text_error").some((m) => m.data.code === "invalid"),
+  )
+  wsAlice.send("text_reminder_update", { message_id: set.id, due_at_ts: due, tz: "Asia/Tokyo" })
+  await sleep(400)
+  const moved = wsBob.take("text_message_updated").pop()?.data?.message?.command
+  check(
+    "reminder rescheduled for everyone",
+    moved?.due_at_ts === due && moved.tz === "Asia/Tokyo" && !moved.cancelled,
+    JSON.stringify(moved),
+  )
+  wsAlice.send("text_reminder_update", { message_id: set.id, cancel: true })
+  await sleep(400)
+  const cancelled = wsOwner.take("text_message_updated").pop()?.data?.message?.command
+  check("reminder cancelled", cancelled?.cancelled === true, JSON.stringify(cancelled))
+  wsAlice.send("text_reminder_update", { message_id: set.id, due_at_ts: due + 60_000 })
+  await sleep(300)
+  check(
+    "cancelled reminder can't be moved",
+    wsAlice.take("text_error").some((m) => m.data.code === "invalid"),
+  )
+  await sleep(800)
+  const hist = await api("GET", `/api/rooms/${roomId}/messages?limit=10`, bob.token)
+  const stored = hist.json?.messages?.find((m) => m.id === set.id)?.command
+  check("history keeps the cancelled reminder", stored?.cancelled === true && stored.due_at_ts === due, hist.text)
+  for (const ws of sockets) ws.take("text_message_updated")
+}
+
 const owner = await user("owner")
 const alice = await user("alice")
 const bob = await user("bob")
@@ -554,6 +605,7 @@ try {
   )
 
   await pollChecks()
+  await reminderChecks()
   await linkPreviewChecks()
   await outboundProxyChecks()
   await attachmentChecks()

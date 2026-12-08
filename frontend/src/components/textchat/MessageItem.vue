@@ -152,7 +152,8 @@
           v-if="message.command && !editing && !pendingStatus"
           :command="message.command"
           :message-id="message.id"
-          :animate="liveCommand" />
+          :animate="liveCommand"
+          :is-own="isOwn" />
         <MessagePoll
           v-if="message.poll"
           :message-id="message.id"

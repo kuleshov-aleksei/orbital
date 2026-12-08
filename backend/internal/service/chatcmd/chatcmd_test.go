@@ -235,3 +235,21 @@ func TestRemindUnknownZoneFallsBackToUTC(t *testing.T) {
 		t.Fatalf("got %v %q", spec.DueAt, cmd.TZ)
 	}
 }
+
+func TestValidateDue(t *testing.T) {
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		due time.Time
+		ok  bool
+	}{
+		{now.Add(MinReminderDelay), true},
+		{now.Add(30 * time.Second), false},
+		{now.Add(-time.Hour), false},
+		{now.AddDate(1, 0, 0), true},
+		{now.AddDate(1, 0, 0).Add(time.Minute), false},
+	} {
+		if err := ValidateDue(tc.due, now); (err == nil) != tc.ok {
+			t.Errorf("ValidateDue(%v) = %v, want ok=%v", tc.due, err, tc.ok)
+		}
+	}
+}

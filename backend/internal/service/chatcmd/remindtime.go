@@ -57,11 +57,8 @@ func remind(inv *Invocation, now time.Time, tz string) (*chatstore.Command, *Rem
 	if err != nil {
 		return nil, nil, usageErr(inv.Name, err.Error())
 	}
-	if due.Sub(now) < MinReminderDelay {
-		return nil, nil, usageErr(inv.Name, "That time is in the past")
-	}
-	if due.After(now.In(loc).AddDate(1, 0, 0)) {
-		return nil, nil, usageErr(inv.Name, "Reminders can be at most one year ahead")
+	if err := ValidateDue(due, now.In(loc)); err != nil {
+		return nil, nil, usageErr(inv.Name, err.Error())
 	}
 	// The note keeps the original spacing after the time tokens.
 	note := strings.TrimSpace(afterTokens(inv.Args, used))
@@ -70,6 +67,19 @@ func remind(inv *Invocation, now time.Time, tz string) (*chatstore.Command, *Rem
 	}
 	cmd := &chatstore.Command{Name: inv.Name, DueAtTS: due.UnixMilli(), TZ: zone, Note: note}
 	return cmd, &ReminderSpec{DueAt: due.UTC(), TZ: zone, Note: note}, nil
+}
+
+// ValidateDue checks when a reminder may fire: at least MinReminderDelay
+// and at most one year after now (now in the sender's zone, so "one year"
+// follows their calendar).
+func ValidateDue(due, now time.Time) error {
+	if due.Sub(now) < MinReminderDelay {
+		return fmt.Errorf("that time is in the past")
+	}
+	if due.After(now.AddDate(1, 0, 0)) {
+		return fmt.Errorf("reminders can be at most one year ahead")
+	}
+	return nil
 }
 
 // parseWhen reads the time at the start of tokens and returns how many

@@ -34,12 +34,22 @@
       </span>
     </div>
 
-    <!-- /remindme: when it fires -->
+    <!-- /remindme: when it fires; its owner may move or cancel it -->
     <div
       v-else-if="command.name === 'remindme' && command.due_at_ts"
-      class="inline-flex items-center gap-2 text-sm text-theme-text-secondary">
+      class="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-theme-text-secondary"
+      data-testid="reminder-card">
       <PhAlarm class="w-4 h-4 flex-shrink-0 text-theme-text-muted" />
-      <span>
+      <span v-if="command.cancelled" data-testid="reminder-cancelled">
+        Reminder cancelled
+        <time
+          class="line-through text-theme-text-muted"
+          :datetime="new Date(command.due_at_ts).toISOString()"
+          :title="formatFullTime(command.due_at_ts)"
+          >{{ formatWhen(command.due_at_ts) }}</time
+        >
+      </span>
+      <span v-else>
         Reminder set for
         <time
           class="font-semibold text-theme-text-primary"
@@ -49,6 +59,28 @@
         >
         <span v-if="senderZoneText" class="text-theme-text-muted"> ({{ senderZoneText }})</span>
       </span>
+      <span v-if="canChangeReminder" class="inline-flex items-center gap-1">
+        <button
+          type="button"
+          class="px-1.5 rounded text-xs text-theme-text-muted hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"
+          data-testid="reminder-edit"
+          @click="textChatStore.openReminderEditor(messageId)">
+          Edit
+        </button>
+        <button
+          type="button"
+          class="px-1.5 rounded text-xs text-theme-text-muted hover:text-red-400 hover:bg-theme-bg-hover transition-colors"
+          data-testid="reminder-cancel"
+          @click="textChatStore.openReminderEditor(messageId, true)">
+          Cancel
+        </button>
+      </span>
+      <EditReminderModal
+        v-if="canChangeReminder && textChatStore.reminderEditor?.messageId === messageId"
+        :message-id="messageId"
+        :command="command"
+        :confirm-cancel="textChatStore.reminderEditor.confirmCancel"
+        :when-text="formatWhen(command.due_at_ts)" />
     </div>
 
     <!-- Closed poll: the result -->
@@ -91,8 +123,10 @@
 import { computed } from "vue"
 import { PhAlarm, PhDiceFive, PhTrophy } from "@phosphor-icons/vue"
 import WheelSpin from "./WheelSpin.vue"
+import EditReminderModal from "./EditReminderModal.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
-import { useUsersStore } from "@/stores"
+import { useTextChatStore, useUsersStore } from "@/stores"
+import { useReminderPending } from "./reminderPending"
 import { formatFullTime } from "@/utils/messageGrouping"
 import type { TextCommand } from "@/types/textChat"
 
@@ -101,9 +135,16 @@ const props = defineProps<{
   messageId: string
   /** The message arrived live: play the wheel spin. */
   animate: boolean
+  /** The viewer sent this message (may change their /remindme). */
+  isOwn?: boolean
 }>()
 
 const usersStore = useUsersStore()
+const textChatStore = useTextChatStore()
+
+// The owner may move or cancel a /remindme until it fires.
+const reminderPending = useReminderPending(() => props.command)
+const canChangeReminder = computed(() => !!props.isOwn && reminderPending.value)
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 const pollResultDetail = computed(() => {

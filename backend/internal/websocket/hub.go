@@ -722,6 +722,8 @@ func (c *Client) handleMessage(message models.WebSocketMessage) {
 		c.handleTextPollVote(message.Data)
 	case "text_poll_close":
 		c.handleTextPollClose(message.Data)
+	case "text_reminder_update":
+		c.handleTextReminderUpdate(message.Data)
 	case "text_pin":
 		c.handleTextPin(message.Data)
 	case "text_community_set":

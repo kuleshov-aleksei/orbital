@@ -788,6 +788,42 @@ export const useTextChatStore = defineStore("textChat", () => {
     wsService.sendGlobalMessage("text_poll_close", { message_id: messageId })
   }
 
+  /**
+   * The /remindme message whose edit modal is open (from its card or the
+   * mobile action sheet); `confirmCancel` opens it as a cancel confirmation.
+   */
+  const reminderEditor = ref<{ messageId: string; confirmCancel: boolean } | null>(null)
+  /** Reminder changes in flight, and the server's refusal per message. */
+  const reminderBusy = ref<Record<string, boolean>>({})
+  const reminderErrors = ref<Record<string, string>>({})
+
+  function openReminderEditor(messageId: string, confirmCancel = false) {
+    delete reminderErrors.value[messageId]
+    reminderEditor.value = { messageId, confirmCancel }
+  }
+
+  function closeReminderEditor() {
+    if (reminderEditor.value) delete reminderErrors.value[reminderEditor.value.messageId]
+    reminderEditor.value = null
+  }
+
+  function sendReminderUpdate(messageId: string, data: Record<string, unknown>) {
+    delete reminderErrors.value[messageId]
+    reminderBusy.value[messageId] = true
+    wsService.sendGlobalMessage("text_reminder_update", { message_id: messageId, ...data })
+  }
+
+  /** Moves your pending /remindme to a new time (unix ms). */
+  function rescheduleReminder(messageId: string, dueAtTs: number) {
+    const tz = currentTimeZone()
+    sendReminderUpdate(messageId, { due_at_ts: dueAtTs, ...(tz ? { tz } : {}) })
+  }
+
+  /** Cancels your pending /remindme; the message stays. */
+  function cancelReminder(messageId: string) {
+    sendReminderUpdate(messageId, { cancel: true })
+  }
+
   function editMessage(messageId: string, content: string) {
     wsService.sendGlobalMessage("text_message_edit", { message_id: messageId, content })
     editingId.value = null
@@ -1004,6 +1040,10 @@ export const useTextChatStore = defineStore("textChat", () => {
   function onMessageUpdated(data: TextMessageUpdatedEvent) {
     const msg = data.message
     delete pollBusy.value[data.id]
+    if (reminderBusy.value[data.id]) {
+      delete reminderBusy.value[data.id]
+      if (reminderEditor.value?.messageId === data.id) reminderEditor.value = null
+    }
     // The editor's last-moment save landed: nothing left to restore.
     if (collabDrafts.value[data.id]?.content === msg.content) delete collabDrafts.value[data.id]
     forEachView((view) => {
@@ -1088,6 +1128,14 @@ export const useTextChatStore = defineStore("textChat", () => {
       return
     }
     if (data.message_id) delete pollBusy.value[data.message_id]
+    // A refused reminder change is shown in its (still open) modal.
+    if (data.message_id && reminderBusy.value[data.message_id]) {
+      delete reminderBusy.value[data.message_id]
+      if (reminderEditor.value?.messageId === data.message_id) {
+        reminderErrors.value[data.message_id] = data.message
+        return
+      }
+    }
     lastError.value = data.message
     if (data.code === "chat_unavailable") available.value = false
   }
@@ -1222,6 +1270,13 @@ export const useTextChatStore = defineStore("textChat", () => {
     pollBusy,
     votePoll,
     closePoll,
+    reminderEditor,
+    reminderBusy,
+    reminderErrors,
+    openReminderEditor,
+    closeReminderEditor,
+    rescheduleReminder,
+    cancelReminder,
     flushOutbox,
     restoreOutbox,
     onConnectionLost,

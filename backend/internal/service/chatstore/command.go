@@ -47,6 +47,8 @@ type Command struct {
 	TZ          string `json:"tz,omitempty"`
 	Note        string `json:"note,omitempty"`
 	ReminderFor string `json:"reminder_for,omitempty"`
+	// Cancelled marks a /remindme its owner called off (text_reminder_update).
+	Cancelled bool `json:"cancelled,omitempty"`
 	// Closed poll announcement: the poll message, its voters; the leading
 	// option(s) are in Options and their vote count in Result.
 	PollID string `json:"poll_id,omitempty"`
@@ -86,6 +88,12 @@ type ReminderStore interface {
 	TakeDue(nowMS int64) ([]Reminder, error)
 	// DeleteByMessage cancels the reminder a /remindme message created.
 	DeleteByMessage(messageID string) error
+	// Reschedule moves the pending reminder of a /remindme message; false
+	// when none is pending (it fired or was cancelled).
+	Reschedule(messageID string, dueAtMS int64, tz string) (bool, error)
+	// Cancel deletes the pending reminder of a /remindme message and returns
+	// it (nil when none is pending), so a failed message update can re-add it.
+	Cancel(messageID string) (*Reminder, error)
 }
 
 // MemoryReminders is a ReminderStore for memory-only mode and tests.
@@ -145,4 +153,36 @@ func (m *MemoryReminders) DeleteByMessage(messageID string) error {
 	}
 	m.items = keep
 	return nil
+}
+
+func (m *MemoryReminders) Reschedule(messageID string, dueAtMS int64, tz string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	found := false
+	for i := range m.items {
+		if m.items[i].MessageID == messageID {
+			m.items[i].DueAtMS, m.items[i].TZ = dueAtMS, tz
+			found = true
+		}
+	}
+	return found, nil
+}
+
+func (m *MemoryReminders) Cancel(messageID string) (*Reminder, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out *Reminder
+	keep := m.items[:0]
+	for _, r := range m.items {
+		if r.MessageID == messageID {
+			if out == nil {
+				r := r
+				out = &r
+			}
+			continue
+		}
+		keep = append(keep, r)
+	}
+	m.items = keep
+	return out, nil
 }

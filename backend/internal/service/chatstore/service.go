@@ -421,6 +421,45 @@ func (s *Service) Delete(ctx context.Context, id, actorID string, canManage func
 	return m, nil
 }
 
+// ReminderChange is a new due time (DueAtMS, TZ) or, with Cancel, the end
+// of a pending /remindme.
+type ReminderChange struct {
+	DueAtMS int64
+	TZ      string
+	Cancel  bool
+}
+
+// UpdateReminder changes the command of a /remindme message: only its
+// sender may, and a cancelled reminder stays cancelled. The caller updates
+// the ReminderStore (what actually fires); this is what clients show.
+func (s *Service) UpdateReminder(ctx context.Context, id, actorID string, ch ReminderChange) (*Message, error) {
+	return s.mutate(ctx, id, func(m *Message) (map[string]any, error) {
+		if err := CheckReminderOwner(m, actorID); err != nil {
+			return nil, err
+		}
+		if ch.Cancel {
+			m.Command.Cancelled = true
+		} else {
+			m.Command.DueAtTS, m.Command.TZ = ch.DueAtMS, ch.TZ
+		}
+		return map[string]any{"command": m.Command}, nil
+	})
+}
+
+// CheckReminderOwner: m is a /remindme of userID that wasn't cancelled.
+func CheckReminderOwner(m *Message, userID string) error {
+	if m.Command == nil || m.Command.Name != CommandRemindMe {
+		return invalid("this message is not a reminder")
+	}
+	if m.SenderID != userID {
+		return ErrForbidden
+	}
+	if m.Command.Cancelled {
+		return invalid("this reminder was cancelled")
+	}
+	return nil
+}
+
 // isReminderFor: a fired reminder may be dismissed by the user it reminds.
 func isReminderFor(m *Message, userID string) bool {
 	return m.SenderID == SystemSenderID && m.Command != nil && m.Command.ReminderFor == userID

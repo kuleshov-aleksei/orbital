@@ -123,6 +123,8 @@ export interface TextCommand {
   note?: string
   /** On a fired reminder: the user it reminds. */
   reminder_for?: string
+  /** On a /remindme: its owner cancelled it. */
+  cancelled?: boolean
   /** Closed poll announcement: the poll message and its voter count; the
    * leading option(s) are in options and their vote count in result. */
   poll_id?: string

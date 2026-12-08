@@ -53,3 +53,38 @@ func TestTextReminders(t *testing.T) {
 		t.Fatalf("alice pending after firing = %d", n)
 	}
 }
+
+func TestTextRemindersRescheduleAndCancel(t *testing.T) {
+	db, err := storage.NewDB(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+	r := NewTextReminderRepository(db)
+	const alice, room, msg = "qkUrdzLDoqslx8EEy2cM7Q==", "20261110145113MiTbtB", "1763460000000000"
+	if err := r.Add(chatstore.Reminder{UserID: alice, RoomID: room, MessageID: msg, DueAtMS: 1000, TZ: "UTC", Note: "n"}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := r.Reschedule(msg, 3000, "Asia/Tokyo"); err != nil || !ok {
+		t.Fatalf("reschedule: %v %v", ok, err)
+	}
+	if due, _ := r.TakeDue(2000); len(due) != 0 {
+		t.Fatalf("fired at the old time: %+v", due)
+	}
+	got, err := r.Cancel(msg)
+	if err != nil || got == nil || got.DueAtMS != 3000 || got.TZ != "Asia/Tokyo" || got.Note != "n" {
+		t.Fatalf("cancel = %+v, %v", got, err)
+	}
+	if got, err := r.Cancel(msg); err != nil || got != nil {
+		t.Fatalf("second cancel = %+v, %v", got, err)
+	}
+	if ok, err := r.Reschedule(msg, 4000, "UTC"); err != nil || ok {
+		t.Fatalf("reschedule after cancel: %v %v", ok, err)
+	}
+	if n, _ := r.CountPending(alice); n != 0 {
+		t.Fatalf("pending = %d", n)
+	}
+}

@@ -78,6 +78,15 @@
               </button>
             </template>
             <button
+              v-if="canChangeReminder"
+              type="button"
+              role="menuitem"
+              :class="row"
+              data-testid="sheet-edit-reminder"
+              @click="editReminder">
+              <PhAlarm class="w-5 h-5" /> Edit reminder
+            </button>
+            <button
               v-if="canManage"
               type="button"
               role="menuitem"
@@ -115,6 +124,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from "vue"
 import {
+  PhAlarm,
   PhArrowBendUpLeft,
   PhCopy,
   PhPencilSimple,
@@ -128,8 +138,9 @@ import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import SmileyPlusIcon from "./SmileyPlusIcon.vue"
 import { emojiShortcode, recentReactions, resolveEmoji } from "@/services/emoji"
 import type { TextMessage } from "@/types/textChat"
-import { useConnectionStore, usePermissionsStore, useUserStore } from "@/stores"
+import { useConnectionStore, usePermissionsStore, useTextChatStore, useUserStore } from "@/stores"
 import { canEditMessage } from "./community/canEdit"
+import { isReminderPending } from "./commands/reminderPending"
 
 const props = defineProps<{
   message: TextMessage | null
@@ -170,6 +181,17 @@ const isMyReminder = computed(
     props.message?.command?.name === "reminder" &&
     props.message.command.reminder_for === userStore.userId,
 )
+
+// The owner of a pending /remindme may move or cancel it (opens the modal
+// in its card, outside this sheet).
+const textChatStore = useTextChatStore()
+const canChangeReminder = computed(
+  () => props.isOwn && !!props.message && isReminderPending(props.message.command, Date.now()),
+)
+function editReminder() {
+  if (props.message) textChatStore.openReminderEditor(props.message.id)
+  close()
+}
 
 const reactionBtn =
   "w-11 h-11 flex items-center justify-center rounded-full bg-theme-bg-tertiary active:bg-theme-bg-hover transition-colors"
