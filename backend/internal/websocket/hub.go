@@ -409,6 +409,14 @@ func (h *Hub) BroadcastCustomStatusChange(status models.CustomStatusResponse) {
 	})
 }
 
+// BroadcastTypingPhrasesChange tells every client a user's typing indicator phrases changed.
+func (h *Hub) BroadcastTypingPhrasesChange(phrases models.TypingPhrasesResponse) {
+	h.BroadcastToAll(models.WebSocketMessage{
+		Type: "user_typing_phrases",
+		Data: phrases,
+	})
+}
+
 // BroadcastSoundPackChange broadcasts a user's sound pack change to all connected clients
 func (h *Hub) BroadcastSoundPackChange(userID string, soundPack string) {
 	message := models.WebSocketMessage{

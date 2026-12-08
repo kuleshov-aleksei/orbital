@@ -2,6 +2,7 @@ package repository
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -36,7 +37,7 @@ func scanUser(scanner interface {
 	Scan(dest ...interface{}) error
 }) (*models.User, error) {
 	user := &models.User{}
-	var providerID, email, avatarURL, originalNickname, role, passwordHash, soundPack, customStatus, customStatusEmoji sql.NullString
+	var providerID, email, avatarURL, originalNickname, role, passwordHash, soundPack, customStatus, customStatusEmoji, typingPhrases sql.NullString
 	var authProvider sql.NullString
 	var isGuest sql.NullBool
 	var tokenVersion sql.NullInt64
@@ -59,6 +60,7 @@ func scanUser(scanner interface {
 		&tokenVersion,
 		&customStatus,
 		&customStatusEmoji,
+		&typingPhrases,
 		&acceptedTermsAt,
 		&deletedAt,
 		&emailVerifiedAt,
@@ -112,6 +114,9 @@ func scanUser(scanner interface {
 	if customStatusEmoji.Valid {
 		user.CustomStatusEmoji = customStatusEmoji.String
 	}
+	if typingPhrases.Valid {
+		user.TypingPhrases = decodeTypingPhrases(typingPhrases.String)
+	}
 	if acceptedTermsAt.Valid {
 		t := acceptedTermsAt.Time
 		user.AcceptedTermsAt = &t
@@ -132,7 +137,7 @@ func scanUser(scanner interface {
 // GetByID retrieves a user by ID
 func (r *UserRepository) GetByID(id string) (*models.User, error) {
 	user, err := scanUser(r.db.QueryRow(
-		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at, deleted_at, email_verified_at 
+		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
 		 FROM users WHERE id = ?`,
 		id,
 	))
@@ -154,7 +159,7 @@ func (r *UserRepository) GetByProviderID(provider string, providerID string) (*m
 	}
 
 	user, err := scanUser(r.db.QueryRow(
-		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at, deleted_at, email_verified_at 
+		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
 		 FROM users WHERE auth_provider = ? AND provider_id = ?`,
 		provider, providerID,
 	))
@@ -250,7 +255,7 @@ func (r *UserRepository) Erase(id string, now time.Time) error {
 		_, err := tx.Exec(
 			`UPDATE users SET deleted_at = ?, nickname = ?, original_nickname = NULL, email = NULL,
 			        provider_id = NULL, auth_provider = ?, password_hash = NULL, avatar_url = NULL,
-			        custom_status = '', custom_status_emoji = '', accepted_terms_at = NULL, email_verified_at = NULL,
+			        custom_status = '', custom_status_emoji = '', typing_phrases = '', accepted_terms_at = NULL, email_verified_at = NULL,
 			        role = ?, is_guest = 0, sound_pack = 'default', token_version = token_version + 1
 			  WHERE id = ?`,
 			now, DeletedNickname, models.AuthProviderDeleted, models.RoleUser, id,
@@ -261,7 +266,7 @@ func (r *UserRepository) Erase(id string, now time.Time) error {
 
 // GetAll retrieves all users from the database (deleted accounts excluded)
 func (r *UserRepository) GetAll() ([]*models.User, error) {
-	rows, err := r.db.Query(`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at, deleted_at, email_verified_at FROM users WHERE deleted_at IS NULL`)
+	rows, err := r.db.Query(`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at FROM users WHERE deleted_at IS NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -369,11 +374,11 @@ func (r *UserRepository) GetByEmail(email string, authProvider *models.AuthProvi
 	var args []interface{}
 
 	if authProvider != nil {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
 		 FROM users WHERE LOWER(email) = LOWER(?) AND auth_provider = ?`
 		args = []interface{}{email, *authProvider}
 	} else {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
 		 FROM users WHERE LOWER(email) = LOWER(?)`
 		args = []interface{}{email}
 	}
@@ -400,11 +405,11 @@ func (r *UserRepository) GetByOriginalNickname(originalNickname string, authProv
 	var args []interface{}
 
 	if authProvider != nil {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
 		 FROM users WHERE LOWER(original_nickname) = LOWER(?) AND auth_provider = ?`
 		args = []interface{}{originalNickname, *authProvider}
 	} else {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, accepted_terms_at, deleted_at, email_verified_at 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at 
 		 FROM users WHERE LOWER(original_nickname) = LOWER(?)`
 		args = []interface{}{originalNickname}
 	}
@@ -483,4 +488,31 @@ func (r *UserRepository) UpdateCustomStatus(userID string, customStatus string, 
 		customStatus, emoji, userID,
 	)
 	return err
+}
+
+// UpdateTypingPhrases replaces the typing indicator phrases for a user
+// (stored as a JSON array; empty clears them).
+func (r *UserRepository) UpdateTypingPhrases(userID string, phrases []string) error {
+	encoded := ""
+	if len(phrases) > 0 {
+		b, err := json.Marshal(phrases)
+		if err != nil {
+			return err
+		}
+		encoded = string(b)
+	}
+	_, err := r.db.Exec(`UPDATE users SET typing_phrases = ? WHERE id = ?`, encoded, userID)
+	return err
+}
+
+// decodeTypingPhrases reads the stored JSON array; anything unreadable means none.
+func decodeTypingPhrases(s string) []string {
+	if s == "" {
+		return nil
+	}
+	var phrases []string
+	if err := json.Unmarshal([]byte(s), &phrases); err != nil || len(phrases) == 0 {
+		return nil
+	}
+	return phrases
 }

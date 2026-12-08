@@ -35,9 +35,10 @@ type User struct {
 	IsSpeaking        bool         `json:"is_speaking"`
 	IsMuted           bool         `json:"is_muted"`
 	IsDeafened        bool         `json:"is_deafened"`
-	SoundPack         string       `json:"sound_pack"`          // Sound pack preference
-	CustomStatus      string       `json:"custom_status"`       // User-set status text shown on profile popup
-	CustomStatusEmoji string       `json:"custom_status_emoji"` // Emoji reference shown next to the status (see handlers.validateStatusEmoji)
+	SoundPack         string       `json:"sound_pack"`               // Sound pack preference
+	CustomStatus      string       `json:"custom_status"`            // User-set status text shown on profile popup
+	CustomStatusEmoji string       `json:"custom_status_emoji"`      // Emoji reference shown next to the status (see handlers.validateStatusEmoji)
+	TypingPhrases     []string     `json:"typing_phrases,omitempty"` // "{name} ..." templates for the typing indicator
 	CreatedAt         time.Time    `json:"created_at"`
 	LastSeen          time.Time    `json:"last_seen"`
 	AuthProvider      AuthProvider `json:"auth_provider"`
@@ -79,14 +80,15 @@ type EmailLogEntry struct {
 // PublicUser represents a user with limited public information
 // Used for global user list to avoid exposing sensitive data
 type PublicUser struct {
-	ID                string `json:"id"`
-	Nickname          string `json:"nickname"`
-	AvatarURL         string `json:"avatar_url,omitempty"`
-	Role              string `json:"role"`
-	IsOnline          bool   `json:"is_online"`
-	SoundPack         string `json:"sound_pack,omitempty"`
-	CustomStatus      string `json:"custom_status,omitempty"`
-	CustomStatusEmoji string `json:"custom_status_emoji,omitempty"`
+	ID                string   `json:"id"`
+	Nickname          string   `json:"nickname"`
+	AvatarURL         string   `json:"avatar_url,omitempty"`
+	Role              string   `json:"role"`
+	IsOnline          bool     `json:"is_online"`
+	SoundPack         string   `json:"sound_pack,omitempty"`
+	CustomStatus      string   `json:"custom_status,omitempty"`
+	CustomStatusEmoji string   `json:"custom_status_emoji,omitempty"`
+	TypingPhrases     []string `json:"typing_phrases,omitempty"`
 	// Status is "away" for an online user with no active session (hidden or
 	// idle everywhere); omitted otherwise.
 	Status string `json:"status,omitempty"`
@@ -112,6 +114,7 @@ func NewPublicUser(user *User, isOnline bool) PublicUser {
 		SoundPack:         soundPack,
 		CustomStatus:      user.CustomStatus,
 		CustomStatusEmoji: user.CustomStatusEmoji,
+		TypingPhrases:     user.TypingPhrases,
 		CreatedAt:         user.CreatedAt,
 	}
 }
@@ -540,6 +543,24 @@ type CustomStatusResponse struct {
 	UserID            string `json:"user_id,omitempty"`
 	CustomStatus      string `json:"custom_status"`
 	CustomStatusEmoji string `json:"custom_status_emoji"`
+}
+
+// Typing indicator phrases: templates such as "{name} is smashing the keyboard".
+const (
+	TypingPhraseNameToken = "{name}"
+	MaxTypingPhrases      = 5
+	MaxTypingPhraseLength = 80 // runes, {name} included
+)
+
+// UpdateTypingPhrasesRequest replaces the current user's typing phrases.
+type UpdateTypingPhrasesRequest struct {
+	TypingPhrases []string `json:"typing_phrases"`
+}
+
+// TypingPhrasesResponse is returned by the typing phrases endpoint and broadcast over WebSocket.
+type TypingPhrasesResponse struct {
+	UserID        string   `json:"user_id,omitempty"`
+	TypingPhrases []string `json:"typing_phrases"`
 }
 
 // ChatMessage represents a chat message in a room

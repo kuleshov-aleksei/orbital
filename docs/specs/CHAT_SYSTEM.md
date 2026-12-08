@@ -746,7 +746,7 @@ WebSocket. Client → server:
 - `text_pin {message_id, pinned}`
 - `text_community_set {message_id, community}`, `text_community_editors {message_id, user_ids, role_ids}`, `text_collab_join|update|commit|leave` (§7.19)
 - `text_channel_read {room_id, seq}`
-- `text_typing {room_id}` (optional; typing indicator; throttled to 1 every 3 s)
+- `text_typing {room_id, phrase?}` (optional; typing indicator; throttled to 1 every 3 s). `phrase` is the index of the sender's typing phrase picked for this burst (see *Custom typing phrases* below); the server relays it only when it is 0..4.
 
 Server → client:
 - `text_message_new {room_id, message, replied?, nonce?}` (`replied` carries the parent preview of a reply)
@@ -755,7 +755,7 @@ Server → client:
 - `text_mention {room_id, message_id, sender_id}`
 - `text_read_state {room_id, last_read_seq}`
 - `text_notify_settings {room_id, mode, muted_until}` (to the user's own sessions; also sent when a mute expires)
-- `text_typing {room_id, user_id}`
+- `text_typing {room_id, user_id, phrase?}`
 - `text_collab_state`, `text_collab_update`, `text_collab_participants`, `text_collab_committed`, `text_collab_commit_needed`, `text_collab_closed` (to the session's participants only, §7.19)
 - errors: `text_error {code, message, nonce?, message_id?}` with `code` one of `chat_unavailable`, `rate_limited`, `invalid`, `not_found`, `forbidden`, `write_failed` (a reverted write); plus the existing `permission_denied` reply for missing permissions.
 
@@ -904,6 +904,7 @@ Original plan:
 - Tests: §9 denied paths, seq monotonicity, overlay merge, edit vs reaction concurrency, `kill -9` durability, and grouping rule unit tests.
 
 **Phase 2: mentions, reactions, pins, search** — implemented, including the typing indicator. Notes:
+  - **Custom typing phrases**: a user can set up to 5 templates such as `{name} is smashing the keyboard` (Settings → Profile → Typing indicator, `TypingPhraseSettings.vue`). They are a profile field (`users.typing_phrases`, JSON array; `typing_phrases` on the public user), saved with `PATCH /api/users/me/typing-phrases {typing_phrases}` and broadcast as `user_typing_phrases {user_id, typing_phrases}`. Each phrase is one line, at most 80 characters, with exactly one `{name}` and some text besides it (`handlers.normalizeTypingPhrases`, mirrored in `services/typingPhrases.ts`). The sender picks a random phrase per typing burst (a pause longer than the 6 s display ends it) and sends its index, so every viewer sees the same one. The phrase shows only while a single person types; two or more keep the generic text. Old senders send no index (viewers use the first phrase), old viewers ignore it.
 - Backend:
   - `chatstore`: `mentions.go` (`ParseMentions`, `MentionResolver`, cap 20, the reply ping survives edits), `reactions.go` (`ToggleReaction`, `SetPinned`, `Pins`), `query.go` (`ParseQuery`, `TimeBounds`), `search.go` (`Search`, `MentionCounts`), `notify.go` (`NotifyStore`, lazy expiry).
   - `repository/textnotify.go` with migration 43 (`text_notify_settings`).

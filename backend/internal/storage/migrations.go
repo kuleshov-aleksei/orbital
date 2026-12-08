@@ -809,6 +809,12 @@ CREATE INDEX IF NOT EXISTS idx_ny2026_ornaments_placed_by ON ny2026_ornaments(pl
 		// Per-toy size multiplier (0.5..1.5, 1 = default size).
 		SQL: `ALTER TABLE ny2026_ornaments ADD COLUMN scale REAL NOT NULL DEFAULT 1;`,
 	},
+	{
+		Version: 63,
+		Name:    "add_typing_phrases_to_users",
+		// JSON array of "{name} ..." templates shown instead of "X is typing…".
+		SQL: `ALTER TABLE users ADD COLUMN typing_phrases TEXT NOT NULL DEFAULT '';`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

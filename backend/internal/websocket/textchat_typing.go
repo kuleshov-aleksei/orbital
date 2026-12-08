@@ -7,6 +7,9 @@ import (
 
 type textTypingRequest struct {
 	RoomID string `json:"room_id"`
+	// Phrase is the index of the sender's typing phrase picked for this
+	// burst (models.User.TypingPhrases). Optional; out-of-range is dropped.
+	Phrase *int `json:"phrase,omitempty"`
 }
 
 func (c *Client) handleTextTyping(data interface{}) {
@@ -25,10 +28,11 @@ func (c *Client) handleTextTyping(data interface{}) {
 	if ok, _ := c.hub.textLimiter.Allow("typing|"+userID+"|"+req.RoomID, 1, textTypingWindow); !ok {
 		return
 	}
-	data2 := marshalMessage(models.WebSocketMessage{
-		Type: "text_typing",
-		Data: map[string]any{"room_id": req.RoomID, "user_id": userID},
-	})
+	event := map[string]any{"room_id": req.RoomID, "user_id": userID}
+	if req.Phrase != nil && *req.Phrase >= 0 && *req.Phrase < models.MaxTypingPhrases {
+		event["phrase"] = *req.Phrase
+	}
+	data2 := marshalMessage(models.WebSocketMessage{Type: "text_typing", Data: event})
 	ps := c.hub.permissionService()
 	c.hub.mu.RLock()
 	targets := make([]*Client, 0, len(c.hub.clients))

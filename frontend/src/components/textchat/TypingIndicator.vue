@@ -2,7 +2,7 @@
   <div class="h-5 px-4 -mt-1 text-xs text-theme-text-muted truncate" aria-live="polite">
     <template v-if="label">
       <span class="typing-dots" aria-hidden="true"><span /><span /><span /></span>
-      <span>{{ label }}</span>
+      <span :title="label">{{ label }}</span>
     </template>
   </div>
 </template>
@@ -10,6 +10,7 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import { useTextChatStore, useUsersStore } from "@/stores"
+import { typingLabel } from "@/services/typingPhrases"
 
 const props = defineProps<{ roomId: string }>()
 
@@ -17,11 +18,18 @@ const textChatStore = useTextChatStore()
 const usersStore = useUsersStore()
 
 const label = computed(() => {
-  const names = textChatStore
-    .typingUsers(props.roomId)
-    .map((id) => usersStore.allUsers.find((u) => u.id === id)?.nickname ?? "Someone")
+  const ids = textChatStore.typingUsers(props.roomId)
+  const users = ids.map((id) => usersStore.allUsers.find((u) => u.id === id))
+  const names = users.map((u) => u?.nickname ?? "Someone")
   if (names.length === 0) return ""
-  if (names.length === 1) return `${names[0]} is typing…`
+  // A lone typer gets their own phrase ("{name} is smashing the keyboard").
+  if (names.length === 1) {
+    return typingLabel(
+      names[0],
+      users[0]?.typing_phrases,
+      textChatStore.typingPhrase(props.roomId, ids[0]),
+    )
+  }
   if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`
   if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]} are typing…`
   return "Several people are typing…"

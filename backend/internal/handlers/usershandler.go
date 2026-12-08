@@ -165,6 +165,72 @@ func (h *UsersHandler) UpdateCustomStatus(w http.ResponseWriter, r *http.Request
 	writeJSON(w, result)
 }
 
+// UpdateTypingPhrases replaces the current user's typing indicator phrases
+// ("{name} is smashing the keyboard"). An empty list restores "is typing…".
+// PATCH /api/users/me/typing-phrases
+func (h *UsersHandler) UpdateTypingPhrases(w http.ResponseWriter, r *http.Request) {
+	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
+	if !ok || claims == nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	var req models.UpdateTypingPhrasesRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	phrases, err := normalizeTypingPhrases(req.TypingPhrases)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	if err := h.userRepo.UpdateTypingPhrases(claims.UserID, phrases); err != nil {
+		http.Error(w, "Failed to update typing phrases", http.StatusInternalServerError)
+		return
+	}
+
+	result := models.TypingPhrasesResponse{UserID: claims.UserID, TypingPhrases: phrases}
+	if h.hub != nil {
+		h.hub.BroadcastTypingPhrasesChange(result)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	writeJSON(w, result)
+}
+
+// normalizeTypingPhrases cleans each phrase to one trimmed line, drops empty
+// ones and duplicates, and checks the limits: at most MaxTypingPhrases, each
+// at most MaxTypingPhraseLength runes with exactly one {name} and some text
+// besides it. Always returns a non-nil slice.
+func normalizeTypingPhrases(in []string) ([]string, error) {
+	out := make([]string, 0, len(in))
+	seen := make(map[string]bool, len(in))
+	for _, raw := range in {
+		p := normalizeCustomStatus(raw)
+		if p == "" || seen[p] {
+			continue
+		}
+		if utf8.RuneCountInString(p) > models.MaxTypingPhraseLength {
+			return nil, errors.New("typing phrase is too long")
+		}
+		if strings.Count(p, models.TypingPhraseNameToken) != 1 {
+			return nil, errors.New("each typing phrase must contain {name} exactly once")
+		}
+		if strings.TrimSpace(strings.Replace(p, models.TypingPhraseNameToken, "", 1)) == "" {
+			return nil, errors.New("typing phrase needs some text besides {name}")
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	if len(out) > models.MaxTypingPhrases {
+		return nil, errors.New("too many typing phrases")
+	}
+	return out, nil
+}
+
 // Emoji references are stored as opaque strings so new kinds can be added later:
 //   - unicode emoji: the emoji itself, e.g. "🎮" or "👍🏽"
 //   - custom emoji:  "custom:<id>" where id is a row in custom_emojis

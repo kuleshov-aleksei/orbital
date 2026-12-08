@@ -374,6 +374,8 @@ export interface TextNotifySettingsEvent extends TextNotifySetting {
 export interface TextTypingEvent {
   room_id: string
   user_id: string
+  /** Index into the sender's `typing_phrases` picked for this burst. */
+  phrase?: number
 }
 
 /** One pending reminder in a /reminders reply. */

@@ -1530,6 +1530,14 @@ export const apiService = {
     return response.json()
   },
 
+  /** Replaces the current user's typing indicator phrases (empty list clears them). */
+  async updateTypingPhrases(phrases: string[]): Promise<{ typing_phrases: string[] }> {
+    return apiRequest<{ typing_phrases: string[] }>("/users/me/typing-phrases", {
+      method: "PATCH",
+      body: JSON.stringify({ typing_phrases: phrases }),
+    })
+  },
+
   // LiveKit token generation
   async getLiveKitToken(roomId: string): Promise<LiveKitTokenResponse> {
     return apiRequest<LiveKitTokenResponse>("/livekit/token", {

@@ -42,6 +42,8 @@ export interface PublicUser {
   sound_pack?: string
   custom_status?: string // User-set status text, omitted when empty
   custom_status_emoji?: string // EmojiRef (see services/emoji/types.ts), omitted when empty
+  // Typing indicator templates ("{name} is smashing the keyboard"), omitted when none
+  typing_phrases?: string[]
   created_at?: string // ISO timestamp of registration
   // "away": online but no session in use (hidden or idle 10 min everywhere)
   status?: "away"

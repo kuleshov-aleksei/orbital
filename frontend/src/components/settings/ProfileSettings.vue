@@ -239,6 +239,8 @@
       </div>
     </div>
 
+    <TypingPhraseSettings v-if="userStore.isLoggedIn" />
+
     <!-- Avatar Crop Modal -->
     <AvatarCropModal
       v-if="showCropModal"
@@ -254,6 +256,7 @@ import { useUserStore, usePermissionsStore, useBadgesStore } from "@/stores"
 import UserAvatar from "@/components/UserAvatar.vue"
 import BadgeIcon from "@/components/badges/BadgeIcon.vue"
 import AvatarCropModal from "@/components/AvatarCropModal.vue"
+import TypingPhraseSettings from "./TypingPhraseSettings.vue"
 import { PhUserCircle, PhPencil, PhCamera, PhSpinner, PhCheck, PhMedal } from "@phosphor-icons/vue"
 
 defineProps<{

@@ -453,6 +453,7 @@ export function useWebSocketHandlers() {
         is_online: boolean
         custom_status?: string
         custom_status_emoji?: string
+        typing_phrases?: string[]
         created_at?: string
       }
       debugLog(
@@ -475,6 +476,7 @@ export function useWebSocketHandlers() {
           is_online: true,
           custom_status: data.custom_status,
           custom_status_emoji: data.custom_status_emoji,
+          typing_phrases: data.typing_phrases,
           created_at: data.created_at,
         })
       }
@@ -499,6 +501,7 @@ export function useWebSocketHandlers() {
           is_online: boolean
           custom_status?: string
           custom_status_emoji?: string
+          typing_phrases?: string[]
           created_at?: string
           status?: "away"
           mobile?: boolean
@@ -514,6 +517,9 @@ export function useWebSocketHandlers() {
           is_online: user.is_online,
           custom_status: user.custom_status,
           custom_status_emoji: user.custom_status_emoji,
+          // updateUser replaces the whole entry: every public field must be
+          // copied here, or a presence update wipes it until a reload.
+          typing_phrases: user.typing_phrases,
           created_at: user.created_at,
           status: user.status,
           mobile: user.mobile,
@@ -603,6 +609,13 @@ export function useWebSocketHandlers() {
     }
     wsService.onGlobal("custom_status_change", onCustomStatusChange)
     onCleanup(() => wsService.offGlobal("custom_status_change", onCustomStatusChange))
+
+    const onTypingPhrases: MessageCallback = (message) => {
+      const data = message.data as { user_id: string; typing_phrases?: string[] | null }
+      usersStore.updateUserTypingPhrases(data.user_id, data.typing_phrases ?? [])
+    }
+    wsService.onGlobal("user_typing_phrases", onTypingPhrases)
+    onCleanup(() => wsService.offGlobal("user_typing_phrases", onTypingPhrases))
 
     // An account was deleted (backend websocket/accounts.go).
     const onUserDeleted: MessageCallback = (message) => {

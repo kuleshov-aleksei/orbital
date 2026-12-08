@@ -14,6 +14,8 @@ import { addRecentReaction } from "@/services/emoji"
 import type { CollabDraft } from "@/services/collab/session"
 import { useRoomStore } from "./room"
 import { useUserStore } from "./user"
+import { useUsersStore } from "./users"
+import { pickTypingPhrase } from "@/services/typingPhrases"
 import { useTextNotifyStore } from "./textNotify"
 import type {
   TextAttachment,
@@ -186,6 +188,7 @@ export type ComposerPanel = "emoji" | "gif" | "gallery"
 export const useTextChatStore = defineStore("textChat", () => {
   const roomStore = useRoomStore()
   const userStore = useUserStore()
+  const usersStore = useUsersStore()
 
   const activeChannelId = ref<string | null>(null)
   const views = ref<Record<string, ChannelView>>({})
@@ -209,6 +212,8 @@ export const useTextChatStore = defineStore("textChat", () => {
   const systemLines = ref<Record<string, TextSystemLine[]>>({})
   /** room -> user -> time the indicator expires. */
   const typing = ref<Record<string, Record<string, number>>>({})
+  /** room -> user -> index of the typing phrase the sender picked (text_typing.phrase). */
+  const typingPhraseIndex = ref<Record<string, Record<string, number>>>({})
 
   const activeChannel = computed(
     () => roomStore.rooms.find((r) => r.id === activeChannelId.value && r.type === "text") ?? null,
@@ -977,13 +982,33 @@ export const useTextChatStore = defineStore("textChat", () => {
   }
 
   const lastTypingSent = new Map<string, number>()
+  /** room -> typing phrase picked for the current burst. */
+  const typingBurstPhrase = new Map<string, number>()
+  let lastTypingPhrase: number | undefined
 
-  /** Called on composer input; throttled. */
+  /**
+   * Called on composer input; throttled. A burst (a pause longer than other
+   * clients show the indicator ends it) gets one random typing phrase, so
+   * everyone sees the same one until the pause.
+   */
   function notifyTyping(roomId: string) {
     const now = Date.now()
-    if (now - (lastTypingSent.get(roomId) ?? 0) < TYPING_SEND_MS) return
+    const last = lastTypingSent.get(roomId) ?? 0
+    if (now - last < TYPING_SEND_MS) return
     lastTypingSent.set(roomId, now)
-    wsService.sendGlobalMessage("text_typing", { room_id: roomId })
+    const phrases = usersStore.allUsers.find((u) => u.id === userStore.userId)?.typing_phrases
+    if (!phrases?.length) {
+      typingBurstPhrase.delete(roomId)
+      wsService.sendGlobalMessage("text_typing", { room_id: roomId })
+      return
+    }
+    let phrase = typingBurstPhrase.get(roomId)
+    if (phrase === undefined || phrase >= phrases.length || now - last > TYPING_SHOW_MS) {
+      phrase = pickTypingPhrase(phrases.length, lastTypingPhrase)
+      lastTypingPhrase = phrase
+      typingBurstPhrase.set(roomId, phrase)
+    }
+    wsService.sendGlobalMessage("text_typing", { room_id: roomId, phrase })
   }
 
   const typingNow = ref(Date.now())
@@ -996,10 +1021,15 @@ export const useTextChatStore = defineStore("textChat", () => {
       let any = false
       for (const [room, users] of Object.entries(typing.value)) {
         for (const [user, until] of Object.entries(users)) {
-          if (until <= typingNow.value) delete typing.value[room][user]
-          else any = true
+          if (until <= typingNow.value) {
+            delete typing.value[room][user]
+            delete typingPhraseIndex.value[room]?.[user]
+          } else any = true
         }
-        if (!Object.keys(typing.value[room]).length) delete typing.value[room]
+        if (!Object.keys(typing.value[room]).length) {
+          delete typing.value[room]
+          delete typingPhraseIndex.value[room]
+        }
       }
       if (!any && typingTicker) {
         clearInterval(typingTicker)
@@ -1014,7 +1044,16 @@ export const useTextChatStore = defineStore("textChat", () => {
       ...(typing.value[data.room_id] ?? {}),
       [data.user_id]: Date.now() + TYPING_SHOW_MS,
     }
+    const phrases = { ...(typingPhraseIndex.value[data.room_id] ?? {}) }
+    if (typeof data.phrase === "number") phrases[data.user_id] = data.phrase
+    else delete phrases[data.user_id]
+    typingPhraseIndex.value[data.room_id] = phrases
     ensureTypingTicker()
+  }
+
+  /** The typing phrase index a typer picked, if their client sent one. */
+  function typingPhrase(roomId: string, userId: string): number | undefined {
+    return typingPhraseIndex.value[roomId]?.[userId]
   }
 
   function typingUsers(roomId: string): string[] {
@@ -1302,6 +1341,7 @@ export const useTextChatStore = defineStore("textChat", () => {
     collabDrafts.value = {}
     systemLines.value = {}
     typing.value = {}
+    typingPhraseIndex.value = {}
     viewers.value = null
     viewersSeq++
     useTextNotifyStore().reset()
@@ -1384,6 +1424,7 @@ export const useTextChatStore = defineStore("textChat", () => {
     closeSidePanel,
     notifyTyping,
     typingUsers,
+    typingPhrase,
     onTyping,
     onMessageNew,
     onMessageUpdated,

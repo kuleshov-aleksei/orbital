@@ -246,6 +246,22 @@ export const useUsersStore = defineStore("users", () => {
     }
   }
 
+  function updateUserTypingPhrases(userId: string, phrases: string[]) {
+    const index = allUsers.value.findIndex((u) => u.id === userId)
+    if (index !== -1) {
+      allUsers.value.splice(index, 1, {
+        ...allUsers.value[index],
+        typing_phrases: phrases.length ? phrases : undefined,
+      })
+    }
+  }
+
+  // Saves the current user's typing phrases and mirrors them locally
+  async function setMyTypingPhrases(userId: string, phrases: string[]) {
+    const result = await apiService.updateTypingPhrases(phrases)
+    updateUserTypingPhrases(userId, result.typing_phrases ?? [])
+  }
+
   // Sets the current user's custom status on the server and mirrors it locally
   async function setMyCustomStatus(userId: string, customStatus: string, emoji = "") {
     const result = await apiService.updateCustomStatus(customStatus, emoji)
@@ -273,6 +289,8 @@ export const useUsersStore = defineStore("users", () => {
     updateUserNickname,
     updateUserCustomStatus,
     setMyCustomStatus,
+    updateUserTypingPhrases,
+    setMyTypingPhrases,
     updateOnlineStatus,
     setUserPresence,
     updateOnlineUsersList,

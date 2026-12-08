@@ -500,6 +500,7 @@ func main() {
 
 	// Custom status route (protected)
 	r.Handle("/api/users/me/custom-status", authHandler.AuthMiddleware(http.HandlerFunc(usersHandler.UpdateCustomStatus))).Methods("PATCH")
+	r.Handle("/api/users/me/typing-phrases", authHandler.AuthMiddleware(http.HandlerFunc(usersHandler.UpdateTypingPhrases))).Methods("PATCH")
 
 	// General configuration route (public)
 	r.HandleFunc("/api/config", roomHandler.GetConfig).Methods("GET")
