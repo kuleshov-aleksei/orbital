@@ -5,7 +5,8 @@
     :owner-id="ny.decorateTargetUserId"
     @close="ny.closeDecorate()" />
   <AdventCalendarModal v-if="ny.calendarOpen" @close="ny.calendarOpen = false" />
-  <SnowOverlay v-if="appSettings.seasonalSnow" />
+  <!-- Off in the mobile layout (Android app, phones): the canvas loop costs battery. -->
+  <SnowOverlay v-if="appSettings.seasonalSnow && !appStore.isMobile" />
 </template>
 
 <script setup lang="ts">
@@ -13,7 +14,13 @@
 // modals, live tree updates, the advent calendar popup on start), so the
 // sunset only removes this component from App.vue.
 import { onUnmounted, watch } from "vue"
-import { useAppUpdateStore, useConnectionStore, useNY2026Store, useUserStore } from "@/stores"
+import {
+  useAppStore,
+  useAppUpdateStore,
+  useConnectionStore,
+  useNY2026Store,
+  useUserStore,
+} from "@/stores"
 import { useAppSettingsStore } from "@/stores/appSettings"
 import { wsService } from "@/services/websocket"
 import type { ConnectionCallback, MessageCallback } from "@/services/websocket"
@@ -24,6 +31,7 @@ import SnowOverlay from "./SnowOverlay.vue"
 
 const ny = useNY2026Store()
 const appSettings = useAppSettingsStore()
+const appStore = useAppStore()
 const userStore = useUserStore()
 const appUpdateStore = useAppUpdateStore()
 const connection = useConnectionStore()

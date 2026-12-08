@@ -71,8 +71,10 @@
       </button>
     </div>
 
-    <!-- Winter 2026 seasonal overlay (components/ny2026/SnowOverlay.vue) -->
-    <div class="flex items-center justify-between gap-4 pt-4 border-t border-theme-border">
+    <!-- Winter 2026 seasonal overlay (components/ny2026/SnowOverlay.vue); never shown on mobile -->
+    <div
+      v-if="!appStore.isMobile"
+      class="flex items-center justify-between gap-4 pt-4 border-t border-theme-border">
       <div>
         <label id="seasonal-snow-label" class="text-sm font-medium text-theme-text-primary block">
           Falling snow
@@ -108,6 +110,7 @@
 import { computed, h } from "vue"
 import { useThemeStore, type Theme } from "@/stores/theme"
 import { useAppSettingsStore } from "@/stores/appSettings"
+import { useAppStore } from "@/stores/app"
 import { PhPalette, PhCheck } from "@phosphor-icons/vue"
 
 defineProps<{
@@ -118,6 +121,7 @@ const themeStore = useThemeStore()
 const currentTheme = computed(() => themeStore.currentTheme)
 
 const appSettingsStore = useAppSettingsStore()
+const appStore = useAppStore()
 const reduceEmojiMotion = computed(() => appSettingsStore.reduceEmojiMotion)
 const seasonalSnow = computed(() => appSettingsStore.seasonalSnow)
 
