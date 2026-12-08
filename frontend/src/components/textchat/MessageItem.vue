@@ -96,6 +96,12 @@
               >{{ nameOf(message.sender_id) }}</span
             >
             <span
+              v-if="usersStore.aliasOf(message.sender_id)"
+              class="text-xs text-theme-text-muted truncate -ml-1 min-w-0"
+              data-testid="message-real-name"
+              >({{ usersStore.realName(message.sender_id) }})</span
+            >
+            <span
               class="text-[11px] text-theme-text-muted flex-shrink-0"
               :title="formatFullTime(message.created_at_ts)"
               >{{ formatMessageTime(message.created_at_ts) }}</span
@@ -664,11 +670,7 @@ watch(
   () => props.editing,
   async (editing) => {
     if (!editing) return
-    const start = editDraftFor(
-      props.message.content,
-      (id) => usersStore.allUsers.find((u) => u.id === id)?.nickname,
-      roleName,
-    )
+    const start = editDraftFor(props.message.content, (id) => usersStore.knownName(id), roleName)
     editMentions = start.mentions
     draft.value = start.text
     editError.value = ""

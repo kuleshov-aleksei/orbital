@@ -617,6 +617,15 @@ export function useWebSocketHandlers() {
     wsService.onGlobal("user_typing_phrases", onTypingPhrases)
     onCleanup(() => wsService.offGlobal("user_typing_phrases", onTypingPhrases))
 
+    // A private name changed on another of this user's devices (sent only
+    // to the owner's sockets; an empty name means it was removed).
+    const onUserAlias: MessageCallback = (message) => {
+      const data = message.data as { user_id: string; name?: string }
+      usersStore.applyAlias(data.user_id, data.name ?? "")
+    }
+    wsService.onGlobal("user_alias", onUserAlias)
+    onCleanup(() => wsService.offGlobal("user_alias", onUserAlias))
+
     // An account was deleted (backend websocket/accounts.go).
     const onUserDeleted: MessageCallback = (message) => {
       const data = message.data as { user_id: string }

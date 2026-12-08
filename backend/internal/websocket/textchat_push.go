@@ -173,28 +173,66 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 				continue
 			}
 			h.textPushes.mention(k, msg.ID, msg.SenderID)
-			if mentionNote == nil {
-				n := h.messageNotification(tc, msg, true)
-				mentionNote = &n
-			}
-			tc.Push.NotifyUser(userID, *mentionNote)
+			note := h.noteFor(tc, msg, true, userID, &mentionNote)
+			tc.Push.NotifyUser(userID, note)
 			continue
 		}
 		if !h.wantsMessagePush(tc, userID, msg.RoomID) || h.userIsActive(userID) {
 			continue
 		}
-		if previewNote == nil {
-			n := h.messageNotification(tc, msg, false)
-			previewNote = &n
-		}
+		note := h.noteFor(tc, msg, false, userID, &previewNote)
 		if h.textPushes.message(k, msg.ID, msg.SenderID, func() { h.flushPush(tc, k) }) {
-			tc.Push.NotifyUser(userID, *previewNote)
+			tc.Push.NotifyUser(userID, note)
 			continue
 		}
 		// Cooling down: older apps wait for the summary, conversation
 		// notifications still get the message (they alert only once).
-		tc.Push.NotifyUser(userID, push.Notification{Conversation: previewNote.Conversation})
+		tc.Push.NotifyUser(userID, push.Notification{Conversation: note.Conversation})
 	}
+}
+
+// noteFor returns the recipient's notification: built once per message and
+// shared, unless the recipient has a private name for someone in it.
+func (h *Hub) noteFor(tc *TextChat, msg *chatstore.Message, mention bool, userID string, shared **push.Notification) push.Notification {
+	if aliases := recipientAliases(tc, userID, msg); aliases != nil {
+		return h.messageNotification(tc, msg, mention, aliases)
+	}
+	if *shared == nil {
+		n := h.messageNotification(tc, msg, mention, nil)
+		*shared = &n
+	}
+	return **shared
+}
+
+// recipientAliases returns the recipient's private names when one of them
+// names someone in this message (the sender or a mention), else nil: the
+// shared notification then reads the same for them.
+func recipientAliases(tc *TextChat, userID string, msg *chatstore.Message) map[string]string {
+	if tc.Aliases == nil {
+		return nil
+	}
+	aliases := tc.Aliases(userID)
+	if len(aliases) == 0 {
+		return nil
+	}
+	if aliases[msg.SenderID] != "" {
+		return aliases
+	}
+	texts := []string{msg.Content}
+	if msg.Poll != nil {
+		texts = append(texts, msg.Poll.Question)
+	}
+	if msg.Command != nil {
+		texts = append(texts, msg.Command.Note)
+	}
+	for target := range aliases {
+		for _, t := range texts {
+			if strings.Contains(t, target) {
+				return aliases
+			}
+		}
+	}
+	return nil
 }
 
 // pushRead removes a channel's conversation notification from the user's
@@ -221,7 +259,7 @@ func (h *Hub) flushPush(tc *TextChat, k pushKey) {
 	h.textPushes.restart(k, func() { h.flushPush(tc, k) })
 	tc.Push.NotifyUser(k.userID, push.Notification{
 		Title:     h.pushTitle(k.roomID),
-		Body:      summaryBody(sum.missed, senderNames(tc, sum.senders)),
+		Body:      summaryBody(sum.missed, senderNames(tc, sum.senders, k.userID)),
 		Tag:       k.roomID,
 		Data:      map[string]string{"type": "text_message", "room_id": k.roomID, "message_id": sum.lastMsgID},
 		ChannelID: push.MessagesChannelID,
@@ -231,12 +269,21 @@ func (h *Hub) flushPush(tc *TextChat, k pushKey) {
 // pushSummaryNames is how many senders a summary names before "N others".
 const pushSummaryNames = 2
 
-// senderNames resolves sender ids to display names, dropping unknown ones.
-func senderNames(tc *TextChat, ids []string) []string {
+// senderNames resolves sender ids to the names the viewer sees (their
+// private name for a sender, else the nickname), dropping unknown ones.
+func senderNames(tc *TextChat, ids []string, viewerID string) []string {
 	names := make([]string, 0, len(ids))
+	var aliases map[string]string
+	if tc.Aliases != nil {
+		aliases = tc.Aliases(viewerID)
+	}
 	for _, id := range ids {
+		if name := aliases[id]; name != "" {
+			names = append(names, name)
+			continue
+		}
 		if tc.UserName == nil {
-			break
+			continue
 		}
 		if name := tc.UserName(id); name != "" {
 			names = append(names, name)
@@ -296,8 +343,13 @@ func (h *Hub) pushTitle(roomID string) string {
 // messageNotification renders the push for one message:
 // "#channel" / "Sender: preview". Mentions get their own tag and channel so
 // message summaries never replace them.
-func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention bool) push.Notification {
+// messageNotification builds the push for a message. aliases are the
+// recipient's private names (nil for the shared notification).
+func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention bool, aliases map[string]string) push.Notification {
 	userName := func(id string) string {
+		if name := aliases[id]; name != "" {
+			return name
+		}
 		if tc.UserName != nil {
 			return tc.UserName(id)
 		}

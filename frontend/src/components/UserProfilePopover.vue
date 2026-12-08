@@ -6,7 +6,7 @@
       class="fixed z-50 w-86 max-w-[calc(100vw-16px)] rounded-xl overflow-hidden bg-theme-bg-secondary border border-theme-border shadow-2xl"
       :style="positionStyle"
       role="dialog"
-      :aria-label="`${user.nickname} profile`"
+      :aria-label="`${alias ?? user.nickname} profile`"
       data-testid="user-profile-popover">
       <!-- Banner -->
       <div class="h-16 bg-theme-accent opacity-80"></div>
@@ -34,30 +34,47 @@
               v-model="nicknameDraft"
               type="text"
               maxlength="32"
+              :placeholder="isSelf ? undefined : user.nickname"
+              :aria-label="isSelf ? 'Nickname' : 'Private name'"
               class="w-full px-2 py-1 text-base font-semibold bg-theme-bg-primary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+              data-testid="profile-name-input"
               @blur="saveNickname"
               @keydown.enter="saveNickname"
               @keydown.escape.stop="isEditingNickname = false" />
+            <!-- Your own name edits your nickname; anyone else's sets a
+                 private name that only you see. -->
             <button
-              v-else-if="isSelf"
+              v-else
               type="button"
               class="group/name flex items-center gap-1.5 max-w-full text-left"
-              title="Edit nickname"
+              :title="isSelf ? 'Edit nickname' : 'Set a private name (only you see it)'"
+              data-testid="profile-name-edit"
               @click="startEditingNickname">
               <span
                 class="text-lg font-semibold text-theme-text-primary truncate"
                 :style="permissionsStore.nameStyleOf(user.id)">
-                {{ user.nickname }}
+                {{ alias ?? user.nickname }}
               </span>
               <PhPencilSimple
-                class="w-3.5 h-3.5 flex-shrink-0 text-theme-text-muted opacity-0 group-hover/name:opacity-100 transition-opacity" />
+                class="w-3.5 h-3.5 flex-shrink-0 text-theme-text-muted opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100 transition-opacity" />
             </button>
-            <div
-              v-else
-              class="text-lg font-semibold text-theme-text-primary truncate"
-              :style="permissionsStore.nameStyleOf(user.id)">
-              {{ user.nickname }}
+            <div v-if="isEditingNickname && !isSelf" class="mt-1 text-[11px] text-theme-text-muted">
+              Only you see this name. Leave it empty to use their nickname.
             </div>
+            <div
+              v-else-if="alias"
+              class="flex items-center gap-1.5 text-xs text-theme-text-muted min-w-0"
+              data-testid="profile-real-name">
+              <span class="truncate" title="Their real nickname">({{ user.nickname }})</span>
+              <button
+                type="button"
+                class="shrink-0 underline hover:text-theme-text-primary"
+                title="Remove the private name"
+                @click="resetAlias">
+                Reset
+              </button>
+            </div>
+            <div v-if="aliasError" class="mt-1 text-[11px] text-red-400">{{ aliasError }}</div>
             <div class="text-xs text-theme-text-muted">{{ presenceLabel }}</div>
           </div>
 
@@ -470,12 +487,16 @@ const isPickerOpen = ref(false)
 const statusError = ref<string | null>(null)
 const isEditingNickname = ref(false)
 const nicknameDraft = ref("")
+// The viewer's private name for this user (never for yourself).
+const alias = computed(() => (isSelf.value ? undefined : usersStore.aliasOf(props.userId)))
+const aliasError = ref<string | null>(null)
 
 const resetEditing = () => {
   isEditingStatus.value = false
   isEditingNickname.value = false
   isPickerOpen.value = false
   statusError.value = null
+  aliasError.value = null
 }
 
 const setPickerOpen = (open: boolean) => {
@@ -545,7 +566,8 @@ const saveStatus = async () => {
 }
 
 const startEditingNickname = () => {
-  nicknameDraft.value = user.value?.nickname ?? ""
+  nicknameDraft.value = isSelf.value ? (user.value?.nickname ?? "") : (alias.value ?? "")
+  aliasError.value = null
   isEditingNickname.value = true
   void nextTick(() => {
     nicknameInput.value?.focus()
@@ -557,10 +579,29 @@ const saveNickname = async () => {
   if (!isEditingNickname.value) return
   isEditingNickname.value = false
   const trimmed = nicknameDraft.value.trim()
+  if (!isSelf.value) {
+    // The real nickname typed back counts as "no private name".
+    const next = trimmed === user.value?.nickname ? "" : trimmed
+    if (next !== (alias.value ?? "")) await saveAlias(next)
+    return
+  }
   if (trimmed && trimmed !== user.value?.nickname) {
     await userStore.updateNickname(trimmed)
   }
 }
+
+async function saveAlias(name: string) {
+  if (!props.userId) return
+  aliasError.value = null
+  try {
+    await usersStore.setAlias(props.userId, name)
+  } catch (error) {
+    console.error("Failed to save private name:", error)
+    aliasError.value = "Couldn't save the name. Try again."
+  }
+}
+
+const resetAlias = () => void saveAlias("")
 
 watch(
   () => [props.userId, props.anchor] as const,

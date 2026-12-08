@@ -88,6 +88,7 @@ func main() {
 	var textReminders chatstore.ReminderStore
 	var textPolls chatstore.PollDeadlineStore
 	var pushDevices *repository.PushDeviceRepository
+	var userAliases *service.UserAliasService
 	var authSessions *repository.AuthSessionRepository
 	var appDB *storage.DB
 	var appSettings service.AppSettingsStore = service.NewMemoryAppSettings()
@@ -118,6 +119,7 @@ func main() {
 		textReminders = repository.NewTextReminderRepository(db)
 		textPolls = repository.NewTextPollRepository(db)
 		pushDevices = repository.NewPushDeviceRepository(db)
+		userAliases = service.NewUserAliasService(repository.NewUserAliasRepository(db), userRepo.GetByID)
 		authSessions = repository.NewAuthSessionRepository(db)
 		appSettings = repository.NewAppSettingsRepository(db)
 
@@ -252,9 +254,9 @@ func main() {
 		textChat = &websocket.TextChat{
 			Store: store, ReadState: textReadState, Notify: textNotify, Reminders: textReminders,
 			PollDeadlines: textPolls,
-			UserExists: func(id string) bool { return userLookup(id) != nil },
-			Media:      newChatMedia(cfg, appDB),
-			Push:       newPush(cfg, pushDevices),
+			UserExists:    func(id string) bool { return userLookup(id) != nil },
+			Media:         newChatMedia(cfg, appDB),
+			Push:          newPush(cfg, pushDevices),
 			GIFProvider: func() string {
 				if cfg.Chat.GIFSearchEnabled() {
 					return cfg.Chat.GIFProvider
@@ -266,7 +268,15 @@ func main() {
 					return u.Nickname
 				}
 				return ""
-			},
+			}}
+		if userAliases != nil {
+			textChat.Aliases = func(ownerID string) map[string]string {
+				aliases, err := userAliases.List(ownerID)
+				if err != nil {
+					log.Printf("[TextChat] Failed to load private names of %s: %v", ownerID, err)
+				}
+				return aliases
+			}
 		}
 		if textChat.Media != nil {
 			textChat.ML, textChat.SemanticThreshold = newChatML(cfg), cfg.ChatML.SemanticThreshold
@@ -501,6 +511,14 @@ func main() {
 	// Custom status route (protected)
 	r.Handle("/api/users/me/custom-status", authHandler.AuthMiddleware(http.HandlerFunc(usersHandler.UpdateCustomStatus))).Methods("PATCH")
 	r.Handle("/api/users/me/typing-phrases", authHandler.AuthMiddleware(http.HandlerFunc(usersHandler.UpdateTypingPhrases))).Methods("PATCH")
+
+	// Private names for other users (only the caller sees them)
+	if userAliases != nil {
+		aliasHandler := handlers.NewUserAliasHandler(userAliases, wsHub)
+		r.Handle("/api/users/aliases", authHandler.AuthMiddleware(http.HandlerFunc(aliasHandler.List))).Methods("GET")
+		r.Handle("/api/users/{id}/alias", authHandler.AuthMiddleware(http.HandlerFunc(aliasHandler.Set))).Methods("PUT")
+		r.Handle("/api/users/{id}/alias", authHandler.AuthMiddleware(http.HandlerFunc(aliasHandler.Delete))).Methods("DELETE")
+	}
 
 	// General configuration route (public)
 	r.HandleFunc("/api/config", roomHandler.GetConfig).Methods("GET")

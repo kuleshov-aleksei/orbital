@@ -46,7 +46,7 @@
               <span
                 class="text-sm text-theme-text-primary truncate"
                 :style="permissionsStore.nameStyleOf(user.id)"
-                >{{ user.nickname }}</span
+                >{{ usersStore.nameOf(user.id, user.nickname) }}</span
               >
               <span
                 v-if="user.custom_status || user.custom_status_emoji"

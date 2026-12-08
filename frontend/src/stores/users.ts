@@ -1,9 +1,10 @@
 import { defineStore } from "pinia"
-import { ref, computed } from "vue"
+import { ref, computed, watch } from "vue"
 import type { PublicUser } from "@/types"
 import { SYSTEM_SENDER_ID } from "@/types/textChat"
 import { apiService } from "@/services/api"
 import { useSoundPackStore } from "./soundPack"
+import { useUserStore } from "./user"
 
 export const useUsersStore = defineStore("users", () => {
   // State
@@ -13,6 +14,18 @@ export const useUsersStore = defineStore("users", () => {
   const lastOnlineUpdate = ref<number>(0)
   // The list is the offline snapshot: names and avatars only, presence unknown.
   let fromCache = false
+  /**
+   * Private names the signed-in user gave others (user id → name). Only
+   * they see them; the server keeps them per account (GET /api/users/aliases).
+   */
+  const aliases = ref<Record<string, string>>({})
+  // Private names belong to one account: drop them when it changes.
+  watch(
+    () => useUserStore().userId,
+    () => {
+      aliases.value = {}
+    },
+  )
 
   // Getters
   const userCount = computed(() => allUsers.value.length)
@@ -23,8 +36,8 @@ export const useUsersStore = defineStore("users", () => {
       // Online users come first (true > false, so we invert for descending order)
       if (a.is_online && !b.is_online) return -1
       if (!a.is_online && b.is_online) return 1
-      // If both have same online status, sort by nickname
-      return a.nickname.localeCompare(b.nickname)
+      // If both have same online status, sort by the name the viewer sees
+      return nameOf(a.id, a.nickname).localeCompare(nameOf(b.id, b.nickname))
     })
   })
 
@@ -62,6 +75,7 @@ export const useUsersStore = defineStore("users", () => {
         fromCache ? [] : allUsers.value.map((u) => [u.id, u] as const),
       )
       fromCache = false
+      void loadAliases()
 
       // Merge new users with existing ones, preserving online status from WebSocket
       // If we received WebSocket update in last 5 seconds, trust it over API
@@ -223,16 +237,76 @@ export const useUsersStore = defineStore("users", () => {
   }
 
   /**
-   * Name to show for a user id found in stored content (messages, pins,
-   * reactions). Messages outlive accounts: an id missing from the loaded
-   * user list belongs to a deleted user.
+   * Real nickname for a user id found in stored content (messages, pins,
+   * reactions), ignoring private names. Messages outlive accounts: an id
+   * missing from the loaded user list belongs to a deleted user.
    */
-  function displayName(userId: string): string {
+  function realName(userId: string): string {
     if (userId === SYSTEM_SENDER_ID) return "Reminder"
     const user = allUsers.value.find((u) => u.id === userId)
     if (user) return user.nickname
     // Nothing loaded yet: the user may well exist.
     return allUsers.value.length === 0 ? "Unknown user" : "Deleted user"
+  }
+
+  /** The viewer's private name for a user, or undefined. */
+  function aliasOf(userId: string | null | undefined): string | undefined {
+    return userId ? aliases.value[userId] || undefined : undefined
+  }
+
+  /**
+   * Name to show for a user id: the viewer's private name for them if set,
+   * else the real nickname (see realName). Chat headers add the real one in
+   * brackets; compact places (user list, voice room) show only this.
+   */
+  function displayName(userId: string): string {
+    return aliasOf(userId) ?? realName(userId)
+  }
+
+  /**
+   * Like displayName, for places that already hold the user's nickname (room
+   * participants, LiveKit names): private name, else that nickname.
+   */
+  function nameOf(userId: string | null | undefined, nickname: string): string {
+    return aliasOf(userId) ?? nickname
+  }
+
+  /**
+   * Name the viewer sees for a loaded user, undefined if unknown: turns
+   * mention tokens back into "@Name" when a message is edited.
+   */
+  function knownName(userId: string): string | undefined {
+    const user = allUsers.value.find((u) => u.id === userId)
+    return user && nameOf(user.id, user.nickname)
+  }
+
+  /** Loads the signed-in user's private names; keeps the current ones offline. */
+  async function loadAliases() {
+    try {
+      aliases.value = await apiService.getUserAliases()
+    } catch (err) {
+      console.warn("Failed to load private names:", err)
+    }
+  }
+
+  /** Offline snapshot of the private names, never over fresher server data. */
+  function hydrateAliases(cached: Record<string, string>) {
+    if (Object.keys(aliases.value).length) return
+    aliases.value = { ...cached }
+  }
+
+  /** Applies a private name change (user_alias WS event or our own save). */
+  function applyAlias(userId: string, name: string) {
+    const next = { ...aliases.value }
+    if (name) next[userId] = name
+    else delete next[userId]
+    aliases.value = next
+  }
+
+  /** Saves a private name for a user; an empty name removes it. */
+  async function setAlias(userId: string, name: string) {
+    const result = await apiService.setUserAlias(userId, name.trim())
+    applyAlias(userId, result.name)
   }
 
   function updateUserCustomStatus(userId: string, customStatus: string, emoji = "") {
@@ -277,7 +351,12 @@ export const useUsersStore = defineStore("users", () => {
     userCount,
     sortedUsers,
     usersByRole,
+    aliases,
     displayName,
+    realName,
+    aliasOf,
+    nameOf,
+    knownName,
     // Actions
     fetchAllUsers,
     hydrateFromCache,
@@ -294,5 +373,9 @@ export const useUsersStore = defineStore("users", () => {
     updateOnlineStatus,
     setUserPresence,
     updateOnlineUsersList,
+    loadAliases,
+    hydrateAliases,
+    applyAlias,
+    setAlias,
   }
 })

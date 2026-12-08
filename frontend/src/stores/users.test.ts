@@ -11,6 +11,7 @@ vi.mock("@/services/api", async (importOriginal) => {
     apiService: {
       ...actual.apiService,
       updateCustomStatus: vi.fn(),
+      setUserAlias: vi.fn(),
     },
   }
 })
@@ -135,5 +136,54 @@ describe("users store away status", () => {
     await store.fetchAllUsers()
     expect(statusOf(store)).toBe("away")
     expect(store.allUsers.find((u) => u.id === ID)?.mobile).toBe(true)
+  })
+})
+
+describe("users store private names", () => {
+  const novaId = "Zm9vYmFyYmF6cXV4MTIzNA=="
+  const boltId = "qkUrdzLDoqslx8EEy2cM7Q=="
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.mocked(apiService.setUserAlias).mockReset()
+  })
+
+  it("shows the private name everywhere but keeps the real one at hand", () => {
+    const store = useUsersStore()
+    store.setUsers([
+      publicUser({ id: novaId, nickname: "Nova" }),
+      publicUser({ id: boltId, nickname: "Bolt" }),
+    ])
+    store.applyAlias(novaId, "Starlight")
+
+    expect(store.displayName(novaId)).toBe("Starlight")
+    expect(store.realName(novaId)).toBe("Nova")
+    expect(store.nameOf(novaId, "Nova")).toBe("Starlight")
+    expect(store.knownName(novaId)).toBe("Starlight")
+    expect(store.aliasOf(boltId)).toBeUndefined()
+    expect(store.displayName(boltId)).toBe("Bolt")
+    // Sorted by the name the viewer sees.
+    expect(store.sortedUsers.map((u) => u.id)).toEqual([boltId, novaId])
+
+    store.applyAlias(novaId, "")
+    expect(store.displayName(novaId)).toBe("Nova")
+  })
+
+  it("saves through the API and applies the stored name", async () => {
+    vi.mocked(apiService.setUserAlias).mockResolvedValue({ user_id: novaId, name: "Star" })
+    const store = useUsersStore()
+    store.setUsers([publicUser({ id: novaId, nickname: "Nova" })])
+
+    await store.setAlias(novaId, "  Star ")
+
+    expect(apiService.setUserAlias).toHaveBeenCalledWith(novaId, "Star")
+    expect(store.displayName(novaId)).toBe("Star")
+  })
+
+  it("never lets the offline snapshot overwrite loaded names", () => {
+    const store = useUsersStore()
+    store.applyAlias(novaId, "Fresh")
+    store.hydrateAliases({ [novaId]: "Stale" })
+    expect(store.aliasOf(novaId)).toBe("Fresh")
   })
 })

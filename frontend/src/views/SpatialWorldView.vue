@@ -129,6 +129,7 @@ import {
   useWorldLoadingStore,
   useRoomStore,
   usePermissionsStore,
+  useUsersStore,
 } from "@/stores"
 import { Permission } from "@/types/permissions"
 import { createWorldRenderer } from "@/world/WorldRenderer"
@@ -204,6 +205,7 @@ const userStore = useUserStore()
 const callStore = useCallStore()
 const spatialRoomStore = useRoomStore()
 const permissionsStore = usePermissionsStore()
+const usersStore = useUsersStore()
 // UI gate; the backend enforces it via the LiveKit grant (the boombox track's
 // UNKNOWN source is only allowed with use_boombox).
 const canUseBoombox = computed(() =>
@@ -703,7 +705,7 @@ async function changeRemoteCharacter(id: string, characterKey: string) {
   const spawn = worldData?.spawn ?? { x: 10, y: 0 }
   const pos = remotePositions.value.get(id) ?? spawn
   const user = props.users.find((u) => u.id === id)
-  const nickname = user?.nickname || id
+  const nickname = usersStore.nameOf(id, user?.nickname || id)
 
   removeRemoteCharacter(id)
   const anims = await getAnimations(characterKey)
@@ -748,20 +750,22 @@ function onSelectCharacter(key: CharacterKey) {
 function handleParticipantConnected(participant: RemoteParticipant) {
   const identity = participant.identity
   const user = props.users.find((u) => u.id === identity)
-  void addRemoteCharacter(identity, user?.nickname || identity).then(() => {
-    participant.on(ParticipantEvent.IsSpeakingChanged, (speaking: boolean) => {
-      remoteCharacterDisplays.get(identity)?.setSpeaking(speaking)
-    })
-    remoteCharacterDisplays.get(identity)?.setSpeaking(participant.isSpeaking)
+  void addRemoteCharacter(identity, usersStore.nameOf(identity, user?.nickname || identity)).then(
+    () => {
+      participant.on(ParticipantEvent.IsSpeakingChanged, (speaking: boolean) => {
+        remoteCharacterDisplays.get(identity)?.setSpeaking(speaking)
+      })
+      remoteCharacterDisplays.get(identity)?.setSpeaking(participant.isSpeaking)
 
-    participant.on(ParticipantEvent.AttributesChanged, (changedAttributes) => {
-      if ("is_muted" in changedAttributes) {
-        remoteCharacterDisplays.get(identity)?.setMuted(changedAttributes.is_muted === "true")
-      }
-      handleBoomboxAttributesChanged(changedAttributes)
-    })
-    remoteCharacterDisplays.get(identity)?.setMuted(participant.attributes.is_muted === "true")
-  })
+      participant.on(ParticipantEvent.AttributesChanged, (changedAttributes) => {
+        if ("is_muted" in changedAttributes) {
+          remoteCharacterDisplays.get(identity)?.setMuted(changedAttributes.is_muted === "true")
+        }
+        handleBoomboxAttributesChanged(changedAttributes)
+      })
+      remoteCharacterDisplays.get(identity)?.setMuted(participant.attributes.is_muted === "true")
+    },
+  )
   void sendCharacterChange(selectedCharacter.value)
 }
 

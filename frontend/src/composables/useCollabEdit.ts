@@ -75,7 +75,7 @@ export function useCollabEdit(
       decode: (content) => {
         const decoded = decodeMentions(
           content,
-          (uid) => usersStore.allUsers.find((u) => u.id === uid)?.nickname,
+          (uid) => usersStore.knownName(uid),
           (rid) => permissionsStore.roles.find((r) => r.id === rid)?.name,
         )
         return { text: emojiTextToPlain(decoded.text), mentions: decoded.map }

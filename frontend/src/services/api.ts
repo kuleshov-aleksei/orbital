@@ -1538,6 +1538,20 @@ export const apiService = {
     })
   },
 
+  // Private names for other users (only the caller sees them)
+  async getUserAliases(): Promise<Record<string, string>> {
+    const res = await apiRequest<{ aliases: Record<string, string> | null }>("/users/aliases")
+    return res.aliases ?? {}
+  },
+
+  /** Saves a private name; an empty name removes it. Returns the stored name. */
+  async setUserAlias(userId: string, name: string): Promise<{ user_id: string; name: string }> {
+    return apiRequest<{ user_id: string; name: string }>(
+      `/users/${encodeURIComponent(userId)}/alias`,
+      { method: "PUT", body: JSON.stringify({ name }) },
+    )
+  },
+
   // LiveKit token generation
   async getLiveKitToken(roomId: string): Promise<LiveKitTokenResponse> {
     return apiRequest<LiveKitTokenResponse>("/livekit/token", {

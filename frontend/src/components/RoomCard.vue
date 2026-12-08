@@ -114,7 +114,7 @@
 
             <!-- Nickname -->
             <span class="truncate opacity-90" :style="permissionsStore.nameStyleOf(user.id)">{{
-              user.nickname
+              usersStore.nameOf(user.id, user.nickname)
             }}</span>
           </div>
 
@@ -165,7 +165,7 @@ import {
 } from "@phosphor-icons/vue"
 import UserAvatar from "./UserAvatar.vue"
 import UserContextMenu from "./UserContextMenu.vue"
-import { usePermissionsStore } from "@/stores"
+import { usePermissionsStore, useUsersStore } from "@/stores"
 import { useLongPress } from "@/composables/useLongPress"
 import type { Room } from "@/types"
 
@@ -192,6 +192,7 @@ const emit = defineEmits<{
 }>()
 
 const permissionsStore = usePermissionsStore()
+const usersStore = useUsersStore()
 
 interface Props {
   room: Room

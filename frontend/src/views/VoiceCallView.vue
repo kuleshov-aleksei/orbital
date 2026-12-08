@@ -840,8 +840,7 @@ watch(messageVersion, () => {
 
   if (chatStore.isOpen && chatStore.activeRoomId === props.roomId) return
 
-  const sender = usersStore.allUsers.find((u) => u.id === newMessage.sender_id)
-  const senderName = sender?.nickname || "Unknown"
+  const senderName = usersStore.knownName(newMessage.sender_id) || "Unknown"
 
   showChatNotification(senderName, newMessage.sender_id, newMessage.content)
   playRemoteMessage(soundPackStore.getEffectivePack(newMessage.sender_id))

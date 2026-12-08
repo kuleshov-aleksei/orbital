@@ -162,7 +162,7 @@ import ScreenSharePlaceholder from "./ScreenSharePlaceholder.vue"
 import CameraStream from "./CameraStream.vue"
 import ParticipantCard from "./ParticipantCard.vue"
 import FloatingSelfView, { type SelfViewPosition } from "./FloatingSelfView.vue"
-import { useRoomStore } from "@/stores"
+import { useRoomStore, useUsersStore } from "@/stores"
 import type { ScreenShareQuality, User, ConnectionStats } from "@/types"
 import type {
   RemoteVideoTrack,
@@ -182,6 +182,7 @@ const emit = defineEmits<{
 }>()
 
 const roomStore = useRoomStore()
+const usersStore = useUsersStore()
 
 // Handle volume change from ScreenStream
 const handleVolumeChange = (userId: string, volume: number, isScreenShare: boolean) => {
@@ -577,7 +578,7 @@ const allParticipants = computed((): ParticipantData[] => {
 
     return {
       userId: user.id,
-      userNickname: user.nickname || "Unknown",
+      userNickname: usersStore.nameOf(user.id, user.nickname || "Unknown"),
       screenShareStream,
       cameraStream,
       initialVolume: props.remoteStreamVolumes.get(user.id) || 80,

@@ -44,7 +44,7 @@
             v-for="user in visibleUsers"
             :key="user.id"
             class="relative rounded-full ring-2 ring-theme-bg-secondary group-hover:ring-theme-bg-hover"
-            :title="user.nickname">
+            :title="usersStore.nameOf(user.id, user.nickname)">
             <UserAvatar
               :user-id="user.id"
               :nickname="user.nickname"
@@ -87,10 +87,12 @@ import {
 } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import type { Room } from "@/types"
+import { useUsersStore } from "@/stores"
 
 const props = defineProps<{ room: Room }>()
-
 defineEmits<{ select: [roomId: string] }>()
+
+const usersStore = useUsersStore()
 
 const MAX_AVATARS = 5
 
@@ -106,7 +108,7 @@ const hasScreenShare = computed(() => users.value.some((u) => u.is_screen_sharin
 const hasCamera = computed(() => users.value.some((u) => u.is_camera_enabled))
 
 const namesLabel = computed(() => {
-  const names = users.value.map((u) => u.nickname)
+  const names = users.value.map((u) => usersStore.nameOf(u.id, u.nickname))
   if (names.length <= 2) return names.join(" and ")
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`
 })

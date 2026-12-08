@@ -16,8 +16,8 @@ import type { Category, PublicUser, Room } from "@/types"
 import { cacheGet, cachePutDebounced, offlineCacheUser } from "@/services/offlineCache"
 
 /**
- * Offline snapshot of the sidebar data: rooms, categories, users, the user's
- * permissions and every custom emoji resolved so far (text channel messages are cached by stores/textChat.ts).
+ * Offline snapshot of the sidebar data: rooms, categories, users (and the
+ * private names the user gave them), the user's permissions and every custom emoji resolved so far (text channel messages are cached by stores/textChat.ts).
  *
  * hydrate() shows the snapshot when the server hasn't answered yet; the
  * watchers keep it current from both REST loads and WebSocket updates.
@@ -34,13 +34,14 @@ export function useOfflinePersistence() {
 
   async function hydrate() {
     if (!userStore.hasCompletedAuth || !offlineCacheUser()) return
-    const [rooms, categories, users, permissions, emojis, badges] = await Promise.all([
+    const [rooms, categories, users, permissions, emojis, badges, aliases] = await Promise.all([
       cacheGet<Room[]>("kv", "rooms"),
       cacheGet<Category[]>("kv", "categories"),
       cacheGet<PublicUser[]>("kv", "users"),
       cacheGet<PermissionsSnapshot>("kv", "permissions"),
       cacheGet<CustomEmojiSnapshot>("kv", "customEmojis"),
       cacheGet<BadgesSnapshot>("kv", "badges"),
+      cacheGet<Record<string, string>>("kv", "userAliases"),
     ])
     // Fresh server data may already be here; never overwrite it.
     if (rooms?.length && !roomStore.rooms.length) roomStore.setRooms(rooms, false)
@@ -48,6 +49,7 @@ export function useOfflinePersistence() {
       categoryStore.setCategories(categories)
     }
     if (users?.length) usersStore.hydrateFromCache(users)
+    if (aliases) usersStore.hydrateAliases(aliases)
     if (permissions) permissionsStore.hydrateFromCache(permissions)
     if (emojis) customEmojisStore.hydrateFromCache(emojis)
     if (badges) badgesStore.hydrateFromCache(badges)
@@ -82,6 +84,11 @@ export function useOfflinePersistence() {
       if (users.length) cachePutDebounced("kv", "users", () => usersStore.allUsers)
     },
     { deep: true },
+  )
+  // Private names: offline, chat would fall back to the real nicknames.
+  watch(
+    () => usersStore.aliases,
+    () => cachePutDebounced("kv", "userAliases", () => usersStore.aliases),
   )
   watch(
     () => [permissionsStore.me, permissionsStore.roles, permissionsStore.userRoles],

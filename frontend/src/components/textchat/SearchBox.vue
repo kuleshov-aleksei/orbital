@@ -189,14 +189,21 @@ function refreshSuggestions() {
     .replace(/^["@#]/, "")
     .toLowerCase()
   if (key === "from:" || key === "mentions:") {
+    // The server searches by real nickname, so that is what gets inserted;
+    // a private name also finds the user and is shown first.
     suggestions.value = usersStore.allUsers
-      .filter((u) => u.nickname.toLowerCase().includes(partial))
+      .filter((u) =>
+        [u.nickname, usersStore.aliasOf(u.id) ?? ""].some((n) => n.toLowerCase().includes(partial)),
+      )
       .slice(0, 8)
-      .map((u) => ({
-        value: `${key}${quoteIfNeeded(u.nickname)}`,
-        label: u.nickname,
-        complete: true,
-      }))
+      .map((u) => {
+        const alias = usersStore.aliasOf(u.id)
+        return {
+          value: `${key}${quoteIfNeeded(u.nickname)}`,
+          label: alias ? `${alias} (${u.nickname})` : u.nickname,
+          complete: true,
+        }
+      })
     suggestionTitle.value = key === "from:" ? "From member" : "Mentions member"
   } else if (key === "in:") {
     suggestions.value = roomStore.rooms

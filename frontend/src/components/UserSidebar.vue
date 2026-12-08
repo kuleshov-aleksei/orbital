@@ -67,7 +67,7 @@
         v-for="user in displayedUsers"
         :key="user.id"
         class="relative group cursor-pointer"
-        :title="user.nickname"
+        :title="usersStore.nameOf(user.id, user.nickname)"
         role="button"
         tabindex="0"
         @click="toggleProfile(user.id, $event.currentTarget as HTMLElement)"
@@ -104,7 +104,7 @@ import UserCard from "@/components/UserCard.vue"
 import UserProfilePopover from "@/components/UserProfilePopover.vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import { PhCaretDoubleRight } from "@phosphor-icons/vue"
-import { useUserStore } from "@/stores"
+import { useUserStore, useUsersStore } from "@/stores"
 
 interface User {
   id: string
@@ -144,6 +144,7 @@ const emit = defineEmits<{
 
 // Store for immediate nickname updates
 const userStore = useUserStore()
+const usersStore = useUsersStore()
 
 // Users with immediate nickname updates for current user
 const usersWithCurrentNickname = computed(() => {

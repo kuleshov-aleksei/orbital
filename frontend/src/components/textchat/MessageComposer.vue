@@ -723,11 +723,7 @@ watch(
     if (!fill || fill.roomId !== props.roomId) return
     textChatStore.composerFill = null
     if (editStash) return // busy editing a message; the reply stays dismissed
-    const start = editDraftFor(
-      fill.text,
-      (uid) => usersStore.allUsers.find((u) => u.id === uid)?.nickname,
-      roleName,
-    )
+    const start = editDraftFor(fill.text, (uid) => usersStore.knownName(uid), roleName)
     for (const [label, token] of start.mentions) mentionMap().set(label, token)
     draft.value = start.text
     await nextTick()
@@ -1027,18 +1023,27 @@ function mentionSuggestions(query: string): Suggestion[] {
   // until the viewer list for this channel has loaded).
   const viewerIds =
     textChatStore.activeChannelId === props.roomId ? textChatStore.activeViewerIds : null
+  // A private name and the real nickname both find the user; the private
+  // name is what gets shown and inserted (the token is the id either way).
+  const bestRank = (...names: string[]) =>
+    Math.min(...names.map(rank).map((r) => (r < 0 ? Infinity : r)))
   const users = usersStore.allUsers
     .filter((u) => !viewerIds || viewerIds.has(u.id))
-    .map((u) => ({ u, r: rank(u.nickname) }))
-    .filter((x) => x.r >= 0 && x.u.id !== props.myUserId)
-    .sort((a, b) => a.r - b.r || a.u.nickname.localeCompare(b.u.nickname))
-    .map(({ u }): Suggestion => ({
+    .map((u) => {
+      const alias = usersStore.aliasOf(u.id)
+      const name = alias ?? u.nickname
+      return { u, alias, name, r: bestRank(u.nickname, ...(alias ? [alias] : [])) }
+    })
+    .filter((x) => x.r !== Infinity && x.u.id !== props.myUserId)
+    .sort((a, b) => a.r - b.r || a.name.localeCompare(b.name))
+    .map(({ u, alias, name }): Suggestion => ({
       key: `u:${u.id}`,
       kind: "user",
       id: u.id,
-      label: u.nickname,
-      insert: `@${u.nickname}`,
+      label: name,
+      insert: `@${name}`,
       token: userMentionToken(u.id),
+      hint: alias ? u.nickname : undefined,
       color: permissionsStore.colorOf(u.id) || undefined,
     }))
   const roles = permissionsStore.customRoles
@@ -1413,11 +1418,7 @@ watch(
     }
     // Switching straight to another message keeps the original draft.
     if (!editStash) editStash = { roomId: props.roomId, draft: draft.value }
-    const start = editDraftFor(
-      message.content,
-      (uid) => usersStore.allUsers.find((u) => u.id === uid)?.nickname,
-      roleName,
-    )
+    const start = editDraftFor(message.content, (uid) => usersStore.knownName(uid), roleName)
     editMentions = start.mentions
     editError.value = ""
     editPreview.value = start.text.replace(/\s+/g, " ").slice(0, 200)

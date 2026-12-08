@@ -815,6 +815,20 @@ CREATE INDEX IF NOT EXISTS idx_ny2026_ornaments_placed_by ON ny2026_ornaments(pl
 		// JSON array of "{name} ..." templates shown instead of "X is typing…".
 		SQL: `ALTER TABLE users ADD COLUMN typing_phrases TEXT NOT NULL DEFAULT '';`,
 	},
+	{
+		Version: 64,
+		Name:    "create_user_aliases",
+		// Private names: what owner_id calls target_id. Only the owner sees
+		// them (service.UserAliasService). updated_at is unix ms.
+		SQL: `CREATE TABLE IF NOT EXISTS user_aliases (
+			owner_id TEXT NOT NULL,
+			target_id TEXT NOT NULL,
+			name TEXT NOT NULL,
+			updated_at INTEGER NOT NULL,
+			PRIMARY KEY (owner_id, target_id)
+		);
+CREATE INDEX IF NOT EXISTS idx_user_aliases_target ON user_aliases(target_id);`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

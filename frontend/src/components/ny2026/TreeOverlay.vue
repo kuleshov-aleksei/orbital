@@ -14,8 +14,10 @@
           type="button"
           class="rounded-full p-0.5 transition-shadow"
           :class="u.id === viewedId ? 'ring-2 ring-theme-accent' : 'opacity-70 hover:opacity-100'"
-          :title="u.id === myId ? 'Your tree' : `${u.nickname}'s tree`"
-          :aria-label="u.id === myId ? 'Your tree' : `${u.nickname}'s tree`"
+          :title="u.id === myId ? 'Your tree' : `${usersStore.nameOf(u.id, u.nickname)}'s tree`"
+          :aria-label="
+            u.id === myId ? 'Your tree' : `${usersStore.nameOf(u.id, u.nickname)}'s tree`
+          "
           :aria-pressed="u.id === viewedId"
           @click="viewedId = u.id">
           <UserAvatar :user-id="u.id" :size="22" :show-status="false" />
@@ -78,7 +80,7 @@ import { computed, ref, watch } from "vue"
 import { PhCalendarStar, PhCaretDown, PhTreeEvergreen } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import TreeCanvas from "./TreeCanvas.vue"
-import { useNY2026Store, useUserStore } from "@/stores"
+import { useNY2026Store, useUserStore, useUsersStore } from "@/stores"
 import type { User } from "@/types"
 
 const props = defineProps<{
@@ -89,6 +91,7 @@ const props = defineProps<{
 
 const ny = useNY2026Store()
 const userStore = useUserStore()
+const usersStore = useUsersStore()
 const myId = computed(() => userStore.userId)
 const viewedId = ref(myId.value)
 

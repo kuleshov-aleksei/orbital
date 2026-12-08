@@ -6,7 +6,7 @@
       <div v-for="user in users" :key="user.id" class="relative">
         <ParticipantCard
           :user-id="user.id"
-          :user-nickname="user.nickname || 'Unknown'"
+          :user-nickname="usersStore.nameOf(user.id, user.nickname || 'Unknown')"
           :room-id="currentRoomId"
           :screen-share-stream="null"
           :initial-volume="remoteStreamVolumes.get(user.id) || 80"
@@ -28,7 +28,7 @@
 import { computed } from "vue"
 import ParticipantCard from "@/components/ParticipantCard.vue"
 import EmptyState from "@/components/EmptyState.vue"
-import { useUserStore, useRoomStore } from "@/stores"
+import { useUserStore, useRoomStore, useUsersStore } from "@/stores"
 import type { User } from "@/types"
 import type { ScreenShareQuality } from "@/types"
 
@@ -47,6 +47,7 @@ defineProps<Props>()
 
 const userStore = useUserStore()
 const roomStore = useRoomStore()
+const usersStore = useUsersStore()
 const currentUserId = computed(() => userStore.userId)
 const currentRoomId = computed(() => roomStore.activeRoomId || "")
 </script>

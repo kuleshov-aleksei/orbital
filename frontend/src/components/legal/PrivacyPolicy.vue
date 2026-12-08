@@ -51,6 +51,10 @@
         preferences.
       </li>
       <li>
+        <strong>Private names.</strong> Names you give other members for yourself. Only you see
+        them; they are never shown to the member you renamed or anyone else.
+      </li>
+      <li>
         <strong>What you post.</strong> Messages, files, reactions, poll votes and edits, plus how
         far you've read in each channel and your notification settings.
       </li>
@@ -168,6 +172,10 @@
         accounts stay until an administrator deletes them or you ask us to.
       </li>
       <li><strong>Messages and files:</strong> until they or their channel are deleted.</li>
+      <li>
+        <strong>Private names:</strong> until you remove them, or until your account or the renamed
+        member's account is deleted.
+      </li>
       <li>
         <strong>Signed-in devices:</strong> removed when you sign out; expired ones may stay in our
         records for a while.

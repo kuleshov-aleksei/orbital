@@ -100,9 +100,10 @@ const storeUser = computed(() => {
 })
 
 // Display values - prioritize props, fall back to store
-const displayNickname = computed(() => {
-  return props.nickname ?? storeUser.value?.nickname ?? "User"
-})
+// The viewer's private name for the user wins (initials, alt text).
+const displayNickname = computed(() =>
+  usersStore.nameOf(props.userId, props.nickname ?? storeUser.value?.nickname ?? "User"),
+)
 
 const displayAvatarUrl = computed(() => {
   const url = props.avatarUrl ?? storeUser.value?.avatarUrl ?? undefined

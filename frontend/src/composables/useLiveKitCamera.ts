@@ -11,8 +11,7 @@ export function useLiveKitCamera(state: LiveKitState) {
   const videoSettingsStore = useVideoSettingsStore()
 
   const getNickname = (userId: string): string => {
-    const user = usersStore.allUsers.find((u) => u.id === userId)
-    return user?.nickname || userId
+    return usersStore.knownName(userId) || userId
   }
 
   const stopCamera = async (): Promise<void> => {

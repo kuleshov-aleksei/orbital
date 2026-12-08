@@ -20,7 +20,7 @@ const usersStore = useUsersStore()
 const label = computed(() => {
   const ids = textChatStore.typingUsers(props.roomId)
   const users = ids.map((id) => usersStore.allUsers.find((u) => u.id === id))
-  const names = users.map((u) => u?.nickname ?? "Someone")
+  const names = ids.map((id) => usersStore.knownName(id) ?? "Someone")
   if (names.length === 0) return ""
   // A lone typer gets their own phrase ("{name} is smashing the keyboard").
   if (names.length === 1) {

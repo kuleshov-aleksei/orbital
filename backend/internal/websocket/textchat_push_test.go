@@ -517,3 +517,44 @@ func TestPushFormatsMixed(t *testing.T) {
 		t.Fatalf("cooldown pushes = %+v", got)
 	}
 }
+
+func TestPushUsesRecipientPrivateNames(t *testing.T) {
+	f := newTextFixture(t)
+	sender, devices := withPush(f)
+	shortCooldown(f, 100*time.Millisecond)
+	devices.tokens["carol"] = []string{"tok-carol"}
+	tc := f.hub.textChatService()
+	// Only carol renamed people; nobody else may see her names.
+	tc.Aliases = func(owner string) map[string]string {
+		if owner == "carol" {
+			return map[string]string{"alice": "Ally", "bob": "Bobby"}
+		}
+		return nil
+	}
+	carol := f.connect("carol")
+	setActive(carol, false)
+	setActive(f.bob, false)
+
+	f.send(f.alice, f.text.ID, "hi <@bob>")
+	got := sender.take()
+	bodies := map[string]string{}
+	for _, p := range got {
+		bodies[p.tokens[0]] = p.note.Body
+	}
+	if len(got) != 2 || bodies["tok-bob"] != "Alice: hi @Bob" || bodies["tok-carol"] != "Ally: hi @Bobby" {
+		t.Fatalf("pushes = %+v", got)
+	}
+
+	// The cooldown summary names senders the way carol sees them.
+	f.send(f.alice, f.text.ID, "more")
+	sender.take()
+	var summary string
+	for _, p := range waitPushes(sender, 300*time.Millisecond) {
+		if p.tokens[0] == "tok-carol" {
+			summary = p.note.Body
+		}
+	}
+	if summary != "2 new messages from Ally" {
+		t.Fatalf("carol's summary = %q", summary)
+	}
+}

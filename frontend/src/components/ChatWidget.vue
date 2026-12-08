@@ -54,6 +54,11 @@
                 :style="permissionsStore.nameStyleOf(item.sender_id)">
                 {{ getSenderName(item.sender_id) }}
               </span>
+              <span
+                v-if="usersStore.aliasOf(item.sender_id)"
+                class="text-[10px] text-theme-text-muted truncate -ml-1"
+                >({{ usersStore.realName(item.sender_id) }})</span
+              >
               <span class="text-[10px] text-theme-text-muted" :title="formatFullTime(item.sent_at)">
                 {{ formatRelativeTime(item.sent_at) }}
               </span>
@@ -224,8 +229,7 @@ const inputPlaceholder = computed(() => {
 const getSenderName = (senderId: string) => {
   if (senderId === userStore.userId) return userStore.nickname
 
-  const user = usersStore.allUsers.find((u) => u.id === senderId)
-  return user?.nickname || "Unknown User"
+  return usersStore.knownName(senderId) || "Unknown User"
 }
 
 const formatRelativeTime = (dateString: string) => {

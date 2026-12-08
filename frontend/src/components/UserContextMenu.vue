@@ -196,7 +196,9 @@ const targetUser = computed(() => {
   return usersStore.allUsers.find((u) => u.id === effectiveUserId.value)
 })
 
-const userNickname = computed(() => targetUser.value?.nickname || "Unknown User")
+const userNickname = computed(() =>
+  usersStore.nameOf(targetUser.value?.id, targetUser.value?.nickname || "Unknown User"),
+)
 
 const volume = computed(() => roomStore.getUserVolume(effectiveUserId.value))
 

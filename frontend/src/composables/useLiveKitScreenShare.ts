@@ -87,8 +87,7 @@ export function useLiveKitScreenShare(state: LiveKitState) {
   }
 
   const getNickname = (userId: string): string => {
-    const user = usersStore.allUsers.find((u) => u.id === userId)
-    return user?.nickname || userId
+    return usersStore.knownName(userId) || userId
   }
 
   const stopScreenShare = async (): Promise<void> => {
