@@ -309,9 +309,6 @@
                 <PhUser class="w-5 h-5" />
                 Continue as guest
               </button>
-              <p class="mt-2 text-center text-xs text-theme-text-muted">
-                Guests can join voice rooms but can't share their screen.
-              </p>
 
               <p
                 class="mt-3 text-center text-xs text-theme-text-muted"

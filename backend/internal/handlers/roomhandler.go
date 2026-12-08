@@ -213,7 +213,8 @@ func (h *RoomHandler) GetRooms(w http.ResponseWriter, r *http.Request) {
 	if includePreview {
 		visible := make([]models.RoomPreview, 0)
 		for _, room := range h.roomService.GetRoomsWithPreview() {
-			if h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
+			// Direct messages are listed by GET /api/dms, never with channels.
+			if room.Type != models.RoomTypeDM && h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
 				visible = append(visible, room)
 			}
 		}
@@ -221,7 +222,7 @@ func (h *RoomHandler) GetRooms(w http.ResponseWriter, r *http.Request) {
 	} else {
 		visible := make([]models.Room, 0)
 		for _, room := range h.roomService.GetRooms() {
-			if h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
+			if !room.IsDM() && h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
 				visible = append(visible, room)
 			}
 		}
@@ -294,7 +295,7 @@ func (h *RoomHandler) JoinRoom(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireRoomPerm(w, r, h.permissions, roomID, permissions.ViewRoom|permissions.Connect); !ok {
 		return
 	}
-	if room, exists := h.roomService.GetRoom(roomID); exists && room.IsText() {
+	if room, exists := h.roomService.GetRoom(roomID); exists && room.HasChat() {
 		http.Error(w, "Text channels cannot be joined", http.StatusBadRequest)
 		return
 	}
@@ -535,7 +536,7 @@ func (h *RoomHandler) DeleteRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.permissions.ForgetTarget(models.OverwriteTargetRoom, roomID)
-	if room.IsText() && h.textChat != nil {
+	if room.HasChat() && h.textChat != nil {
 		if err := h.textChat.Store.DeleteRoom(r.Context(), roomID); err != nil {
 			log.Printf("Failed to delete messages of text channel %s: %v", roomID, err)
 		}
@@ -554,7 +555,7 @@ func (h *RoomHandler) DeleteRoom(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Disconnect anyone still in the LiveKit room.
-	if !room.IsText() && h.livekitService != nil {
+	if !room.HasChat() && h.livekitService != nil {
 		if err := h.livekitService.DeleteRoom(roomID); err != nil {
 			log.Printf("Failed to delete LiveKit room %s: %v", roomID, err)
 		}

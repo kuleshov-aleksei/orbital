@@ -263,6 +263,35 @@
                 <EmojiText :text="voiceRoom.name" class="truncate" />
               </div>
             </div>
+            <!-- Direct messages: only the two of you can read it -->
+            <div v-if="dmVisible" class="flex gap-1.5 mt-1">
+              <button
+                v-if="canMessage"
+                type="button"
+                class="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-theme-accent hover:bg-theme-accent-hover text-sm font-medium text-theme-text-on-accent transition-colors disabled:opacity-60"
+                :disabled="dmBusy"
+                data-testid="profile-message"
+                @click="openDM">
+                <PhChatCircleText class="w-4 h-4" />
+                Message
+              </button>
+              <button
+                type="button"
+                class="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-theme-bg-primary border border-theme-border text-sm text-theme-text-secondary hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors disabled:opacity-60"
+                :class="{ 'flex-1': !canMessage }"
+                :disabled="dmBusy"
+                :title="
+                  blocked
+                    ? 'Allow direct messages again'
+                    : 'Stop direct messages with this user, both ways'
+                "
+                data-testid="profile-block"
+                @click="toggleBlock">
+                <PhProhibit class="w-4 h-4" />
+                {{ blocked ? "Unblock" : "Block" }}
+              </button>
+            </div>
+            <div v-if="dmError" class="text-[11px] text-red-400" role="alert">{{ dmError }}</div>
             <!-- Christmas 2026 seasonal update -->
             <button
               v-if="!isSelf && ny2026Store.active"
@@ -285,6 +314,8 @@ import EmojiText from "@/components/common/EmojiText.vue"
 import { ref, computed, watch, nextTick, onUnmounted, useTemplateRef } from "vue"
 import {
   PhChatCircleDots,
+  PhChatCircleText,
+  PhProhibit,
   PhPencilSimple,
   PhPlus,
   PhSmiley,
@@ -304,7 +335,12 @@ import {
   usePermissionsStore,
   useBadgesStore,
   useNY2026Store,
+  useDirectMessagesStore,
+  useTextChatStore,
+  useAppStore,
+  useConfigStore,
 } from "@/stores"
+import { Permission } from "@/types/permissions"
 import type { PublicUser } from "@/types"
 
 const props = defineProps<{
@@ -324,6 +360,56 @@ const permissionsStore = usePermissionsStore()
 const roomStore = useRoomStore()
 const badgesStore = useBadgesStore()
 const ny2026Store = useNY2026Store()
+const dmStore = useDirectMessagesStore()
+const textChatStore = useTextChatStore()
+const appStore = useAppStore()
+const configStore = useConfigStore()
+
+// --- Direct messages ---------------------------------------------------
+const dmBusy = ref(false)
+const dmError = ref("")
+const blocked = computed(() => !!props.userId && dmStore.isBlocked(props.userId))
+const existingDM = computed(() => dmStore.list.find((dm) => dm.otherUserId === props.userId))
+// UX hint only: the backend checks the permission, blocks and guests.
+const canMessage = computed(
+  () =>
+    !blocked.value &&
+    (!!existingDM.value ||
+      (permissionsStore.can(Permission.SendDirectMessages) && user.value?.role !== "guest")),
+)
+const dmVisible = computed(
+  () => !isSelf.value && !!props.userId && !!user.value && configStore.textChannelsEnabled,
+)
+
+async function openDM() {
+  if (!props.userId) return
+  dmBusy.value = true
+  dmError.value = ""
+  try {
+    const roomId = await dmStore.ensureWith(props.userId)
+    dmStore.showHome("dms")
+    void textChatStore.openChannel(roomId)
+    if (appStore.isMobile) appStore.showRoomView()
+    emit("close")
+  } catch (error) {
+    dmError.value = (error as Error).message || "Couldn't open the conversation"
+  } finally {
+    dmBusy.value = false
+  }
+}
+
+async function toggleBlock() {
+  if (!props.userId) return
+  dmBusy.value = true
+  dmError.value = ""
+  try {
+    await dmStore.setBlocked(props.userId, !blocked.value)
+  } catch (error) {
+    dmError.value = (error as Error).message || "Couldn't save"
+  } finally {
+    dmBusy.value = false
+  }
+}
 
 // The modal lives at the app root (popovers close on any outside click).
 function decorateTree() {

@@ -90,7 +90,7 @@ func (h *LiveKitHandler) GenerateToken(w http.ResponseWriter, r *http.Request) {
 		h.sendError(w, "Missing connect permission", http.StatusForbidden)
 		return
 	}
-	if room.IsText() {
+	if room.HasChat() {
 		h.sendError(w, "Text channels have no voice", http.StatusBadRequest)
 		return
 	}

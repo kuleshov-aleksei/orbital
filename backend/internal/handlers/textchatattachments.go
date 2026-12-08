@@ -584,12 +584,16 @@ func (h *TextChatHandler) ExtractionStatus(w http.ResponseWriter, _ *http.Reques
 	problems := make([]extractionProblem, 0, len(st.RecentProblems))
 	for _, p := range st.RecentProblems {
 		rec := p.Record
-		name := ""
+		name, filename, roomID, messageID := "", rec.Filename, rec.RoomID, rec.MessageID
 		if room, ok := h.roomService.GetRoom(rec.RoomID); ok {
 			name = room.Name
+			if room.IsDM() {
+				// Only the two members may know anything about a DM file.
+				name, filename, roomID, messageID = "Direct message", "", "", ""
+			}
 		}
 		problems = append(problems, extractionProblem{
-			ID: rec.ID, Filename: rec.Filename, RoomID: rec.RoomID, RoomName: name, MessageID: rec.MessageID,
+			ID: rec.ID, Filename: filename, RoomID: roomID, RoomName: name, MessageID: messageID,
 			Status: p.Status, Attempts: p.Attempts, NextAttemptAt: p.NextAttemptAt, LastError: p.LastError, UpdatedAt: p.UpdatedAt,
 		})
 	}

@@ -27,7 +27,9 @@ func (c *Client) handleTextPin(data interface{}) {
 		c.sendStoreError(err, "", req.MessageID)
 		return
 	}
-	if !c.hub.canInRoom(c.hub.permissionService(), c, msg.RoomID, permissions.ManageMessages) {
+	// Both members may pin in their own DM (visibleMessage checked
+	// membership); DMs never grant ManageMessages.
+	if !c.hub.isDMRoom(msg.RoomID) && !c.hub.canInRoom(c.hub.permissionService(), c, msg.RoomID, permissions.ManageMessages) {
 		sendPermissionDenied(c, "text_pin", msg.RoomID)
 		c.sendTextError(textErrForbidden, "You don't have permission to pin messages here", "", req.MessageID)
 		return

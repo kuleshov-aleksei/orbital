@@ -417,3 +417,31 @@ export interface TextErrorEvent {
   nonce?: string
   message_id?: string
 }
+
+// --- Direct messages (docs/specs/CHAT_SYSTEM.md "Direct messages") ---------
+
+/** One of the caller's direct messages (GET /api/dms). */
+export interface DirectMessageEntry {
+  room_id: string
+  other_user_id: string
+  /** Newest message; null when nothing was written yet. */
+  last_message: TextMessage | null
+}
+
+export interface DirectMessagesResponse {
+  dms: DirectMessageEntry[]
+  /** Users the caller blocked. */
+  blocked: string[]
+}
+
+export interface DirectMessageOpenResponse {
+  room_id: string
+  other_user_id: string
+  created: boolean
+}
+
+/** dm_created: a DM with the caller was started (by either side). */
+export interface DirectMessageCreatedEvent {
+  room_id: string
+  other_user_id: string
+}

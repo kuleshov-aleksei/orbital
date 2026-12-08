@@ -17,6 +17,7 @@ import { useUserStore } from "./user"
 import { useUsersStore } from "./users"
 import { pickTypingPhrase } from "@/services/typingPhrases"
 import { useTextNotifyStore } from "./textNotify"
+import { useDirectMessagesStore } from "./directMessages"
 import type {
   TextAttachment,
   TextEphemeral,
@@ -189,6 +190,7 @@ export const useTextChatStore = defineStore("textChat", () => {
   const roomStore = useRoomStore()
   const userStore = useUserStore()
   const usersStore = useUsersStore()
+  const dmStore = useDirectMessagesStore()
 
   const activeChannelId = ref<string | null>(null)
   const views = ref<Record<string, ChannelView>>({})
@@ -215,8 +217,13 @@ export const useTextChatStore = defineStore("textChat", () => {
   /** room -> user -> index of the typing phrase the sender picked (text_typing.phrase). */
   const typingPhraseIndex = ref<Record<string, Record<string, number>>>({})
 
+  /** Every room with text chat: text channels plus direct messages. */
+  const chatRooms = computed(() => [
+    ...roomStore.rooms.filter((r) => r.type === "text"),
+    ...dmStore.rooms,
+  ])
   const activeChannel = computed(
-    () => roomStore.rooms.find((r) => r.id === activeChannelId.value && r.type === "text") ?? null,
+    () => chatRooms.value.find((r) => r.id === activeChannelId.value) ?? null,
   )
   const activeView = computed(() =>
     activeChannelId.value ? (views.value[activeChannelId.value] ?? null) : null,
@@ -1269,6 +1276,7 @@ export const useTextChatStore = defineStore("textChat", () => {
 
   /** After a reconnect: refresh badges and the open channel's newest page. */
   async function resync() {
+    void dmStore.load()
     await loadUnread()
     const roomId = activeChannelId.value
     if (roomId) {
@@ -1284,9 +1292,12 @@ export const useTextChatStore = defineStore("textChat", () => {
 
   // Channels that disappear (deleted, permission lost) are closed.
   watch(
-    () => roomStore.rooms.map((r) => r.id).join(","),
+    () => chatRooms.value.map((r) => r.id).join(","),
     () => {
-      const ids = new Set(roomStore.rooms.filter((r) => r.type === "text").map((r) => r.id))
+      // Direct messages count too (they are never in roomStore.rooms), but
+      // only once their list is known: before that, nothing of them is dropped.
+      if (!dmStore.loaded) return
+      const ids = new Set(chatRooms.value.map((r) => r.id))
       for (const id of Object.keys(views.value)) {
         if (!ids.has(id)) delete views.value[id]
       }

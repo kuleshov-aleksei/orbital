@@ -5,6 +5,7 @@ import {
   useCallStore,
   usePermissionsStore,
   useTextChatStore,
+  useDirectMessagesStore,
 } from "@/stores"
 import { Permission } from "@/types/permissions"
 import { wsService } from "@/services/websocket"
@@ -32,6 +33,7 @@ export function useRoomManager() {
   const callStore = useCallStore()
   const permissionsStore = usePermissionsStore()
   const textChatStore = useTextChatStore()
+  const dmStore = useDirectMessagesStore()
 
   const NO_JOIN_PERMISSION = "You don't have permission to join this room."
 
@@ -163,7 +165,7 @@ export function useRoomManager() {
   const handleRoomSelected = async (roomId: string): Promise<boolean> => {
     // Text channels open next to the call: no join, no leaving voice.
     const selected = roomStore.rooms.find((r) => r.id === roomId)
-    if (selected?.type === "text") {
+    if (selected?.type === "text" || dmStore.isDM(roomId)) {
       void textChatStore.openChannel(roomId)
       return true
     }

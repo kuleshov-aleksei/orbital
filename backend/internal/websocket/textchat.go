@@ -59,6 +59,9 @@ type TextChat struct {
 	// or "giphy"; empty when GIF search is off). The search itself runs in
 	// the client, see docs/specs/CHAT_SYSTEM.md §7.17.
 	GIFProvider string
+	// DMOther returns the other member of a direct message ("" if roomID is
+	// not a DM or userID not in it); nil disables DM pings.
+	DMOther func(roomID, userID string) string
 }
 
 // SetTextChat enables text channel messaging over WebSocket.
@@ -258,7 +261,7 @@ func (c *Client) textRoom(roomID string) (*models.Room, bool) {
 		return nil, false
 	}
 	room, ok := c.hub.roomService.GetRoom(roomID)
-	if !ok || !room.IsText() {
+	if !ok || !room.HasChat() {
 		return nil, false
 	}
 	if !c.hub.canInRoom(c.hub.permissionService(), c, roomID, permissions.ViewRoom) {

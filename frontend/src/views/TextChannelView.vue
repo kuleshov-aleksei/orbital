@@ -22,12 +22,24 @@
         @click="backToList">
         <PhArrowLeft class="w-5 h-5" />
       </button>
-      <TextChannelIcon :room-id="channel.id" class="w-5 h-5 text-theme-text-muted flex-shrink-0" />
-      <h1
-        class="font-semibold text-theme-text-primary truncate min-w-0"
-        data-testid="text-channel-title">
-        <EmojiText :text="channel.name" pausable />
-      </h1>
+      <template v-if="dmOtherId">
+        <UserAvatar :user-id="dmOtherId" :size="28" :show-status="false" class="flex-shrink-0" />
+        <h1
+          class="font-semibold text-theme-text-primary truncate min-w-0"
+          data-testid="text-channel-title">
+          {{ usersStore.displayName(dmOtherId) }}
+        </h1>
+      </template>
+      <template v-else>
+        <TextChannelIcon
+          :room-id="channel.id"
+          class="w-5 h-5 text-theme-text-muted flex-shrink-0" />
+        <h1
+          class="font-semibold text-theme-text-primary truncate min-w-0"
+          data-testid="text-channel-title">
+          <EmojiText :text="channel.name" pausable />
+        </h1>
+      </template>
       <span
         v-if="!textChatStore.available"
         class="text-xs px-2 py-0.5 rounded-full bg-amber-900/50 text-amber-200 flex-shrink-0">
@@ -36,6 +48,17 @@
 
       <div class="ml-auto flex items-center gap-1 flex-shrink-0">
         <ChannelNotifyMenu v-if="!mobileSearchOpen" :room-id="channel.id" />
+        <button
+          v-if="dmOtherId && !mobileSearchOpen"
+          type="button"
+          :class="[headerBtn, dmBlocked ? headerBtnActive : '']"
+          :title="dmBlocked ? 'Unblock' : 'Block'"
+          :aria-label="dmBlocked ? 'Unblock' : 'Block'"
+          :aria-pressed="dmBlocked"
+          data-testid="dm-block-button"
+          @click="toggleBlock">
+          <PhProhibit class="w-5 h-5" />
+        </button>
         <button
           v-if="!mobileSearchOpen"
           type="button"
@@ -86,6 +109,7 @@
           :pending="textChatStore.activePending"
           :my-user-id="userStore.userId ?? ''"
           :can-manage="canManage"
+          :can-pin="canPin"
           :can-send="canSend" />
 
         <div
@@ -98,6 +122,12 @@
           </button>
         </div>
 
+        <p
+          v-if="dmOtherId && !canSend"
+          class="mx-4 mb-1 text-xs text-theme-text-muted"
+          data-testid="dm-cannot-send">
+          {{ dmCannotSendReason }}
+        </p>
         <MessageComposer
           ref="composer"
           :room-id="channel.id"
@@ -113,7 +143,7 @@
         v-if="textChatStore.sidePanel === 'pins'"
         :pins="textChatStore.pins[channel.id] ?? []"
         :loading="textChatStore.pinsLoading"
-        :can-manage="canManage"
+        :can-manage="canPin"
         @close="textChatStore.closeSidePanel()"
         @jump="jumpFromPanel(channel.id, $event)"
         @unpin="(id) => textChatStore.setPinned(id, false)" />
@@ -135,7 +165,15 @@ import {
   useTemplateRef,
   watch,
 } from "vue"
-import { PhArrowLeft, PhMagnifyingGlass, PhPushPin, PhUsers, PhX } from "@phosphor-icons/vue"
+import {
+  PhArrowLeft,
+  PhMagnifyingGlass,
+  PhProhibit,
+  PhPushPin,
+  PhUsers,
+  PhX,
+} from "@phosphor-icons/vue"
+import UserAvatar from "@/components/UserAvatar.vue"
 import TextChannelIcon from "@/components/textchat/TextChannelIcon.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
 import MessageList from "@/components/textchat/MessageList.vue"
@@ -145,7 +183,14 @@ import PinsPanel from "@/components/textchat/PinsPanel.vue"
 import SearchBox from "@/components/textchat/SearchBox.vue"
 import SearchPanel from "@/components/textchat/SearchPanel.vue"
 import TypingIndicator from "@/components/textchat/TypingIndicator.vue"
-import { useAppStore, usePermissionsStore, useTextChatStore, useUserStore } from "@/stores"
+import {
+  useAppStore,
+  useDirectMessagesStore,
+  usePermissionsStore,
+  useTextChatStore,
+  useUserStore,
+  useUsersStore,
+} from "@/stores"
 import { Permission } from "@/types/permissions"
 import { isCapacitor } from "@/services/platform"
 import { backOutcome, createSwipeTracker } from "@/components/textchat/chatSwipe"
@@ -179,6 +224,32 @@ const canSend = computed(() =>
 const canManage = computed(() =>
   permissionsStore.can(Permission.ManageMessages, { roomId: props.channel.id }),
 )
+
+// Direct messages: titled after the other person; both members may pin.
+const dmStore = useDirectMessagesStore()
+const usersStore = useUsersStore()
+const dmOtherId = computed(() =>
+  props.channel.type === "dm" ? dmStore.otherUserId(props.channel.id) : null,
+)
+const canPin = computed(() => canManage.value || !!dmOtherId.value)
+const dmBlocked = computed(() => !!dmOtherId.value && dmStore.isBlocked(dmOtherId.value))
+const dmCannotSendReason = computed(() => {
+  const other = dmOtherId.value
+  if (!other) return ""
+  if (dmBlocked.value) return "You blocked this user. Unblock them to send messages."
+  if (!usersStore.allUsers.some((u) => u.id === other))
+    return "This account was deleted. You can still read the conversation."
+  return "You can't send messages in this conversation."
+})
+async function toggleBlock() {
+  const other = dmOtherId.value
+  if (!other) return
+  try {
+    await dmStore.setBlocked(other, !dmBlocked.value)
+  } catch (error) {
+    appStore.setError(`Failed to change the block: ${(error as Error).message}`)
+  }
+}
 
 function editLast() {
   // Command results and polls can't be edited.

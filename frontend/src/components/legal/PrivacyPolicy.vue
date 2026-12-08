@@ -59,6 +59,10 @@
         far you've read in each channel and your notification settings.
       </li>
       <li>
+        <strong>Direct messages.</strong> Who you have a direct message with, what you write there,
+        and the members you blocked.
+      </li>
+      <li>
         <strong>Your devices.</strong> For each device you sign in on: the app or browser, IP
         address, and when it was last used. You can see and sign out each one in Settings →
         Security.
@@ -118,6 +122,11 @@
         anonymous poll, they see only the totals.
       </li>
       <li>
+        <strong>Direct messages</strong> can be read in the app only by the two people in them. No
+        other member and no administrator can open them, search them or see their files. A member
+        you blocked isn't told about it; they just can't send you direct messages any more.
+      </li>
+      <li>
         <strong>Administrators</strong> can see account details, logs you sent and usage totals, and
         can delete accounts and content.
       </li>
@@ -170,6 +179,13 @@
       </li>
       <li><strong>Messages and files:</strong> until they or their channel are deleted.</li>
       <li>
+        <strong>Direct messages:</strong> until their author deletes them. They stay for the other
+        person after one of you deletes the account.
+      </li>
+      <li>
+        <strong>Blocked members:</strong> until you unblock them or either account is deleted.
+      </li>
+      <li>
         <strong>Private names:</strong> until you remove them, or until your account or the renamed
         member's account is deleted.
       </li>
@@ -189,8 +205,9 @@
     <p>
       When you delete your account, we delete your profile, email, devices, settings, logs and every
       file you uploaded. Your messages, reactions and poll votes stay for other members, shown as
-      written by "Deleted user". Call history is kept for usage statistics but no longer linked to
-      you. If you want your messages gone too, delete them first or ask us.
+      written by "Deleted user". The same goes for your direct messages: the other person keeps the
+      conversation. Call history is kept for usage statistics but no longer linked to you. If you
+      want your messages gone too, delete them first or ask us.
     </p>
 
     <h2>7. Your rights</h2>
@@ -209,9 +226,9 @@
     <h2>8. Security</h2>
     <p>
       All connections are encrypted, passwords are never stored in readable form, and only the
-      people who run the server can access it. Messages and files are not end-to-end encrypted, so
-      don't post anything you wouldn't want the server operators to see. Please use a password you
-      don't use anywhere else.
+      people who run the server can access it. Messages and files, direct messages included, are not
+      end-to-end encrypted, so don't post anything you wouldn't want the server operators to see.
+      Please use a password you don't use anywhere else.
     </p>
 
     <h2>9. Children</h2>

@@ -89,6 +89,7 @@ func main() {
 	var textPolls chatstore.PollDeadlineStore
 	var pushDevices *repository.PushDeviceRepository
 	var userAliases *service.UserAliasService
+	var dmRepo *repository.DirectMessageRepository
 	var authSessions *repository.AuthSessionRepository
 	var appDB *storage.DB
 	var appSettings service.AppSettingsStore = service.NewMemoryAppSettings()
@@ -120,6 +121,7 @@ func main() {
 		textPolls = repository.NewTextPollRepository(db)
 		pushDevices = repository.NewPushDeviceRepository(db)
 		userAliases = service.NewUserAliasService(repository.NewUserAliasRepository(db), userRepo.GetByID)
+		dmRepo = repository.NewDirectMessageRepository(db)
 		authSessions = repository.NewAuthSessionRepository(db)
 		appSettings = repository.NewAppSettingsRepository(db)
 
@@ -178,6 +180,14 @@ func main() {
 	if err := permissionService.LoadFromDB(); err != nil {
 		log.Fatalf("Failed to load permissions: %v", err)
 	}
+
+	// Direct messages: "dm" rooms only their two members can see.
+	dmService := service.NewDirectMessageService(dmRepo, roomService)
+	if err := dmService.LoadFromDB(); err != nil {
+		log.Fatalf("Failed to load direct messages: %v", err)
+	}
+	permissionService.SetDirectMessages(dmService)
+	dmService.SetOnChange(permissionService.Notify)
 
 	// Initialize auth service and role service
 	authService := service.NewAuthService(cfg.GetAuthConfig(), userRepo)
@@ -245,7 +255,7 @@ func main() {
 		store.Start(context.Background(), func() []string {
 			var ids []string
 			for _, room := range roomService.GetRooms() {
-				if room.IsText() {
+				if room.HasChat() {
 					ids = append(ids, room.ID)
 				}
 			}
@@ -255,6 +265,7 @@ func main() {
 			Store: store, ReadState: textReadState, Notify: textNotify, Reminders: textReminders,
 			PollDeadlines: textPolls,
 			UserExists:    func(id string) bool { return userLookup(id) != nil },
+			DMOther:       dmService.Other,
 			Media:         newChatMedia(cfg, appDB),
 			Push:          newPush(cfg, pushDevices),
 			GIFProvider: func() string {
@@ -337,7 +348,10 @@ func main() {
 			accountService.SetMedia(textChat.Media)
 		}
 		accountService.SetLive(wsHub)
-		accountService.SetPermissionForget(permissionService.ForgetUser)
+		accountService.SetPermissionForget(func(userID string) {
+			permissionService.ForgetUser(userID)
+			dmService.ForgetUser(userID)
+		})
 		authHandler.SetAccountService(accountService)
 		adminHandler.SetAccountService(accountService)
 	}
@@ -564,7 +578,7 @@ func main() {
 		textChatHandler := handlers.NewTextChatHandler(handlers.TextChatDeps{
 			Store: textChat.Store, ReadState: textChat.ReadState, Notify: textChat.Notify,
 			RoomService: roomService, Permissions: permissionService, Events: wsHub,
-			Media: textChat.Media,
+			Media: textChat.Media, DMs: dmService,
 			Users: func() []*models.User {
 				if userRepo == nil {
 					return nil
@@ -579,6 +593,13 @@ func main() {
 		r.Handle("/api/rooms/{id}/messages", auth(http.HandlerFunc(textChatHandler.GetMessages))).Methods("GET")
 		r.Handle("/api/messages/{id}/context", auth(http.HandlerFunc(textChatHandler.GetMessageContext))).Methods("GET")
 		r.Handle("/api/chat/unread", auth(http.HandlerFunc(textChatHandler.GetUnread))).Methods("GET")
+
+		// Direct messages (docs/specs/CHAT_SYSTEM.md "Direct messages").
+		dmHandler := handlers.NewDMHandler(dmService, permissionService, textChat.Store, wsHub, userLookup)
+		r.Handle("/api/dms", auth(http.HandlerFunc(dmHandler.List))).Methods("GET")
+		r.Handle("/api/dms", auth(http.HandlerFunc(dmHandler.Open))).Methods("POST")
+		r.Handle("/api/users/{id}/block", auth(http.HandlerFunc(dmHandler.Block))).Methods("PUT")
+		r.Handle("/api/users/{id}/block", auth(http.HandlerFunc(dmHandler.Unblock))).Methods("DELETE")
 		r.Handle("/api/chat/search", auth(http.HandlerFunc(textChatHandler.Search))).Methods("GET")
 		// Third-party GIF search config: the search itself runs in the client
 		// (docs/specs/CHAT_SYSTEM.md §7.17).

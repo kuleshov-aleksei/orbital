@@ -41,6 +41,8 @@ import type {
   MyAttachmentsPage,
   MyAttachmentsQuery,
   TextAttachment,
+  DirectMessagesResponse,
+  DirectMessageOpenResponse,
 } from "@/types/textChat"
 import type {
   MyPermissions,
@@ -821,6 +823,29 @@ export const apiService = {
 
   async getTextUnread(): Promise<TextUnreadResponse> {
     return apiRequest<TextUnreadResponse>("/chat/unread")
+  },
+
+  // Direct messages: rooms of type "dm" only their two members can see.
+  async getDirectMessages(): Promise<DirectMessagesResponse> {
+    const res = await apiRequest<DirectMessagesResponse>("/dms")
+    return { dms: res.dms ?? [], blocked: res.blocked ?? [] }
+  },
+
+  /** Returns the DM with a user, creating it on first use. */
+  async openDirectMessage(userId: string): Promise<DirectMessageOpenResponse> {
+    return apiRequest<DirectMessageOpenResponse>("/dms", {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    })
+  },
+
+  /** Blocks (or unblocks) direct messages with a user. Returns who the caller blocks. */
+  async setUserBlocked(userId: string, blocked: boolean): Promise<{ blocked: string[] }> {
+    const res = await apiRequest<{ blocked: string[] | null }>(
+      `/users/${encodeURIComponent(userId)}/block`,
+      { method: blocked ? "PUT" : "DELETE" },
+    )
+    return { blocked: res.blocked ?? [] }
   },
 
   async getTextPins(roomId: string): Promise<TextPinsResponse> {

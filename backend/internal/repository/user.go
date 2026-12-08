@@ -282,6 +282,10 @@ var eraseStatements = []string{
 	`DELETE FROM ny2026_ornaments WHERE placed_by = ?`,
 	`DELETE FROM user_aliases WHERE owner_id = ?`,
 	`DELETE FROM user_aliases WHERE target_id = ?`,
+	`DELETE FROM user_blocks WHERE blocker_id = ?`,
+	`DELETE FROM user_blocks WHERE blocked_id = ?`,
+	// dm_rooms is kept on purpose: the other member keeps the conversation
+	// (Privacy Policy, direct messages).
 }
 
 // Erase turns the user into an anonymous tombstone: the row and its id stay

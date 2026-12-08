@@ -781,7 +781,7 @@ func (c *Client) handleJoinRoom(data interface{}) {
 		return
 	}
 
-	if room, ok := c.hub.roomService.GetRoom(c.roomID); ok && room.IsText() {
+	if room, ok := c.hub.roomService.GetRoom(c.roomID); ok && room.HasChat() {
 		log.Printf("[WebSocket] Rejecting join_room for user %s in room %s: text channels cannot be joined", userID, c.roomID)
 		c.hub.trySend(c, marshalMessage(models.WebSocketMessage{
 			Type: "error",

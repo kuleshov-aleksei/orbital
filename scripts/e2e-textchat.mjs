@@ -521,6 +521,75 @@ async function reminderChecks() {
   )
 }
 
+/** Direct messages (spec §7.21): only the two members, never the owner. */
+async function dmChecks() {
+  const open = await api("POST", "/api/dms", alice.token, { user_id: bob.id })
+  const dmId = open.json?.room_id
+  check("DM opened", open.status === 200 && !!dmId && open.json.created === true, open.text)
+  await sleep(300)
+  check(
+    "dm_created to both members only",
+    wsAlice.take("dm_created").length === 1 &&
+      wsBob.take("dm_created").length === 1 &&
+      wsOwner.take("dm_created").length === 0,
+  )
+  const again = await api("POST", "/api/dms", bob.token, { user_id: alice.id })
+  check("one DM per pair", again.json?.room_id === dmId && again.json.created === false, again.text)
+
+  wsAlice.send("text_message_send", { room_id: dmId, content: "dm secret marmalade", nonce: "dm1" })
+  await sleep(400)
+  check("DM message reaches the other member", wsBob.take("text_message_new").length === 1)
+  check("DM pings the other member", wsBob.take("text_mention").length === 1)
+  check("owner socket gets no DM event", wsOwner.take("text_message_new").length === 0)
+  wsAlice.take("text_message_new")
+
+  wsOwner.send("text_message_send", { room_id: dmId, content: "owner was here", nonce: "dm2" })
+  await sleep(300)
+  check(
+    "owner can't post into a DM",
+    wsOwner.take("text_error").some((m) => m.data.code === "not_found") &&
+      wsBob.take("text_message_new").length === 0,
+  )
+
+  await sleep(800)
+  const ownerHist = await api("GET", `/api/rooms/${dmId}/messages?limit=10`, owner.token)
+  check("owner can't read DM history", ownerHist.status === 404, `${ownerHist.status}`)
+  const ownerSearch = await api("GET", "/api/chat/search?q=marmalade", owner.token)
+  check("owner search never finds a DM", ownerSearch.json?.hits?.length === 0, ownerSearch.text)
+  const bobSearch = await api("GET", `/api/chat/search?q=${encodeURIComponent("marmalade in:alice")}`, bob.token)
+  check("member finds it with in:<name>", bobSearch.json?.hits?.length === 1, bobSearch.text)
+  const ownerUnread = await api("GET", "/api/chat/unread", owner.token)
+  check("DM absent from owner's unread", !ownerUnread.json?.channels?.some((c) => c.room_id === dmId))
+  const rooms = await api("GET", "/api/rooms", alice.token)
+  check("DM never in the channel list", !rooms.json?.some((r) => r.id === dmId), rooms.text)
+  const ownerDel = await api("DELETE", `/api/rooms/${dmId}`, owner.token)
+  check("owner can't delete a DM", ownerDel.status === 404, `${ownerDel.status}`)
+  const list = await api("GET", "/api/dms", bob.token)
+  check(
+    "DM list with newest message",
+    list.json?.dms?.[0]?.last_message?.content === "dm secret marmalade",
+    list.text,
+  )
+
+  const block = await api("PUT", `/api/users/${encodeURIComponent(alice.id)}/block`, bob.token)
+  check("block", block.status === 200 && block.json?.blocked?.includes(alice.id), block.text)
+  await sleep(200)
+  wsAlice.send("text_message_send", { room_id: dmId, content: "are you there", nonce: "dm3" })
+  await sleep(300)
+  check(
+    "blocked: sending refused",
+    wsAlice.take("text_error").some((m) => m.data.code === "forbidden") &&
+      wsBob.take("text_message_new").length === 0,
+  )
+  const readBlocked = await api("GET", `/api/rooms/${dmId}/messages?limit=10`, alice.token)
+  check("blocked: still readable", readBlocked.status === 200, readBlocked.text)
+  await api("DELETE", `/api/users/${encodeURIComponent(alice.id)}/block`, bob.token)
+  for (const s of [wsAlice, wsBob, wsOwner]) {
+    s.take("text_mention")
+    s.take("permissions_updated")
+  }
+}
+
 const owner = await user("owner")
 const alice = await user("alice")
 const bob = await user("bob")
@@ -634,6 +703,7 @@ try {
   )
 
   await pollChecks()
+  await dmChecks()
   await reminderChecks()
   await linkPreviewChecks()
   await outboundProxyChecks()

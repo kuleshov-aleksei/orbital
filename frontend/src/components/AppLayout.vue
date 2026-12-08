@@ -96,6 +96,7 @@ import {
   usePermissionsStore,
   useCustomEmojisStore,
   useTextChatStore,
+  useDirectMessagesStore,
   useConfigStore,
 } from "@/stores"
 import {
@@ -117,6 +118,7 @@ const userStore = useUserStore()
 const permissionsStore = usePermissionsStore()
 const customEmojisStore = useCustomEmojisStore()
 const textChatStore = useTextChatStore()
+const dmStore = useDirectMessagesStore()
 const configStore = useConfigStore()
 const roomStore = useRoomStore()
 const appStore = useAppStore()
@@ -265,6 +267,7 @@ onMounted(async () => {
 function loadTextUnread() {
   if (userStore.hasCompletedAuth && configStore.textChannelsEnabled) {
     void textChatStore.loadUnread()
+    void dmStore.load()
   }
 }
 // The config may finish loading after auth.

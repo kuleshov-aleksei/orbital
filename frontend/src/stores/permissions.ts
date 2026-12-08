@@ -54,7 +54,11 @@ export const usePermissionsStore = defineStore("permissions", () => {
     perm: number,
     scope?: { roomId?: string | null; categoryId?: string | null },
   ): boolean {
-    if (isOwner.value) return true
+    // The owner holds everything, except in direct messages: there the
+    // server's per-room value (members get a fixed set) is the truth. For
+    // every other room that value is "all" for the owner anyway.
+    const roomPerms = scope?.roomId ? me.value?.rooms[scope.roomId] : undefined
+    if (isOwner.value && roomPerms === undefined) return true
     if (!me.value) return false
     let perms = me.value.server
     if (scope?.roomId) {

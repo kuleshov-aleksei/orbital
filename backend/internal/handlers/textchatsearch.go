@@ -119,11 +119,22 @@ func (h *TextChatHandler) Search(w http.ResponseWriter, r *http.Request) {
 	// Forced filter: only channels the user can view, intersected with in:.
 	var visible []models.Room
 	for _, room := range h.roomService.GetRooms() {
-		if room.IsText() && h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
+		if room.HasChat() && h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
 			visible = append(visible, room)
 		}
 	}
+	users := h.users()
 	roomNames := func(room models.Room) []string {
+		if room.IsDM() {
+			// in:<name> finds the DM with that person.
+			other := h.dms.Other(room.ID, sub.UserID)
+			for _, u := range users {
+				if u.ID == other {
+					return userNames(u)
+				}
+			}
+			return nil
+		}
 		return []string{plainRoomName(room.Name), plainRoomName(emojiTokenRe.ReplaceAllString(room.Name, ""))}
 	}
 	roomID := func(room models.Room) string { return room.ID }
@@ -147,7 +158,6 @@ func (h *TextChatHandler) Search(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	users := h.users()
 	resolveUsers := func(names []string) ([]string, bool) {
 		var out []string
 		for _, name := range names {

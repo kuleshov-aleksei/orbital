@@ -65,7 +65,7 @@ func (h *Hub) FireReminders(now time.Time) {
 // reminderDeliverable: the channel still exists and its owner can see it.
 func (h *Hub) reminderDeliverable(r chatstore.Reminder) bool {
 	if h.roomService != nil {
-		if room, ok := h.roomService.GetRoom(r.RoomID); !ok || !room.IsText() {
+		if room, ok := h.roomService.GetRoom(r.RoomID); !ok || !room.HasChat() {
 			return false
 		}
 	}

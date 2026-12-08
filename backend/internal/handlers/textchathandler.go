@@ -24,6 +24,7 @@ type TextChatHandler struct {
 	users       func() []*models.User
 	events      TextEventSender
 	media       *chatmedia.Service
+	dms         *service.DirectMessageService
 }
 
 // TextEventSender pushes text channel events to one user's sessions.
@@ -43,6 +44,8 @@ type TextChatDeps struct {
 	Events      TextEventSender
 	// Media serves attachments; nil when S3 is not configured.
 	Media *chatmedia.Service
+	// DMs names direct messages after the other member (search in:); may be nil.
+	DMs *service.DirectMessageService
 }
 
 func NewTextChatHandler(d TextChatDeps) *TextChatHandler {
@@ -54,7 +57,7 @@ func NewTextChatHandler(d TextChatDeps) *TextChatHandler {
 	}
 	return &TextChatHandler{
 		store: d.Store, readState: d.ReadState, notify: d.Notify, roomService: d.RoomService,
-		permissions: d.Permissions, users: d.Users, events: d.Events, media: d.Media,
+		permissions: d.Permissions, users: d.Users, events: d.Events, media: d.Media, dms: d.DMs,
 	}
 }
 
@@ -89,7 +92,7 @@ func (h *TextChatHandler) requireTextRoom(w http.ResponseWriter, r *http.Request
 		return false
 	}
 	room, ok := h.roomService.GetRoom(roomID)
-	if !ok || !room.IsText() {
+	if !ok || !room.HasChat() {
 		http.Error(w, "Text channel not found", http.StatusNotFound)
 		return false
 	}

@@ -336,7 +336,7 @@
         </button>
       </template>
       <button
-        v-if="canManage"
+        v-if="canPin"
         type="button"
         :class="toolbarBtn"
         :title="message.pinned ? 'Unpin' : 'Pin'"
@@ -426,6 +426,8 @@ const props = withDefaults(
     replied?: TextMessage | null
     isOwn?: boolean
     canManage?: boolean
+    /** Pin/unpin: canManage, or a member of a direct message. */
+    canPin?: boolean
     canReply?: boolean
     highlighted?: boolean
     editing?: boolean
@@ -440,6 +442,7 @@ const props = withDefaults(
     replied: null,
     isOwn: false,
     canManage: false,
+    canPin: false,
     canReply: true,
     highlighted: false,
     editing: false,

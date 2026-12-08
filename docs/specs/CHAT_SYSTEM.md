@@ -48,7 +48,7 @@ Non-functional
 - **N2** The UI is easy to understand. Use Discord and Mattermost as the reference.
 - **N3** Message grouping: consecutive messages from one author are grouped, showing the avatar, nickname and timestamp only once.
 
-Out of scope: voice messages, video "circles", DMs and threads, edit history, an admin audit UI for deleted messages, `@everyone` / `@here` mentions, a seeded "Moderator" role, and Meilisearch backups (separate spec).
+Out of scope: voice messages, video "circles", group DMs, calls from a DM and threads (1-1 direct messages: §7.21), edit history, an admin audit UI for deleted messages, `@everyone` / `@here` mentions, a seeded "Moderator" role, and Meilisearch backups (separate spec).
 
 ## 3. Current state
 
@@ -707,6 +707,21 @@ A private reply to one command, shown only to the user who sent it. Decided on 2
 - **Wire:** the hub answers the sending socket only (`Client.sendEphemeral`, `websocket/textchat_ephemeral.go`; not the user's other tabs) with `text_ephemeral {room_id, nonce, ephemeral: {id, room_id, created_at_ts, kind, …}}` instead of creating a message. The id is the send nonce, so a resend replaces the reply. Only `kind: "reminders"` (`/reminders`, §7.16) comes from the server.
 - **Refused commands** (`text_error invalid` for a plain `/command` the client sent) become a client-made `kind: "error"` reply with the reason and an "Edit & retry" button that puts the text back into the composer (`textChatStore.fillComposer`); the outbox copy is dropped. Polls, commands with files and other failures keep the failed/retry state. The server still answers with `text_error`: older OTA clients settle their pending copy with it, and they would ignore a new event and leave the message spinning.
 - **Client:** ephemerals are `systemLines` of `kind: "ephemeral"` (next to "X pinned a message"), placed by time in the timeline and rendered by `EphemeralMessage.vue` (memory only, at most 20 client lines per channel).
+
+### 7.21 Direct messages (1-1)
+
+Private conversations between two users. Decided on 2026-12-08: 1-1 text only (no group DMs, no calls from a DM), and **only the two members can read a DM: no Administrator, no owner, no `ManageMessages`, no exceptions**.
+
+- **Model:** a DM is a `rooms` row with `type = "dm"`, no category and no name. Its two members live in `dm_rooms(room_id, user_lo, user_hi)` (`user_lo < user_hi`, unique pair: one DM per pair; `service.DirectMessageService`, cached in memory). Messages, attachments, reactions, polls, pins, read state, notification settings, search, the outbox and the offline cache all work by room id exactly like a text channel (`Room.HasChat()` = text or dm). `ValidRoomType` never accepts `dm`: DMs are made only by `POST /api/dms`.
+- **Permissions:** `PermissionService.RoomPerms`/`RoomViewers` branch on `dm` **before** `permissions.Compute` (which hands the owner and Administrator every bit). A non-member gets `0`. A member gets `ViewRoom`, plus `SendMessages` and their server-level `AttachFiles` when they hold `send_direct_messages`, neither member blocked the other and the other account is not deleted. Reading never goes away. No `ManageMessages`, `ManageRooms` or voice bits; both members may pin (`textchat_pins.go` allows it for DMs). Overwrites on a DM and the category sync toggle answer not found, so nobody can grant themselves a way in. The permission snapshot (`GET /api/me/permissions`) leaves out DMs the user is not in.
+- **New permission** `send_direct_messages` (`1 << 21`, server-wide, role-only): on for @everyone, denied for Guest (migration 66). Needed to start a DM and to send in one; the other side must hold it too (`POST /api/dms` → 403).
+- **Blocks:** `user_blocks(blocker_id, blocked_id)`. A block in either direction makes the DM read-only for both and refuses a new one. The blocked user is not told. Changes go through `PermissionService.Notify`, so they apply live.
+- **Never listed with channels:** `GET /api/rooms`, `GetRoomsByCategory` and the room broadcasts skip DMs; joining, LiveKit tokens and room edits are refused (`requireRoomPerm` gives non-members 404, members 403).
+- **Pings:** every DM message pings the other member like a mention (`mentionTargets` adds `TextChat.DMOther`): `text_mention`, the mention push titled with the sender's name (as the recipient names them), unless they muted the DM.
+- **Admin views:** the search indexing error list shows a DM file as "Direct message" with no file name, room or message id. Server logs never print message text or DM file names.
+- **Account deletion:** the user's blocks are erased (`eraseStatements`), the DM and its messages stay for the other member ("Deleted user"), read-only.
+- **API:** `GET /api/dms` → `{dms: [{room_id, other_user_id, last_message}], blocked: [user_id]}`; `POST /api/dms {user_id}` → `{room_id, other_user_id, created}` (reopening an existing DM always works, to read it); `PUT`/`DELETE /api/users/{id}/block` → `{blocked}`. WS (global socket): `dm_created {room_id, other_user_id}` to both members when a DM is made; `dm_blocks {blocked}` to the blocker's sessions.
+- **Client:** `stores/directMessages.ts` holds the list (newest first; empty DMs only once opened here), blocks and the sidebar home (`Server` / `Direct messages` switch in `RoomSidebar`, list in `DirectMessageList.vue`). DM rooms are not in `roomStore.rooms`; `textChatStore` merges them into its chat rooms (`chatRooms`). The conversation reuses `TextChannelView`, titled with the person (`usersStore.displayName`, so private names apply). Start one from the profile popover ("Message"); Block/Unblock is there and in the DM header. The list is cached offline (`kv` key `dms`).
 
 ## 8. API
 

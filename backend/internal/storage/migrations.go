@@ -838,6 +838,40 @@ CREATE INDEX IF NOT EXISTS idx_user_aliases_target ON user_aliases(target_id);`,
 		// (service.BackfillProviderAvatars).
 		SQL: `ALTER TABLE users ADD COLUMN avatar_source_url TEXT NOT NULL DEFAULT '';`,
 	},
+	{
+		Version: 66,
+		Name:    "grant_send_direct_messages",
+		// Migration 34 only seeds defaults once: existing databases get the
+		// direct message bit on @everyone and denied for Guest.
+		SQL: fmt.Sprintf(`UPDATE roles SET permissions = permissions | %d WHERE id = 'everyone';
+UPDATE roles SET deny_permissions = deny_permissions | %d WHERE id = 'guest';`,
+			permissions.SendDirectMessages, permissions.SendDirectMessages),
+	},
+	{
+		Version: 67,
+		Name:    "create_direct_messages",
+		// A direct message is a rooms row with type 'dm' (no category, no
+		// name). dm_rooms holds its two members, user_lo < user_hi, so a pair
+		// has at most one DM. Rows outlive an account deletion: the other
+		// member keeps the history ("Deleted user"). user_blocks: blocker_id
+		// stops direct messages with blocked_id (both ways); erased with the
+		// account of either side.
+		SQL: `CREATE TABLE IF NOT EXISTS dm_rooms (
+			room_id TEXT PRIMARY KEY,
+			user_lo TEXT NOT NULL,
+			user_hi TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			UNIQUE (user_lo, user_hi)
+		);
+CREATE INDEX IF NOT EXISTS idx_dm_rooms_hi ON dm_rooms(user_hi);
+CREATE TABLE IF NOT EXISTS user_blocks (
+			blocker_id TEXT NOT NULL,
+			blocked_id TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			PRIMARY KEY (blocker_id, blocked_id)
+		);
+CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked_id);`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

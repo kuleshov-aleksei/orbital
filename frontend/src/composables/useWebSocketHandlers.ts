@@ -13,6 +13,7 @@ import {
   useBadgesStore,
   useTextChatStore,
   useTextNotifyStore,
+  useDirectMessagesStore,
   useConfigStore,
   useConnectionStore,
   useCallStore,
@@ -42,6 +43,7 @@ import type {
   TextErrorEvent,
   TextMessageDeletedEvent,
   TextMessageNewEvent,
+  DirectMessageCreatedEvent,
   TextMessageUpdatedEvent,
   TextReadStateEvent,
   TextMentionEvent,
@@ -67,6 +69,7 @@ export function useWebSocketHandlers() {
   const badgesStore = useBadgesStore()
   const textChatStore = useTextChatStore()
   const textNotifyStore = useTextNotifyStore()
+  const dmStore = useDirectMessagesStore()
   const configStore = useConfigStore()
   const connectionStore = useConnectionStore()
   const callStore = useCallStore()
@@ -391,14 +394,32 @@ export function useWebSocketHandlers() {
 
     // Text channels: events arrive on the global socket only.
     const textHandlers: Array<[string, MessageCallback]> = [
-      ["text_message_new", (m) => textChatStore.onMessageNew(m.data as TextMessageNewEvent)],
       [
-        "text_message_updated",
-        (m) => textChatStore.onMessageUpdated(m.data as TextMessageUpdatedEvent),
+        "text_message_new",
+        (m) => {
+          const data = m.data as TextMessageNewEvent
+          textChatStore.onMessageNew(data)
+          dmStore.onMessage(data.message)
+        },
       ],
       [
+        "text_message_updated",
+        (m) => {
+          const data = m.data as TextMessageUpdatedEvent
+          textChatStore.onMessageUpdated(data)
+          dmStore.onMessageChanged(data.message)
+        },
+      ],
+      // Direct messages (docs/specs/CHAT_SYSTEM.md "Direct messages").
+      ["dm_created", (m) => dmStore.onCreated(m.data as DirectMessageCreatedEvent)],
+      ["dm_blocks", (m) => dmStore.onBlocks((m.data as { blocked?: string[] }).blocked ?? [])],
+      [
         "text_message_deleted",
-        (m) => textChatStore.onMessageDeleted(m.data as TextMessageDeletedEvent),
+        (m) => {
+          const data = m.data as TextMessageDeletedEvent
+          textChatStore.onMessageDeleted(data)
+          dmStore.onMessageDeleted(data.room_id, data.id)
+        },
       ],
       ["text_read_state", (m) => textChatStore.onReadState(m.data as TextReadStateEvent)],
       ["text_error", (m) => textChatStore.onError(m.data as TextErrorEvent)],

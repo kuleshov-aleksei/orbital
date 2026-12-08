@@ -61,6 +61,9 @@ const (
 	// AttachFiles allows uploading attachments to text channel messages.
 	// Overwritable per room/category.
 	AttachFiles Permission = 1 << 20
+	// SendDirectMessages allows starting direct messages and sending in
+	// them. Server-wide, role-level only. Reading an existing DM never needs it.
+	SendDirectMessages Permission = 1 << 21
 )
 
 // All is every defined permission.
@@ -68,11 +71,11 @@ const All = Administrator | ManageRoles | ManageRooms | ManageAudio |
 	UploadSounds | ManageSoundboard | UploadEmojis | ManageEmojis |
 	ViewRoom | Connect | Speak | Video | Screenshare | SendMessages |
 	UseBoombox | KickMembers | MuteMembers | MoveMembers | UseSoundboard |
-	ManageMessages | AttachFiles
+	ManageMessages | AttachFiles | SendDirectMessages
 
 // RoleOnly are permissions that cannot be set through overwrites.
 const RoleOnly = Administrator | ManageRoles | ManageAudio | UploadSounds | ManageSoundboard |
-	UploadEmojis | ManageEmojis
+	UploadEmojis | ManageEmojis | SendDirectMessages
 
 // Overwritable are permissions that may appear in room/category overwrites.
 const Overwritable = All &^ RoleOnly
@@ -85,10 +88,10 @@ const voiceScoped = Speak | Video | Screenshare | UseBoombox | UseSoundboard
 
 // DefaultEveryone is the seed permission set for the @everyone role.
 const DefaultEveryone = ViewRoom | Connect | Speak | Video | Screenshare | SendMessages | UseBoombox |
-	UseSoundboard | UploadSounds | AttachFiles
+	UseSoundboard | UploadSounds | AttachFiles | SendDirectMessages
 
 // DefaultGuestDeny is the seed deny mask for the Guest system role.
-const DefaultGuestDeny = Video | Screenshare | UploadSounds | AttachFiles
+const DefaultGuestDeny = Video | Screenshare | UploadSounds | AttachFiles | SendDirectMessages
 
 // DefaultAdmin is the seed permission set for the migrated Admin role. It
 // matches exactly what the legacy "admin" global role could do.
@@ -101,27 +104,28 @@ func (p Permission) Has(want Permission) bool { return p&want == want }
 // Names maps the wire name of each permission to its bit. Used by the catalog
 // endpoint so the frontend can render permission editors.
 var Names = map[string]Permission{
-	"administrator":     Administrator,
-	"manage_roles":      ManageRoles,
-	"manage_rooms":      ManageRooms,
-	"manage_audio":      ManageAudio,
-	"view_room":         ViewRoom,
-	"connect":           Connect,
-	"speak":             Speak,
-	"video":             Video,
-	"screenshare":       Screenshare,
-	"send_messages":     SendMessages,
-	"use_boombox":       UseBoombox,
-	"kick_members":      KickMembers,
-	"mute_members":      MuteMembers,
-	"move_members":      MoveMembers,
-	"use_soundboard":    UseSoundboard,
-	"upload_sounds":     UploadSounds,
-	"manage_soundboard": ManageSoundboard,
-	"upload_emojis":     UploadEmojis,
-	"manage_emojis":     ManageEmojis,
-	"manage_messages":   ManageMessages,
-	"attach_files":      AttachFiles,
+	"administrator":        Administrator,
+	"manage_roles":         ManageRoles,
+	"manage_rooms":         ManageRooms,
+	"manage_audio":         ManageAudio,
+	"view_room":            ViewRoom,
+	"connect":              Connect,
+	"speak":                Speak,
+	"video":                Video,
+	"screenshare":          Screenshare,
+	"send_messages":        SendMessages,
+	"use_boombox":          UseBoombox,
+	"kick_members":         KickMembers,
+	"mute_members":         MuteMembers,
+	"move_members":         MoveMembers,
+	"use_soundboard":       UseSoundboard,
+	"upload_sounds":        UploadSounds,
+	"manage_soundboard":    ManageSoundboard,
+	"upload_emojis":        UploadEmojis,
+	"manage_emojis":        ManageEmojis,
+	"manage_messages":      ManageMessages,
+	"attach_files":         AttachFiles,
+	"send_direct_messages": SendDirectMessages,
 }
 
 // Overwrite is an allow/deny pair for one subject on one room or category.

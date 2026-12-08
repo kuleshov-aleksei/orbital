@@ -23,6 +23,7 @@ export const Permission = {
   UseSoundboard: 1 << 18,
   ManageMessages: 1 << 19,
   AttachFiles: 1 << 20,
+  SendDirectMessages: 1 << 21,
 } as const
 
 export type PermissionName = keyof typeof Permission
@@ -35,7 +36,8 @@ export const ROLE_ONLY_PERMISSIONS =
   Permission.UploadSounds |
   Permission.ManageSoundboard |
   Permission.UploadEmojis |
-  Permission.ManageEmojis
+  Permission.ManageEmojis |
+  Permission.SendDirectMessages
 
 /** Human-readable labels and grouping for permission editors. */
 export const PERMISSION_INFO: Array<{
@@ -84,6 +86,12 @@ export const PERMISSION_INFO: Array<{
     key: "ManageEmojis",
     label: "Manage Emojis",
     description: "Rename and delete any custom emoji",
+    group: "server",
+  },
+  {
+    key: "SendDirectMessages",
+    label: "Send Direct Messages",
+    description: "Start private conversations and reply in them",
     group: "server",
   },
   {

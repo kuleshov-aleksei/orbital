@@ -44,7 +44,7 @@ func (h *TextChatHandler) GetUnread(w http.ResponseWriter, r *http.Request) {
 	var counts []chatstore.MentionCountQuery
 	var countIdx []int
 	for _, room := range h.roomService.GetRooms() {
-		if !room.IsText() || !h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
+		if !room.HasChat() || !h.permissions.CanInRoom(sub, room.ID, permissions.ViewRoom) {
 			continue
 		}
 		setting := settings[room.ID].Effective(now)

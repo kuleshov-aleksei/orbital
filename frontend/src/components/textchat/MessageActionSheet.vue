@@ -87,7 +87,7 @@
               <PhAlarm class="w-5 h-5" /> Edit reminder
             </button>
             <button
-              v-if="canManage"
+              v-if="canPin"
               type="button"
               role="menuitem"
               :class="row"
@@ -146,6 +146,8 @@ const props = defineProps<{
   message: TextMessage | null
   isOwn: boolean
   canManage: boolean
+  /** Pin/unpin: canManage, or a member of a direct message. */
+  canPin: boolean
   canReply: boolean
 }>()
 

@@ -87,6 +87,52 @@ type PermissionService struct {
 
 	listenersMu sync.RWMutex
 	listeners   []func(PermissionChange)
+
+	// dms answers direct message membership; nil = no DMs.
+	dms DMLookup
+}
+
+// DMLookup answers who is in a direct message (DirectMessageService).
+type DMLookup interface {
+	Members(roomID string) (a, b string, ok bool)
+	Blocked(a, b string) bool
+}
+
+// SetDirectMessages wires direct message membership in.
+func (ps *PermissionService) SetDirectMessages(dms DMLookup) { ps.dms = dms }
+
+// dmPerms are a user's permissions in a direct message. Only the two members
+// get anything; nobody else does, Administrator and the owner included, so
+// this never goes through permissions.Compute (which hands them every bit).
+// A member can always read; sending needs send_direct_messages, no block
+// between the two and a live (not deleted) other member.
+func (ps *PermissionService) dmPerms(sub Subject, roomID string) permissions.Permission {
+	if ps.dms == nil || sub.UserID == "" {
+		return 0
+	}
+	a, b, ok := ps.dms.Members(roomID)
+	if !ok {
+		return 0
+	}
+	var other string
+	switch sub.UserID {
+	case a:
+		other = b
+	case b:
+		other = a
+	default:
+		return 0
+	}
+	p := permissions.ViewRoom
+	base := ps.ServerPerms(sub)
+	canSend := base.Has(permissions.SendDirectMessages) && !ps.dms.Blocked(a, b)
+	if canSend && ps.userLookup != nil && ps.userLookup(other) == nil {
+		canSend = false // the other account was deleted
+	}
+	if canSend {
+		p |= permissions.SendMessages | base&permissions.AttachFiles
+	}
+	return p
 }
 
 // NewPermissionService creates the service. repo may be nil (memory-only mode).
@@ -291,6 +337,9 @@ func (ps *PermissionService) RoomPerms(sub Subject, roomID string) permissions.P
 	if !ok {
 		return 0
 	}
+	if room.IsDM() {
+		return ps.dmPerms(sub, roomID)
+	}
 	tt, tid := roomOverwriteTarget(room)
 	ps.mu.RLock()
 	defer ps.mu.RUnlock()
@@ -310,6 +359,14 @@ func (ps *PermissionService) RoomViewers(roomID string, users []*models.User) []
 	out := []string{}
 	room, ok := ps.roomService.GetRoom(roomID)
 	if !ok {
+		return out
+	}
+	if room.IsDM() {
+		for _, u := range users {
+			if ps.dmPerms(SubjectFromUser(u), roomID).Has(permissions.ViewRoom) {
+				out = append(out, u.ID)
+			}
+		}
 		return out
 	}
 	tt, tid := roomOverwriteTarget(room)
@@ -398,6 +455,9 @@ func (ps *PermissionService) Me(sub Subject) MyPermissions {
 	}
 	for _, room := range ps.roomService.GetRooms() {
 		perms := ps.RoomPerms(sub, room.ID)
+		if room.IsDM() && perms == 0 {
+			continue // other people's DMs: not even their ids
+		}
 		out.Rooms[room.ID] = uint64(perms)
 		// Only rooms the subject can see: hidden rooms stay unlisted.
 		if perms.Has(permissions.ViewRoom) && ps.hasCustomPermissions(&room) {
@@ -923,7 +983,9 @@ func (ps *PermissionService) SetUserRoles(actor Subject, targetUserID string, ro
 func (ps *PermissionService) targetPermsFor(actor Subject, targetType, targetID string) (permissions.Permission, error) {
 	switch targetType {
 	case models.OverwriteTargetRoom:
-		if _, ok := ps.roomService.GetRoom(targetID); !ok {
+		// Direct messages have no overwrites: nobody may grant themselves
+		// a way into one.
+		if room, ok := ps.roomService.GetRoom(targetID); !ok || room.IsDM() {
 			return 0, ErrRBACNotFound
 		}
 		return ps.RoomPerms(actor, targetID), nil

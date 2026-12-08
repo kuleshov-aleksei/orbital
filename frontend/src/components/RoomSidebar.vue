@@ -8,8 +8,55 @@
         !isMobileView,
       'translate-x-0': !isHidden && !isMobileView,
     }">
-    <!-- Header: brand + who is around -->
+    <!-- Header: the server / direct messages tabs, or the brand and who is
+         around when there are no direct messages to switch to -->
     <div
+      v-if="showHomeSwitch"
+      class="flex items-stretch border-b border-theme-border flex-shrink-0"
+      :class="isMobileView ? 'h-16 pl-2 pr-16' : 'h-16 px-2'"
+      role="tablist">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="dmStore.home === 'server'"
+        class="home-tab"
+        :class="dmStore.home === 'server' ? 'home-tab-active' : 'home-tab-idle'"
+        data-testid="sidebar-home-server"
+        @click="dmStore.showHome('server')">
+        <img src="/orbital-icon.png" alt="" class="w-6 h-6 rounded-md flex-shrink-0" />
+        <span class="truncate">Server</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="dmStore.home === 'dms'"
+        class="home-tab"
+        :class="dmStore.home === 'dms' ? 'home-tab-active' : 'home-tab-idle'"
+        data-testid="sidebar-home-dms"
+        @click="dmStore.showHome('dms')">
+        <span class="relative flex-shrink-0">
+          <svg
+            class="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.75"
+              d="M8 10h8M8 14h5m-9 6l2.6-2.6A2 2 0 018 17h10a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" />
+          </svg>
+          <span
+            v-if="dmUnread && dmStore.home !== 'dms'"
+            class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-theme-bg-secondary"
+            data-testid="sidebar-dms-unread" />
+        </span>
+        <span class="truncate">DMs</span>
+      </button>
+    </div>
+    <div
+      v-else
       class="flex items-center gap-3"
       :class="isMobileView ? 'p-4 pr-16' : 'hidden lg:flex h-16 px-4 border-b border-theme-border'">
       <img
@@ -24,7 +71,6 @@
           :class="isMobileView ? 'text-xl' : 'text-base'">
           Orbital
         </h2>
-
         <p
           v-if="connectionVisible"
           class="text-xs truncate flex items-center gap-1.5"
@@ -45,8 +91,27 @@
       </div>
     </div>
 
+    <!-- With the tabs there is no brand line: a lost connection shows here -->
+    <p
+      v-if="showHomeSwitch && connectionVisible"
+      class="px-4 py-1.5 text-xs truncate flex items-center gap-1.5 border-b border-theme-border"
+      :class="connectionShown === 'offline' ? 'text-amber-300' : 'text-theme-text-muted'"
+      data-testid="sidebar-connection-status">
+      <span
+        v-if="connectionShown === 'connecting'"
+        class="w-2.5 h-2.5 rounded-full border-2 border-current border-t-transparent animate-spin flex-shrink-0" />
+      <span v-else class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse flex-shrink-0" />
+      {{ connectionLabel }}
+    </p>
+
+    <DirectMessageList
+      v-if="showHomeSwitch && dmStore.home === 'dms'"
+      class="flex-1 overflow-y-auto min-h-0"
+      :is-mobile-view="isMobileView"
+      @room-selected="$emit('room-selected', $event)" />
+
     <!-- Room Categories and List -->
-    <div class="flex-1 overflow-y-auto min-h-0">
+    <div v-else class="flex-1 overflow-y-auto min-h-0">
       <!-- Drop zone before first category -->
       <div
         v-if="draggedCategory"
@@ -186,7 +251,7 @@
 
     <!-- Create Room Button - only with manage_rooms somewhere -->
     <div
-      v-if="canCreateRooms"
+      v-if="canCreateRooms && !(showHomeSwitch && dmStore.home === 'dms')"
       class="p-3"
       :class="{ 'border-t border-theme-border': !isMobileView, 'pb-0': isMobileView }">
       <button
@@ -603,6 +668,7 @@ import RoomCard from "@/components/RoomCard.vue"
 import PermissionsModal from "@/components/PermissionsModal.vue"
 import ActionSheet, { actionSheetRow } from "@/components/common/ActionSheet.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
+import DirectMessageList from "@/components/DirectMessageList.vue"
 import { createLongPress } from "@/composables/useLongPress"
 import {
   PhCaretDown,
@@ -625,6 +691,8 @@ import {
   useTextChatStore,
   useTextNotifyStore,
   useUsersStore,
+  useDirectMessagesStore,
+  useConfigStore,
 } from "@/stores"
 import { describeMute } from "@/stores/textNotify"
 import type { TextNotifyMode } from "@/types/textChat"
@@ -666,6 +734,17 @@ const roomStore = useRoomStore()
 const categoryStore = useCategoryStore()
 const permissionsStore = usePermissionsStore()
 const textChatStore = useTextChatStore()
+const dmStore = useDirectMessagesStore()
+const configStore = useConfigStore()
+
+// Direct messages need text chat on the server; users who can't start one
+// still see the switch while they have some (e.g. a role was taken away).
+const showHomeSwitch = computed(
+  () =>
+    configStore.textChannelsEnabled &&
+    (permissionsStore.can(Permission.SendDirectMessages) || dmStore.list.length > 0),
+)
+const dmUnread = computed(() => dmStore.list.some((dm) => textChatStore.isUnread(dm.roomId)))
 const textNotifyStore = useTextNotifyStore()
 const usersStore = useUsersStore()
 const {
@@ -1430,5 +1509,34 @@ const reorderCategories = async (
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Server / direct messages tabs in the header: the active one is
+   underlined with the accent. */
+.home-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition:
+    color 150ms,
+    border-color 150ms;
+}
+.home-tab-active {
+  color: var(--color-text-primary);
+  border-bottom-color: var(--color-accent);
+}
+.home-tab-idle {
+  color: var(--color-text-muted);
+}
+.home-tab-idle:hover {
+  color: var(--color-text-primary);
 }
 </style>

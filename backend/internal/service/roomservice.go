@@ -781,7 +781,7 @@ func (rs *RoomService) GetRoomsByCategory(categoryID string) []*models.Room {
 
 	var rooms []*models.Room
 	for _, room := range rs.rooms {
-		if room.Category == categoryID {
+		if room.Category == categoryID && !room.IsDM() {
 			rooms = append(rooms, room)
 		}
 	}

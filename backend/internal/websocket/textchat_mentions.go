@@ -67,6 +67,13 @@ func (h *Hub) mentionTargets(tc *TextChat, msg *chatstore.Message) []string {
 		reminderFor = msg.Command.ReminderFor
 		targets[reminderFor] = true
 	}
+	// Every direct message pings the other member like a mention (badge,
+	// alert, push), unless they muted the DM.
+	if tc.DMOther != nil {
+		if other := tc.DMOther(msg.RoomID, msg.SenderID); other != "" {
+			targets[other] = true
+		}
+	}
 	delete(targets, msg.SenderID)
 	now := tc.Store.Now()
 	out := make([]string, 0, len(targets))

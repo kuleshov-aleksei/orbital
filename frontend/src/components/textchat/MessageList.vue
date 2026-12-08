@@ -10,14 +10,25 @@
         v-if="!view.hasMoreBefore && !view.loading"
         class="px-4 pt-8 pb-4"
         data-testid="channel-start">
-        <div
-          class="w-16 h-16 rounded-full bg-theme-bg-tertiary flex items-center justify-center mb-3">
-          <TextChannelIcon :room-id="roomId" class="w-9 h-9 text-theme-text-secondary" />
-        </div>
-        <h2 class="text-2xl font-bold text-theme-text-primary">
-          Welcome to #<EmojiText :text="channelName" />
-        </h2>
-        <p class="text-sm text-theme-text-muted mt-1">This is the start of the channel.</p>
+        <template v-if="dmOtherId">
+          <UserAvatar :user-id="dmOtherId" :size="64" :show-status="false" class="mb-3" />
+          <h2 class="text-2xl font-bold text-theme-text-primary">
+            {{ usersStore.displayName(dmOtherId) }}
+          </h2>
+          <p class="text-sm text-theme-text-muted mt-1">
+            This is the start of your direct messages. Only the two of you can read them.
+          </p>
+        </template>
+        <template v-else>
+          <div
+            class="w-16 h-16 rounded-full bg-theme-bg-tertiary flex items-center justify-center mb-3">
+            <TextChannelIcon :room-id="roomId" class="w-9 h-9 text-theme-text-secondary" />
+          </div>
+          <h2 class="text-2xl font-bold text-theme-text-primary">
+            Welcome to #<EmojiText :text="channelName" />
+          </h2>
+          <p class="text-sm text-theme-text-muted mt-1">This is the start of the channel.</p>
+        </template>
       </div>
       <div v-else-if="view.loadingOlder" class="py-3 flex justify-center">
         <PhSpinner class="w-5 h-5 animate-spin text-theme-text-muted" />
@@ -71,6 +82,7 @@
           :replied="item.message.reply_to_id ? (repliedOf(item.message.reply_to_id) ?? null) : null"
           :is-own="item.message.sender_id === myUserId"
           :can-manage="canManage"
+          :can-pin="canPin"
           :can-reply="canSend"
           :highlighted="view.highlightId === item.message.id"
           :editing="textChatStore.editingId === item.message.id && !editsInComposer(item.message)"
@@ -151,6 +163,7 @@
       :message="actionsFor"
       :is-own="actionsFor?.sender_id === myUserId"
       :can-manage="canManage"
+      :can-pin="canPin"
       :can-reply="canSend"
       @close="actionsFor = null"
       @react="(emoji) => withActionsMessage((m) => textChatStore.toggleReaction(m.id, emoji))"
@@ -189,9 +202,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue"
 import { PhArrowDown, PhPushPin, PhSpinner } from "@phosphor-icons/vue"
 import TextChannelIcon from "@/components/textchat/TextChannelIcon.vue"
+import UserAvatar from "@/components/UserAvatar.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
 import EmojiPicker from "@/components/EmojiPicker.vue"
-import { useAppStore, usePermissionsStore, useUsersStore } from "@/stores"
+import { useAppStore, useDirectMessagesStore, usePermissionsStore, useUsersStore } from "@/stores"
 import { emojiTextToPlain, type EmojiPickOptions } from "@/services/emoji"
 import MessageItem from "./MessageItem.vue"
 import MessageActionSheet from "./MessageActionSheet.vue"
@@ -211,12 +225,17 @@ const props = defineProps<{
   pending: PendingTextMessage[]
   myUserId: string
   canManage: boolean
+  /** Pin/unpin (canManage, or a member of a direct message). */
+  canPin: boolean
   canSend: boolean
 }>()
 
 const textChatStore = useTextChatStore()
 const permissionsStore = usePermissionsStore()
 const usersStore = useUsersStore()
+const dmStore = useDirectMessagesStore()
+/** The other person when this is a direct message. */
+const dmOtherId = computed(() => dmStore.otherUserId(props.roomId))
 const appStore = useAppStore()
 /** Mobile edits plain messages in the bottom composer (MessageComposer);
  * community posts keep their live co-editor in the list. */

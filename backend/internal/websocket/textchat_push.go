@@ -163,6 +163,7 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 		isMentioned[id] = true
 	}
 	var mentionNote, previewNote *push.Notification
+	// A DM's other member is in mentioned (mentionTargets pings them).
 	for _, userID := range tc.Push.UsersWithDevices() {
 		if userID == msg.SenderID {
 			continue
@@ -328,6 +329,15 @@ func (h *Hub) wantsMessagePush(tc *TextChat, userID, roomID string) bool {
 	return setting.Effective(tc.Store.Now()).Mode != chatstore.NotifyMuted
 }
 
+// isDMRoom reports whether roomID is a direct message.
+func (h *Hub) isDMRoom(roomID string) bool {
+	if h.roomService == nil {
+		return false
+	}
+	room, ok := h.roomService.GetRoom(roomID)
+	return ok && room.IsDM()
+}
+
 // pushTitle is "#channel" without custom emoji, or "Orbital".
 func (h *Hub) pushTitle(roomID string) string {
 	if h.roomService != nil {
@@ -404,6 +414,9 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 		body += ": " + text
 	}
 	title := h.pushTitle(msg.RoomID)
+	if h.isDMRoom(msg.RoomID) {
+		title = sender // a DM is titled after the person, as the recipient names them
+	}
 	n := push.Notification{
 		Title:     title,
 		Body:      body,

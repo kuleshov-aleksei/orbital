@@ -138,7 +138,7 @@ func (h *Hub) ClosePollsDue(now time.Time) {
 func (h *Hub) finishPoll(tc *TextChat, poll *chatstore.Message) {
 	h.broadcastUpdated(poll)
 	if h.roomService != nil {
-		if room, ok := h.roomService.GetRoom(poll.RoomID); !ok || !room.IsText() {
+		if room, ok := h.roomService.GetRoom(poll.RoomID); !ok || !room.HasChat() {
 			return
 		}
 	}

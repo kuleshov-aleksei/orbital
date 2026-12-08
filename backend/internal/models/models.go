@@ -48,10 +48,10 @@ type User struct {
 	// Provider (Discord/Google) URL the cached avatar was downloaded from;
 	// empty when the avatar is a custom upload or there is none.
 	AvatarSourceURL string `json:"-"`
-	IsGuest           bool         `json:"is_guest"`
-	Role              string       `json:"role"` // guest, user, super_admin (owner)
-	PasswordHash      string       `json:"-"`    // Never exposed to frontend
-	TokenVersion      int64        `json:"-"`    // Bumped to revoke all issued tokens
+	IsGuest         bool   `json:"is_guest"`
+	Role            string `json:"role"` // guest, user, super_admin (owner)
+	PasswordHash    string `json:"-"`    // Never exposed to frontend
+	TokenVersion    int64  `json:"-"`    // Bumped to revoke all issued tokens
 	// When the user accepted the Terms of Service and Privacy Policy; nil
 	// until they do (accounts created before the documents existed, or after
 	// an operator resets it to ask everyone to accept new versions).
@@ -128,6 +128,10 @@ const (
 	RoomTypeVoice   = "voice"
 	RoomTypeSpatial = "spatial_audio"
 	RoomTypeText    = "text"
+	// RoomTypeDM is a direct message between two users: a text chat room
+	// that is never listed with channels and that only its two members can
+	// see (service.DirectMessageService). Never valid for the room API.
+	RoomTypeDM = "dm"
 )
 
 // ValidRoomType reports whether t is a known room type.
@@ -153,6 +157,13 @@ type Room struct {
 
 // IsText reports whether the room is a text channel.
 func (r *Room) IsText() bool { return r != nil && r.Type == RoomTypeText }
+
+// IsDM reports whether the room is a direct message.
+func (r *Room) IsDM() bool { return r != nil && r.Type == RoomTypeDM }
+
+// HasChat reports whether the room has persistent text chat (a text
+// channel or a direct message).
+func (r *Room) HasChat() bool { return r.IsText() || r.IsDM() }
 
 // RoomMember represents a user in a room
 type RoomMember struct {

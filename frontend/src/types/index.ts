@@ -1,5 +1,6 @@
 // Room interface
-export type RoomType = "voice" | "spatial_audio" | "text"
+/** "dm" rooms are direct messages: never listed with channels (stores/directMessages.ts). */
+export type RoomType = "voice" | "spatial_audio" | "text" | "dm"
 
 export interface Room {
   id: string
