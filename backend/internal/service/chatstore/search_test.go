@@ -52,8 +52,10 @@ func TestMentionCounts(t *testing.T) {
 	counts, err := s.MentionCounts(ctx, []MentionCountQuery{
 		{RoomID: "r", AfterSeq: first.Seq, UserID: "alice", RoleIDs: []string{"mods"}},
 		{RoomID: "r", UserID: "alice"},
+		// DMs: every message from others, mentioned or not.
+		{RoomID: "r", UserID: "alice", AllFromOthers: true},
 	})
-	if err != nil || fmt.Sprint(counts) != "[2 2]" {
+	if err != nil || fmt.Sprint(counts) != "[2 2 3]" {
 		t.Fatalf("counts = %v %v", counts, err)
 	}
 }

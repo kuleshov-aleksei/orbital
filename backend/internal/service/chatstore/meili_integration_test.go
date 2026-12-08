@@ -164,8 +164,9 @@ func TestMeiliEngineIntegration(t *testing.T) {
 		{RoomID: "r", AfterSeq: reply.Seq, UserID: "alice"},            // direct only
 		{RoomID: "r", UserID: "carol", RoleIDs: []string{"mods", "x"}}, // via role
 		{RoomID: "r", UserID: "bob", RoleIDs: []string{"mods"}},        // own messages excluded
+		{RoomID: "r", UserID: "alice", AllFromOthers: true},            // DM: every message from others
 	})
-	if err != nil || fmt.Sprint(counts) != "[2 1 1 0]" {
+	if err != nil || fmt.Sprint(counts) != "[2 1 1 0 3]" {
 		t.Fatalf("mention counts = %v, %v", counts, err)
 	}
 

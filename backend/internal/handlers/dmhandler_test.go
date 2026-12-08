@@ -11,6 +11,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
 const (
@@ -245,4 +246,45 @@ func containsAll(have []string, want ...string) bool {
 		}
 	}
 	return true
+}
+
+// Every DM message pings the other member live, so the unread count after a
+// reconnect must include plain messages too, not only explicit mentions.
+func TestUnreadCountsEveryIncomingDirectMessage(t *testing.T) {
+	f := newDMHandlerFixture(t)
+	room, _, err := f.dms.GetOrCreate(dmAlice, dmBob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.postAs(t, room, dmAlice, "hi")
+	f.postAs(t, room, dmAlice, "are you there?")
+	f.postAs(t, room, dmBob, "my own message")
+
+	unread := func(as string) UnreadChannel {
+		rec := f.do(t, as, f.text.GetUnread, http.MethodGet, nil, nil)
+		var body struct {
+			Channels []UnreadChannel `json:"channels"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		for _, c := range body.Channels {
+			if c.RoomID == room.ID {
+				return c
+			}
+		}
+		t.Fatalf("%s: DM missing from unread", as)
+		return UnreadChannel{}
+	}
+	if c := unread(dmBob); c.MentionCount != 2 {
+		t.Fatalf("bob = %+v, want 2", c)
+	}
+	if c := unread(dmAlice); c.MentionCount != 1 {
+		t.Fatalf("alice = %+v, want 1", c)
+	}
+	// A muted DM has no badge, like the live ping.
+	if err := f.notify.Set(dmBob, room.ID, chatstore.NotifySetting{Mode: chatstore.NotifyMuted}); err != nil {
+		t.Fatal(err)
+	}
+	if c := unread(dmBob); c.MentionCount != 0 {
+		t.Fatalf("muted bob = %+v, want 0", c)
+	}
 }

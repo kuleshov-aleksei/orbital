@@ -11,6 +11,7 @@ import type {
 import { useUserStore } from "./user"
 import { useUsersStore } from "./users"
 import { usePermissionsStore } from "./permissions"
+import { useRoomStore } from "./room"
 
 /**
  * Direct messages (docs/specs/CHAT_SYSTEM.md "Direct messages").
@@ -74,34 +75,59 @@ export const useDirectMessagesStore = defineStore("directMessages", () => {
     return blocked.value.has(userId)
   }
 
-  function apply(resp: DirectMessagesResponse) {
+  /** Bumped by reset(): responses of an earlier account are dropped. */
+  let generation = 0
+  /** Numbers list requests, so a DM added after one started survives it. */
+  let loadSeq = 0
+  /** roomId → loadSeq when the DM was added live (created / opened). */
+  const addedAt = new Map<string, number>()
+  /** Deleted previews: a stale list response must not bring them back. */
+  const deletedIds = new Set<string>()
+
+  function addLive(roomId: string, otherUser: string) {
+    if (!byRoom.value[roomId]) {
+      byRoom.value[roomId] = { roomId, otherUserId: otherUser, lastMessage: null }
+    }
+    addedAt.set(roomId, loadSeq)
+  }
+
+  function apply(resp: DirectMessagesResponse, seq: number) {
     const next: Record<string, DirectMessage> = {}
     for (const dm of resp.dms) {
-      const known = byRoom.value[dm.room_id]?.lastMessage
+      const cur = byRoom.value[dm.room_id]?.lastMessage
+      const known = cur && !deletedIds.has(cur.id) ? cur : null
+      const fresh = dm.last_message && !deletedIds.has(dm.last_message.id) ? dm.last_message : null
       // A live message newer than the response wins.
-      const last =
-        known && (!dm.last_message || known.seq > dm.last_message.seq) ? known : dm.last_message
+      const last = known && (!fresh || known.seq > fresh.seq) ? known : fresh
       next[dm.room_id] = { roomId: dm.room_id, otherUserId: dm.other_user_id, lastMessage: last }
+    }
+    // DMs created or opened after this request started aren't in it yet.
+    for (const [roomId, dm] of Object.entries(byRoom.value)) {
+      if (!next[roomId] && (addedAt.get(roomId) ?? -1) >= seq) next[roomId] = dm
     }
     byRoom.value = next
     blocked.value = new Set(resp.blocked)
   }
 
   async function load() {
+    const gen = generation
+    const seq = ++loadSeq
     try {
       const resp = await apiService.getDirectMessages()
-      apply(resp)
+      if (gen !== generation) return // another account signed in meanwhile
+      apply(resp, seq)
       void cachePut("kv", "dms", resp)
     } catch (error) {
+      if (gen !== generation) return
       // Offline: the last known list (never over fresh data).
       if (!isNetworkError(error) || loaded.value) {
         console.error("Failed to load direct messages:", error)
         return
       }
       const cached = await cacheGet<DirectMessagesResponse>("kv", "dms")
-      if (cached) apply(cached)
+      if (cached && gen === generation) apply(cached, seq)
     } finally {
-      loaded.value = true
+      if (gen === generation) loaded.value = true
     }
   }
 
@@ -121,12 +147,13 @@ export const useDirectMessagesStore = defineStore("directMessages", () => {
    * Throws the API error (403: blocked / no permission).
    */
   async function ensureWith(userId: string): Promise<string> {
+    const gen = generation
     const res = await apiService.openDirectMessage(userId)
-    if (!byRoom.value[res.room_id]) {
-      byRoom.value[res.room_id] = { roomId: res.room_id, otherUserId: userId, lastMessage: null }
-    }
+    if (gen !== generation) throw new Error("Signed out while opening the direct message")
+    addLive(res.room_id, userId)
     // The permission snapshot predates the DM; without it can() says no.
     if (!usePermissionsStore().me?.rooms[res.room_id]) await usePermissionsStore().loadMine()
+    if (gen !== generation) throw new Error("Signed out while opening the direct message")
     opened.value.add(res.room_id)
     return res.room_id
   }
@@ -138,19 +165,15 @@ export const useDirectMessagesStore = defineStore("directMessages", () => {
   function onCreated(data: DirectMessageCreatedEvent) {
     // The other side's permission snapshot needs the new room too.
     if (!usePermissionsStore().me?.rooms[data.room_id]) void usePermissionsStore().loadMine()
-    if (!byRoom.value[data.room_id]) {
-      byRoom.value[data.room_id] = {
-        roomId: data.room_id,
-        otherUserId: data.other_user_id,
-        lastMessage: null,
-      }
-    }
+    addLive(data.room_id, data.other_user_id)
   }
 
   /** text_message_new for any room: keeps the DM list order and preview. */
   function onMessage(msg: TextMessage) {
     const dm = byRoom.value[msg.room_id]
     if (!dm) {
+      // A server channel: nothing to do here.
+      if (useRoomStore().getRoomById(msg.room_id)) return
       // A DM we don't know yet (started elsewhere while offline): reload.
       if (msg.room_id && loaded.value && !reloading) {
         reloading = true
@@ -173,7 +196,12 @@ export const useDirectMessagesStore = defineStore("directMessages", () => {
 
   /** text_message_deleted: the newest message went away, fetch the new one. */
   function onMessageDeleted(roomId: string, id: string) {
-    if (byRoom.value[roomId]?.lastMessage?.id === id) void load()
+    const dm = byRoom.value[roomId]
+    if (dm?.lastMessage?.id !== id) return
+    // Drop the preview now; the reload brings the message before it.
+    deletedIds.add(id)
+    dm.lastMessage = null
+    void load()
   }
 
   async function setBlocked(userId: string, on: boolean) {
@@ -192,6 +220,10 @@ export const useDirectMessagesStore = defineStore("directMessages", () => {
   }
 
   function reset() {
+    generation++
+    addedAt.clear()
+    deletedIds.clear()
+    reloading = false
     byRoom.value = {}
     blocked.value = new Set()
     opened.value = new Set()

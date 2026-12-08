@@ -563,13 +563,14 @@ func (m *Meili) CountMentions(ctx context.Context, qs []MentionCountQuery) ([]in
 		if len(q.RoleIDs) > 0 {
 			target = "(" + target + " OR mention_role_ids IN " + quoteList(q.RoleIDs) + ")"
 		}
-		queries[i] = map[string]any{
-			"indexUid": m.index, "q": "", "limit": 0,
-			"filter": []string{
-				"room_id = " + quote(q.RoomID), "is_deleted = false",
-				fmt.Sprintf("seq > %d", q.AfterSeq), "sender_id != " + quote(q.UserID), target,
-			},
+		filter := []string{
+			"room_id = " + quote(q.RoomID), "is_deleted = false",
+			fmt.Sprintf("seq > %d", q.AfterSeq), "sender_id != " + quote(q.UserID),
 		}
+		if !q.AllFromOthers {
+			filter = append(filter, target)
+		}
+		queries[i] = map[string]any{"indexUid": m.index, "q": "", "limit": 0, "filter": filter}
 	}
 	var resp struct {
 		Results []struct {

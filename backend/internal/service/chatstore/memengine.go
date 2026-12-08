@@ -372,7 +372,7 @@ func (e *MemoryEngine) CountMentions(_ context.Context, qs []MentionCountQuery) 
 			if d.RoomID != q.RoomID || d.IsDeleted || d.Seq <= q.AfterSeq || d.SenderID == q.UserID {
 				continue
 			}
-			if contains(d.MentionUserIDs, q.UserID) || anyIn(q.RoleIDs, d.MentionRoleIDs) {
+			if q.AllFromOthers || contains(d.MentionUserIDs, q.UserID) || anyIn(q.RoleIDs, d.MentionRoleIDs) {
 				out[i]++
 			}
 		}

@@ -59,6 +59,8 @@ func (h *TextChatHandler) GetUnread(w http.ResponseWriter, r *http.Request) {
 		if setting.WantsMentions(now) && ch.NewestSeq > ch.LastReadSeq {
 			counts = append(counts, chatstore.MentionCountQuery{
 				RoomID: room.ID, AfterSeq: ch.LastReadSeq, UserID: sub.UserID, RoleIDs: roleIDs,
+				// Every DM message pings the other member live; count them all.
+				AllFromOthers: room.IsDM(),
 			})
 			countIdx = append(countIdx, len(channels))
 		}

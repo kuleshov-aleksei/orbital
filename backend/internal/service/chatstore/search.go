@@ -61,6 +61,9 @@ type MentionCountQuery struct {
 	AfterSeq int64
 	UserID   string
 	RoleIDs  []string
+	// AllFromOthers counts every message not sent by UserID (direct
+	// messages ping the other member on each message).
+	AllFromOthers bool
 }
 
 // Search runs a full-text/filter search. Pending deletes are hidden and
