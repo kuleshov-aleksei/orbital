@@ -108,3 +108,22 @@ func (r *TextReminderRepository) Cancel(messageID string) (*chatstore.Reminder, 
 	}
 	return &rem, tx.Commit()
 }
+
+// ListPending returns userID's pending reminders in roomID, soonest first.
+func (r *TextReminderRepository) ListPending(userID, roomID string) ([]chatstore.Reminder, error) {
+	rows, err := r.db.Query(`SELECT id, user_id, room_id, message_id, due_at, tz, note
+		FROM chat_reminders WHERE user_id = ? AND room_id = ? ORDER BY due_at, id`, userID, roomID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []chatstore.Reminder
+	for rows.Next() {
+		var rem chatstore.Reminder
+		if err := rows.Scan(&rem.ID, &rem.UserID, &rem.RoomID, &rem.MessageID, &rem.DueAtMS, &rem.TZ, &rem.Note); err != nil {
+			return nil, err
+		}
+		out = append(out, rem)
+	}
+	return out, rows.Err()
+}

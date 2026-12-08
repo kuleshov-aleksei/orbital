@@ -64,23 +64,17 @@
           type="button"
           class="px-1.5 rounded text-xs text-theme-text-muted hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"
           data-testid="reminder-edit"
-          @click="textChatStore.openReminderEditor(messageId)">
+          @click="openEditor(false)">
           Edit
         </button>
         <button
           type="button"
           class="px-1.5 rounded text-xs text-theme-text-muted hover:text-red-400 hover:bg-theme-bg-hover transition-colors"
           data-testid="reminder-cancel"
-          @click="textChatStore.openReminderEditor(messageId, true)">
+          @click="openEditor(true)">
           Cancel
         </button>
       </span>
-      <EditReminderModal
-        v-if="canChangeReminder && textChatStore.reminderEditor?.messageId === messageId"
-        :message-id="messageId"
-        :command="command"
-        :confirm-cancel="textChatStore.reminderEditor.confirmCancel"
-        :when-text="formatWhen(command.due_at_ts)" />
     </div>
 
     <!-- Closed poll: the result -->
@@ -123,7 +117,6 @@
 import { computed } from "vue"
 import { PhAlarm, PhDiceFive, PhTrophy } from "@phosphor-icons/vue"
 import WheelSpin from "./WheelSpin.vue"
-import EditReminderModal from "./EditReminderModal.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
 import { useTextChatStore, useUsersStore } from "@/stores"
 import { useReminderPending } from "./reminderPending"
@@ -145,6 +138,12 @@ const textChatStore = useTextChatStore()
 // The owner may move or cancel a /remindme until it fires.
 const reminderPending = useReminderPending(() => props.command)
 const canChangeReminder = computed(() => !!props.isOwn && reminderPending.value)
+
+function openEditor(confirmCancel: boolean) {
+  const { due_at_ts: dueAtTs, tz, note } = props.command
+  if (!dueAtTs) return
+  textChatStore.openReminderEditor({ messageId: props.messageId, dueAtTs, tz, note }, confirmCancel)
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 const pollResultDetail = computed(() => {

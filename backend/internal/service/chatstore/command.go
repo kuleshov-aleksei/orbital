@@ -15,6 +15,9 @@ const (
 	CommandVRandom  = "vrandom"
 	CommandD20      = "d20"
 	CommandRemindMe = "remindme"
+	// CommandReminders lists the sender's pending reminders in the channel
+	// as an ephemeral reply; it never creates a message.
+	CommandReminders = "reminders"
 	// CommandReminder marks the message a fired reminder posts.
 	CommandReminder = "reminder"
 	// CommandPollClosed marks the system message announcing a closed poll.
@@ -94,6 +97,8 @@ type ReminderStore interface {
 	// Cancel deletes the pending reminder of a /remindme message and returns
 	// it (nil when none is pending), so a failed message update can re-add it.
 	Cancel(messageID string) (*Reminder, error)
+	// ListPending returns userID's pending reminders in roomID, soonest first.
+	ListPending(userID, roomID string) ([]Reminder, error)
 }
 
 // MemoryReminders is a ReminderStore for memory-only mode and tests.
@@ -184,5 +189,18 @@ func (m *MemoryReminders) Cancel(messageID string) (*Reminder, error) {
 		keep = append(keep, r)
 	}
 	m.items = keep
+	return out, nil
+}
+
+func (m *MemoryReminders) ListPending(userID, roomID string) ([]Reminder, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Reminder
+	for _, r := range m.items {
+		if r.UserID == userID && r.RoomID == roomID {
+			out = append(out, r)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].DueAtMS < out[j].DueAtMS })
 	return out, nil
 }

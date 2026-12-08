@@ -17,8 +17,14 @@ describe("activeCommandQuery", () => {
 
 describe("matchCommands", () => {
   it("filters by prefix", () => {
-    expect(matchCommands("").map((c) => c.name)).toEqual(["random", "vrandom", "d20", "remindme"])
-    expect(matchCommands("r").map((c) => c.name)).toEqual(["random", "remindme"])
+    expect(matchCommands("").map((c) => c.name)).toEqual([
+      "random",
+      "vrandom",
+      "d20",
+      "remindme",
+      "reminders",
+    ])
+    expect(matchCommands("r").map((c) => c.name)).toEqual(["random", "remindme", "reminders"])
     expect(matchCommands("x")).toEqual([])
   })
 })

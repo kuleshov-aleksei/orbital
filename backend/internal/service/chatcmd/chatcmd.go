@@ -35,6 +35,8 @@ var usage = map[string]string{
 	chatstore.CommandVRandom:  "Usage: /vrandom <option1> <option2> … (2–24 options), or /vrandom [min] <max> (up to 24 values)",
 	chatstore.CommandD20:      "Usage: /d20",
 	chatstore.CommandRemindMe: "Usage: /remindme <time> [note], e.g. /remindme 2h, /remindme 2d6h, /remindme 1m (month), /remindme 19.11 14:00",
+	// Answered by the hub (an ephemeral list), never by Execute.
+	chatstore.CommandReminders: "Usage: /reminders",
 }
 
 // Usage returns the usage line of a command.

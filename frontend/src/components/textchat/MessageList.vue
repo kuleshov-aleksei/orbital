@@ -42,8 +42,12 @@
           <div class="flex-1 h-px bg-red-500/70" />
           <span>New messages</span>
         </div>
+        <EphemeralMessage
+          v-else-if="item.kind === 'line' && item.line.kind === 'ephemeral'"
+          :ephemeral="item.line.ephemeral"
+          :channel-name="channelName" />
         <div
-          v-else-if="item.kind === 'line'"
+          v-else-if="item.kind === 'line' && item.line.kind === 'pin'"
           class="flex items-center gap-2 px-4 py-1 ml-[52px] text-xs text-theme-text-muted"
           data-testid="pin-system-line">
           <PhPushPin class="w-3.5 h-3.5 flex-shrink-0" weight="fill" />
@@ -61,7 +65,7 @@
           </span>
         </div>
         <MessageItem
-          v-else
+          v-else-if="item.kind === 'message'"
           :message="item.message"
           :compact="item.compact"
           :replied="item.message.reply_to_id ? (repliedOf(item.message.reply_to_id) ?? null) : null"
@@ -197,6 +201,7 @@ import PollVotersModal from "./polls/PollVotersModal.vue"
 import ReactionsModal from "./ReactionsModal.vue"
 import { useTextChatStore, type ChannelView, type PendingTextMessage } from "@/stores/textChat"
 import { buildTimeline, formatDay } from "@/utils/messageGrouping"
+import EphemeralMessage from "./EphemeralMessage.vue"
 import type { TextMessage, TextPoll, TextPollInput } from "@/types/textChat"
 
 const props = defineProps<{

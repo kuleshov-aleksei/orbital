@@ -376,6 +376,36 @@ export interface TextTypingEvent {
   user_id: string
 }
 
+/** One pending reminder in a /reminders reply. */
+export interface TextReminderRow {
+  message_id: string
+  due_at_ts: number
+  tz?: string
+  note?: string
+}
+
+interface TextEphemeralBase {
+  id: string
+  room_id: string
+  created_at_ts: number
+}
+
+/**
+ * A private reply to one command, shown only to its sender ("Only visible to
+ * you") and never stored: gone on reload (docs/specs/CHAT_SYSTEM.md §7.20).
+ * `reminders` comes from the server (text_ephemeral); `error` is a refused
+ * command, made on the client from its text_error.
+ */
+export type TextEphemeral =
+  | (TextEphemeralBase & { kind: "reminders"; reminders: TextReminderRow[] })
+  | (TextEphemeralBase & { kind: "error"; content: string; message: string })
+
+export interface TextEphemeralEvent {
+  room_id: string
+  nonce?: string
+  ephemeral: TextEphemeral
+}
+
 export type TextErrorCode =
   "chat_unavailable" | "rate_limited" | "invalid" | "not_found" | "forbidden" | "write_failed"
 

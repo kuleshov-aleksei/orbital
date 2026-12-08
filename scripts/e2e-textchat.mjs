@@ -490,6 +490,35 @@ async function reminderChecks() {
   const stored = hist.json?.messages?.find((m) => m.id === set.id)?.command
   check("history keeps the cancelled reminder", stored?.cancelled === true && stored.due_at_ts === due, hist.text)
   for (const ws of sockets) ws.take("text_message_updated")
+
+  // /reminders answers privately and stores nothing.
+  wsAlice.send("text_message_send", { room_id: roomId, content: "/remindme 3h list me", nonce: "remind2" })
+  await sleep(400)
+  const listed = wsAlice.take("text_message_new")[0]?.data?.message
+  for (const ws of [wsBob, wsOwner]) ws.take("text_message_new")
+  wsAlice.send("text_message_send", { room_id: roomId, content: "/reminders", nonce: "list1" })
+  await sleep(400)
+  const eph = wsAlice.take("text_ephemeral")[0]?.data
+  check(
+    "/reminders answered privately",
+    eph?.nonce === "list1" &&
+      eph.ephemeral?.kind === "reminders" &&
+      eph.ephemeral.reminders?.length === 1 &&
+      eph.ephemeral.reminders[0].message_id === listed?.id,
+    JSON.stringify(eph),
+  )
+  check(
+    "/reminders not seen by others nor posted",
+    wsBob.take("text_ephemeral").length === 0 &&
+      wsBob.take("text_message_new").length === 0 &&
+      wsAlice.take("text_message_new").length === 0,
+  )
+  wsAlice.send("text_message_send", { room_id: roomId, content: "/reminders all", nonce: "list2" })
+  await sleep(300)
+  check(
+    "/reminders with arguments rejected",
+    wsAlice.take("text_error").some((m) => m.data.code === "invalid" && m.data.nonce === "list2"),
+  )
 }
 
 const owner = await user("owner")

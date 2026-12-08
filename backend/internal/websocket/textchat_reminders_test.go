@@ -111,3 +111,49 @@ func TestReminderRescheduleBounds(t *testing.T) {
 		t.Fatalf("pending = %+v", due)
 	}
 }
+
+func TestRemindersListIsEphemeral(t *testing.T) {
+	f := newTextFixture(t)
+	later := f.postAs(t, f.alice, "/remindme 5h later")
+	sooner := f.postAs(t, f.alice, "/remindme 2h sooner")
+	gone := f.postAs(t, f.alice, "/remindme 3h gone")
+	f.alice.handleTextReminderUpdate(map[string]interface{}{"message_id": gone, "cancel": true})
+	f.postAs(t, f.bob, "/remindme 1h bob's")
+	f.sendWith(f.alice, map[string]interface{}{"content": "/remindme 1h elsewhere", "room_id": f.hidden.ID})
+	drain(f.alice)
+	drain(f.bob)
+	before := f.store.NewestSeq(f.text.ID)
+
+	f.sendWith(f.alice, map[string]interface{}{"content": "/reminders", "nonce": "list-1"})
+	got := messagesOfType(t, f.alice, "text_ephemeral")
+	if len(got) != 1 {
+		t.Fatalf("alice got %d ephemerals", len(got))
+	}
+	data := got[0].Data.(map[string]interface{})
+	eph := data["ephemeral"].(map[string]interface{})
+	if data["nonce"] != "list-1" || eph["id"] != "list-1" || eph["kind"] != "reminders" || eph["room_id"] != f.text.ID {
+		t.Fatalf("ephemeral = %+v", data)
+	}
+	rows := eph["reminders"].([]interface{})
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	first, second := rows[0].(map[string]interface{}), rows[1].(map[string]interface{})
+	if first["message_id"] != sooner || first["note"] != "sooner" || second["message_id"] != later {
+		t.Fatalf("rows = %+v", rows)
+	}
+
+	// Private and never stored.
+	if n := len(messagesOfType(t, f.bob, "text_ephemeral")) + len(messagesOfType(t, f.bob, "text_message_new")); n != 0 {
+		t.Fatal("bob saw alice's /reminders")
+	}
+	if f.store.NewestSeq(f.text.ID) != before {
+		t.Fatal("/reminders was stored as a message")
+	}
+
+	// It takes no arguments.
+	f.send(f.alice, f.text.ID, "/reminders all")
+	if code := errorCode(t, f.alice); code != textErrInvalid {
+		t.Fatalf("code = %s", code)
+	}
+}

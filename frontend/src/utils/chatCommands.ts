@@ -25,6 +25,11 @@ export const CHAT_COMMANDS: ChatCommandInfo[] = [
     usage: "/remindme <2h | 2d6h | 1m | 19.11 14:00> [note]",
     description: "Remind me later in this channel",
   },
+  {
+    name: "reminders",
+    usage: "/reminders",
+    description: "List your reminders in this channel (only you see it)",
+  },
 ]
 
 /** The "/name" being typed when the caret sits right after it at the very

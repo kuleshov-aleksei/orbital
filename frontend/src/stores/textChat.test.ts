@@ -297,3 +297,96 @@ describe("text chat store", () => {
     })
   })
 })
+
+describe("ephemeral replies", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  function sentNonce(): string {
+    const sends = ws.sendGlobalMessage.mock.calls.filter(
+      (c: unknown[]) => c[0] === "text_message_send",
+    )
+    return (sends[sends.length - 1]?.[1] as { nonce: string }).nonce
+  }
+
+  function ephemeralLines(store: ReturnType<typeof useTextChatStore>) {
+    return (store.systemLines[ROOM] ?? []).filter((l) => l.kind === "ephemeral")
+  }
+
+  it("turns a refused command into a private reply", () => {
+    const store = useTextChatStore()
+    store.sendMessage(ROOM, "/remindme yesterday")
+    const nonce = sentNonce()
+    store.onError({ code: "invalid", message: "That time is in the past", nonce })
+
+    expect(store.pending).toHaveLength(0)
+    const [line] = ephemeralLines(store)
+    expect(line?.kind === "ephemeral" && line.ephemeral).toMatchObject({
+      kind: "error",
+      content: "/remindme yesterday",
+      message: "That time is in the past",
+    })
+  })
+
+  it("keeps other refusals as failed messages", () => {
+    const store = useTextChatStore()
+    store.sendMessage(ROOM, "hello")
+    store.onError({ code: "invalid", message: "Too long", nonce: sentNonce() })
+    store.sendMessage(ROOM, "/d20")
+    store.onError({ code: "write_failed", message: "Couldn't save", nonce: sentNonce() })
+
+    expect(store.pending.map((p) => p.status)).toEqual(["failed", "failed"])
+    expect(ephemeralLines(store)).toHaveLength(0)
+  })
+
+  it("shows /reminders privately and keeps its rows current", () => {
+    const store = useTextChatStore()
+    store.sendMessage(ROOM, "/reminders")
+    const nonce = sentNonce()
+    const due = Date.now() + 3_600_000
+    store.onEphemeral({
+      room_id: ROOM,
+      nonce,
+      ephemeral: {
+        id: nonce,
+        room_id: ROOM,
+        created_at_ts: Date.now(),
+        kind: "reminders",
+        reminders: [
+          { message_id: "r1", due_at_ts: due },
+          { message_id: "r2", due_at_ts: due + 1000 },
+        ],
+      },
+    })
+    expect(store.pending).toHaveLength(0)
+
+    const remindme = (id: string, command: TextMessage["command"]): TextMessage => ({
+      ...message(1),
+      id,
+      content: "/remindme 1h",
+      command,
+    })
+    // r2 moves before r1; r1 is cancelled.
+    store.onMessageUpdated({
+      room_id: ROOM,
+      id: "r2",
+      message: remindme("r2", { name: "remindme", due_at_ts: due - 1000 }),
+    })
+    store.onMessageUpdated({
+      room_id: ROOM,
+      id: "r1",
+      message: remindme("r1", { name: "remindme", due_at_ts: due, cancelled: true }),
+    })
+    const [line] = ephemeralLines(store)
+    const rows =
+      line?.kind === "ephemeral" && line.ephemeral.kind === "reminders"
+        ? line.ephemeral.reminders
+        : []
+    expect(rows).toEqual([{ message_id: "r2", due_at_ts: due - 1000, tz: undefined }])
+
+    store.dismissEphemeral(ROOM, nonce)
+    expect(ephemeralLines(store)).toHaveLength(0)
+  })
+})

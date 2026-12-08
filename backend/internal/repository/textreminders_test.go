@@ -88,3 +88,34 @@ func TestTextRemindersRescheduleAndCancel(t *testing.T) {
 		t.Fatalf("pending = %d", n)
 	}
 }
+
+func TestTextRemindersListPending(t *testing.T) {
+	db, err := storage.NewDB(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+	r := NewTextReminderRepository(db)
+	const alice, bob = "qkUrdzLDoqslx8EEy2cM7Q==", "Z9n-x_2LDoqslx8EEy2cM7Q="
+	const room, other = "20261110145113MiTbtB", "20261110145200XyZabC"
+	for _, rem := range []chatstore.Reminder{
+		{UserID: alice, RoomID: room, MessageID: "1763460000000000", DueAtMS: 3000},
+		{UserID: alice, RoomID: room, MessageID: "1763460000000001", DueAtMS: 1000, Note: "first"},
+		{UserID: alice, RoomID: other, MessageID: "1763460000000002", DueAtMS: 500},
+		{UserID: bob, RoomID: room, MessageID: "1763460000000003", DueAtMS: 200},
+	} {
+		if err := r.Add(rem); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := r.ListPending(alice, room)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Note != "first" || got[1].MessageID != "1763460000000000" {
+		t.Fatalf("pending = %+v", got)
+	}
+}

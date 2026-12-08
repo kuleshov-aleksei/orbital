@@ -208,6 +208,11 @@ func (c *Client) runCommand(tc *TextChat, userID string, req *textSendRequest, i
 		c.sendTextError(textErrInvalid, "Commands can't have attachments", req.Nonce, "")
 		return nil, false
 	}
+	if inv.Name == chatstore.CommandReminders {
+		// Answered privately; nothing is stored.
+		c.listReminders(tc, userID, req.RoomID, req.Nonce, inv)
+		return nil, false
+	}
 	if inv.Name == chatstore.CommandRemindMe {
 		n, err := tc.Reminders.CountPending(userID)
 		if err != nil {

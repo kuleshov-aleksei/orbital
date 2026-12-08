@@ -1,4 +1,4 @@
-import { computed, onUnmounted, ref, watch, type ComputedRef } from "vue"
+import { computed, onUnmounted, ref, watch, type ComputedRef, type Ref } from "vue"
 import type { TextCommand } from "@/types/textChat"
 
 /** A /remindme that still waits to fire: not cancelled and due after now. */
@@ -28,4 +28,12 @@ export function useReminderPending(command: () => TextCommand | undefined): Comp
   )
   onUnmounted(stop)
   return pending
+}
+
+/** The current time, refreshed every intervalMs while the caller is mounted. */
+export function useNow(intervalMs: number): Ref<number> {
+  const now = ref(Date.now())
+  const timer = setInterval(() => (now.value = Date.now()), intervalMs)
+  onUnmounted(() => clearInterval(timer))
+  return now
 }

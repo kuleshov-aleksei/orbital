@@ -189,7 +189,11 @@ const canChangeReminder = computed(
   () => props.isOwn && !!props.message && isReminderPending(props.message.command, Date.now()),
 )
 function editReminder() {
-  if (props.message) textChatStore.openReminderEditor(props.message.id)
+  const m = props.message
+  if (m?.command?.due_at_ts) {
+    const { due_at_ts: dueAtTs, tz, note } = m.command
+    textChatStore.openReminderEditor({ messageId: m.id, dueAtTs, tz, note })
+  }
   close()
 }
 

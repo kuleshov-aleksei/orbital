@@ -38,6 +38,7 @@ import type {
 } from "@/types"
 
 import type {
+  TextEphemeralEvent,
   TextErrorEvent,
   TextMessageDeletedEvent,
   TextMessageNewEvent,
@@ -401,6 +402,7 @@ export function useWebSocketHandlers() {
       ],
       ["text_read_state", (m) => textChatStore.onReadState(m.data as TextReadStateEvent)],
       ["text_error", (m) => textChatStore.onError(m.data as TextErrorEvent)],
+      ["text_ephemeral", (m) => textChatStore.onEphemeral(m.data as TextEphemeralEvent)],
       ["text_typing", (m) => textChatStore.onTyping(m.data as TextTypingEvent)],
       ["text_mention", (m) => textNotifyStore.onMention(m.data as TextMentionEvent)],
       [

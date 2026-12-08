@@ -11,6 +11,12 @@
       v-if="textNotifyStore.muteModalRoomId"
       :room-id="textNotifyStore.muteModalRoomId"
       @close="textNotifyStore.closeMuteModal()" />
+    <!-- Move/cancel a /remindme: from its card, the action sheet or /reminders. -->
+    <EditReminderModal
+      v-if="textChatStore.reminderEditor"
+      :key="textChatStore.reminderEditor.messageId"
+      :target="textChatStore.reminderEditor"
+      :confirm-cancel="textChatStore.reminderEditor.confirmCancel" />
     <!-- Christmas 2026 seasonal update: advent calendar + tree modals. -->
     <NY2026Root />
     <!-- Android app updates (stores/appUpdate.ts); the prompt waits until no call is active. -->
@@ -43,6 +49,7 @@ import {
 } from "@/stores"
 import CustomEmojiUploadModal from "@/components/emoji/CustomEmojiUploadModal.vue"
 import MuteChannelModal from "@/components/textchat/MuteChannelModal.vue"
+import EditReminderModal from "@/components/textchat/commands/EditReminderModal.vue"
 import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"

@@ -41,9 +41,9 @@
         </template>
 
         <div
-          v-if="command.note"
+          v-if="target.note"
           class="mt-4 p-3 rounded-lg bg-theme-bg-tertiary border border-theme-border text-sm text-theme-text-secondary break-words max-h-32 overflow-hidden">
-          <EmojiText :text="command.note" />
+          <EmojiText :text="target.note" />
         </div>
 
         <p
@@ -107,16 +107,18 @@ import { PhAlarm } from "@phosphor-icons/vue"
 import EmojiText from "@/components/common/EmojiText.vue"
 import DateTimeField from "@/components/common/DateTimeField.vue"
 import { useConnectionStore, useTextChatStore } from "@/stores"
-import type { TextCommand } from "@/types/textChat"
+import type { ReminderEditorTarget } from "@/stores/textChat"
+import { formatDate, formatTime } from "@/components/common/dateTimeField"
 import { MIN_REMINDER_DELAY_MS, reminderTimeError, tomorrowMorning } from "./reminderTime"
 
+// Mounted once in App.vue from textChatStore.reminderEditor, so it opens
+// from the message card, the mobile action sheet and /reminders rows alike.
 const props = defineProps<{
-  messageId: string
-  command: TextCommand
+  target: ReminderEditorTarget
   confirmCancel: boolean
-  /** Formatted current due time, for the cancel confirmation. */
-  whenText: string
 }>()
+const messageId = props.target.messageId
+const whenText = `${formatDate(props.target.dueAtTs)} ${formatTime(props.target.dueAtTs)}`
 
 const textChatStore = useTextChatStore()
 const connectionStore = useConnectionStore()
@@ -126,7 +128,7 @@ const ticker = setInterval(() => (now.value = Date.now()), 15_000)
 onUnmounted(() => clearInterval(ticker))
 
 // Minute precision, like the fields.
-const original = Math.floor((props.command.due_at_ts ?? now.value + 3_600_000) / 60_000) * 60_000
+const original = Math.floor(props.target.dueAtTs / 60_000) * 60_000
 const whenTs = ref<number | null>(original)
 const unchanged = computed(() => whenTs.value === original)
 
@@ -144,13 +146,13 @@ const chips = [
 ]
 
 const online = computed(() => connectionStore.isOnline)
-const busy = computed(() => !!textChatStore.reminderBusy[props.messageId])
+const busy = computed(() => !!textChatStore.reminderBusy[messageId])
 const localError = computed(() =>
   unchanged.value ? "" : reminderTimeError(whenTs.value, now.value),
 )
 const errorText = computed(() => {
   if (!online.value) return "Changing a reminder needs a connection"
-  return textChatStore.reminderErrors[props.messageId] || localError.value
+  return textChatStore.reminderErrors[messageId] || localError.value
 })
 
 function close() {
@@ -161,12 +163,12 @@ function save() {
   if (busy.value || !online.value || localError.value || unchanged.value || whenTs.value === null) {
     return
   }
-  textChatStore.rescheduleReminder(props.messageId, whenTs.value)
+  textChatStore.rescheduleReminder(messageId, whenTs.value)
 }
 
 function cancelIt() {
   if (busy.value || !online.value) return
-  textChatStore.cancelReminder(props.messageId)
+  textChatStore.cancelReminder(messageId)
 }
 
 const whenInput = useTemplateRef<InstanceType<typeof DateTimeField>>("whenInput")

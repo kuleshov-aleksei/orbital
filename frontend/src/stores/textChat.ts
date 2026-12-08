@@ -17,6 +17,8 @@ import { useUserStore } from "./user"
 import { useTextNotifyStore } from "./textNotify"
 import type {
   TextAttachment,
+  TextEphemeral,
+  TextEphemeralEvent,
   TextErrorEvent,
   TextGIF,
   TextHistoryPage,
@@ -47,14 +49,23 @@ const TYPING_SEND_MS = 3000
 /** How long "X is typing" shows without a new event. */
 const TYPING_SHOW_MS = 6000
 
-/** A client-rendered line such as "X pinned a message" (not stored). */
-export interface TextSystemLine {
-  key: string
-  kind: "pin"
-  room_id: string
-  user_id: string
-  message_id: string
-  ts: number
+/**
+ * A client-rendered line placed by time among the messages (not stored):
+ * "X pinned a message", or an ephemeral reply only this user sees.
+ */
+export type TextSystemLine =
+  | { key: string; kind: "pin"; room_id: string; user_id: string; message_id: string; ts: number }
+  | { key: string; kind: "ephemeral"; room_id: string; ts: number; ephemeral: TextEphemeral }
+
+/** At most this many client lines (pins and ephemerals) per channel. */
+const MAX_SYSTEM_LINES = 20
+
+/** What the reminder modal edits: enough to work without the message loaded. */
+export interface ReminderEditorTarget {
+  messageId: string
+  dueAtTs: number
+  tz?: string
+  note?: string
 }
 
 /** An optimistic message: shown dimmed until the server echoes its nonce. */
@@ -146,6 +157,13 @@ function makeNonce(): string {
     return crypto.randomUUID()
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+/** A slash command the server refused: no attachments, GIF or poll. */
+export function isRefusedCommand(
+  p: Pick<PendingTextMessage, "content" | "poll" | "attachments" | "gif">,
+): boolean {
+  return p.content.trimStart().startsWith("/") && !p.poll && !p.gif && !p.attachments?.length
 }
 
 function currentTimeZone(): string | undefined {
@@ -792,14 +810,14 @@ export const useTextChatStore = defineStore("textChat", () => {
    * The /remindme message whose edit modal is open (from its card or the
    * mobile action sheet); `confirmCancel` opens it as a cancel confirmation.
    */
-  const reminderEditor = ref<{ messageId: string; confirmCancel: boolean } | null>(null)
+  const reminderEditor = ref<(ReminderEditorTarget & { confirmCancel: boolean }) | null>(null)
   /** Reminder changes in flight, and the server's refusal per message. */
   const reminderBusy = ref<Record<string, boolean>>({})
   const reminderErrors = ref<Record<string, string>>({})
 
-  function openReminderEditor(messageId: string, confirmCancel = false) {
-    delete reminderErrors.value[messageId]
-    reminderEditor.value = { messageId, confirmCancel }
+  function openReminderEditor(target: ReminderEditorTarget, confirmCancel = false) {
+    delete reminderErrors.value[target.messageId]
+    reminderEditor.value = { ...target, confirmCancel }
   }
 
   function closeReminderEditor() {
@@ -822,6 +840,60 @@ export const useTextChatStore = defineStore("textChat", () => {
   /** Cancels your pending /remindme; the message stays. */
   function cancelReminder(messageId: string) {
     sendReminderUpdate(messageId, { cancel: true })
+  }
+
+  // --- Ephemeral replies (§7.20): memory only, never cached or sent on. ---
+
+  function putSystemLine(line: TextSystemLine) {
+    const rest = (systemLines.value[line.room_id] ?? []).filter((l) => l.key !== line.key)
+    systemLines.value[line.room_id] = [...rest.slice(-(MAX_SYSTEM_LINES - 1)), line]
+  }
+
+  function addEphemeral(ephemeral: TextEphemeral) {
+    putSystemLine({
+      key: `eph:${ephemeral.id}`,
+      kind: "ephemeral",
+      room_id: ephemeral.room_id,
+      ts: ephemeral.created_at_ts,
+      ephemeral,
+    })
+  }
+
+  /** The server's private reply to a command: it replaces the sent copy. */
+  function onEphemeral(data: TextEphemeralEvent) {
+    if (data.nonce) discardPending(data.nonce)
+    addEphemeral(data.ephemeral)
+  }
+
+  function dismissEphemeral(roomId: string, id: string) {
+    const lines = systemLines.value[roomId]
+    if (lines) systemLines.value[roomId] = lines.filter((l) => l.key !== `eph:${id}`)
+  }
+
+  /** Keeps /reminders rows in step with their /remindme message. */
+  function syncReminderRows(msg: TextMessage) {
+    const cmd = msg.command
+    if (cmd?.name !== "remindme") return
+    const lines = systemLines.value[msg.room_id]
+    if (!lines) return
+    for (const line of lines) {
+      if (line.kind !== "ephemeral" || line.ephemeral.kind !== "reminders") continue
+      const rows = line.ephemeral.reminders
+      const i = rows.findIndex((r) => r.message_id === msg.id)
+      if (i === -1) continue
+      if (cmd.cancelled || !cmd.due_at_ts) rows.splice(i, 1)
+      else {
+        rows[i] = { ...rows[i], due_at_ts: cmd.due_at_ts, tz: cmd.tz }
+        rows.sort((a, b) => a.due_at_ts - b.due_at_ts)
+      }
+    }
+  }
+
+  /** Text to put back into a channel's composer ("Edit & retry"). */
+  const composerFill = ref<{ roomId: string; text: string } | null>(null)
+
+  function fillComposer(roomId: string, text: string) {
+    composerFill.value = { roomId, text }
   }
 
   function editMessage(messageId: string, content: string) {
@@ -1053,6 +1125,7 @@ export const useTextChatStore = defineStore("textChat", () => {
     })
     persistView(msg.room_id)
     updatePins(msg)
+    syncReminderRows(msg)
   }
 
   function updatePins(msg: TextMessage) {
@@ -1068,19 +1141,15 @@ export const useTextChatStore = defineStore("textChat", () => {
     if (!msg.pinned || !msg.pinned_by || !msg.pinned_at_ts || wasPinned) return
     if (Date.now() - msg.pinned_at_ts > 60_000) return
     const key = `pin:${msg.id}:${msg.pinned_at_ts}`
-    const lines = systemLines.value[msg.room_id] ?? []
-    if (lines.some((l) => l.key === key)) return
-    systemLines.value[msg.room_id] = [
-      ...lines.slice(-19),
-      {
-        key,
-        kind: "pin",
-        room_id: msg.room_id,
-        user_id: msg.pinned_by,
-        message_id: msg.id,
-        ts: msg.pinned_at_ts,
-      },
-    ]
+    if (systemLines.value[msg.room_id]?.some((l) => l.key === key)) return
+    putSystemLine({
+      key,
+      kind: "pin",
+      room_id: msg.room_id,
+      user_id: msg.pinned_by,
+      message_id: msg.id,
+      ts: msg.pinned_at_ts,
+    })
   }
 
   function onMessageDeleted(data: TextMessageDeletedEvent) {
@@ -1122,7 +1191,22 @@ export const useTextChatStore = defineStore("textChat", () => {
   function onError(data: TextErrorEvent) {
     if (data.nonce) {
       const p = pending.value.find((x) => x.nonce === data.nonce)
-      // A refused command or poll gets the same answer when resent.
+      // A refused command becomes a private reply (the text can be taken
+      // back into the composer); the server keeps sending text_error, which
+      // older clients need to settle the pending copy.
+      if (p && data.code === "invalid" && isRefusedCommand(p)) {
+        discardPending(p.nonce)
+        addEphemeral({
+          id: p.nonce,
+          room_id: p.room_id,
+          created_at_ts: Date.now(),
+          kind: "error",
+          content: p.content,
+          message: data.message,
+        })
+        return
+      }
+      // A refused poll (or command with files) gets the same answer when resent.
       const refused = !!p && (p.content.startsWith("/") || !!p.poll)
       markFailed(data.nonce, data.message, data.code === "invalid" && refused)
       return
@@ -1271,6 +1355,10 @@ export const useTextChatStore = defineStore("textChat", () => {
     votePoll,
     closePoll,
     reminderEditor,
+    onEphemeral,
+    dismissEphemeral,
+    composerFill,
+    fillComposer,
     reminderBusy,
     reminderErrors,
     openReminderEditor,

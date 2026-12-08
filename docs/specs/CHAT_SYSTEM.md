@@ -640,6 +640,7 @@ Telegram/Discord-style cards under a message for the links in it: site name, tit
 - `/d20` adds the label `critical_failure` (1) / `critical_success` (20).
 - `/remindme <time> [note]`: `2h`, `30min`, `2d6h`, `1w`, `2m`/`2mo` (months, clamped to month end), `1y`; or `DD.MM [HH:MM]`, `DD.MM.YYYY HH:MM`, `HH:MM`. The client sends its IANA zone as `tz`; the time is read in that zone and stored as UTC ms with the zone (SQLite `chat_reminders`). 1 minute to 1 year ahead, 25 pending per user. Deleting the `/remindme` message cancels it.
 - Until it fires, the sender may move or cancel a reminder (Edit / Cancel on the card, or "Edit reminder" in the mobile action sheet, both opening `EditReminderModal.vue`) with `text_reminder_update {message_id, due_at_ts, tz}` or `{message_id, cancel: true}`. Only the sender may (others get `forbidden`); the new time follows the same bounds (`chatcmd.ValidateDue`). The handler changes the SQLite row first (`ReminderStore.Reschedule`/`Cancel`; no row = it already fired → `invalid`) and then the message's `command` (`due_at_ts`/`tz`, or `cancelled: true`) through `Service.UpdateReminder`, undoing the row change if that write fails, so a card never shows a time its reminder won't keep. A cancelled reminder keeps its message ("Reminder cancelled") and can't be moved again.
+- `/reminders` (no arguments) lists the sender's pending reminders **in this channel**, soonest first, as an ephemeral reply (§7.20): nothing is posted. Each row has Jump, Edit and Cancel (the same modal, mounted in `App.vue` from `textChatStore.reminderEditor`). Rows follow `text_message_updated` of their `/remindme` (moved → re-sorted, cancelled → removed) and drop out once due.
 - A due reminder (ticker every 15 s, `Hub.FireReminders`) is posted by the sender `system` as a reply to the `/remindme` message that mentions its owner. It always pings the owner, even in a muted channel, and the owner may delete it. It is dropped if the channel is gone or the owner lost `VIEW_ROOM`.
 
 ### 7.17 GIF search (KLIPY / GIPHY)
@@ -697,6 +698,15 @@ A community post is a message the author shares for editing: other users and rol
   - `text_collab_closed {message_id, reason}`: `access_revoked` (grants changed, role removed, `SendMessages` lost: re-checked on every grant change and `OnPermissionsChanged`), `deleted`, `not_community`, `not_joined` (the client rejoins).
   - A plain `text_message_edit` of a community post is refused (`invalid`) while a session is open; the client always edits community posts live.
 - **Client:** the card treatment and "Community post" label in `MessageItem.vue`; community posts never group with neighbouring messages (`isCompact`). `community/CommunityAuthors.vue` (author line), `CommunityPostEditor.vue` (live editor: who is editing, Saving…/Saved, length counter), `CommunityEditorsModal.vue` (grants, mounted from `MessageList`). Editing needs a connection.
+
+### 7.20 Ephemeral replies ("Only visible to you")
+
+A private reply to one command, shown only to the user who sent it. Decided on 2026-12-08: **temporary and client-only**.
+
+- **Never stored.** Nothing goes to Meilisearch, SQLite, history, search, unread counts, mentions, push, pins or the offline cache. It is gone on reload, on another device, or on Dismiss.
+- **Wire:** the hub answers the sending socket only (`Client.sendEphemeral`, `websocket/textchat_ephemeral.go`; not the user's other tabs) with `text_ephemeral {room_id, nonce, ephemeral: {id, room_id, created_at_ts, kind, …}}` instead of creating a message. The id is the send nonce, so a resend replaces the reply. Only `kind: "reminders"` (`/reminders`, §7.16) comes from the server.
+- **Refused commands** (`text_error invalid` for a plain `/command` the client sent) become a client-made `kind: "error"` reply with the reason and an "Edit & retry" button that puts the text back into the composer (`textChatStore.fillComposer`); the outbox copy is dropped. Polls, commands with files and other failures keep the failed/retry state. The server still answers with `text_error`: older OTA clients settle their pending copy with it, and they would ignore a new event and leave the message spinning.
+- **Client:** ephemerals are `systemLines` of `kind: "ephemeral"` (next to "X pinned a message"), placed by time in the timeline and rendered by `EphemeralMessage.vue` (memory only, at most 20 client lines per channel).
 
 ## 8. API
 

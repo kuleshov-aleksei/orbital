@@ -715,6 +715,29 @@ function mentionMap(): MentionMap {
   }
   return map
 }
+// "Edit & retry" on a refused command (its private reply) puts the text back,
+// with its mentions readable again, like editing a message in the composer.
+watch(
+  () => textChatStore.composerFill,
+  async (fill) => {
+    if (!fill || fill.roomId !== props.roomId) return
+    textChatStore.composerFill = null
+    if (editStash) return // busy editing a message; the reply stays dismissed
+    const start = editDraftFor(
+      fill.text,
+      (uid) => usersStore.allUsers.find((u) => u.id === uid)?.nickname,
+      roleName,
+    )
+    for (const [label, token] of start.mentions) mentionMap().set(label, token)
+    draft.value = start.text
+    await nextTick()
+    autosize()
+    const el = input.value
+    el?.focus()
+    el?.setSelectionRange(draft.value.length, draft.value.length)
+  },
+)
+
 // The text being edited is not the channel's draft (that waits in editStash).
 watch(draft, (value) => {
   if (!editStash) drafts.set(props.roomId, value)
