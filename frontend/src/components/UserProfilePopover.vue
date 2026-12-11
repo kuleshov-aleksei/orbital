@@ -340,6 +340,7 @@ import {
   useAppStore,
   useConfigStore,
 } from "@/stores"
+import { PRESENCE_LABELS } from "@/stores/users"
 import { Permission } from "@/types/permissions"
 import type { PublicUser } from "@/types"
 
@@ -436,9 +437,9 @@ const hasStatus = computed(() => !!(user.value?.custom_status || user.value?.cus
 
 const hasBadges = computed(() => !!user.value && badgesStore.badgesOf(user.value.id).length > 0)
 
-const status = computed(() => (user.value?.is_online ? "online" : "offline"))
+const status = computed(() => (props.userId ? usersStore.presenceOf(props.userId) : "offline"))
 
-const presenceLabel = computed(() => (user.value?.is_online ? "Online" : "Offline"))
+const presenceLabel = computed(() => PRESENCE_LABELS[status.value])
 
 // Assigned roles, highest first (Discord-like role list).
 const assignedRoles = computed(() => (user.value ? permissionsStore.rolesOf(user.value.id) : []))

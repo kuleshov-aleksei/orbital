@@ -196,6 +196,7 @@ import {
   useUserStore,
   useUsersStore,
 } from "@/stores"
+import { PRESENCE_LABELS } from "@/stores/users"
 import { Permission } from "@/types/permissions"
 import { isCapacitor } from "@/services/platform"
 import { backOutcome, createSwipeTracker } from "@/components/textchat/chatSwipe"
@@ -236,7 +237,6 @@ const usersStore = useUsersStore()
 const dmOtherId = computed(() =>
   props.channel.type === "dm" ? dmStore.otherUserId(props.channel.id) : null,
 )
-const PRESENCE_LABELS = { online: "Online", away: "Away", offline: "Offline" } as const
 const dmPresence = computed(() =>
   dmOtherId.value ? usersStore.presenceOf(dmOtherId.value) : "offline",
 )

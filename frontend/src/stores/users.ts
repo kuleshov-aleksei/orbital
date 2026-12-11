@@ -6,6 +6,15 @@ import { apiService } from "@/services/api"
 import { useSoundPackStore } from "./soundPack"
 import { useUserStore } from "./user"
 
+export type Presence = "online" | "away" | "offline"
+
+/** Text for a presence (`usersStore.presenceOf`) next to an avatar. */
+export const PRESENCE_LABELS: Record<Presence, string> = {
+  online: "Online",
+  away: "Away",
+  offline: "Offline",
+}
+
 export const useUsersStore = defineStore("users", () => {
   // State
   const allUsers = ref<PublicUser[]>([])
@@ -264,7 +273,7 @@ export const useUsersStore = defineStore("users", () => {
   }
 
   /** Presence for a status dot: offline, away (no session in use) or online. */
-  function presenceOf(userId: string): "online" | "away" | "offline" {
+  function presenceOf(userId: string): Presence {
     const user = allUsers.value.find((u) => u.id === userId)
     if (!user?.is_online) return "offline"
     return user.status === "away" ? "away" : "online"
