@@ -15,7 +15,7 @@
 <script setup lang="ts">
 import { onMounted, watch, onUnmounted, useTemplateRef } from "vue"
 import { Chart, Tooltip, LinearScale } from "chart.js"
-import { SankeyController, Flow } from "chartjs-chart-sankey"
+import { SankeyController, Flow, NodeElement } from "chartjs-chart-sankey"
 import type { SankeyDataPoint } from "chartjs-chart-sankey"
 import type { AnalyticsNode, AnalyticsLink } from "@/types"
 
@@ -28,7 +28,7 @@ const props = defineProps<{
   formatValue?: (value: number) => string
 }>()
 
-Chart.register(SankeyController, Flow, Tooltip, LinearScale)
+Chart.register(SankeyController, Flow, NodeElement, Tooltip, LinearScale)
 
 const nodeColorPalette = [
   "#818cf8",
@@ -108,12 +108,24 @@ const renderChart = () => {
             borderColor: "#374151",
             borderWidth: 1,
             callbacks: {
+              // Hovering a node bar (sankey >= 0.25) gives an item whose
+              // element is a NodeElement and which has no `raw` data point.
               title: (items) => {
                 const item = items[0]
+                if (item.element instanceof NodeElement) return item.label
                 const raw = item.raw as { from: string; to: string }
                 return `${labels[raw.from] ?? raw.from} → ${labels[raw.to] ?? raw.to}`
               },
               label: (context) => {
+                const format = (v: number) => (props.formatValue ? props.formatValue(v) : String(v))
+                if (context.element instanceof NodeElement) {
+                  const node = context.element.node
+                  if (!node) return ""
+                  if (node.in > 0 && node.out > 0 && node.in !== node.out) {
+                    return `${format(node.in)} in, ${format(node.out)} out`
+                  }
+                  return format(Math.max(node.in, node.out))
+                }
                 const raw = context.raw as { flow: number }
                 const value = typeof raw === "number" ? raw : raw.flow
                 return props.formatValue ? props.formatValue(value) : String(value)
