@@ -276,7 +276,10 @@ func TestMessagePushSummarySkippedAfterRead(t *testing.T) {
 	if got := sender.take(); len(got) != 1 {
 		t.Fatalf("pushes = %+v", got)
 	}
+	// Reads, then puts the phone away again before the cooldown ends.
+	setActive(f.bob, true)
 	f.bob.handleTextChannelRead(map[string]any{"room_id": f.text.ID, "seq": f.store.NewestSeq(f.text.ID)})
+	setActive(f.bob, false)
 	if got := waitPushes(sender, 300*time.Millisecond); len(got) != 0 {
 		t.Fatalf("summary after read: %+v", got)
 	}
@@ -457,6 +460,8 @@ func TestConversationPushClearedOnRead(t *testing.T) {
 	}
 	f.send(f.alice, f.text.ID, "hello")
 	sender.take()
+	// The user opens the app and reads.
+	setActive(f.bob, true)
 	read()
 	got := sender.take()
 	if len(got) != 1 || !got[0].note.DataOnly() ||
@@ -468,6 +473,27 @@ func TestConversationPushClearedOnRead(t *testing.T) {
 	read()
 	if got := sender.take(); len(got) != 0 {
 		t.Fatalf("read without pushes: %+v", got)
+	}
+}
+
+// A hidden or idle session (Android WebView behind the lock screen) still
+// gets the live message; its read must not remove the push it caused.
+func TestConversationPushKeptOnReadFromInactiveSession(t *testing.T) {
+	f := newTextFixture(t)
+	sender := withMessagingBob(f)
+	setActive(f.bob, false)
+
+	f.send(f.alice, f.text.ID, "hello")
+	sender.take()
+	f.bob.handleTextChannelRead(map[string]any{"room_id": f.text.ID, "seq": f.store.NewestSeq(f.text.ID)})
+	if got := sender.take(); len(got) != 0 {
+		t.Fatalf("read from an inactive session pushed: %+v", got)
+	}
+	// Once the user really looks, the read clears it.
+	setActive(f.bob, true)
+	f.bob.handleTextChannelRead(map[string]any{"room_id": f.text.ID, "seq": f.store.NewestSeq(f.text.ID)})
+	if got := sender.take(); len(got) != 1 || got[0].note.Data["type"] != "text_read" {
+		t.Fatalf("read pushes = %+v", got)
 	}
 }
 

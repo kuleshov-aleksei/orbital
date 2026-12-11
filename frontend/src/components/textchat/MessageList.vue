@@ -231,6 +231,7 @@ import CommunityEditorsModal from "./community/CommunityEditorsModal.vue"
 import PollVotersModal from "./polls/PollVotersModal.vue"
 import ReactionsModal from "./ReactionsModal.vue"
 import { useTextChatStore, type ChannelView, type PendingTextMessage } from "@/stores/textChat"
+import { wsService } from "@/services/websocket"
 import { buildTimeline, formatDay } from "@/utils/messageGrouping"
 import EphemeralMessage from "./EphemeralMessage.vue"
 import type { TextMessage, TextPoll, TextPollInput } from "@/types/textChat"
@@ -425,10 +426,17 @@ function maybeLoad() {
   }
 }
 
-/** Reports the newest message the user has actually seen (window focused). */
+/**
+ * Reports the newest message the user has actually seen: window focused and
+ * the session active (visible, used in the last 10 minutes). A hidden or idle
+ * session still gets live messages; marking them read would make the server
+ * remove the push it just sent (an Android WebView keeps focus after the
+ * screen locks).
+ */
 function updateReadPosition() {
   const el = scroller.value
-  if (!el || !document.hasFocus() || !props.view.messages.length) return
+  if (!el || !document.hasFocus() || !wsService.isClientActive() || !props.view.messages.length)
+    return
   const bottom = el.getBoundingClientRect().bottom
   const nodes = el.querySelectorAll<HTMLElement>("[data-message-id]")
   for (let i = nodes.length - 1; i >= 0; i--) {
@@ -536,8 +544,18 @@ function onFocus() {
   updateReadPosition()
 }
 
+// Back from hidden or idle: what is on screen now counts as read. The input
+// listener runs after wsService's own (registered at import), which refreshes
+// the activity first.
+function onVisibilityChange() {
+  if (!document.hidden) updateReadPosition()
+}
+
 onMounted(() => {
   window.addEventListener("focus", onFocus)
+  document.addEventListener("visibilitychange", onVisibilityChange)
+  window.addEventListener("pointerdown", onFocus, { passive: true, capture: true })
+  window.addEventListener("keydown", onFocus, { passive: true, capture: true })
   measure()
   if (scroller.value) {
     lastClientHeight = scroller.value.clientHeight
@@ -549,6 +567,9 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   window.removeEventListener("focus", onFocus)
+  document.removeEventListener("visibilitychange", onVisibilityChange)
+  window.removeEventListener("pointerdown", onFocus, { capture: true })
+  window.removeEventListener("keydown", onFocus, { capture: true })
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
   if (repinFrame) cancelAnimationFrame(repinFrame)
   scroller.value?.removeEventListener("load", onContentMediaLoad, true)

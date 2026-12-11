@@ -156,7 +156,7 @@ public class ConversationMessagingService extends MessagingService {
             .addExtras(extras)
             .setContentIntent(openChannel(roomId, messageId, mention));
         nm.notify(roomId, CONVERSATION_ID, builder.build());
-        postSummary(nm);
+        postSummary(nm, openChannel(roomId, messageId, mention));
     }
 
     /** Removes a channel's conversation (read elsewhere) and the summary with the last one. */
@@ -169,8 +169,13 @@ public class ConversationMessagingService extends MessagingService {
         }
     }
 
-    /** The group summary that stacks the channels' conversations. */
-    private void postSummary(NotificationManager nm) {
+    /**
+     * The group summary that stacks the channels' conversations. The lock
+     * screen, watches and a collapsed group show the summary instead of the
+     * conversations, so its tap opens the channel of the newest message
+     * (open) rather than just the app.
+     */
+    private void postSummary(NotificationManager nm, PendingIntent open) {
         List<StatusBarNotification> list = conversations(nm);
         NotificationCompat.InboxStyle inbox = new NotificationCompat.InboxStyle();
         for (StatusBarNotification sbn : list) {
@@ -190,7 +195,7 @@ public class ConversationMessagingService extends MessagingService {
             // The conversations make the sound; the summary never does.
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
-            .setContentIntent(openApp())
+            .setContentIntent(open)
             .build();
         nm.notify(SUMMARY_TAG, SUMMARY_ID, n);
     }
@@ -211,13 +216,16 @@ public class ConversationMessagingService extends MessagingService {
         return null;
     }
 
+    /** Action of a tap on a channel notification (logged by MainActivity). */
+    static final String ACTION_OPEN_TEXT_CHANNEL = "app.orbital.OPEN_TEXT_CHANNEL";
+
     /**
      * Opens the channel. "google.message_id" makes the Capacitor plugin report
      * the tap as pushNotificationActionPerformed with the other extras as data.
      */
     private PendingIntent openChannel(String roomId, String messageId, boolean mention) {
         Intent intent = new Intent(this, MainActivity.class)
-            .setAction("app.orbital.OPEN_TEXT_CHANNEL")
+            .setAction(ACTION_OPEN_TEXT_CHANNEL)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra("google.message_id", messageId.isEmpty() ? roomId : messageId)
             .putExtra("type", mention ? "text_mention" : "text_message")
@@ -229,11 +237,6 @@ public class ConversationMessagingService extends MessagingService {
             intent,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
-    }
-
-    private PendingIntent openApp() {
-        Intent intent = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(this, SUMMARY_ID, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     /**

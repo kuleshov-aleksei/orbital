@@ -69,17 +69,29 @@ export function useNativeShell(options: { onResume?: () => void } = {}) {
 
   // Push: listeners first (a tap may have launched the app), then register
   // the device whenever a user is signed in. Logout unregisters (stores/user.ts).
-  const pushReady = setupPush((roomId, messageId) => {
-    if (!userStore.isAuthenticated) return
+  // A tap that launched or recreated the activity can arrive before the
+  // session is restored from storage (async, router guard): keep it until then.
+  let pendingOpen: { roomId: string; messageId: string | null } | null = null
+  function openFromPush(roomId: string, messageId: string | null) {
     appStore.closeAllMobileSidebars()
     appStore.showRoomView()
     if (messageId) void textChatStore.openChannelAt(roomId, messageId)
     else void textChatStore.openChannel(roomId)
+  }
+  const pushReady = setupPush((roomId, messageId) => {
+    if (userStore.isAuthenticated) openFromPush(roomId, messageId)
+    else pendingOpen = { roomId, messageId }
   })
   const stopPushWatch = watch(
     () => userStore.isAuthenticated,
     (signedIn) => {
-      if (signedIn) void pushReady.then(registerPush)
+      if (!signedIn) return
+      void pushReady.then(registerPush)
+      if (pendingOpen) {
+        const { roomId, messageId } = pendingOpen
+        pendingOpen = null
+        openFromPush(roomId, messageId)
+      }
     },
     { immediate: true },
   )

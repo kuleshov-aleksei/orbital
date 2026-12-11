@@ -446,8 +446,16 @@ func (c *Client) handleTextChannelRead(data interface{}) {
 		return
 	}
 	// Reading the channel anywhere ends its push summaries and removes its
-	// conversation notification from the phones.
-	c.hub.pushRead(tc, userID, req.RoomID)
+	// conversation notification from the phones. Only from a session the user
+	// is looking at: a hidden or idle one (an Android WebView behind the lock
+	// screen, an idle desktop) still gets the live message that caused the
+	// push, and must not remove that push a second later.
+	c.mu.RLock()
+	inactive := c.inactive
+	c.mu.RUnlock()
+	if !inactive {
+		c.hub.pushRead(tc, userID, req.RoomID)
+	}
 	c.hub.sendTextToUser(userID, models.WebSocketMessage{
 		Type: "text_read_state",
 		Data: map[string]any{"room_id": req.RoomID, "last_read_seq": stored},

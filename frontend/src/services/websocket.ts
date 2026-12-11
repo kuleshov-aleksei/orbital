@@ -762,8 +762,12 @@ export class WebSocketService {
     setInterval(() => this.reportClientState(), IDLE_CHECK_MS)
   }
 
-  /** Visible and used recently; focus is ignored. */
-  private isClientActive(): boolean {
+  /**
+   * Visible and used recently; focus is ignored. The server pushes to the
+   * phones only while no session is active, so an inactive session must not
+   * report reads either (that would remove the push it just caused).
+   */
+  isClientActive(): boolean {
     if (typeof document === "undefined") return true
     return !document.hidden && Date.now() - this.lastInputAt < IDLE_AFTER_MS
   }

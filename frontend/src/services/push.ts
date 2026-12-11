@@ -92,6 +92,7 @@ export function setupPush(onOpen: OpenHandler): Promise<void> {
       push.addListener("registrationError", (err) => debugWarn("[Push] Registration failed", err)),
       push.addListener("pushNotificationActionPerformed", ({ notification }) => {
         const data = (notification.data ?? {}) as Record<string, string | undefined>
+        debugLog("[Push] Notification tapped", data.type, data.room_id, data.message_id)
         if (data.type && OPENABLE_TYPES.has(data.type) && data.room_id) {
           onOpen(data.room_id, data.message_id ?? null)
         }

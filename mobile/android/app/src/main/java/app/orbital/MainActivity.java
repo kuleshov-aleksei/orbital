@@ -1,7 +1,9 @@
 package app.orbital;
 
 import android.graphics.Color;
+import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
 import com.getcapacitor.BridgeActivity;
@@ -30,5 +32,18 @@ public class MainActivity extends BridgeActivity {
         );
         // Serves /_media/ (chat media cache) in front of Capacitor's own handling.
         getBridge().setWebViewClient(new MediaCacheWebViewClient(getBridge()));
+        logPushTap(getIntent(), "launch");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        logPushTap(intent, "new intent");
+    }
+
+    /** Notification taps in logcat (adb logcat -s OrbitalPush), to tell a lost tap from a JS failure. */
+    private static void logPushTap(Intent intent, String how) {
+        if (intent == null || !ConversationMessagingService.ACTION_OPEN_TEXT_CHANNEL.equals(intent.getAction())) return;
+        Log.i("OrbitalPush", "Notification tap (" + how + "): room " + intent.getStringExtra("room_id"));
     }
 }
