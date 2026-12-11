@@ -49,4 +49,15 @@ Changes apply live: members who lose *View Room* or *Connect* are disconnected, 
 
 ## For developers
 
-Adding a permission touches the backend bit, a migration for existing roles and the frontend mirror. The checklist is in [AGENTS.md](../AGENTS.md), section "Permissions (RBAC) must be enforced on the backend".
+Permissions are enforced on the backend; the rules (REST, WebSocket, LiveKit publish sources, live updates, denied-path tests) are in [AGENTS.md](../AGENTS.md), section "Permissions (RBAC) must be enforced on the backend".
+
+### Adding a permission — checklist
+
+Besides the bit itself, a new permission touches several easy-to-miss places:
+
+1. `backend/internal/permissions/permissions.go`: the bit, `All`, `Names`, the right `Default*` seed set, and `RoleOnly` for a server-wide (role-only) permission.
+2. `backend/internal/storage/migrations.go`: a new migration that ORs the bit into existing roles (`UPDATE roles SET permissions = permissions | X WHERE id = '...'`). Changing `Default*` only affects fresh databases — see the soundboard/emoji grant migrations.
+3. `frontend/src/types/permissions.ts`: the bit, a `PERMISSION_INFO` entry (otherwise it never shows in the roles editor), and `ROLE_ONLY_PERMISSIONS` for a role-only permission.
+4. If it unlocks an admin panel tab: the tab + default tab in `frontend/src/views/AdminPanel.vue`, the route guard in `frontend/src/router/index.ts` (`requiresAdminPanel`), and `canOpenAdminPanel` in `frontend/src/components/settings/AccountSettings.vue`.
+5. A new published LiveKit track needs its source mapped in `PublishSourcesFor` (`backend/internal/service/livekitservice.go`).
+6. Backend tests for the denied path.

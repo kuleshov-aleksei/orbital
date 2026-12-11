@@ -205,7 +205,7 @@ When `start()` fails at share time with an unsupported or spawn error, the share
 ## 10. Follow-ups once implemented
 
 - README "Known issues": rewrite it. Capture no longer depends on the default device, and the driver/DLL-injection explanation goes away. Note the minimum Windows build.
-- `AGENTS.md`: add a short "Windows audio helper" trap note. The exe ships through `extraResources` (never asar), its lifetime is tied to stdin, and it is built by mingw in `Dockerfile.electron`.
+- `AGENTS.md`: done; it points here from "Area guides" (the exe ships through `extraResources`, never asar, and is never committed).
 
 ## References
 

@@ -794,7 +794,7 @@ Room events go to **global sockets only** (`/ws`, not the per-call `/ws/{room}`)
 | Change own notification setting | `ViewRoom` |
 | Create, rename or delete text channels | `ManageRooms` (existing) |
 
-**New permission `ManageMessages = 1 << 19`.** It is **room-scoped** (it can be granted or denied per category or channel, like `KickMembers`), not role-only. Checklist (AGENTS.md):
+**New permission `ManageMessages = 1 << 19`.** It is **room-scoped** (it can be granted or denied per category or channel, like `KickMembers`), not role-only. Checklist ([PERMISSIONS.md](../PERMISSIONS.md#adding-a-permission--checklist)):
 1. `backend/internal/permissions/permissions.go`: add the bit, include it in `All` and `Names` (`manage_messages`), and add it to `DefaultAdmin`.
 2. `backend/internal/storage/migrations.go`: a migration that ORs the bit into the admin role (`UPDATE roles SET permissions = permissions | X WHERE id = 'admin'`).
 3. `frontend/src/types/permissions.ts`: the bit, plus a `PERMISSION_INFO` entry ("Manage Messages: delete other members' messages"). It is not in `ROLE_ONLY_PERMISSIONS`.

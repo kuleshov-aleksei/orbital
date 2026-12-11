@@ -12,7 +12,7 @@
 | Image search | Immich machine-learning service (OCR + CLIP) |
 | Desktop | Electron + Vite (`electron/`) |
 
-Agent and contributor guidelines, including common traps, are in [AGENTS.md](../AGENTS.md).
+Agent and contributor guidelines, including common traps, are in [AGENTS.md](../AGENTS.md). Area notes: [accounts & legal](specs/ACCOUNTS.md), [text channels](specs/CHAT_DEV_NOTES.md), [offline](specs/OFFLINE.md), [soundboard](specs/SOUNDBOARD.md), [Electron](specs/ELECTRON.md), [Android](specs/ANDROID.md), [PWA](PWA.md), [permissions](PERMISSIONS.md#for-developers).
 
 ## Prerequisites
 
