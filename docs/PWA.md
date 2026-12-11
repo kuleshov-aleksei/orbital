@@ -30,6 +30,8 @@ Nothing here touches the Electron or Android shells. Every piece is gated on `!i
 ## Name and installation
 
 - The manifest `name`/`short_name` and `apple-mobile-web-app-title` are **"Orbital Lite"**. The browser tab title stays "The Orbital".
+- The dev server (`make dev`, `orb-dev.encamy.com`) installs as **"Orbital Lite Dev"**, so both can sit on one phone. The `orbitalDevAppName()` plugin in `vite.config.ts` rewrites the manifest and the meta tag in dev only; builds keep the files as they are.
+- No composer autofocus on phones: opening a channel in a mobile browser or the installed app leaves the input unfocused (as in the Android app), so the keyboard doesn't cover the channel.
 - iOS fixes the Home Screen name when the app is added. A rename reaches existing installs only after users remove the app and add it again.
 - **Install suggestion** (`InstallAppBanner.vue`, decided by `shouldSuggestInstall()` in `pwa.ts`):
   - **Shown:** in phone and tablet browser tabs (iOS, iPadOS, Android).

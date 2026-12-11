@@ -199,6 +199,7 @@ import {
 import { PRESENCE_LABELS } from "@/stores/users"
 import { Permission } from "@/types/permissions"
 import { isCapacitor } from "@/services/platform"
+import { isMobileBrowser } from "@/services/pwa"
 import { backOutcome, createSwipeTracker } from "@/components/textchat/chatSwipe"
 import type { Room } from "@/types"
 
@@ -316,10 +317,11 @@ function onGlobalKeydown(event: KeyboardEvent) {
   }
 }
 
-// On Android, focusing the composer pops up the on-screen keyboard and hides
-// half the channel, so opening a channel there leaves the input unfocused.
+// On phones (Android app, mobile browsers, the installed web app), focusing the
+// composer pops up the on-screen keyboard and hides half the channel, so
+// opening a channel there leaves the input unfocused.
 function autofocusComposer() {
-  if (!isCapacitor()) composer.value?.focus()
+  if (!isCapacitor() && !isMobileBrowser()) composer.value?.focus()
 }
 
 // --- Mobile: swipe right to go back to the channel list ----------------------

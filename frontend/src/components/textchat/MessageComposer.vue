@@ -419,6 +419,7 @@ import {
   setKeyboardContentEnabled,
   type KeyboardImageEvent,
 } from "@/services/platform"
+import { isMobileBrowser } from "@/services/pwa"
 import { readKeyboardImage } from "@/services/attachments/keyboardContent"
 import { gallery } from "@/services/platform"
 import {
@@ -702,8 +703,9 @@ watch(
     closeSuggestions()
     await nextTick()
     autosize()
-    // No autofocus on Android: it would pop up the on-screen keyboard.
-    if (!isCapacitor()) focus()
+    // No autofocus on phones (Android app, mobile browsers, the installed web
+    // app): it would pop up the on-screen keyboard.
+    if (!isCapacitor() && !isMobileBrowser()) focus()
   },
 )
 
