@@ -43,6 +43,38 @@ function orbitalServiceWorker(): Plugin {
   }
 }
 
+const DEV_APP_NAME = "Orbital Lite Dev"
+
+/**
+ * The dev server (orb-dev.encamy.com) installs as "Orbital Lite Dev", so it
+ * can sit next to the production "Orbital Lite" on the same phone. Builds keep
+ * the names in public/manifest.webmanifest and index.html.
+ */
+function orbitalDevAppName(): Plugin {
+  return {
+    name: "orbital:dev-app-name",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/manifest.webmanifest", (_req, res) => {
+        const manifest = JSON.parse(
+          readFileSync(resolve(__dirname, "public/manifest.webmanifest"), "utf8"),
+        )
+        manifest.name = DEV_APP_NAME
+        manifest.short_name = DEV_APP_NAME
+        res.setHeader("Content-Type", "application/manifest+json")
+        res.setHeader("Cache-Control", "no-cache")
+        res.end(JSON.stringify(manifest))
+      })
+    },
+    transformIndexHtml(html) {
+      return html.replace(
+        /(<meta name="apple-mobile-web-app-title" content=")[^"]*(")/,
+        `$1${DEV_APP_NAME}$2`,
+      )
+    },
+  }
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
@@ -63,6 +95,7 @@ export default defineConfig({
       ext: ".br",
     }),
     orbitalServiceWorker(),
+    orbitalDevAppName(),
   ],
   resolve: {
     alias: {

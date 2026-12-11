@@ -10,7 +10,7 @@ const backendWsUrl = backendUrl.replace("http://", "ws://").replace("https://", 
 
 // The .gz/.br copies are for nginx; inside the APK they only add size. The
 // service worker is web-only (the app never registers it).
-const WEB_ONLY_PLUGINS = new Set(["vite:compression", "orbital:service-worker"])
+const WEB_ONLY_PLUGINS = new Set(["vite:compression", "orbital:service-worker", "orbital:dev-app-name"])
 const isWebOnly = (p: PluginOption) =>
   !!p && typeof p === "object" && "name" in p && WEB_ONLY_PLUGINS.has(p.name)
 
