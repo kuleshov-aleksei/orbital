@@ -263,6 +263,13 @@ export const useUsersStore = defineStore("users", () => {
     return aliasOf(userId) ?? realName(userId)
   }
 
+  /** Presence for a status dot: offline, away (no session in use) or online. */
+  function presenceOf(userId: string): "online" | "away" | "offline" {
+    const user = allUsers.value.find((u) => u.id === userId)
+    if (!user?.is_online) return "offline"
+    return user.status === "away" ? "away" : "online"
+  }
+
   /**
    * Like displayName, for places that already hold the user's nickname (room
    * participants, LiveKit names): private name, else that nickname.
@@ -353,6 +360,7 @@ export const useUsersStore = defineStore("users", () => {
     usersByRole,
     aliases,
     displayName,
+    presenceOf,
     realName,
     aliasOf,
     nameOf,

@@ -23,12 +23,17 @@
         <PhArrowLeft class="w-5 h-5" />
       </button>
       <template v-if="dmOtherId">
-        <UserAvatar :user-id="dmOtherId" :size="28" :show-status="false" class="flex-shrink-0" />
-        <h1
-          class="font-semibold text-theme-text-primary truncate min-w-0"
-          data-testid="text-channel-title">
-          {{ usersStore.displayName(dmOtherId) }}
-        </h1>
+        <UserAvatar :user-id="dmOtherId" :size="28" :status="dmPresence" class="flex-shrink-0" />
+        <div class="min-w-0 leading-tight">
+          <h1
+            class="font-semibold text-theme-text-primary truncate"
+            data-testid="text-channel-title">
+            {{ usersStore.displayName(dmOtherId) }}
+          </h1>
+          <p class="text-xs text-theme-text-muted truncate" data-testid="dm-presence">
+            {{ PRESENCE_LABELS[dmPresence] }}
+          </p>
+        </div>
       </template>
       <template v-else>
         <TextChannelIcon
@@ -230,6 +235,10 @@ const dmStore = useDirectMessagesStore()
 const usersStore = useUsersStore()
 const dmOtherId = computed(() =>
   props.channel.type === "dm" ? dmStore.otherUserId(props.channel.id) : null,
+)
+const PRESENCE_LABELS = { online: "Online", away: "Away", offline: "Offline" } as const
+const dmPresence = computed(() =>
+  dmOtherId.value ? usersStore.presenceOf(dmOtherId.value) : "offline",
 )
 const canPin = computed(() => canManage.value || !!dmOtherId.value)
 const dmBlocked = computed(() => !!dmOtherId.value && dmStore.isBlocked(dmOtherId.value))

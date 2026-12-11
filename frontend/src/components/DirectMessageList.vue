@@ -20,7 +20,10 @@
       "
       :data-testid="`dm-item-${dm.otherUserId}`"
       @click="$emit('room-selected', dm.roomId)">
-      <UserAvatar :user-id="dm.otherUserId" :size="isMobileView ? 40 : 32" :show-status="false" />
+      <UserAvatar
+        :user-id="dm.otherUserId"
+        :size="isMobileView ? 40 : 32"
+        :status="usersStore.presenceOf(dm.otherUserId)" />
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
           <span
