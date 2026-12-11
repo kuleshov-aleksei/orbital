@@ -21,10 +21,10 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@capacitor/android": "^9.0.0",
+    "@capacitor/android": "^9.1.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
-    "@capacitor/core": "^9.0.0",
+    "@capacitor/core": "^9.1.0",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/push-notifications": "^9.0.2",
     "@capacitor/splash-screen": "^9.0.2",
@@ -50,7 +50,7 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.0.0",
+    "@capacitor/cli": "^9.1.0",
     "@eslint/js": "^10.0.1",
     "@iconify-json/logos": "^1.2.21",
     "@iconify-json/simple-icons": "^1.2.105",

@@ -61,7 +61,7 @@ services:
   # always requires TLS, so dev runs real STARTTLS + AUTH too. Any username and
   # password are accepted. Web UI: http://localhost:8025. DEV ONLY.
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     container_name: orbital-mailpit
     restart: unless-stopped
     ports:
@@ -81,7 +81,7 @@ services:
   # .env (see .env.example); the backend reads the same GARAGE_DEFAULT_* key in
   # development. DEV ONLY.
   garage:
-    image: dxflrs/garage:v2.5.0
+    image: dxflrs/garage:v2.6.0
     container_name: orbital-garage
     restart: unless-stopped
     command: ["/garage", "server", "--single-node", "--default-bucket"]
