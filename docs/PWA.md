@@ -17,7 +17,7 @@ Nothing here touches the Electron or Android shells. Every piece is gated on `!i
 
 | Area | Files |
 |---|---|
-| Manifest, icons | `frontend/public/manifest.webmanifest`, `frontend/public/icons/` (192, 512, maskable 512, apple-touch 180, notification badge 96) |
+| Manifest, icons | `frontend/public/manifest.webmanifest`, `frontend/public/icons/` (192, 512, maskable 512, apple-touch 180, notification badge 96), generated from `frontend/public/orbital-logo-512.png` by `scripts/generate-icons.sh` (which also writes the Android launcher/splash and Electron icons) |
 | iOS meta tags | `frontend/index.html` (`apple-mobile-web-app-*`, `theme-color` `#111827`) |
 | Service worker | `frontend/sw/sw.template.js`, built by the `orbitalServiceWorker()` plugin in `frontend/vite.config.ts`; helpers in `src/services/swBuild.ts` |
 | Client runtime | `src/services/pwa.ts` (registration, updates, install prompt, badge, standalone tweaks) |

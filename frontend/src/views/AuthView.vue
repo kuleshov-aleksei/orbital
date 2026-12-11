@@ -8,7 +8,7 @@
           <div
             class="w-20 h-20 lg:w-28 lg:h-28 bg-theme-accent rounded-2xl flex items-center justify-center mx-auto mb-4">
             <img
-              src="/orbital-logo.png"
+              src="/orbital-logo-512.png"
               alt="Orbital Logo"
               class="w-16 h-16 lg:w-24 lg:h-24 object-contain" />
           </div>
@@ -67,7 +67,7 @@
             <div class="text-center mb-6">
               <img
                 v-if="isMobile"
-                src="/orbital-logo.png"
+                src="/orbital-logo-512.png"
                 alt="Orbital Logo"
                 class="w-14 h-14 object-contain mx-auto mb-3" />
               <h2 class="text-2xl font-bold text-theme-text-primary">

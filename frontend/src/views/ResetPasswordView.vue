@@ -5,7 +5,7 @@
     <div
       class="w-full max-w-md px-5 pt-16 pb-8 sm:p-8 sm:bg-theme-bg-secondary sm:rounded-xl sm:shadow-xl">
       <img
-        src="/orbital-logo.png"
+        src="/orbital-logo-512.png"
         alt="Orbital Logo"
         class="w-14 h-14 object-contain mx-auto mb-4" />
 

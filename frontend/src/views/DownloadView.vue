@@ -16,7 +16,7 @@
         <div
           class="w-20 h-20 lg:w-24 lg:h-24 bg-theme-accent rounded-2xl flex items-center justify-center mx-auto mb-4">
           <img
-            src="/orbital-logo.png"
+            src="/orbital-logo-512.png"
             alt="Orbital Logo"
             class="w-16 h-16 lg:w-20 lg:h-20 object-contain" />
         </div>

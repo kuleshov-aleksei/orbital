@@ -9,7 +9,7 @@
       class="w-full max-w-md px-5 pt-10 pb-8 lg:p-8 lg:bg-theme-bg-secondary lg:rounded-xl lg:shadow-xl">
       <div class="text-center mb-6">
         <img
-          src="/orbital-logo.png"
+          src="/orbital-logo-512.png"
           alt="Orbital Logo"
           class="w-14 h-14 object-contain mx-auto mb-3" />
         <h2 class="text-2xl font-bold text-theme-text-primary">Before you continue</h2>
@@ -49,8 +49,7 @@
       <p class="mt-2 text-center text-xs text-theme-text-muted">
         To delete your account, write to
         <a :href="`mailto:${LEGAL.contactEmail}`" class="text-theme-accent hover:underline">
-          {{ LEGAL.contactEmail }}</a
-        >.
+          {{ LEGAL.contactEmail }}</a>.
       </p>
     </div>
 

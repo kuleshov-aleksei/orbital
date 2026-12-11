@@ -35,18 +35,7 @@
         data-testid="sidebar-home-dms"
         @click="dmStore.showHome('dms')">
         <span class="relative flex-shrink-0">
-          <svg
-            class="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="1.75"
-              d="M8 10h8M8 14h5m-9 6l2.6-2.6A2 2 0 018 17h10a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" />
-          </svg>
+          <img src="/orbital-text-128.png" alt="" class="block w-6 h-6" />
           <span
             v-if="dmUnread && dmStore.home !== 'dms'"
             class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-theme-bg-secondary"
