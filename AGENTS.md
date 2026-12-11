@@ -297,6 +297,8 @@ iPhone/iPad users get Orbital as a web app added to the Home Screen (there is no
 
 The Android app wraps the same frontend in a Capacitor WebView.
 
+- **Cordova is off**: we use no Cordova plugins, so since Capacitor 9 the CLI doesn't generate the `capacitor-cordova-android-plugins` module. Don't re-add it to `settings.gradle` / `app/build.gradle` when merging a new Capacitor template; it fails with "unknown property `cdvPluginPostBuildExtras`".
+
 - Config lives in `frontend/` (Capacitor resolves plugins from `frontend/node_modules`): `capacitor.config.ts` and `vite.config.mobile.ts`. The native project is `mobile/android`, the web bundle `mobile/dist` (both generated; `mobile/android/app/src/main/assets/public` is gitignored).
 - Build with `make build-android` / `make dev-android`, never `npx cap` + `vite build` by hand. Building the APK needs a JDK and the Android SDK (`ANDROID_HOME`).
 - The WebView origin is `https://localhost`. The backend always allows it (and Electron's `orbital://app`) through `config.IsAppOrigin`; don't add it to `cors_origins`.

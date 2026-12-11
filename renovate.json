@@ -29,6 +29,12 @@
       "internalChecksFilter": "strict"
     },
     {
+      "description": "Capacitor majors in their own PR: they always need native project changes (mobile/android) and a shell-api.json bump",
+      "matchPackageNames": ["@capacitor/**"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "capacitor-major"
+    },
+    {
       "description": "Base images: majors only, so minor/patch bumps don't invalidate the Docker build cache",
       "matchManagers": ["dockerfile"],
       "matchPackageNames": ["node", "golang", "alpine"],

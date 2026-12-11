@@ -37,6 +37,8 @@ const config: CapacitorConfig = {
     },
     SplashScreen: {
       launchAutoHide: true,
+      // Capacitor 9 changed the Android default from 200 to 0 (no fade); keep the fade.
+      launchFadeOutDuration: 200,
       backgroundColor: "#1e1f22",
     },
     PushNotifications: {
