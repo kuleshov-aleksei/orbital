@@ -109,13 +109,17 @@
           @keydown.enter.prevent.stop="userProfileStore.openFromEvent(user.id, $event)"
           @contextmenu="showUserContextMenu($event, user.id)">
           <div class="flex items-center min-w-0">
-            <!-- Avatar -->
-            <UserAvatar
-              :user-id="user.id"
-              :nickname="user.nickname"
-              :size="24"
-              :show-status="false"
-              class="mr-2 flex-shrink-0" />
+            <!-- Avatar, ringed while speaking (only known inside our own call) -->
+            <span
+              class="relative mr-2 flex-shrink-0 rounded-full transition-shadow duration-200"
+              :class="{ 'ring-2 ring-green-500': isSpeaking(user.id) }"
+              :data-speaking="isSpeaking(user.id) || undefined">
+              <UserAvatar
+                :user-id="user.id"
+                :nickname="user.nickname"
+                :size="24"
+                :show-status="false" />
+            </span>
 
             <!-- Nickname -->
             <span class="truncate opacity-90" :style="permissionsStore.nameStyleOf(user.id)">{{
@@ -155,7 +159,7 @@
 <script setup lang="ts">
 import TextChannelIcon from "@/components/textchat/TextChannelIcon.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
-import { useTemplateRef } from "vue"
+import { computed, useTemplateRef } from "vue"
 import {
   PhWaveform,
   PhGameController,
@@ -170,7 +174,13 @@ import {
 } from "@phosphor-icons/vue"
 import UserAvatar from "./UserAvatar.vue"
 import UserContextMenu from "./UserContextMenu.vue"
-import { usePermissionsStore, useUserProfileStore, useUsersStore } from "@/stores"
+import {
+  usePermissionsStore,
+  usePresenceStore,
+  useRoomStore,
+  useUserProfileStore,
+  useUsersStore,
+} from "@/stores"
 import { useLongPress } from "@/composables/useLongPress"
 import type { Room } from "@/types"
 
@@ -199,6 +209,8 @@ const emit = defineEmits<{
 const permissionsStore = usePermissionsStore()
 const usersStore = useUsersStore()
 const userProfileStore = useUserProfileStore()
+const roomStore = useRoomStore()
+const presenceStore = usePresenceStore()
 
 interface Props {
   room: Room
@@ -214,6 +226,11 @@ interface Props {
   /** Mobile: a long press emits long-press (the sheet replaces the popover). */
   touchActions?: boolean
 }
+
+// The voice room we are connected to (isActive is the room selected in the UI).
+// Speaking state comes from our own LiveKit connection, so it exists only there.
+const isCallRoom = computed(() => roomStore.isInRoom && roomStore.activeRoomId === props.room.id)
+const isSpeaking = (userId: string) => isCallRoom.value && presenceStore.isUserSpeaking(userId)
 
 const showContextMenu = (event: MouseEvent) => {
   // Android also reports a long press as contextmenu; the long press handles it.

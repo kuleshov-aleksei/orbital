@@ -123,6 +123,17 @@ export const usePresenceStore = defineStore("presence", () => {
 
   const getParticipant = computed(() => (userId: string) => participants.value.get(userId))
 
+  // Speaking state for the call we are connected to. Only call participants
+  // have this data (it comes from our own LiveKit connection), and it is
+  // cleared on disconnect. The local user uses the mic analyser level from
+  // VoiceCallView; spatial rooms don't run it, so fall back to LiveKit's flag.
+  const isUserSpeaking = computed(() => (userId: string) => {
+    if (userId && userId === useUserStore().userId) {
+      if (useRoomStore().localAudioLevel > 0.01) return true
+    }
+    return participants.value.get(userId)?.isSpeaking ?? false
+  })
+
   // Helper to extract metadata from LiveKit participant attributes
   const extractMetadata = (participant: Participant): ParticipantMetadata => {
     const attributes = participant.attributes || {}
@@ -502,6 +513,7 @@ export const usePresenceStore = defineStore("presence", () => {
     participantList,
     speakingParticipants,
     getParticipant,
+    isUserSpeaking,
     // Actions
     initializePresence,
     updateLocalAttributes,

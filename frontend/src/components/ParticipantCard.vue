@@ -612,12 +612,7 @@ watch(
 )
 
 // Computed
-const isSpeaking = computed(() => {
-  if (props.isCurrentUser) {
-    return roomStore.localAudioLevel > 0.01
-  }
-  return presenceStore.getParticipant(props.userId)?.isSpeaking ?? false
-})
+const isSpeaking = computed(() => presenceStore.isUserSpeaking(props.userId))
 
 // Purple highlight while this user's soundboard clip is playing.
 const isPlayingSoundboard = computed(() => soundboardStore.isUserPlayingSound(props.userId))
