@@ -7,7 +7,7 @@ import { resolve } from "path"
 import { readFileSync } from "fs"
 import { createHash } from "crypto"
 import type { Plugin } from "vite"
-import { precacheFromBundle, renderServiceWorker, type BundleItem } from "./src/services/swBuild"
+import { precacheFromBundle, renderServiceWorker, type BundleItem } from "./src/services/swBuild.ts"
 
 const isHttps = process.env.VITE_HTTPS === "true"
 const backendUrl = process.env.VITE_BACKEND_URL || "http://localhost:8080"
@@ -21,7 +21,7 @@ const appVersion = process.env.VITE_APP_VERSION || "dev-unknown"
  * The Android build drops this plugin (vite.config.mobile.ts).
  */
 function orbitalServiceWorker(): Plugin {
-  const template = () => readFileSync(resolve(__dirname, "sw/sw.template.js"), "utf8")
+  const template = () => readFileSync(resolve(import.meta.dirname, "sw/sw.template.js"), "utf8")
   return {
     name: "orbital:service-worker",
     configureServer(server) {
@@ -57,7 +57,7 @@ function orbitalDevAppName(): Plugin {
     configureServer(server) {
       server.middlewares.use("/manifest.webmanifest", (_req, res) => {
         const manifest = JSON.parse(
-          readFileSync(resolve(__dirname, "public/manifest.webmanifest"), "utf8"),
+          readFileSync(resolve(import.meta.dirname, "public/manifest.webmanifest"), "utf8"),
         )
         manifest.name = DEV_APP_NAME
         manifest.short_name = DEV_APP_NAME
@@ -99,7 +99,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": resolve(__dirname, "src"),
+      "@": resolve(import.meta.dirname, "src"),
     },
   },
   optimizeDeps: {

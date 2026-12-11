@@ -1,6 +1,6 @@
 import { defineConfig, mergeConfig, type PluginOption } from "vite"
 import { resolve } from "path"
-import baseConfig from "./vite.config"
+import baseConfig from "./vite.config.ts"
 
 // Android (Capacitor) build of the same frontend. Like electron/vite.config.ts it
 // bakes in the absolute backend URLs, because the WebView origin is
@@ -23,7 +23,7 @@ export default mergeConfig(
     },
     base: "./",
     build: {
-      outDir: resolve(__dirname, "../mobile/dist"),
+      outDir: resolve(import.meta.dirname, "../mobile/dist"),
       emptyOutDir: true,
     },
   }),
