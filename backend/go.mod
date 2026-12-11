@@ -17,7 +17,7 @@ require (
 	github.com/livekit/server-sdk-go/v2 v2.20.1
 	github.com/pion/rtp v1.10.6
 	github.com/pion/webrtc/v4 v4.2.29
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/net v0.63.0
 	golang.org/x/oauth2 v0.38.0
 	google.golang.org/api v0.317.0
