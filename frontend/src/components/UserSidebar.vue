@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="sidebarRoot"
     class="user-sidebar flex flex-col fixed lg:relative inset-y-0 right-0 z-40 lg:z-auto transition-all duration-300 bg-theme-bg-secondary"
     data-testid="user-sidebar"
     :class="sidebarClasses">
@@ -93,18 +94,15 @@
         +{{ remainingUsersCount }}
       </div>
     </div>
-
-    <UserProfilePopover :user-id="profileUserId" :anchor="profileAnchor" @close="closeProfile" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from "vue"
+import { computed, useTemplateRef, watch } from "vue"
 import UserCard from "@/components/UserCard.vue"
-import UserProfilePopover from "@/components/UserProfilePopover.vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import { PhCaretDoubleRight } from "@phosphor-icons/vue"
-import { useUserStore, useUsersStore } from "@/stores"
+import { useUserStore, useUsersStore, useUserProfileStore } from "@/stores"
 
 interface User {
   id: string
@@ -240,24 +238,15 @@ const handleVolumeChange = (userId: string, volume: number) => {
   emit("volume-change", userId, volume)
 }
 
-// Profile popover: one shared instance, anchored to the clicked row
-const profileUserId = ref<string | null>(null)
-const profileAnchor = shallowRef<HTMLElement | null>(null)
-
-const toggleProfile = (userId: string, anchor: HTMLElement) => {
-  if (profileUserId.value === userId && profileAnchor.value === anchor) {
-    closeProfile()
-    return
-  }
-  profileUserId.value = userId
-  profileAnchor.value = anchor
-}
-
-const closeProfile = () => {
-  profileUserId.value = null
-  profileAnchor.value = null
-}
+// Profile popover: the shared one at the app root, anchored to the clicked row
+const userProfileStore = useUserProfileStore()
+const sidebarRoot = useTemplateRef<HTMLElement>("sidebarRoot")
+const toggleProfile = (userId: string, anchor: HTMLElement) =>
+  userProfileStore.toggle(userId, anchor)
 
 // Anchor elements are swapped when collapsing/expanding or hiding on mobile
-watch([isCollapsed, isVisible], closeProfile)
+watch([isCollapsed, isVisible], () => {
+  const anchor = userProfileStore.anchor
+  if (anchor && sidebarRoot.value?.contains(anchor)) userProfileStore.close()
+})
 </script>

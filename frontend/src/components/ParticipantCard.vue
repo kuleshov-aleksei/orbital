@@ -340,17 +340,25 @@
         <!-- Floating nickname overlay -->
         <div class="absolute top-2 left-2 right-2 flex items-center justify-between z-10">
           <div class="flex items-center gap-2">
-            <UserAvatar
-              :user-id="userId"
-              :nickname="userNickname"
-              :size="24"
-              :show-status="false" />
+            <button
+              type="button"
+              class="block rounded-full"
+              :aria-label="`${userNickname} profile`"
+              @click.stop="openProfile">
+              <UserAvatar
+                :user-id="userId"
+                :nickname="userNickname"
+                :size="24"
+                :show-status="false" />
+            </button>
 
-            <span
+            <button
+              type="button"
               class="text-theme-text-primary text-sm font-medium bg-theme-bg-primary/70 px-3 py-1 rounded-lg max-w-[140px] truncate"
-              :style="nameStyle">
+              :style="nameStyle"
+              @click.stop="openProfile">
               {{ userNickname.length > 12 ? userNickname.slice(0, 12) + "..." : userNickname }}
-            </span>
+            </button>
             <!-- Mute/Deafen indicators -->
             <div v-if="isMuted || isDeafened" class="flex gap-0.5">
               <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-red-400" />
@@ -377,16 +385,25 @@
             style="animation-delay: 150ms" />
         </div>
         <!-- Avatar (always visible) -->
-        <UserAvatar :user-id="userId" :nickname="userNickname" :size="48" :show-status="false" />
+        <button
+          type="button"
+          class="relative block rounded-full"
+          :aria-label="`${userNickname} profile`"
+          data-testid="participant-avatar"
+          @click.stop="openProfile">
+          <UserAvatar :user-id="userId" :nickname="userNickname" :size="48" :show-status="false" />
+        </button>
       </div>
 
       <!-- Nickname at bottom center -->
       <div class="absolute bottom-2 left-0 right-0 flex justify-center items-center gap-1">
-        <span
+        <button
+          type="button"
           class="text-theme-text-primary font-medium text-sm bg-theme-bg-primary/70 px-3 py-1 rounded-lg max-w-[140px] truncate"
-          :style="nameStyle">
+          :style="nameStyle"
+          @click.stop="openProfile">
           {{ userNickname.length > 12 ? userNickname.slice(0, 12) + "..." : userNickname }}
-        </span>
+        </button>
         <!-- Mute/Deafen indicators -->
         <div v-if="isMuted || isDeafened" class="flex gap-0.5">
           <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-red-400" />
@@ -450,6 +467,7 @@ import {
 } from "@phosphor-icons/vue"
 import {
   useRoomStore,
+  useUserProfileStore,
   usePresenceStore,
   useCallStore,
   usePermissionsStore,
@@ -514,6 +532,8 @@ const emit = defineEmits<{
 
 // Store
 const roomStore = useRoomStore()
+const userProfileStore = useUserProfileStore()
+const openProfile = (event: Event) => userProfileStore.openFromEvent(props.userId, event)
 const presenceStore = usePresenceStore()
 const callStore = useCallStore()
 const permissionsStore = usePermissionsStore()

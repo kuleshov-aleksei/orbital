@@ -75,11 +75,15 @@
               weight="bold" />
             <PhAlarm v-else class="w-5 h-5" weight="fill" />
           </div>
-          <UserAvatar
+          <button
             v-else-if="!compact"
-            :user-id="message.sender_id"
-            :size="40"
-            :show-status="false" />
+            type="button"
+            class="block rounded-full"
+            :aria-label="`${nameOf(message.sender_id)} profile`"
+            data-testid="message-avatar"
+            @click.stop="userProfileStore.openFromEvent(message.sender_id, $event)">
+            <UserAvatar :user-id="message.sender_id" :size="40" :show-status="false" />
+          </button>
           <span
             v-else
             class="block whitespace-nowrap text-[10px] leading-5 tabular-nums text-right text-theme-text-muted opacity-0 group-hover:opacity-100 select-none"
@@ -91,10 +95,20 @@
         <div class="flex-1 min-w-0">
           <div v-if="!compact" class="flex items-baseline gap-2">
             <span
+              v-if="isSystem"
               class="font-semibold text-sm text-theme-text-primary truncate"
               :style="permissionsStore.nameStyleOf(message.sender_id)"
               >{{ nameOf(message.sender_id) }}</span
             >
+            <button
+              v-else
+              type="button"
+              class="font-semibold text-sm text-theme-text-primary truncate hover:underline"
+              :style="permissionsStore.nameStyleOf(message.sender_id)"
+              data-testid="message-sender"
+              @click.stop="userProfileStore.openFromEvent(message.sender_id, $event)">
+              {{ nameOf(message.sender_id) }}
+            </button>
             <span
               v-if="usersStore.aliasOf(message.sender_id)"
               class="text-xs text-theme-text-muted truncate -ml-1 min-w-0"
@@ -400,6 +414,7 @@ import {
   useCustomEmojisStore,
   usePermissionsStore,
   useTextChatStore,
+  useUserProfileStore,
   useUsersStore,
 } from "@/stores"
 import { useLongPress } from "@/composables/useLongPress"
@@ -483,6 +498,7 @@ const toolbarBtn =
   "w-8 h-8 flex items-center justify-center text-theme-text-secondary hover:text-theme-text-primary hover:bg-theme-bg-hover first:rounded-l-md last:rounded-r-md transition-colors"
 
 const usersStore = useUsersStore()
+const userProfileStore = useUserProfileStore()
 const permissionsStore = usePermissionsStore()
 const customEmojisStore = useCustomEmojisStore()
 const textChatStore = useTextChatStore()

@@ -26,12 +26,21 @@
         :class="{ 'opacity-0': isFullscreen && !fullscreenControlsVisible }">
         <div class="flex items-center justify-between">
           <div class="flex items-center">
-            <UserAvatar class="mr-2" :user-id="userId" :size="24" :show-status="false" />
+            <button
+              type="button"
+              class="block mr-2 rounded-full"
+              :aria-label="`${userNickname} profile`"
+              @click.stop="openProfile">
+              <UserAvatar :user-id="userId" :size="24" :show-status="false" />
+            </button>
 
             <div>
-              <div class="text-theme-text-primary font-medium text-sm">
+              <button
+                type="button"
+                class="block text-theme-text-primary font-medium text-sm hover:underline"
+                @click.stop="openProfile">
                 {{ userNickname }}
-              </div>
+              </button>
 
               <div class="text-xs text-theme-text-secondary flex items-center">
                 <PhMonitorPlay class="w-3 h-3 mr-1" />
@@ -286,7 +295,7 @@ import type {
   LocalAudioTrack,
 } from "livekit-client"
 import UserAvatar from "@/components/UserAvatar.vue"
-import { useCallStore } from "@/stores"
+import { useCallStore, useUserProfileStore } from "@/stores"
 import { useMuteDeafenToggle } from "@/composables/useMuteDeafenToggle"
 
 interface Props {
@@ -334,6 +343,8 @@ const isMuted = ref(false)
 const fullscreenControlsVisible = ref(true)
 let fullscreenControlsTimer: ReturnType<typeof setTimeout> | null = null
 const callStore = useCallStore()
+const userProfileStore = useUserProfileStore()
+const openProfile = (event: Event) => userProfileStore.openFromEvent(props.userId, event)
 const { toggleMute: toggleCallMuteState, toggleDeafen: toggleCallDeafenState } =
   useMuteDeafenToggle()
 const isCallMuted = computed(() => callStore.isMuted)

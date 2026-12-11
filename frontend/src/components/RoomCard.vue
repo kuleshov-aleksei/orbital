@@ -100,8 +100,13 @@
         <div
           v-for="user in room.users"
           :key="user.id"
-          class="flex items-center justify-between text-xs py-0.5 pr-1 rounded hover:bg-theme-bg-hover"
+          class="flex items-center justify-between text-xs py-0.5 pr-1 rounded hover:bg-theme-bg-hover cursor-pointer"
+          role="button"
+          tabindex="0"
           data-no-long-press
+          :data-testid="`room-user-${user.id}`"
+          @click.stop="userProfileStore.openFromEvent(user.id, $event)"
+          @keydown.enter.prevent.stop="userProfileStore.openFromEvent(user.id, $event)"
           @contextmenu="showUserContextMenu($event, user.id)">
           <div class="flex items-center min-w-0">
             <!-- Avatar -->
@@ -165,7 +170,7 @@ import {
 } from "@phosphor-icons/vue"
 import UserAvatar from "./UserAvatar.vue"
 import UserContextMenu from "./UserContextMenu.vue"
-import { usePermissionsStore, useUsersStore } from "@/stores"
+import { usePermissionsStore, useUserProfileStore, useUsersStore } from "@/stores"
 import { useLongPress } from "@/composables/useLongPress"
 import type { Room } from "@/types"
 
@@ -193,6 +198,7 @@ const emit = defineEmits<{
 
 const permissionsStore = usePermissionsStore()
 const usersStore = useUsersStore()
+const userProfileStore = useUserProfileStore()
 
 interface Props {
   room: Room

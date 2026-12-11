@@ -23,11 +23,20 @@
         class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-3 py-2">
         <div class="flex items-center justify-between">
           <div class="flex items-center">
-            <UserAvatar class="mr-2" :user-id="userId" :size="24" :show-status="false" />
+            <button
+              type="button"
+              class="block mr-2 rounded-full"
+              :aria-label="`${userNickname} profile`"
+              @click.stop="openProfile">
+              <UserAvatar :user-id="userId" :size="24" :show-status="false" />
+            </button>
 
-            <div class="text-theme-text-primary font-medium text-sm truncate max-w-37.5">
+            <button
+              type="button"
+              class="text-theme-text-primary font-medium text-sm truncate max-w-37.5 hover:underline"
+              @click.stop="openProfile">
               {{ userNickname }}
-            </div>
+            </button>
           </div>
 
           <!-- Self-view indicator -->
@@ -94,7 +103,7 @@ import {
 import { PhArrowsOut, PhArrowsIn, PhPictureInPicture, PhSpinner } from "@phosphor-icons/vue"
 import type { RemoteVideoTrack, LocalVideoTrack } from "livekit-client"
 import UserAvatar from "@/components/UserAvatar.vue"
-import { useVideoSettingsStore } from "@/stores"
+import { useVideoSettingsStore, useUserProfileStore } from "@/stores"
 import { isRearCamera } from "@/utils/camera"
 
 interface Props {
@@ -127,6 +136,8 @@ const videoWidth = ref(1280)
 const videoHeight = ref(720)
 
 const videoSettingsStore = useVideoSettingsStore()
+const userProfileStore = useUserProfileStore()
+const openProfile = (event: Event) => userProfileStore.openFromEvent(props.userId, event)
 
 const shouldMirror = computed(() => {
   return props.isSelfView && videoSettingsStore.isMirrored && !isRearCamera(props.videoTrack)

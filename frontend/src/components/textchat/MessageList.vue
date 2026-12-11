@@ -11,9 +11,20 @@
         class="px-4 pt-8 pb-4"
         data-testid="channel-start">
         <template v-if="dmOtherId">
-          <UserAvatar :user-id="dmOtherId" :size="64" :show-status="false" class="mb-3" />
+          <button
+            type="button"
+            class="block rounded-full mb-3"
+            :aria-label="`${usersStore.displayName(dmOtherId)} profile`"
+            @click.stop="userProfileStore.openFromEvent(dmOtherId, $event)">
+            <UserAvatar :user-id="dmOtherId" :size="64" :show-status="false" />
+          </button>
           <h2 class="text-2xl font-bold text-theme-text-primary">
-            {{ usersStore.displayName(dmOtherId) }}
+            <button
+              type="button"
+              class="hover:underline"
+              @click.stop="userProfileStore.openFromEvent(dmOtherId, $event)">
+              {{ usersStore.displayName(dmOtherId) }}
+            </button>
           </h2>
           <p class="text-sm text-theme-text-muted mt-1">
             This is the start of your direct messages. Only the two of you can read them.
@@ -205,7 +216,13 @@ import TextChannelIcon from "@/components/textchat/TextChannelIcon.vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
 import EmojiPicker from "@/components/EmojiPicker.vue"
-import { useAppStore, useDirectMessagesStore, usePermissionsStore, useUsersStore } from "@/stores"
+import {
+  useAppStore,
+  useDirectMessagesStore,
+  usePermissionsStore,
+  useUserProfileStore,
+  useUsersStore,
+} from "@/stores"
 import { emojiTextToPlain, type EmojiPickOptions } from "@/services/emoji"
 import MessageItem from "./MessageItem.vue"
 import MessageActionSheet from "./MessageActionSheet.vue"
@@ -233,6 +250,7 @@ const props = defineProps<{
 const textChatStore = useTextChatStore()
 const permissionsStore = usePermissionsStore()
 const usersStore = useUsersStore()
+const userProfileStore = useUserProfileStore()
 const dmStore = useDirectMessagesStore()
 /** The other person when this is a direct message. */
 const dmOtherId = computed(() => dmStore.otherUserId(props.roomId))

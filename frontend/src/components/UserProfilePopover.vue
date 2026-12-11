@@ -510,7 +510,7 @@ const voiceRoom = computed(() => {
   return roomStore.rooms.find((r) => r.users?.some((u) => u.id === props.userId)) ?? null
 })
 
-// --- Positioning: to the left of the anchor (sidebar is on the right), clamped to viewport
+// --- Positioning: beside the anchor on the side with more room, clamped to viewport
 const position = ref({ top: 0, left: 0 })
 const positionStyle = computed(() => ({
   top: `${position.value.top}px`,
@@ -521,18 +521,27 @@ const updatePosition = () => {
   const anchorEl = props.anchor
   const el = popoverRef.value
   if (!anchorEl || !el) return
+  // The anchor went away (message list re-render, participant left the call)
+  if (!anchorEl.isConnected) {
+    emit("close")
+    return
+  }
   const rect = anchorEl.getBoundingClientRect()
   const width = el.offsetWidth
   const height = el.offsetHeight
   const vw = window.innerWidth
   const vh = window.innerHeight
 
-  let left = rect.left - width - POPOVER_GAP
-  if (left < VIEWPORT_MARGIN) {
-    // Not enough room on the left (mobile): try the right side, else center
-    const right = rect.right + POPOVER_GAP
-    left = right + width <= vw - VIEWPORT_MARGIN ? right : (vw - width) / 2
-  }
+  // Users sidebar (right edge) opens to the left; message avatars (left) to the right
+  const leftSide = rect.left - width - POPOVER_GAP
+  const rightSide = rect.right + POPOVER_GAP
+  const fitsLeft = leftSide >= VIEWPORT_MARGIN
+  const fitsRight = rightSide + width <= vw - VIEWPORT_MARGIN
+  const preferLeft = rect.left > vw - rect.right
+  let left: number
+  if (fitsLeft && (preferLeft || !fitsRight)) left = leftSide
+  else if (fitsRight) left = rightSide
+  else left = (vw - width) / 2 // Neither side fits (mobile): center
   const top = Math.min(Math.max(rect.top, VIEWPORT_MARGIN), vh - height - VIEWPORT_MARGIN)
   position.value = { top: Math.max(top, VIEWPORT_MARGIN), left: Math.max(left, VIEWPORT_MARGIN) }
 }
@@ -546,20 +555,24 @@ const onPointerDown = (event: PointerEvent) => {
   emit("close")
 }
 
+// Capture phase + preventDefault: Escape closes only the popover, not the
+// text channel behind it (TextChannelView ignores prevented Escapes).
 const onKeyDown = (event: KeyboardEvent) => {
-  if (event.key === "Escape") emit("close")
+  if (event.key !== "Escape") return
+  event.preventDefault()
+  emit("close")
 }
 
 const addListeners = () => {
   document.addEventListener("pointerdown", onPointerDown, true)
-  document.addEventListener("keydown", onKeyDown)
+  document.addEventListener("keydown", onKeyDown, true)
   window.addEventListener("resize", updatePosition)
   window.addEventListener("scroll", updatePosition, true)
 }
 
 const removeListeners = () => {
   document.removeEventListener("pointerdown", onPointerDown, true)
-  document.removeEventListener("keydown", onKeyDown)
+  document.removeEventListener("keydown", onKeyDown, true)
   window.removeEventListener("resize", updatePosition)
   window.removeEventListener("scroll", updatePosition, true)
 }

@@ -17,6 +17,11 @@
       :key="textChatStore.reminderEditor.messageId"
       :target="textChatStore.reminderEditor"
       :confirm-cancel="textChatStore.reminderEditor.confirmCancel" />
+    <!-- Profile card for any avatar or name (stores/userProfile.ts). -->
+    <UserProfilePopover
+      :user-id="userProfileStore.userId"
+      :anchor="userProfileStore.anchor"
+      @close="userProfileStore.close()" />
     <!-- Christmas 2026 seasonal update: advent calendar + tree modals. -->
     <NY2026Root />
     <!-- Android app updates (stores/appUpdate.ts); the prompt waits until no call is active. -->
@@ -46,10 +51,12 @@ import {
   useTextNotifyStore,
   useThemeStore,
   useUserStore,
+  useUserProfileStore,
 } from "@/stores"
 import CustomEmojiUploadModal from "@/components/emoji/CustomEmojiUploadModal.vue"
 import MuteChannelModal from "@/components/textchat/MuteChannelModal.vue"
 import EditReminderModal from "@/components/textchat/commands/EditReminderModal.vue"
+import UserProfilePopover from "@/components/UserProfilePopover.vue"
 import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"
@@ -83,6 +90,13 @@ const customEmojisStore = useCustomEmojisStore()
 const textChatStore = useTextChatStore()
 const appUpdateStore = useAppUpdateStore()
 const otaStore = useOtaStore()
+const userProfileStore = useUserProfileStore()
+
+// The profile card points at an avatar in the view being left.
+watch(
+  () => [textChatStore.activeChannelId, roomStore.activeRoomId, router.currentRoute.value.path],
+  () => userProfileStore.close(),
+)
 
 useKeyboardShortcuts()
 useThumbarButtons()

@@ -49,6 +49,19 @@ test("start a DM from a profile, reply, unread badge, block", async ({
     await bobPage.getByTestId("text-composer").press("Enter")
     await expect(page.getByTestId("text-message").filter({ hasText: "hi back" })).toBeVisible()
 
+    // Avatars and names in a channel open the same profile card as the users sidebar.
+    const popover = page.getByTestId("user-profile-popover")
+    const bobMessage = page.getByTestId("text-message").filter({ hasText: "hi back" })
+    await bobMessage.getByTestId("message-avatar").click()
+    await expect(popover).toBeVisible()
+    await expect(popover).toContainText("DmBob")
+    await page.keyboard.press("Escape")
+    await expect(popover).toHaveCount(0)
+    await bobMessage.getByTestId("message-sender").click()
+    await expect(popover).toContainText("DmBob")
+    await page.getByTestId("text-composer").click()
+    await expect(popover).toHaveCount(0)
+
     // The DM never shows up among the channels.
     await page.getByTestId("sidebar-home-server").click()
     await expect(page.locator(".room-card").filter({ hasText: "DmBob" })).toHaveCount(0)

@@ -46,14 +46,22 @@
       <!-- Messages Area -->
       <div ref="messagesContainerRef" class="flex-1 overflow-y-auto p-3 space-y-3">
         <div v-for="item in currentMessages" :key="item.id" class="flex gap-2 group">
-          <UserAvatar :user-id="item.sender_id" :size="28" :show-status="false" />
+          <button
+            type="button"
+            class="block self-start rounded-full flex-shrink-0"
+            :aria-label="`${getSenderName(item.sender_id)} profile`"
+            @click.stop="userProfileStore.openFromEvent(item.sender_id, $event)">
+            <UserAvatar :user-id="item.sender_id" :size="28" :show-status="false" />
+          </button>
           <div class="flex-1 min-w-0">
             <div class="flex items-baseline gap-2">
-              <span
-                class="text-xs font-medium text-theme-text-primary"
-                :style="permissionsStore.nameStyleOf(item.sender_id)">
+              <button
+                type="button"
+                class="text-xs font-medium text-theme-text-primary hover:underline"
+                :style="permissionsStore.nameStyleOf(item.sender_id)"
+                @click.stop="userProfileStore.openFromEvent(item.sender_id, $event)">
                 {{ getSenderName(item.sender_id) }}
-              </span>
+              </button>
               <span
                 v-if="usersStore.aliasOf(item.sender_id)"
                 class="text-[10px] text-theme-text-muted truncate -ml-1"
@@ -148,6 +156,7 @@ import {
   useUserStore,
   useRoomStore,
   useUsersStore,
+  useUserProfileStore,
   usePermissionsStore,
 } from "@/stores"
 import { Permission } from "@/types/permissions"
@@ -164,6 +173,7 @@ const chatStore = useChatStore()
 const userStore = useUserStore()
 const roomStore = useRoomStore()
 const usersStore = useUsersStore()
+const userProfileStore = useUserProfileStore()
 const permissionsStore = usePermissionsStore()
 // UI hint; the backend rejects send_message without send_messages.
 const canChat = computed(() =>

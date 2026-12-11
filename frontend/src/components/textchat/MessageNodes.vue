@@ -104,6 +104,16 @@
       pausable
       :title="`:${node.shortcode}:`" />
     <span
+      v-else-if="node.type === 'mention' && node.kind === 'user'"
+      class="rounded px-0.5 bg-theme-accent/20 text-theme-accent font-medium cursor-pointer hover:underline"
+      role="button"
+      tabindex="0"
+      data-testid="user-mention"
+      @click.stop="userProfileStore.openFromEvent(node.id, $event)"
+      @keydown.enter.prevent="userProfileStore.openFromEvent(node.id, $event)"
+      >@{{ mentionName(node.kind, node.id) }}</span
+    >
+    <span
       v-else-if="node.type === 'mention'"
       class="rounded px-0.5 bg-theme-accent/20 text-theme-accent font-medium"
       :style="mentionStyle(node.kind, node.id)"
@@ -117,12 +127,13 @@ import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import SpoilerText from "./SpoilerText.vue"
 import { codeToPlain, type MarkupNode } from "@/utils/messageMarkup"
 import { openLinkExternally } from "@/utils/externalLink"
-import { usePermissionsStore, useUsersStore } from "@/stores"
+import { usePermissionsStore, useUserProfileStore, useUsersStore } from "@/stores"
 
 withDefaults(defineProps<{ nodes: MarkupNode[]; emojiSize?: number }>(), { emojiSize: 22 })
 defineOptions({ name: "MessageNodes" })
 const usersStore = useUsersStore()
 const permissionsStore = usePermissionsStore()
+const userProfileStore = useUserProfileStore()
 
 // Mentions always show the current name (renames never touch stored text).
 function mentionName(kind: "user" | "role", id: string): string {
