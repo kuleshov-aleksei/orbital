@@ -46,6 +46,12 @@ Enumerate **every** bump (including transitive duplicates) and classify patch/mi
   - `cd backend && go mod tidy -diff`, which only prints changes. If it drops the line, the bump is dead weight.
   - In that case go.sum usually has only the `/go.mod` hash. Block it in `renovate.json` with `allowedVersions: "<N"` (see the `pion/rtp` rule) rather than merging.
 - **Android Gradle Plugin (AGP) / Gradle majors** (`mobile/android/build.gradle`, `gradle-wrapper.properties`): read the AGP release notes for changed defaults and removed APIs. AGP 9 turned `resValues` off by default and rejects `proguard-android.txt`. Check which build-tools version the new AGP defaults to and update `"build-tools;X"` in `docker/Dockerfile.android` to match.
+- **Capacitor majors** (`@capacitor/*`): Renovate bumps only the npm packages, never the native project, so the PR alone usually doesn't build.
+  - Read `https://capacitorjs.com/docs/updating/<N>-0` (and `/updating/plugins/<N>-0` for removed Java APIs) directly; Context7 may only have older guides.
+  - Diff our Android files against the templates the new CLI ships: extract `frontend/node_modules/@capacitor/cli/assets/android-template.tar.gz` and `capacitor-cordova-android-plugins.tar.gz` into a scratch dir, `diff` `variables.gradle`, `settings.gradle`, `build.gradle`, `app/build.gradle`, then delete the scratch dir. The 9.0 upgrade needed minSdk/compileSdk/androidx values, explicit `def x = rootProject.ext.x` lines in `app/build.gradle`, and the stale Cordova module removed.
+  - Grep `mobile/android/app/src/main/java` for the removed Java APIs, and check plugin default changes against `frontend/capacitor.config.ts` (e.g. SplashScreen `launchFadeOutDuration`, SystemBars `insetsHandling`).
+  - A new compileSdk needs its platform in the `sdkmanager --install` line of `docker/Dockerfile.android`.
+  - Any `@capacitor/*` upgrade is a shell change: bump `"android"` in `shell-api.json` (AGENTS.md).
 - Map each package to real usage, e.g. `rg -n 'from "<pkg>"' frontend/src electron`.
 - For lint plugins, compare new rules against the enabled presets (`flat/recommended`, `essential`, `strongly-recommended`) and note false-negative fixes that can surface old issues.
 - For icon sets, verify the icons actually used still exist.
@@ -81,8 +87,9 @@ Enumerate **every** bump (including transitive duplicates) and classify patch/mi
 7. **Android** (required when `mobile/android/**` or `@capacitor/*` changed): `make build-android`.
    - This also covers the release variant's ProGuard config: `cd mobile/android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew assembleRelease` (unsigned without a keystore).
    - To check the app name, run `aapt2 dump badging` on the APK; expect `application-label:'The Orbital'`.
-   - If Gradle fails with "Failed to install ... build-tools ... SDK directory is not writable", the new AGP needs a build-tools version that isn't installed, and `/opt/android-sdk` is root-owned.
-     - Ask the user to run `sudo sdkmanager --install "build-tools;X"`.
+   - Also check `minSdkVersion`/`targetSdkVersion` in `aapt2 dump badging` after an SDK level change.
+   - If Gradle fails with "Failed to install ... SDK directory is not writable", a required build-tools or platform package isn't installed, and `/opt/android-sdk` is root-owned.
+     - Gradle prints the exact package name (e.g. compileSdk 37 is `platforms;android-37.0`, not `android-37`). Ask the user to run `sudo sdkmanager --install "<that name>"` and use the same name in `docker/Dockerfile.android`.
      - Meanwhile, verify with a scratchpad Gradle init script that sets `buildToolsVersion` to an installed version (`--init-script <path>`), and delete it afterwards. Report this substitution.
    - The CI image (`docker/Dockerfile.android`) needs signing/Firebase secrets, so it can't be built locally; check its `sdkmanager` line by reading it.
 8. Optional heavy checks: screenshot Playwright suite and `make build-electron-linux` when Electron/venmic/dbus changed.

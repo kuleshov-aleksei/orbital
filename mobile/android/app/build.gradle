@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Capacitor 9 template: read the variables.gradle values explicitly.
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def firebaseMessagingVersion = rootProject.ext.firebaseMessagingVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
 android {
     namespace = "app.orbital"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -20,7 +29,6 @@ android {
         // OAuthClient.AppCallbackURL (backend/internal/service/oauthapp.go).
         manifestPlaceholders = [oauthScheme: orbitalDev ? "orbital-dev" : "orbital"]
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes -PversionCode/-PversionName (docker/Dockerfile.android);
         // versionCode must grow with every release or Android refuses the update.
         versionCode((project.findProperty("versionCode") ?: "1").toString().toInteger())
@@ -61,12 +69,6 @@ android {
     }
 }
 
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
-}
-
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
@@ -80,7 +82,6 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'
