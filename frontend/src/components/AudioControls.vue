@@ -9,6 +9,7 @@
     v-model:camera-enabled="isCameraEnabled"
     :is-spatial-room="isSpatialRoom"
     :has-multiple-cameras="hasMultipleCameras"
+    :connected="connected"
     @start-screen-share="$emit('start-screen-share')"
     @toggle-camera="$emit('toggle-camera', $event)"
     @flip-camera="handleFlipCamera"
@@ -28,8 +29,11 @@
       <AudioDeafenButton v-model="isDeafened" size="lg" />
     </div>
 
-    <!-- Group: Camera + Screen Share -->
-    <div v-if="!isSpatialRoom" :class="groupClass">
+    <!-- Group: Camera + Screen Share (need a live voice connection) -->
+    <div
+      v-if="!isSpatialRoom"
+      :class="[groupClass, { 'opacity-50': !connected }]"
+      :inert="!connected">
       <div class="flex items-center">
         <CameraButton
           v-model="isCameraEnabled"
@@ -53,8 +57,8 @@
         @start-screen-share="$emit('start-screen-share')" />
     </div>
 
-    <!-- Group: Soundboard -->
-    <div :class="groupClass">
+    <!-- Group: Soundboard (needs a live voice connection) -->
+    <div :class="[groupClass, { 'opacity-50': !connected }]" :inert="!connected">
       <SoundboardButton />
     </div>
 
@@ -98,6 +102,9 @@ interface Props {
   modelValueScreenSharing?: boolean
   modelValueCameraEnabled?: boolean
   isMobile?: boolean
+  /** Voice is connected. Off: actions that need the room are disabled, while
+   * mute, deafen, leave and settings keep working. */
+  connected?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -106,6 +113,7 @@ const props = withDefaults(defineProps<Props>(), {
   modelValueScreenSharing: false,
   modelValueCameraEnabled: false,
   isMobile: false,
+  connected: true,
 })
 
 const emit = defineEmits<{

@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, watch } from "vue"
 import { useRouter } from "vue-router"
 import { usePushOpen } from "@/composables/usePushOpen"
+import { useWebBack } from "@/composables/useWebBack"
 import { isNative } from "@/services/platform"
 import { closeNotifications, setAppBadge, webPushSupported } from "@/services/pwa"
 import { syncWebPush } from "@/services/webPush"
@@ -13,10 +14,13 @@ import { useUserStore } from "@/stores/user"
  * useNativeShell: opens the channel of a tapped Web Push notification,
  * re-registers the push subscription on sign-in, keeps the app icon badge
  * in step with unread channels and clears a channel's notifications once it
- * is read. Call once from App.vue; a no-op in Electron and the Android app.
+ * is read, and turns the back gesture into in-app steps (useWebBack). Call
+ * once from App.vue; a no-op in Electron and the Android app.
  */
 export function useWebShell() {
   if (isNative()) return
+
+  useWebBack()
 
   const router = useRouter()
   const configStore = useConfigStore()

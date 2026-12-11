@@ -619,6 +619,11 @@ func main() {
 			pushHandler := handlers.NewPushHandler(pushDevices)
 			r.Handle("/api/push/devices", auth(http.HandlerFunc(pushHandler.RegisterDevice))).Methods("POST")
 			r.Handle("/api/push/devices", auth(http.HandlerFunc(pushHandler.UnregisterDevice))).Methods("DELETE")
+			// Development aid (Settings → App & notifications in dev builds):
+			// a test push to the caller's browsers, with each push service's reply.
+			if cfg.IsDevelopment() && textChat.Push.WebPushEnabled() {
+				r.Handle("/api/push/test", auth(handlers.TestWebPush(textChat.Push))).Methods("POST")
+			}
 		}
 
 		// Attachments (docs/specs/CHAT_SYSTEM.md §7.12): RBAC per request in the handlers.

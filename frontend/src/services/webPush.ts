@@ -69,6 +69,14 @@ export async function refreshWebPushStatus(serverKey: string): Promise<WebPushSt
   return webPushStatus.value
 }
 
+/** This browser's push subscription endpoint, or null. */
+export async function currentWebPushEndpoint(): Promise<string | null> {
+  if (!webPushSupported()) return null
+  const reg = await getRegistration()
+  const sub = reg ? await reg.pushManager.getSubscription() : null
+  return sub?.endpoint ?? null
+}
+
 async function register(sub: PushSubscription): Promise<void> {
   const json = sub.toJSON()
   const p256dh = json.keys?.p256dh

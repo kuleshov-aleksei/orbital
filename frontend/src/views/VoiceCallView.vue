@@ -1,8 +1,7 @@
 <template>
-  <div
-    class="voice-call-view flex flex-1 min-h-0 relative"
-    :class="{ 'pointer-events-none': !isConnected }"
-    data-testid="voice-call-view">
+  <!-- Interactive while voice is down (controls, Leave, chat); only the media
+       area below is inert until LiveKit connects. -->
+  <div class="voice-call-view flex flex-1 min-h-0 relative" data-testid="voice-call-view">
     <!-- Audio Manager - Handles all audio playback centrally -->
     <AudioManager
       :volumes="props.remoteStreamVolumes"
@@ -11,10 +10,9 @@
 
     <!-- Main Content Area (shrinks when chat sidebar opens on desktop) -->
     <div class="flex-1 flex flex-col min-h-0 relative">
-      <!-- Room Header (always clickable: Back/Leave must work while voice is down) -->
+      <!-- Room Header -->
       <RoomHeader
         v-model:screen-share-layout="screenShareLayout"
-        class="pointer-events-auto"
         :room-name="currentRoom?.name || 'Voice Room'"
         :screen-share-count="screenShareData.length"
         :camera-count="cameraData.length"
@@ -73,7 +71,7 @@
       <Transition name="slide-in">
         <div
           v-if="connectionFailed"
-          class="absolute top-20 right-4 left-4 sm:left-auto z-40 pointer-events-auto"
+          class="absolute top-20 right-4 left-4 sm:left-auto z-40"
           data-testid="voice-connection-failed">
           <div
             class="bg-red-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 sm:max-w-sm">
@@ -121,6 +119,7 @@
           :room-id="currentRoom.id"
           :get-participant-stats="getParticipantStats"
           class="m-4"
+          :class="{ 'pointer-events-none': !isConnected }"
           @update:layout="screenShareLayout = $event"
           @subscribe-screen-share="subscribeToScreenShare"
           @unsubscribe-screen-share="unsubscribeFromScreenShare"
@@ -144,10 +143,13 @@
             availableScreenShares.length === 0
           "
           :current-user-camera-enabled="isCameraEnabled"
-          :get-participant-stats="getParticipantStats" />
+          :get-participant-stats="getParticipantStats"
+          :class="{ 'pointer-events-none': !isConnected }" />
 
         <!-- Christmas 2026: my tree on the right (desktop), a button on mobile -->
-        <TreeOverlay :users="users" :is-mobile="isMobile" />
+        <div class="contents" :class="{ 'pointer-events-none': !isConnected }">
+          <TreeOverlay :users="users" :is-mobile="isMobile" />
+        </div>
 
         <!-- Audio Controls: floating pill centered at the bottom on desktop,
              a full-width bar with a pull-up settings sheet on mobile -->
@@ -161,6 +163,7 @@
             v-model:model-value-screen-sharing="isScreenSharing"
             v-model:model-value-camera-enabled="cameraEnabled"
             :is-mobile="isMobile"
+            :connected="isConnected"
             @start-screen-share="$emit('request-screen-share')"
             @toggle-camera="handleCameraToggle"
             @flip-camera="handleFlipCamera"

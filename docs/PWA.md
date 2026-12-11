@@ -22,7 +22,7 @@ Nothing here touches the Electron or Android shells. Every piece is gated on `!i
 | Service worker | `frontend/sw/sw.template.js`, built by the `orbitalServiceWorker()` plugin in `frontend/vite.config.ts`; helpers in `src/services/swBuild.ts` |
 | Client runtime | `src/services/pwa.ts` (registration, updates, install prompt, badge, standalone tweaks) |
 | Web Push client | `src/services/webPush.ts` |
-| App wiring | `src/composables/useWebShell.ts` (the counterpart of `useNativeShell`), `src/composables/usePushOpen.ts`, `src/composables/useAppBack.ts` (back steps shared with Android) |
+| App wiring | `src/composables/useWebShell.ts` (the counterpart of `useNativeShell`), `src/composables/usePushOpen.ts`, `src/composables/useWebBack.ts` (back gesture), `src/composables/useAppBack.ts` (back steps shared with Android) |
 | UI | Settings → "App & notifications" (`components/settings/WebAppSettings.vue`, web only), `components/appupdate/WebUpdateToast.vue`, `components/appupdate/InstallAppBanner.vue`, the iPhone & iPad card on `views/DownloadView.vue` |
 | Backend push | `backend/internal/service/push/webpush/` (encryption, VAPID, HTTP client), `service/push/webpush.go` (adapter), routing in `service/push/push.go` |
 | nginx | `docker/nginx.conf`: exact-match `no-cache` locations for `/sw.js` and `/manifest.webmanifest` |
@@ -48,6 +48,14 @@ Nothing here touches the Electron or Android shells. Every piece is gated on `!i
 - It adds the `pwa` class to `<html>` in standalone mode. `style.css` (`html.pwa`) then turns off overscroll and pull-to-refresh (a reload would drop a call), the tap highlight, and the long-press callout and text selection on UI chrome.
 - On iOS only, it adds `maximum-scale=1` to the viewport. iOS zooms into any focused input under 16 px and never zooms back out; pinch-zoom still works. Android keeps the normal viewport.
 - Safe areas: `#app` already pads itself with the insets (`viewport-fit=cover`), and the status bar style is `black-translucent`.
+
+### Back gesture
+
+Browsers have no back button API, so `useWebBack` (`src/composables/useWebBack.ts`, started by `useWebShell`) keeps one extra history entry while a back press has an in-app step to take: an overlay registered with `pushBackHandler`, an open drawer, or the room view (mobile layout only). A back press pops that entry and runs the same steps as the Android app (`useAppBack`). Without it, back in the installed app on Android closes the app.
+
+- The entry is pushed through vue-router (`router.push({ path, force: true, state: { orbitalBack: true } })`), never with `history.pushState`, so the router's own history state stays consistent.
+- When the last step closes through the UI (the header back arrow), the entry is popped again. If another route was pushed on top of it (e.g. `/admin`), it is left alone: it is a same-URL entry, and going back through it is harmless.
+- Desktop browsers keep their normal history.
 
 ## Service worker
 
@@ -140,6 +148,13 @@ The Privacy Policy lists the browser push services (Apple, Google, Mozilla, Micr
   - Go: `service/push/webpush/webpush_test.go` (the RFC example, encryption round trip, VAPID, client, allowlist); `service/push/push_test.go` (routing, `WebPushSender`); `handlers/pushhandler_test.go`.
   - Vitest: `services/pwa.test.ts`, `services/webPush.test.ts`, `services/swBuild.test.ts`.
 - **Manual, desktop:** run `make run-built` and open Chrome DevTools → Application. The manifest should be valid, the service worker activated, and an offline reload should start the app. `curl -I /sw.js` should show `no-cache`.
+- **Dev test button:** in dev builds (`import.meta.env.DEV`), Settings → App & notifications shows "Send test notification" while notifications are on. It calls `POST /api/push/test`, a route registered only when the backend runs in development mode. The route sends a test push to every browser subscription of the caller, right away and without the active-session rule, and lists each push service's answer ("this device" marks the current subscription). An `accepted` from Apple still isn't proof (see below).
+- **No push arrives? Check, in order:**
+  1. The backend log shows `Web push notifications enabled`, and `/api/config` returns a non-empty `web_push_key`. `WEBPUSH_SUBJECT` can stay unset when `EXTERNAL_URL` is `https`.
+  2. In dev, the worker runs only with `VITE_PWA_DEV=true make dev`. On Android, open `chrome://inspect` on the desktop and look at the tunnel origin → Application → Service workers: the worker should be running, and its "Push" button fires a local push event.
+  3. The toggle says notifications are on, and `push_devices` has a `platform = 'web'` row (on Android the endpoint is `https://fcm.googleapis.com/...`).
+  4. **No other session of the same user is active** (a desktop tab, the desktop app): an active session holds back every push by design. In development the backend logs `[Push] Skipped push to …` for each held-back push.
+  5. Android allows notifications for Chrome and for the installed app.
 - **Manual, iPhone** (the only proof push works, since Apple can answer 201 to a push it rejected):
   1. Set `WEBPUSH_SUBJECT=https://orb-dev.encamy.com`, run `VITE_PWA_DEV=true make dev`, and open the tunnel in Safari.
   2. Add the app to the Home Screen, open it, and turn notifications on in Settings.
@@ -148,5 +163,4 @@ The Privacy Policy lists the browser push services (Apple, Google, Mozilla, Micr
 
 ## Not done / ideas
 
-- **Android back gesture in the installed web app:** the back gesture can close the app instead of stepping back inside it. A history-sentinel fix would fight vue-router's history state; the steps are ready in `useAppBack.ts`. Android users have the native app.
 - **Automated check:** a Playwright test against `make run-built` for the manifest, the service worker and offline start.

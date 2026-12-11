@@ -543,6 +543,13 @@ export interface TestEmailResult {
   error?: string
 }
 
+/** One device's answer to a test push (POST /api/push/test, dev only). */
+export interface WebPushTestResult {
+  endpoint: string
+  host: string
+  error?: string
+}
+
 export interface EmailChangeResult {
   pending: boolean
   new_email: string
@@ -1024,6 +1031,14 @@ export const apiService = {
       method: "POST",
       body: JSON.stringify({ to }),
     })
+  },
+
+  /** Dev only: a test push to each of my browsers, with each push service's reply. */
+  async testWebPush(): Promise<WebPushTestResult[]> {
+    const res = await apiRequest<{ results: WebPushTestResult[] }>("/push/test", {
+      method: "POST",
+    })
+    return res.results
   },
 
   // Category management

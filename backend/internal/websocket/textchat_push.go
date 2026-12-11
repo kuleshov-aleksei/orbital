@@ -174,6 +174,7 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 		k := pushKey{userID: userID, roomID: msg.RoomID}
 		if isMentioned[userID] {
 			if h.userIsActive(userID) {
+				h.logPushSkipped(userID, msg.RoomID)
 				continue
 			}
 			h.textPushes.mention(k, msg.ID, msg.SenderID)
@@ -181,7 +182,11 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 			tc.Push.NotifyUser(userID, note)
 			continue
 		}
-		if !h.wantsMessagePush(tc, userID, msg.RoomID) || h.userIsActive(userID) {
+		if !h.wantsMessagePush(tc, userID, msg.RoomID) {
+			continue
+		}
+		if h.userIsActive(userID) {
+			h.logPushSkipped(userID, msg.RoomID)
 			continue
 		}
 		note := h.noteFor(tc, msg, false, userID, &previewNote)
@@ -192,6 +197,15 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 		// Cooling down: older apps wait for the summary, conversation
 		// notifications still get the message (they alert only once).
 		tc.Push.NotifyUser(userID, push.Notification{Conversation: note.Conversation})
+	}
+}
+
+// logPushSkipped notes, in development only, a push held back because one
+// of the user's sessions is active (or they talk in a call): otherwise a
+// missing push leaves no trace when testing on a second device.
+func (h *Hub) logPushSkipped(userID, roomID string) {
+	if h.cfg != nil && h.cfg.IsDevelopment() {
+		log.Printf("[Push] Skipped push to %s for %s: a session is active or the mic is open", userID, roomID)
 	}
 }
 

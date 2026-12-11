@@ -69,6 +69,31 @@
             :class="status === 'on' ? 'translate-x-7' : 'translate-x-1'" />
         </button>
       </div>
+
+      <!-- Dev builds only: the backend route exists only in development mode -->
+      <div v-if="isDev && status === 'on'" class="pt-2 space-y-2" data-testid="web-push-test">
+        <button
+          type="button"
+          class="px-3 py-1.5 bg-theme-bg-hover hover:bg-theme-bg-secondary text-theme-text-primary rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+          :disabled="testing"
+          @click="sendTestPush">
+          {{ testing ? "Sending…" : "Send test notification" }}
+        </button>
+        <p v-if="testError" class="text-xs text-red-400">{{ testError }}</p>
+        <ul v-if="testResults" class="space-y-1 text-xs">
+          <li v-if="testResults.length === 0" class="text-theme-text-muted">
+            No browser subscriptions are registered for your account.
+          </li>
+          <li
+            v-for="r in testResults"
+            :key="r.endpoint"
+            class="break-words"
+            :class="r.error ? 'text-red-400' : 'text-green-400'">
+            {{ r.host }}{{ r.endpoint === ownEndpoint ? " (this device)" : "" }}:
+            {{ r.error || "accepted" }}
+          </li>
+        </ul>
+      </div>
     </div>
 
     <!-- Update -->
@@ -102,7 +127,9 @@ import {
   standalone,
   updateAvailable,
 } from "@/services/pwa"
+import { apiService, type WebPushTestResult } from "@/services/api"
 import {
+  currentWebPushEndpoint,
   disableWebPush,
   enableWebPush,
   refreshWebPushStatus,
@@ -140,6 +167,27 @@ async function toggle() {
     else await enableWebPush(configStore.webPushKey)
   } finally {
     busy.value = false
+  }
+}
+
+// Dev-only test push (POST /api/push/test).
+const isDev = import.meta.env.DEV
+const testing = ref(false)
+const testResults = ref<WebPushTestResult[] | null>(null)
+const testError = ref("")
+const ownEndpoint = ref<string | null>(null)
+
+async function sendTestPush() {
+  testing.value = true
+  testError.value = ""
+  try {
+    ownEndpoint.value = await currentWebPushEndpoint()
+    testResults.value = await apiService.testWebPush()
+  } catch (error) {
+    testResults.value = null
+    testError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    testing.value = false
   }
 }
 

@@ -1,9 +1,10 @@
 <template>
-  <div
-    class="spatial-world-view flex flex-1 min-h-0 relative"
-    :class="{ 'pointer-events-none': !isConnected }"
-    data-testid="spatial-world-view">
-    <div ref="worldContainer" class="absolute inset-0" />
+  <div class="spatial-world-view flex flex-1 min-h-0 relative" data-testid="spatial-world-view">
+    <!-- Only the world is inert while voice is down; the overlays stay usable. -->
+    <div
+      ref="worldContainer"
+      class="absolute inset-0"
+      :class="{ 'pointer-events-none': !isConnected }" />
     <WorldLoadingOverlay />
 
     <div class="relative z-[100] flex flex-col flex-1" style="pointer-events: none">
@@ -101,6 +102,7 @@
           v-model:model-value-muted="isMuted"
           v-model:model-value-deafened="isDeafened"
           :is-mobile="isMobile"
+          :connected="isConnected"
           @leave-room="$emit('leave-room')" />
       </div>
     </div>

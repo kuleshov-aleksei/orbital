@@ -3,11 +3,13 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/service/push"
 )
 
 type memPushDevices struct{ owner, format, keys map[string]string }
@@ -116,5 +118,53 @@ func TestPushDeviceHandlersWebPush(t *testing.T) {
 	}
 	if store.owner[endpoint] != user || store.format[endpoint] != "webpush" || store.keys[endpoint] != p256dh+"|"+auth {
 		t.Fatalf("stored %v %v %v", store.owner, store.format, store.keys)
+	}
+}
+
+type fakeTester struct {
+	user    string
+	results []push.WebPushTestResult
+	err     error
+}
+
+func (f *fakeTester) TestWebPush(_ context.Context, userID string) ([]push.WebPushTestResult, error) {
+	f.user = userID
+	return f.results, f.err
+}
+
+func TestTestWebPushHandler(t *testing.T) {
+	const user = "qkUrdzLDoqslx8EEy2cM7Q=="
+	call := func(tester *fakeTester, authed bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/push/test", nil)
+		if authed {
+			req = req.WithContext(context.WithValue(req.Context(), userContextKey, &models.JWTClaims{UserID: user}))
+		}
+		rec := httptest.NewRecorder()
+		TestWebPush(tester)(rec, req)
+		return rec
+	}
+
+	if rec := call(&fakeTester{}, false); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous: %d", rec.Code)
+	}
+	if rec := call(&fakeTester{err: push.ErrWebPushOff}, true); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("web push off: %d", rec.Code)
+	}
+	tester := &fakeTester{results: []push.WebPushTestResult{
+		{Endpoint: "https://fcm.googleapis.com/fcm/send/dVnUq0yLq7c", Host: "fcm.googleapis.com"},
+		{Endpoint: "https://web.push.apple.com/QGuQyavXutnMH", Host: "web.push.apple.com", Error: "403 BadJwtToken"},
+	}}
+	rec := call(tester, true)
+	if rec.Code != http.StatusOK || tester.user != user {
+		t.Fatalf("test push: %d, user %q", rec.Code, tester.user)
+	}
+	var body struct {
+		Results []push.WebPushTestResult `json:"results"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Results) != 2 || body.Results[0].Error != "" || body.Results[1].Error != "403 BadJwtToken" {
+		t.Fatalf("results = %+v", body.Results)
 	}
 }

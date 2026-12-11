@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 
@@ -127,4 +129,34 @@ func (h *PushHandler) UnregisterDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// WebPushTester sends test pushes (push.Service).
+type WebPushTester interface {
+	TestWebPush(ctx context.Context, userID string) ([]push.WebPushTestResult, error)
+}
+
+// TestWebPush handles POST /api/push/test (development only): a test
+// notification to each of the caller's browser subscriptions, answered with
+// {results: [{endpoint, host, error?}]}. It skips the active-session rule
+// that silently suppresses real message pushes.
+func TestWebPush(tester WebPushTester) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID := UserIDFromContext(r.Context())
+		if userID == "" {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		results, err := tester.TestWebPush(r.Context(), userID)
+		if errors.Is(err, push.ErrWebPushOff) {
+			http.Error(w, "Web push is not configured", http.StatusServiceUnavailable)
+			return
+		}
+		if err != nil {
+			log.Printf("[Push] Test push for %s failed: %v", userID, err)
+			http.Error(w, "Internal server error", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"results": results})
+	}
 }

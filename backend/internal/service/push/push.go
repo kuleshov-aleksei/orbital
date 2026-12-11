@@ -4,6 +4,7 @@ package push
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 )
@@ -231,4 +232,56 @@ func (s *Service) send(userID string, batches []batch) {
 			}
 		}
 	}
+}
+
+// WebPushTestResult is the outcome of a test push to one browser
+// subscription: Error is "" when the push service accepted it.
+type WebPushTestResult struct {
+	Endpoint string `json:"endpoint"`
+	Host     string `json:"host"`
+	Error    string `json:"error,omitempty"`
+}
+
+// ErrWebPushOff is returned by TestWebPush when Web Push isn't configured.
+var ErrWebPushOff = errors.New("web push is not configured")
+
+// TestWebPush sends a test notification to each browser subscription of
+// userID, one at a time and right away (no active-session rule, no
+// cooldown), and reports how each push service answered. A development
+// aid: the route is only registered in development mode.
+func (s *Service) TestWebPush(ctx context.Context, userID string) ([]WebPushTestResult, error) {
+	if !s.WebPushEnabled() {
+		return nil, ErrWebPushOff
+	}
+	devices, err := s.devices.DevicesForUser(userID)
+	if err != nil {
+		return nil, err
+	}
+	note := Notification{
+		Title: "Orbital test",
+		Body:  "Web Push works on this device.",
+		Tag:   "test",
+		Data:  map[string]string{"type": "test"},
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+	results := []WebPushTestResult{}
+	for _, d := range devices {
+		if d.Format != FormatWebPush {
+			continue
+		}
+		res := WebPushTestResult{Endpoint: d.Token, Host: endpointHost(d.Token)}
+		invalid, err := s.web.Send(ctx, []Device{d}, note)
+		switch {
+		case len(invalid) > 0:
+			res.Error = "subscription is gone (removed)"
+			if err := s.devices.Delete(d.Token); err != nil {
+				log.Printf("[Push] Failed to drop invalid token: %v", err)
+			}
+		case err != nil:
+			res.Error = err.Error()
+		}
+		results = append(results, res)
+	}
+	return results, nil
 }

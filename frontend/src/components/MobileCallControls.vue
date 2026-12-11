@@ -35,9 +35,15 @@
             v-if="!isSpatialRoom"
             v-model="isCameraEnabled"
             size="lg"
+            :class="{ 'opacity-50': !connected }"
+            :inert="!connected"
             @toggle-camera="$emit('toggle-camera', $event)"
             @auth-required="$emit('auth-required')" />
-          <SoundboardButton full-width @open-change="onSoundboardOpenChange" />
+          <SoundboardButton
+            full-width
+            :class="{ 'opacity-50': !connected }"
+            :inert="!connected"
+            @open-change="onSoundboardOpenChange" />
 
           <button
             v-if="callStore.watchingUserIds.size > 0"
@@ -78,6 +84,7 @@
                 v-if="showScreenShare"
                 type="button"
                 class="sheet-row"
+                :disabled="!connected"
                 @click="screenShareButtonRef?.toggle()">
                 <ScreenShareButton
                   ref="screenShareButtonRef"
@@ -94,6 +101,7 @@
                 v-if="showFlipCamera"
                 type="button"
                 class="sheet-row"
+                :disabled="!connected"
                 @click="handleFlipCamera">
                 <span class="sheet-row-icon">
                   <PhArrowsClockwise class="w-5 h-5" />
@@ -161,9 +169,11 @@ interface Props {
   cameraEnabled: boolean
   isSpatialRoom: boolean
   hasMultipleCameras: boolean
+  /** Voice is connected; off disables camera, screen share and soundboard. */
+  connected?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { connected: true })
 
 const emit = defineEmits<{
   "update:muted": [value: boolean]
@@ -402,8 +412,12 @@ defineExpose({
   transition: background-color 150ms ease-out;
 }
 
-.sheet-row:active {
+.sheet-row:active:not(:disabled) {
   background-color: var(--color-theme-bg-hover);
+}
+
+.sheet-row:disabled {
+  opacity: 0.5;
 }
 
 .sheet-row-icon {

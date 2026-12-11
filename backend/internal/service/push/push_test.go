@@ -171,3 +171,57 @@ func TestWebTopic(t *testing.T) {
 		}
 	}
 }
+
+type errWeb struct {
+	errs    map[string]error
+	invalid map[string]bool
+	notes   []Notification
+}
+
+func (e *errWeb) Send(_ context.Context, d []Device, n Notification) ([]string, error) {
+	e.notes = append(e.notes, n)
+	if e.invalid[d[0].Token] {
+		return []string{d[0].Token}, nil
+	}
+	return nil, e.errs[d[0].Token]
+}
+
+func TestTestWebPush(t *testing.T) {
+	const fcmEndpoint = "https://fcm.googleapis.com/fcm/send/dVnUq0yLq7c"
+	const goneEndpoint = "https://updates.push.services.mozilla.com/wpush/v2/gAAAAA"
+	devs := &memDevices{devices: []Device{
+		{Token: "fcm-old", Format: FormatNotification},
+		{Token: endpoint, Format: FormatWebPush},
+		{Token: fcmEndpoint, Format: FormatWebPush},
+		{Token: goneEndpoint, Format: FormatWebPush},
+	}}
+	web := &errWeb{
+		errs:    map[string]error{fcmEndpoint: errors.New("web push to fcm.googleapis.com: 403 Forbidden")},
+		invalid: map[string]bool{goneEndpoint: true},
+	}
+	s := NewSyncService(nil, devs).WithWebPush(web, "BKey")
+
+	res, err := s.TestWebPush(context.Background(), alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 3 || len(web.notes) != 3 {
+		t.Fatalf("results = %+v, sent %d", res, len(web.notes))
+	}
+	if res[0].Endpoint != endpoint || res[0].Host != "web.push.apple.com" || res[0].Error != "" {
+		t.Fatalf("ok result = %+v", res[0])
+	}
+	if res[1].Host != "fcm.googleapis.com" || res[1].Error == "" {
+		t.Fatalf("failed result = %+v", res[1])
+	}
+	if res[2].Error == "" || !slices.Equal(devs.deleted, []string{goneEndpoint}) {
+		t.Fatalf("gone result = %+v, deleted %v", res[2], devs.deleted)
+	}
+	if web.notes[0].Title == "" || web.notes[0].Body == "" {
+		t.Fatalf("test push has nothing to show: %+v", web.notes[0])
+	}
+
+	if _, err := NewSyncService(&recFCM{}, devs).TestWebPush(context.Background(), alice); !errors.Is(err, ErrWebPushOff) {
+		t.Fatalf("fcm-only err = %v", err)
+	}
+}
