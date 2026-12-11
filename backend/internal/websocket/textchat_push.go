@@ -16,7 +16,7 @@ import (
 // Push notifications for text channels (docs/specs/CHAT_SYSTEM.md §7.4).
 //
 // Every message pushes to users with no active session whose channel is not
-// muted. Devices come in two formats (push.Format*):
+// muted. Devices come in three formats (push.Format*):
 //
 //   - messaging (current apps): every message goes out as a data-only push
 //     and the app adds it to one conversation notification per channel,
@@ -27,6 +27,9 @@ import (
 //     pushCooldown; messages that arrive meanwhile are summed up in one
 //     "N new messages" push when the cooldown ends, which replaces the
 //     preview (same tag). Reading the channel resets the count.
+//   - webpush (browsers, the PWA): the same pushes as notification. They
+//     never get the data-only ones (browsers revoke silent pushes); the
+//     web client closes a channel's notifications itself when it is read.
 
 // pushCooldown is the minimum gap between two message pushes of a channel.
 const pushCooldown = 60 * time.Second

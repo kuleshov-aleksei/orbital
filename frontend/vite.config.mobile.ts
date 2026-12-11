@@ -8,12 +8,14 @@ import baseConfig from "./vite.config"
 const backendUrl = process.env.VITE_BACKEND_URL || "http://localhost:8080"
 const backendWsUrl = backendUrl.replace("http://", "ws://").replace("https://", "wss://")
 
-// The .gz/.br copies are for nginx; inside the APK they only add size.
-const isCompression = (p: PluginOption) =>
-  !!p && typeof p === "object" && "name" in p && p.name === "vite:compression"
+// The .gz/.br copies are for nginx; inside the APK they only add size. The
+// service worker is web-only (the app never registers it).
+const WEB_ONLY_PLUGINS = new Set(["vite:compression", "orbital:service-worker"])
+const isWebOnly = (p: PluginOption) =>
+  !!p && typeof p === "object" && "name" in p && WEB_ONLY_PLUGINS.has(p.name)
 
 export default mergeConfig(
-  { ...baseConfig, plugins: (baseConfig.plugins ?? []).flat().filter((p) => !isCompression(p)) },
+  { ...baseConfig, plugins: (baseConfig.plugins ?? []).flat().filter((p) => !isWebOnly(p)) },
   defineConfig({
     define: {
       __BACKEND_URL__: JSON.stringify(backendUrl),

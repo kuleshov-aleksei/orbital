@@ -1,6 +1,6 @@
 /**
  * Overlays (lightbox, …) that the Android back button should close before it
- * navigates. The most recently pushed handler runs first; see useNativeShell.
+ * navigates. The most recently pushed handler runs first; see useAppBack.
  */
 const handlers: Array<() => void> = []
 

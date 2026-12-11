@@ -21,7 +21,14 @@
         form-action 'self';
       "
     />
-    <meta name="theme-color" content="#5865F2" />
+    <meta name="theme-color" content="#111827" />
+    <!-- Installable web app (PWA): manifest, home screen icon, standalone mode on iOS. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Orbital Lite" />
     <title>The Orbital</title>
     <meta property="og:title" content="The Orbital" />
     <meta property="og:description" content="Voice chat for my dudes" />

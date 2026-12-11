@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"log"
 	"net/http"
@@ -30,6 +31,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/service/ny2026"
 	"github.com/kuleshov-aleksei/orbital/internal/service/outbound"
 	"github.com/kuleshov-aleksei/orbital/internal/service/push"
+	"github.com/kuleshov-aleksei/orbital/internal/service/push/webpush"
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
 	"github.com/kuleshov-aleksei/orbital/internal/version"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
@@ -267,7 +269,7 @@ func main() {
 			UserExists:    func(id string) bool { return userLookup(id) != nil },
 			DMOther:       dmService.Other,
 			Media:         newChatMedia(cfg, appDB),
-			Push:          newPush(cfg, pushDevices),
+			Push:          newPush(cfg, pushDevices, appSettings),
 			GIFProvider: func() string {
 				if cfg.Chat.GIFSearchEnabled() {
 					return cfg.Chat.GIFProvider
@@ -925,21 +927,71 @@ func newChatML(cfg *config.Config) *immichml.Client {
 	return immichml.New(opts)
 }
 
-// newPush returns the mobile push service, or nil when FCM credentials or
-// the database are missing.
-func newPush(cfg *config.Config, devices *repository.PushDeviceRepository) *push.Service {
+// newPush returns the push service: FCM for the Android app and Web Push for
+// browsers, each enabled on its own. nil when neither works or there is no
+// database.
+func newPush(cfg *config.Config, devices *repository.PushDeviceRepository, settings service.AppSettingsStore) *push.Service {
 	if devices == nil {
 		return nil
 	}
+	var fcm push.Sender
 	if !cfg.Push.Enabled() {
 		log.Println("FCM_CREDENTIALS_FILE is not set, mobile push notifications are disabled")
-		return nil
-	}
-	sender, err := push.NewFCMSender(context.Background(), cfg.Push.FCMCredentialsFile, cfg.Push.FCMCredentialsJSON)
-	if err != nil {
+	} else if sender, err := push.NewFCMSender(context.Background(), cfg.Push.FCMCredentialsFile, cfg.Push.FCMCredentialsJSON); err != nil {
 		log.Printf("Warning: mobile push notifications are disabled: %v", err)
+	} else {
+		log.Println("Mobile push notifications enabled (FCM)")
+		fcm = sender
+	}
+	vapid := newVAPID(cfg, settings)
+	if fcm == nil && vapid == nil {
 		return nil
 	}
-	log.Println("Mobile push notifications enabled (FCM)")
-	return push.NewService(sender, devices)
+	svc := push.NewService(fcm, devices)
+	if vapid != nil {
+		svc.WithWebPush(push.NewWebPushSender(webpush.NewClient(vapid)), vapid.PublicKey())
+		log.Println("Web push notifications enabled")
+	}
+	return svc
+}
+
+// VAPID key pair in app_settings: generated once, kept across restarts
+// (a new key would invalidate every browser subscription).
+const (
+	vapidPublicSetting  = "webpush_vapid_public"
+	vapidPrivateSetting = "webpush_vapid_private"
+)
+
+// newVAPID loads (or creates) the Web Push signing key; nil when Web Push
+// can't be used.
+func newVAPID(cfg *config.Config, settings service.AppSettingsStore) *webpush.VAPID {
+	subject := cfg.VAPIDSubject()
+	if subject == "" {
+		log.Println("WEBPUSH_SUBJECT is not set and EXTERNAL_URL is not https, web push notifications are disabled")
+		return nil
+	}
+	pub, err1 := settings.Get(vapidPublicSetting)
+	priv, err2 := settings.Get(vapidPrivateSetting)
+	if err := errors.Join(err1, err2); err != nil {
+		log.Printf("Warning: web push notifications are disabled: %v", err)
+		return nil
+	}
+	keys := webpush.Keys{Public: pub, Private: priv}
+	if priv == "" {
+		if keys, err1 = webpush.GenerateKeys(); err1 != nil {
+			log.Printf("Warning: web push notifications are disabled: %v", err1)
+			return nil
+		}
+		if err := errors.Join(settings.Set(vapidPrivateSetting, keys.Private), settings.Set(vapidPublicSetting, keys.Public)); err != nil {
+			log.Printf("Warning: web push notifications are disabled: %v", err)
+			return nil
+		}
+		log.Println("Generated a new Web Push (VAPID) key pair")
+	}
+	v, err := webpush.NewVAPID(keys, subject)
+	if err != nil {
+		log.Printf("Warning: web push notifications are disabled: %v", err)
+		return nil
+	}
+	return v
 }

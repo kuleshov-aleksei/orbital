@@ -73,8 +73,9 @@
         live and are never recorded.
       </li>
       <li>
-        <strong>Notifications (Android).</strong> If you turn them on, a notification address for
-        your phone from Google Firebase.
+        <strong>Notifications.</strong> If you turn them on, a notification address for your device:
+        from Google Firebase in the Android app, or from your browser's push service (Apple, Google,
+        Mozilla or Microsoft) in the web app.
       </li>
       <li>
         <strong>Logs you choose to send.</strong> When you press "Send logs", the app log and
@@ -139,6 +140,11 @@
     <ul>
       <li><strong>Google or Discord</strong>, if you sign in with them.</li>
       <li><strong>Google Firebase</strong>, to deliver notifications to the Android app.</li>
+      <li>
+        <strong>Your browser's push service</strong> (Apple, Google, Mozilla or Microsoft, depending
+        on the browser), to deliver notifications to the web app if you turn them on. The
+        notification is encrypted for your browser, so the push service can't read it.
+      </li>
       <li>
         <strong>Our email provider</strong>, to deliver account emails (it sees your email address,
         nickname and the email itself).

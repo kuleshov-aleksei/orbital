@@ -7,7 +7,8 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
 )
 
-// PushDeviceRepository stores FCM registration tokens of the mobile app.
+// PushDeviceRepository stores FCM registration tokens of the mobile app and
+// Web Push subscriptions of browsers (token = endpoint).
 type PushDeviceRepository struct {
 	db *storage.DB
 }
@@ -18,20 +19,21 @@ func NewPushDeviceRepository(db *storage.DB) *PushDeviceRepository {
 
 // Upsert registers a token for a user and the auth session that registered
 // it. A token already registered by another user moves to this one (shared
-// device, account switch). format is push.FormatNotification or
-// push.FormatMessaging ("" means FormatNotification).
-func (r *PushDeviceRepository) Upsert(token, userID, platform, sessionID, format string) error {
+// device, account switch). format is a push.Format* ("" means
+// FormatNotification); p256dh and auth are the keys of a Web Push
+// subscription ("" for FCM tokens).
+func (r *PushDeviceRepository) Upsert(token, userID, platform, sessionID, format, p256dh, auth string) error {
 	if format == "" {
 		format = push.FormatNotification
 	}
 	now := time.Now().UnixMilli()
-	_, err := r.db.Exec(`INSERT INTO push_devices (token, user_id, platform, created_at, last_seen_at, session_id, format)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+	_, err := r.db.Exec(`INSERT INTO push_devices (token, user_id, platform, created_at, last_seen_at, session_id, format, web_p256dh, web_auth)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(token) DO UPDATE SET
 			user_id = excluded.user_id, platform = excluded.platform,
 			last_seen_at = excluded.last_seen_at, session_id = excluded.session_id,
-			format = excluded.format`,
-		token, userID, platform, now, now, sessionID, format)
+			format = excluded.format, web_p256dh = excluded.web_p256dh, web_auth = excluded.web_auth`,
+		token, userID, platform, now, now, sessionID, format, p256dh, auth)
 	return err
 }
 
@@ -88,9 +90,10 @@ func (r *PushDeviceRepository) TokensForUser(userID string) ([]string, error) {
 	return out, rows.Err()
 }
 
-// DevicesForUser lists the devices registered by a user with their push format.
+// DevicesForUser lists the devices registered by a user with their push
+// format (and Web Push keys).
 func (r *PushDeviceRepository) DevicesForUser(userID string) ([]push.Device, error) {
-	rows, err := r.db.Query(`SELECT token, format FROM push_devices WHERE user_id = ?`, userID)
+	rows, err := r.db.Query(`SELECT token, format, web_p256dh, web_auth FROM push_devices WHERE user_id = ?`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +101,7 @@ func (r *PushDeviceRepository) DevicesForUser(userID string) ([]push.Device, err
 	var out []push.Device
 	for rows.Next() {
 		var d push.Device
-		if err := rows.Scan(&d.Token, &d.Format); err != nil {
+		if err := rows.Scan(&d.Token, &d.Format, &d.P256dh, &d.Auth); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

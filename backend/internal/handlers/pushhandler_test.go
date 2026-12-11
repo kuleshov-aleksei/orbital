@@ -10,11 +10,14 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 )
 
-type memPushDevices struct{ owner, format map[string]string }
+type memPushDevices struct{ owner, format, keys map[string]string }
 
-func (m *memPushDevices) Upsert(token, userID, _, _, format string) error {
+func (m *memPushDevices) Upsert(token, userID, _, _, format, p256dh, auth string) error {
 	m.owner[token] = userID
 	m.format[token] = format
+	if m.keys != nil {
+		m.keys[token] = p256dh + "|" + auth
+	}
 	return nil
 }
 
@@ -69,5 +72,49 @@ func TestPushDeviceHandlers(t *testing.T) {
 	}
 	if len(store.owner) != 0 {
 		t.Fatalf("token kept after unregister: %v", store.owner)
+	}
+}
+
+func TestPushDeviceHandlersWebPush(t *testing.T) {
+	const user = "qkUrdzLDoqslx8EEy2cM7Q=="
+	// RFC 8291 §5 user agent keys.
+	const p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+	const auth = "BTBZMqHH6r4Tts7J_aSIgg"
+	const endpoint = "https://web.push.apple.com/QGuQyavXutnMH"
+	store := &memPushDevices{owner: map[string]string{}, format: map[string]string{}, keys: map[string]string{}}
+	h := NewPushHandler(store)
+	call := func(body string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/push/devices", bytes.NewBufferString(body))
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, &models.JWTClaims{UserID: user}))
+		rec := httptest.NewRecorder()
+		h.RegisterDevice(rec, req)
+		return rec.Code
+	}
+	keys := `"keys":{"p256dh":"` + p256dh + `","auth":"` + auth + `"}`
+	for _, bad := range []string{
+		// web needs the webpush format and the reverse
+		`{"token":"` + endpoint + `","platform":"web",` + keys + `}`,
+		`{"token":"` + endpoint + `","platform":"android","format":"webpush",` + keys + `}`,
+		`{"token":"fcm-token","platform":"android",` + keys + `}`,
+		// missing or malformed keys
+		`{"token":"` + endpoint + `","platform":"web","format":"webpush"}`,
+		`{"token":"` + endpoint + `","platform":"web","format":"webpush","keys":{"p256dh":"AAAA","auth":"` + auth + `"}}`,
+		`{"token":"` + endpoint + `","platform":"web","format":"webpush","keys":{"p256dh":"` + p256dh + `","auth":"AAAA"}}`,
+		// the server would POST there: internal or unknown hosts are refused
+		`{"token":"http://127.0.0.1:7700/indexes","platform":"web","format":"webpush",` + keys + `}`,
+		`{"token":"https://evil.example/push","platform":"web","format":"webpush",` + keys + `}`,
+	} {
+		if code := call(bad); code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", bad, code)
+		}
+	}
+	if len(store.owner) != 0 {
+		t.Fatalf("rejected requests stored tokens: %v", store.owner)
+	}
+	if code := call(`{"token":"` + endpoint + `","platform":"web","format":"webpush",` + keys + `}`); code != http.StatusNoContent {
+		t.Fatalf("register web push: %d", code)
+	}
+	if store.owner[endpoint] != user || store.format[endpoint] != "webpush" || store.keys[endpoint] != p256dh+"|"+auth {
+		t.Fatalf("stored %v %v %v", store.owner, store.format, store.keys)
 	}
 }

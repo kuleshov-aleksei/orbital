@@ -19,6 +19,8 @@ export const useConfigStore = defineStore("config", () => {
   const gifProvider = ref("")
   // The server can send email (verification, password reset).
   const emailEnabled = ref(false)
+  // VAPID public key for browser push notifications; empty when Web Push is off.
+  const webPushKey = ref("")
   const isLoaded = ref(false)
   const isLoading = ref(false)
 
@@ -37,6 +39,7 @@ export const useConfigStore = defineStore("config", () => {
     attachments.value = config.attachments ?? null
     gifProvider.value = config.gif_provider ?? ""
     emailEnabled.value = config.email === true
+    webPushKey.value = config.web_push_key ?? ""
   }
 
   /** Applies the cached config; true when there was one. */
@@ -94,6 +97,7 @@ export const useConfigStore = defineStore("config", () => {
     attachments,
     gifProvider,
     emailEnabled,
+    webPushKey,
     isLoaded,
     isLoading,
     roomConfig,

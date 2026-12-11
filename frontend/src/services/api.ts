@@ -218,9 +218,16 @@ export function tokenHasSession(): boolean {
 /**
  * How a device wants its pushes (backend push.Format*): "messaging" shells
  * draw conversation notifications from data-only pushes, "notification" ones
- * get notifications Android draws itself.
+ * get notifications Android draws itself, "webpush" is a browser push
+ * subscription (platform "web").
  */
-export type PushFormat = "notification" | "messaging"
+export type PushFormat = "notification" | "messaging" | "webpush"
+
+/** Encryption keys of a browser push subscription (base64url). */
+export interface WebPushKeys {
+  p256dh: string
+  auth: string
+}
 
 export interface ICEServer {
   urls: string[]
@@ -322,6 +329,8 @@ export interface AppConfig {
   gif_provider?: string
   /** True when the server can send email (verification, password reset). */
   email?: boolean
+  /** VAPID public key for browser push subscriptions; absent when Web Push is off. */
+  web_push_key?: string
 }
 
 export interface AttachmentsConfig {
@@ -1169,11 +1178,19 @@ export const apiService = {
     return response
   },
 
-  /** Registers this device's FCM token for mention pushes (Android app). */
-  async registerPushDevice(token: string, platform: "android", format: PushFormat): Promise<void> {
+  /**
+   * Registers this device for text channel pushes: an FCM token (Android app)
+   * or a browser push subscription (token = endpoint, with its keys).
+   */
+  async registerPushDevice(
+    token: string,
+    platform: "android" | "web",
+    format: PushFormat,
+    keys?: WebPushKeys,
+  ): Promise<void> {
     await apiRequest<void>("/push/devices", {
       method: "POST",
-      body: JSON.stringify({ token, platform, format }),
+      body: JSON.stringify({ token, platform, format, ...(keys ? { keys } : {}) }),
     })
   },
 

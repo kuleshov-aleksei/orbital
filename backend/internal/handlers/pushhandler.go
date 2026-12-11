@@ -6,15 +6,17 @@ import (
 	"net/http"
 
 	"github.com/kuleshov-aleksei/orbital/internal/service/push"
+	"github.com/kuleshov-aleksei/orbital/internal/service/push/webpush"
 )
 
 // PushDeviceStore stores push tokens (repository.PushDeviceRepository).
 type PushDeviceStore interface {
-	Upsert(token, userID, platform, sessionID, format string) error
+	Upsert(token, userID, platform, sessionID, format, p256dh, auth string) error
 	DeleteForUser(userID, token string) error
 }
 
-// PushHandler registers mobile devices for push notifications.
+// PushHandler registers devices for push notifications: the Android app
+// (FCM tokens) and browsers (Web Push subscriptions).
 type PushHandler struct {
 	devices PushDeviceStore
 }
@@ -23,15 +25,22 @@ func NewPushHandler(devices PushDeviceStore) *PushHandler {
 	return &PushHandler{devices: devices}
 }
 
-// maxPushTokenLen bounds FCM registration tokens (~160-250 chars today).
+// maxPushTokenLen bounds FCM registration tokens (~160-250 chars today)
+// and Web Push endpoints (~200-500).
 const maxPushTokenLen = 4096
 
 type pushDeviceRequest struct {
 	Token    string `json:"token"`
 	Platform string `json:"platform"`
-	// Format is push.FormatNotification (default, older apps) or
-	// push.FormatMessaging (the app draws conversation notifications).
+	// Format is push.FormatNotification (default, older apps),
+	// push.FormatMessaging (the app draws conversation notifications) or
+	// push.FormatWebPush (platform "web": token is the subscription endpoint).
 	Format string `json:"format"`
+	// Keys of a Web Push subscription (PushSubscription.toJSON().keys).
+	Keys struct {
+		P256dh string `json:"p256dh"`
+		Auth   string `json:"auth"`
+	} `json:"keys"`
 }
 
 func decodePushDevice(w http.ResponseWriter, r *http.Request) (pushDeviceRequest, bool) {
@@ -47,7 +56,7 @@ func decodePushDevice(w http.ResponseWriter, r *http.Request) (pushDeviceRequest
 	return req, true
 }
 
-// RegisterDevice handles POST /api/push/devices {token, platform, format?}.
+// RegisterDevice handles POST /api/push/devices {token, platform, format?, keys?}.
 func (h *PushHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 	userID := UserIDFromContext(r.Context())
 	if userID == "" {
@@ -58,20 +67,47 @@ func (h *PushHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if req.Platform != "android" {
-		http.Error(w, "platform must be android", http.StatusBadRequest)
+	if msg := validatePushDevice(req); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-	if !push.ValidFormat(req.Format) {
-		http.Error(w, "unknown format", http.StatusBadRequest)
-		return
-	}
-	if err := h.devices.Upsert(req.Token, userID, req.Platform, SessionIDFromContext(r.Context()), req.Format); err != nil {
+	if err := h.devices.Upsert(req.Token, userID, req.Platform, SessionIDFromContext(r.Context()), req.Format,
+		req.Keys.P256dh, req.Keys.Auth); err != nil {
 		log.Printf("[Push] Failed to register device of %s: %v", userID, err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// validatePushDevice returns why a registration is refused, or "".
+func validatePushDevice(req pushDeviceRequest) string {
+	if !push.ValidFormat(req.Format) {
+		return "unknown format"
+	}
+	switch req.Platform {
+	case "android":
+		if req.Format == push.FormatWebPush {
+			return "android devices can't use webpush"
+		}
+		if req.Keys.P256dh != "" || req.Keys.Auth != "" {
+			return "keys are for web push only"
+		}
+	case "web":
+		if req.Format != push.FormatWebPush {
+			return "web devices must use webpush"
+		}
+		// The server POSTs to the endpoint: only known push services.
+		if !webpush.AllowedEndpoint(req.Token) {
+			return "endpoint is not a known push service"
+		}
+		if !webpush.ValidKeys(req.Keys.P256dh, req.Keys.Auth) {
+			return "invalid subscription keys"
+		}
+	default:
+		return "platform must be android or web"
+	}
+	return ""
 }
 
 // UnregisterDevice handles DELETE /api/push/devices {token} (logout).

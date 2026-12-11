@@ -1,4 +1,5 @@
-// Package push sends mobile push notifications (Firebase Cloud Messaging).
+// Package push sends push notifications: Firebase Cloud Messaging for the
+// Android app and Web Push (package webpush) for browsers and the PWA.
 package push
 
 import (
@@ -15,18 +16,27 @@ const (
 	// FormatMessaging devices get data-only pushes and draw one
 	// conversation notification per channel themselves.
 	FormatMessaging = "messaging"
+	// FormatWebPush devices are browser push subscriptions (platform
+	// "web"). They get the same shown notifications as FormatNotification
+	// and never a push without one: browsers penalise and eventually
+	// revoke subscriptions that receive silent pushes.
+	FormatWebPush = "webpush"
 )
 
 // ValidFormat reports whether f is a known device format ("" counts as
 // FormatNotification).
 func ValidFormat(f string) bool {
-	return f == "" || f == FormatNotification || f == FormatMessaging
+	return f == "" || f == FormatNotification || f == FormatMessaging || f == FormatWebPush
 }
 
-// Device is a registered push token and how it wants its pushes.
+// Device is a registered push token and how it wants its pushes. For
+// FormatWebPush the token is the subscription endpoint and P256dh/Auth
+// are its encryption keys.
 type Device struct {
 	Token  string
 	Format string
+	P256dh string
+	Auth   string
 }
 
 // Notification is one push. Title/Body/Tag/ChannelID/Data are the
@@ -67,6 +77,12 @@ type Sender interface {
 	Send(ctx context.Context, tokens []string, n Notification) (invalid []string, err error)
 }
 
+// WebSender delivers a notification to Web Push subscriptions. It returns
+// the tokens (endpoints) of subscriptions that no longer exist.
+type WebSender interface {
+	Send(ctx context.Context, devices []Device, n Notification) (invalid []string, err error)
+}
+
 // DeviceStore is the token storage (repository.PushDeviceRepository).
 type DeviceStore interface {
 	DevicesForUser(userID string) ([]Device, error)
@@ -78,6 +94,8 @@ type DeviceStore interface {
 // Service fans notifications out to a user's devices in the background.
 type Service struct {
 	sender  Sender
+	web     WebSender
+	webKey  string
 	devices DeviceStore
 	timeout time.Duration
 	// sync runs sends inline (tests).
@@ -85,6 +103,7 @@ type Service struct {
 }
 
 // NewService returns a push service; nil sender or store disables it.
+// sender (FCM) may be nil when only Web Push is configured.
 func NewService(sender Sender, devices DeviceStore) *Service {
 	return &Service{sender: sender, devices: devices, timeout: 15 * time.Second}
 }
@@ -96,9 +115,31 @@ func NewSyncService(sender Sender, devices DeviceStore) *Service {
 	return s
 }
 
+// WithWebPush adds Web Push delivery and returns s. publicKey is the VAPID
+// key browsers subscribe with.
+func (s *Service) WithWebPush(web WebSender, publicKey string) *Service {
+	s.web = web
+	s.webKey = publicKey
+	return s
+}
+
 // Enabled reports whether pushes can be sent.
 func (s *Service) Enabled() bool {
-	return s != nil && s.sender != nil && s.devices != nil
+	return s != nil && (s.sender != nil || s.web != nil) && s.devices != nil
+}
+
+// WebPushEnabled reports whether browser subscriptions get pushes.
+func (s *Service) WebPushEnabled() bool {
+	return s.Enabled() && s.web != nil
+}
+
+// WebPushKey is the VAPID public key for PushManager.subscribe(), "" when
+// Web Push is off.
+func (s *Service) WebPushKey() string {
+	if !s.WebPushEnabled() {
+		return ""
+	}
+	return s.webKey
 }
 
 // UsersWithDevices lists the users who can receive pushes at all.
@@ -126,21 +167,32 @@ func (s *Service) NotifyUser(userID string, n Notification) {
 		return
 	}
 	var shown, data []string
+	var web []Device
 	for _, d := range devices {
-		if d.Format == FormatMessaging {
+		switch d.Format {
+		case FormatWebPush:
+			web = append(web, d)
+		case FormatMessaging:
 			data = append(data, d.Token)
-		} else {
+		default:
 			shown = append(shown, d.Token)
 		}
 	}
+	note := Notification{Title: n.Title, Body: n.Body, Tag: n.Tag, Data: n.Data, ChannelID: n.ChannelID}
 	var batches []batch
-	if len(shown) > 0 && n.shown() {
-		batches = append(batches, batch{tokens: shown, note: Notification{
-			Title: n.Title, Body: n.Body, Tag: n.Tag, Data: n.Data, ChannelID: n.ChannelID,
-		}})
+	if s.sender != nil && len(shown) > 0 && n.shown() {
+		batches = append(batches, batch{tokens: shown, note: note})
 	}
-	if len(data) > 0 && n.Conversation != nil {
+	if s.sender != nil && len(data) > 0 && n.Conversation != nil {
 		batches = append(batches, batch{tokens: data, note: Notification{Data: n.Conversation}})
+	}
+	// Web Push only ever gets a notification it can show. The sender's
+	// avatar comes from the conversation line, when there is one.
+	if s.web != nil && len(web) > 0 && n.shown() {
+		if avatar := n.Conversation["sender_avatar"]; avatar != "" {
+			note.Conversation = map[string]string{"sender_avatar": avatar}
+		}
+		batches = append(batches, batch{web: web, note: note})
 	}
 	if len(batches) == 0 {
 		return
@@ -154,14 +206,22 @@ func (s *Service) NotifyUser(userID string, n Notification) {
 
 type batch struct {
 	tokens []string
-	note   Notification
+	// web is set for a Web Push batch (tokens is then unused).
+	web  []Device
+	note Notification
 }
 
 func (s *Service) send(userID string, batches []batch) {
 	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
 	defer cancel()
 	for _, b := range batches {
-		invalid, err := s.sender.Send(ctx, b.tokens, b.note)
+		var invalid []string
+		var err error
+		if b.web != nil {
+			invalid, err = s.web.Send(ctx, b.web, b.note)
+		} else {
+			invalid, err = s.sender.Send(ctx, b.tokens, b.note)
+		}
 		if err != nil {
 			log.Printf("[Push] Failed to notify %s: %v", userID, err)
 		}

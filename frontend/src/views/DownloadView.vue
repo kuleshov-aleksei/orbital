@@ -26,8 +26,8 @@
         </h1>
 
         <p class="text-theme-text-muted text-lg">
-          Native apps for desktop and Android. Lower latency, screen sharing, and global hotkeys on
-          desktop.
+          Native apps for desktop and Android, and a web app for iPhone and iPad. Lower latency,
+          screen sharing, and global hotkeys on desktop.
         </p>
 
         <p class="mt-3 text-sm text-theme-text-muted">
@@ -42,7 +42,7 @@
       </div>
 
       <!-- Platform cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
         <div
           v-for="platform in platforms"
           :key="platform.key"
@@ -78,7 +78,16 @@
 
           <p class="text-sm text-theme-text-muted mb-6 flex-1">{{ platform.description }}</p>
 
+          <!-- iOS has no download: the web app is added from Safari's share menu. -->
+          <div
+            v-if="!platform.url"
+            class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm bg-theme-bg-tertiary text-theme-text-secondary">
+            <PhExport class="w-5 h-5 flex-shrink-0" />
+            <span>Share → Add to Home Screen</span>
+          </div>
+
           <a
+            v-else
             :href="isLoadingRelease ? undefined : platform.url"
             :aria-disabled="isLoadingRelease"
             :tabindex="isLoadingRelease ? -1 : 0"
@@ -94,6 +103,18 @@
             <span>{{ platform.buttonLabel }}</span>
           </a>
         </div>
+      </div>
+
+      <!-- Chrome/Edge offer to install the web app (services/pwa.ts). -->
+      <div v-if="canInstall" class="mt-6 text-center text-sm text-theme-text-muted">
+        Prefer not to download anything?
+        <button
+          type="button"
+          class="text-theme-accent hover:text-theme-accent-hover font-medium"
+          data-testid="download-install-web-app"
+          @click="promptInstall()">
+          Install Orbital Lite (web app)
+        </button>
       </div>
 
       <p class="mt-8 text-center text-xs text-theme-text-muted">
@@ -118,14 +139,17 @@ import {
   PhWindowsLogo,
   PhLinuxLogo,
   PhAndroidLogo,
+  PhAppleLogo,
+  PhExport,
 } from "@phosphor-icons/vue"
 import { apiService, type LatestRelease } from "@/services/api"
+import { canInstall, isIOS, promptInstall } from "@/services/pwa"
 
 declare const __APP_VERSION__: string
 
 const DOWNLOAD_BASE_URL = "https://orbital-updates.encamy.com"
 
-type OS = "windows" | "linux" | "android" | "unknown"
+type OS = "windows" | "linux" | "android" | "ios" | "unknown"
 
 // Fallback when the backend cannot resolve the latest desktop release
 // (e.g. no network). The frontend build version can be ahead of the newest
@@ -153,6 +177,7 @@ const version = computed(() => latest.value?.version || fallbackVersion)
 
 const detectedOS = computed<OS>(() => {
   const ua = navigator.userAgent
+  if (isIOS()) return "ios"
   if (/Android/i.test(ua)) return "android"
   if (/Windows/i.test(ua)) return "windows"
   if (/Linux/i.test(ua) && !/Android/i.test(ua)) return "linux"
@@ -165,6 +190,7 @@ interface Platform {
   detail: string
   description: string
   buttonLabel: string
+  /** Empty for iOS: no download, the web app is added to the Home Screen. */
   url: string
   icon: Component
 }
@@ -198,6 +224,16 @@ const platforms = computed<Platform[]>(() => {
       buttonLabel: "Download for Android",
       url: latest.value?.android_url || `${DOWNLOAD_BASE_URL}/Orbital-${version.value}.apk`,
       icon: PhAndroidLogo,
+    },
+    {
+      key: "ios",
+      name: "iPhone & iPad",
+      detail: "Orbital Lite · web app · iOS 16.4+",
+      description:
+        "Open this site in Safari and add it to your Home Screen. Voice calls continue only while the app is on screen.",
+      buttonLabel: "",
+      url: "",
+      icon: PhAppleLogo,
     },
   ]
 

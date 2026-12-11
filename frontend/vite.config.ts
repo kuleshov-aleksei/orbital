@@ -5,11 +5,43 @@ import compression from "vite-plugin-compression"
 import tailwindcss from "@tailwindcss/vite"
 import { resolve } from "path"
 import { readFileSync } from "fs"
+import { createHash } from "crypto"
+import type { Plugin } from "vite"
+import { precacheFromBundle, renderServiceWorker, type BundleItem } from "./src/services/swBuild"
 
 const isHttps = process.env.VITE_HTTPS === "true"
 const backendUrl = process.env.VITE_BACKEND_URL || "http://localhost:8080"
 const backendWsUrl = backendUrl.replace("http://", "ws://").replace("https://", "wss://")
 const appVersion = process.env.VITE_APP_VERSION || "dev-unknown"
+
+/**
+ * Writes the service worker (sw/sw.template.js) as /sw.js: in a build with
+ * the precache list and a version that changes with every build, in dev as a
+ * push-only worker (VITE_PWA_DEV=true registers it, see services/pwa.ts).
+ * The Android build drops this plugin (vite.config.mobile.ts).
+ */
+function orbitalServiceWorker(): Plugin {
+  const template = () => readFileSync(resolve(__dirname, "sw/sw.template.js"), "utf8")
+  return {
+    name: "orbital:service-worker",
+    configureServer(server) {
+      server.middlewares.use("/sw.js", (_req, res) => {
+        res.setHeader("Content-Type", "text/javascript")
+        res.setHeader("Cache-Control", "no-cache")
+        res.end(renderServiceWorker(template(), "dev", []))
+      })
+    },
+    generateBundle(_options, bundle) {
+      const precache = precacheFromBundle(bundle as unknown as Record<string, BundleItem>)
+      const hash = createHash("sha256").update(precache.join("\n")).digest("hex").slice(0, 10)
+      this.emitFile({
+        type: "asset",
+        fileName: "sw.js",
+        source: renderServiceWorker(template(), `${appVersion}-${hash}`, precache),
+      })
+    },
+  }
+}
 
 export default defineConfig({
   define: {
@@ -30,6 +62,7 @@ export default defineConfig({
       algorithm: "brotliCompress",
       ext: ".br",
     }),
+    orbitalServiceWorker(),
   ],
   resolve: {
     alias: {

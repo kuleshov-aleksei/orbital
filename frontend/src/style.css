@@ -159,6 +159,27 @@ body > #app {
   top: calc(1rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
 }
 
+/* Installed web app (services/pwa.ts sets .pwa on <html> in standalone mode):
+   behave like an app, not a page. No rubber-band scroll or pull-to-refresh
+   (a reload would drop a call), no grey tap flash, and no long-press callout
+   on buttons and icons; message text and images keep it (they set
+   user-select themselves or are content). */
+html.pwa,
+html.pwa body {
+  overscroll-behavior: none;
+}
+html.pwa {
+  -webkit-tap-highlight-color: transparent;
+}
+html.pwa button,
+html.pwa [role="button"],
+html.pwa nav,
+html.pwa svg {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
 }

@@ -35,12 +35,20 @@
         !appUpdateStore.required &&
         !roomStore.isInRoom
       " />
+    <!-- Browser / installed web app: the service worker has a newer build (services/pwa.ts). -->
+    <WebUpdateToast
+      v-if="pwaUpdateAvailable && !webUpdateDismissed && !roomStore.isInRoom"
+      v-model:dismissed="webUpdateDismissed" />
+    <!-- Mobile browser tab: suggest installing the web app (services/pwa.ts). -->
+    <InstallAppBanner
+      v-else-if="suggestInstall && !installDismissed && !roomStore.isInRoom && !onStaticPage"
+      v-model:dismissed="installDismissed" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from "vue"
-import { useRouter } from "vue-router"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { useRoute, useRouter } from "vue-router"
 import {
   useAppStore,
   useAppUpdateStore,
@@ -61,6 +69,9 @@ import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"
 import OtaReadyToast from "@/components/appupdate/OtaReadyToast.vue"
+import WebUpdateToast from "@/components/appupdate/WebUpdateToast.vue"
+import InstallAppBanner from "@/components/appupdate/InstallAppBanner.vue"
+import { updateAvailable as pwaUpdateAvailable, shouldSuggestInstall } from "@/services/pwa"
 import { setOnClientOutdated } from "@/services/appVersion"
 import { isCapacitor } from "@/services/platform"
 import { setupMediaCacheLogRelay } from "@/services/attachments/mediaCache"
@@ -68,6 +79,7 @@ import { listenForMessageJumps } from "@/services/attachments/jumps"
 import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts"
 import { useCallNotificationControls, useThumbarButtons, useWebSocketHandlers } from "@/composables"
 import { useNativeShell } from "@/composables/useNativeShell"
+import { useWebShell } from "@/composables/useWebShell"
 import { wsService } from "@/services/websocket"
 import { isElectron, onDeepLink, onOAuthToken, setupMainProcessLogRelay } from "@/services/electron"
 import {
@@ -141,6 +153,15 @@ useNativeShell({
     void appUpdateStore.check()
   },
 })
+
+// Browser / installed web app: Web Push taps, app badge.
+useWebShell()
+const webUpdateDismissed = ref(false)
+const suggestInstall = shouldSuggestInstall()
+const installDismissed = ref(false)
+const route = useRoute()
+// The download page has its own install card; legal pages are read, not used.
+const onStaticPage = computed(() => route.path === "/download" || route.path.startsWith("/legal"))
 
 // Android: look for a new APK while the app stays in the foreground for long.
 const APP_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000

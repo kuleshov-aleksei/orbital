@@ -127,7 +127,7 @@ func TestLogoutEndsOnlyCurrentDevice(t *testing.T) {
 	e := newSessionTestEnv(t)
 	laptop := e.login(t, e.alice, chromeOnWindows)
 	phone := e.login(t, e.alice, "")
-	if err := e.push.Upsert("fcm-phone", e.alice.ID, "android", sidOf(t, e.auth, phone), ""); err != nil {
+	if err := e.push.Upsert("fcm-phone", e.alice.ID, "android", sidOf(t, e.auth, phone), "", "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -211,10 +211,10 @@ func TestRevokeOtherSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	mallory := e.login(t, e.mallory, chromeOnWindows)
-	if err := e.push.Upsert("fcm-laptop", e.alice.ID, "android", sidOf(t, e.auth, laptop), ""); err != nil {
+	if err := e.push.Upsert("fcm-laptop", e.alice.ID, "android", sidOf(t, e.auth, laptop), "", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.push.Upsert("fcm-legacy", e.alice.ID, "android", "", ""); err != nil {
+	if err := e.push.Upsert("fcm-legacy", e.alice.ID, "android", "", "", "", ""); err != nil {
 		t.Fatal(err)
 	}
 

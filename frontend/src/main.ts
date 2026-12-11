@@ -3,11 +3,15 @@ import { createPinia } from "pinia"
 import App from "./App.vue"
 import router from "./router"
 import { useConfigStore, useConnectionStore, useSoundPackStore } from "./stores"
+import { initPwa, registerServiceWorker } from "./services/pwa"
 import "./style.css"
 
 // Log frontend version at startup
 
 console.log(`[Orbital] Frontend version: ${__APP_VERSION__}`)
+
+// Installed web app: standalone styles and the install prompt (browser only).
+initPwa()
 
 const app = createApp(App as Component)
 
@@ -39,6 +43,11 @@ const hasCachedConfig = configStore.hydrateFromCache()
     app.mount("#app")
     console.log("[Orbital] App mounted with defaults")
   })
+
+// Offline app shell and Web Push (browser only; production builds, or
+// VITE_PWA_DEV=true in dev). Registered after the page has loaded so it
+// doesn't compete with the first render.
+window.addEventListener("load", () => void registerServiceWorker(), { once: true })
 
 // Global error handler
 app.config.errorHandler = (err, _instance, info) => {

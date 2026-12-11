@@ -113,7 +113,7 @@ func TestPushDevicesBySession(t *testing.T) {
 		{"tok-legacy", alice, ""},
 		{"tok-bob", bob, "sid-phone"}, // same sid string, other user: untouched
 	} {
-		if err := r.Upsert(d.token, d.user, "android", d.sid, ""); err != nil {
+		if err := r.Upsert(d.token, d.user, "android", d.sid, "", "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

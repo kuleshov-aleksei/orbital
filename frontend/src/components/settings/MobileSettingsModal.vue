@@ -28,6 +28,7 @@
             <PhCamera v-else-if="currentTab === 'video'" class="w-5 h-5 text-theme-accent" />
             <PhPalette v-else-if="currentTab === 'appearance'" class="w-5 h-5 text-theme-accent" />
             <PhMusicNotes v-else-if="currentTab === 'sounds'" class="w-5 h-5 text-theme-accent" />
+            <PhDeviceMobile v-else-if="currentTab === 'webapp'" class="w-5 h-5 text-theme-accent" />
             <PhBug v-else-if="currentTab === 'debug'" class="w-5 h-5 text-theme-accent" />
             <PhInfo v-else-if="currentTab === 'about'" class="w-5 h-5 text-theme-accent" />
             {{ currentTab ? tabLabels[currentTab] : "Settings" }}
@@ -123,6 +124,19 @@
           </button>
 
           <button
+            v-if="isWebApp"
+            type="button"
+            class="w-full flex items-center justify-between px-3 py-3 rounded-lg text-left transition-colors duration-200 text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary"
+            data-testid="settings-tab-webapp"
+            @click="currentTab = 'webapp'">
+            <div class="flex items-center gap-3">
+              <PhDeviceMobile class="w-5 h-5" />
+              <span class="font-medium">App & notifications</span>
+            </div>
+            <PhCaretRight class="w-5 h-5" />
+          </button>
+
+          <button
             type="button"
             class="w-full flex items-center justify-between px-3 py-3 rounded-lg text-left transition-colors duration-200 text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary"
             @click="currentTab = 'debug'">
@@ -174,6 +188,9 @@
           <!-- Appearance Settings Tab -->
           <AppearanceSettings v-else-if="currentTab === 'appearance'" :hide-header="true" />
 
+          <!-- Browser / installed web app: install, Web Push, updates -->
+          <WebAppSettings v-else-if="isWebApp && currentTab === 'webapp'" :hide-header="true" />
+
           <!-- Debug Settings Tab -->
           <DebugSettings v-else-if="currentTab === 'debug'" :hide-header="true" />
 
@@ -197,6 +214,8 @@ import ProfileSettings from "./ProfileSettings.vue"
 import SecuritySettings from "./SecuritySettings.vue"
 import DebugSettings from "./DebugSettings.vue"
 import AboutSettings from "./AboutSettings.vue"
+import WebAppSettings from "./WebAppSettings.vue"
+import { isNative } from "@/services/platform"
 import {
   PhGearSix,
   PhSpeakerHigh,
@@ -211,6 +230,7 @@ import {
   PhCamera,
   PhCaretRight,
   PhCaretLeft,
+  PhDeviceMobile,
 } from "@phosphor-icons/vue"
 
 const modalStore = useModalStore()
@@ -222,6 +242,7 @@ const currentTab = ref<
   | "profile"
   | "account"
   | "security"
+  | "webapp"
   | "debug"
   | "about"
   | undefined
@@ -235,9 +256,12 @@ const tabLabels: Record<string, string> = {
   video: "Video",
   appearance: "Appearance",
   sounds: "Sounds",
+  webapp: "App & notifications",
   debug: "Debug",
   about: "About",
 }
+
+const isWebApp = !isNative()
 
 const isOpen = computed(() => modalStore.isUserSettingsModal)
 

@@ -625,6 +625,9 @@ type AppConfigResponse struct {
 	GIFProvider string `json:"gif_provider,omitempty"`
 	// Email reports whether verification and password reset mail can be sent.
 	Email bool `json:"email"`
+	// WebPushKey is the VAPID public key browsers subscribe with; empty when
+	// Web Push is off.
+	WebPushKey string `json:"web_push_key,omitempty"`
 }
 
 // AttachmentsConfig is the client view of the attachment limits.
@@ -659,6 +662,7 @@ func (h *RoomHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.textChat != nil {
 		cfg.GIFProvider = h.textChat.GIFProvider
+		cfg.WebPushKey = h.textChat.Push.WebPushKey()
 	}
 
 	w.Header().Set("Content-Type", "application/json")

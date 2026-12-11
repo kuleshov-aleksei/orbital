@@ -10,6 +10,7 @@ import {
 } from "@/services/api"
 import { setUserSoundPack } from "@/services/sounds"
 import { unregisterPush } from "@/services/push"
+import { unregisterWebPush } from "@/services/webPush"
 import { clearMediaCache } from "@/services/attachments/mediaCache"
 import { clearOfflineCache, setOfflineCacheUser } from "@/services/offlineCache"
 import type { UserRole } from "@/types"
@@ -457,7 +458,7 @@ export const useUserStore = defineStore("user", () => {
     loggingOut = true
     try {
       // While the session is still valid, so the server drops this device.
-      await unregisterPush()
+      await Promise.all([unregisterPush(), unregisterWebPush()])
       try {
         // Ends this device's session only; other devices stay signed in.
         await apiService.logout()
@@ -480,8 +481,9 @@ export const useUserStore = defineStore("user", () => {
     loggingOut = true
     try {
       await apiService.deleteAccount(confirm)
-      // The server already dropped the push token; this only unregisters FCM.
-      await unregisterPush()
+      // The server already dropped the push tokens; this only unregisters
+      // FCM and the browser subscription.
+      await Promise.all([unregisterPush(), unregisterWebPush()])
       await clearMediaCache()
       await clearOfflineCache()
       clearUser()

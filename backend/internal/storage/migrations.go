@@ -872,6 +872,14 @@ CREATE TABLE IF NOT EXISTS user_blocks (
 		);
 CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked_id);`,
 	},
+	{
+		Version: 68,
+		Name:    "push_devices_web_push",
+		// Web Push subscriptions (format 'webpush', platform 'web'): token is
+		// the subscription endpoint, these are its encryption keys (base64url).
+		SQL: `ALTER TABLE push_devices ADD COLUMN web_p256dh TEXT NOT NULL DEFAULT '';
+ALTER TABLE push_devices ADD COLUMN web_auth TEXT NOT NULL DEFAULT '';`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

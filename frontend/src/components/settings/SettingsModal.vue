@@ -132,6 +132,22 @@
           </button>
 
           <button
+            v-if="isWebApp"
+            type="button"
+            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors duration-200"
+            :class="
+              currentTab === 'webapp'
+                ? 'bg-theme-accent text-theme-text-on-accent'
+                : 'text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary'
+            "
+            data-testid="settings-tab-webapp"
+            @click="currentTab = 'webapp'">
+            <PhDeviceMobile class="w-5 h-5" />
+
+            <span class="font-medium">App & notifications</span>
+          </button>
+
+          <button
             type="button"
             class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors duration-200"
             :class="
@@ -200,6 +216,9 @@
           <!-- Appearance Settings Tab -->
           <AppearanceSettings v-else-if="currentTab === 'appearance'" />
 
+          <!-- Browser / installed web app: install, Web Push, updates -->
+          <WebAppSettings v-else-if="isWebApp && currentTab === 'webapp'" />
+
           <!-- Debug Settings Tab -->
           <DebugSettings v-else-if="currentTab === 'debug'" />
 
@@ -225,6 +244,8 @@ import SecuritySettings from "./SecuritySettings.vue"
 import DebugSettings from "./DebugSettings.vue"
 import ApplicationSettings from "./ApplicationSettings.vue"
 import AboutSettings from "./AboutSettings.vue"
+import WebAppSettings from "./WebAppSettings.vue"
+import { isNative } from "@/services/platform"
 import {
   PhGearSix,
   PhSpeakerHigh,
@@ -238,10 +259,12 @@ import {
   PhInfo,
   PhCamera,
   PhMonitor,
+  PhDeviceMobile,
 } from "@phosphor-icons/vue"
 
 const modalStore = useModalStore()
 const isElectronApp = isElectron()
+const isWebApp = !isNative()
 const currentTab = ref<
   | "application"
   | "audio"
@@ -251,6 +274,7 @@ const currentTab = ref<
   | "profile"
   | "account"
   | "security"
+  | "webapp"
   | "debug"
   | "about"
 >("profile")

@@ -105,5 +105,12 @@ export default [
       "prettier/prettier": ["error"],
     },
   },
+  {
+    // The service worker template (vite.config.ts fills in the placeholders).
+    files: ["sw/**/*.js"],
+    languageOptions: {
+      globals: { ...globals.serviceworker, __SW_VERSION__: "readonly", __PRECACHE__: "readonly" },
+    },
+  },
   eslintConfigPrettier,
 ]

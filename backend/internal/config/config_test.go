@@ -78,3 +78,18 @@ func TestRateLimitValidateRejectsNonPositive(t *testing.T) {
 		t.Fatal("expected non-positive rate limit to fail validation")
 	}
 }
+
+func TestVAPIDSubject(t *testing.T) {
+	for _, tc := range []struct{ subject, external, want string }{
+		{"mailto:admin@orb.example", "https://orb.example", "mailto:admin@orb.example"},
+		{"", "https://orb.example/", "https://orb.example"},
+		// Apple only takes mailto: or https: subjects.
+		{"", "http://localhost:5173", ""},
+		{"", "", ""},
+	} {
+		c := &Config{Push: PushConfig{WebPushSubject: tc.subject}, Server: ServerConfig{ExternalURL: tc.external}}
+		if got := c.VAPIDSubject(); got != tc.want {
+			t.Errorf("VAPIDSubject(%q, %q) = %q, want %q", tc.subject, tc.external, got, tc.want)
+		}
+	}
+}

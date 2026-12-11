@@ -79,14 +79,32 @@ func (s SMTPConfig) Validate() error {
 	return nil
 }
 
-// PushConfig configures mobile push notifications through Firebase Cloud
-// Messaging. With neither credential set, pushes are disabled.
+// PushConfig configures push notifications: Firebase Cloud Messaging for
+// the Android app (disabled without credentials) and Web Push for browsers
+// (VAPID keys are generated and kept in app_settings).
 type PushConfig struct {
+	// WebPushSubject is the VAPID contact (WEBPUSH_SUBJECT): a mailto: or
+	// https: URI, sent as is. Defaults to Server.ExternalURL when that is
+	// https; without either Web Push is disabled.
+	WebPushSubject string `yaml:"webpush_subject"`
 	// FCMCredentialsFile is the path of a service account key JSON
 	// (FCM_CREDENTIALS_FILE). Takes precedence over FCMCredentialsJSON.
 	FCMCredentialsFile string `yaml:"fcm_credentials_file"`
 	// FCMCredentialsJSON is the key itself (FCM_CREDENTIALS_JSON).
 	FCMCredentialsJSON string `yaml:"-"`
+}
+
+// VAPIDSubject is the Web Push contact: WEBPUSH_SUBJECT, else the external
+// URL when it is https (Apple rejects other schemes), else "" (Web Push
+// off).
+func (c *Config) VAPIDSubject() string {
+	if c.Push.WebPushSubject != "" {
+		return c.Push.WebPushSubject
+	}
+	if u := strings.TrimRight(strings.TrimSpace(c.Server.ExternalURL), "/"); strings.HasPrefix(u, "https://") {
+		return u
+	}
+	return ""
 }
 
 // Enabled reports whether FCM credentials are configured.
@@ -569,6 +587,9 @@ func (c *Config) loadFromEnv() {
 	}
 	if v := os.Getenv("FCM_CREDENTIALS_JSON"); v != "" {
 		c.Push.FCMCredentialsJSON = v
+	}
+	if v := os.Getenv("WEBPUSH_SUBJECT"); v != "" {
+		c.Push.WebPushSubject = v
 	}
 
 	// Outgoing email (SMTP)
