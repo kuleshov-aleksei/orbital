@@ -1,5 +1,6 @@
 <template>
-  <div class="relative" :style="containerStyle">
+  <!-- flex-shrink-0: a fixed-size avatar must not be squeezed in flex rows (e.g. the reply quote on mobile) -->
+  <div class="relative flex-shrink-0" :style="containerStyle">
     <!-- Profile Image Avatar -->
     <div class="w-full h-full rounded-full overflow-hidden">
       <img
