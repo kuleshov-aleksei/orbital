@@ -92,6 +92,8 @@ Do not try to explore source code or write scripts to test them. Documentation f
 
 The shell safety check rejects commands it cannot parse (long chains mixing heredocs, `$(...)` and pipes, e.g. a Python heredoc next to `$(grep ...)`). Make file edits with the Edit tool, and keep Bash calls to one simple command or pipeline.
 
+The shell is **zsh**: an unquoted glob that matches nothing is an error, not a literal. `grep -rn foo --include=*.go dir` fails with "no matches found" before grep runs; quote the pattern (`--include='*.go'`).
+
 ### Code Quality
 - Run `make lint` before committing
 - `make lint` covers changed and untracked files; use `make lint-full` to lint all frontend sources
@@ -191,6 +193,10 @@ Types coming FROM backend to frontend should have **snake_case**. Do not follow 
 ### Modals opened from popovers
 
 Popovers such as `UserProfilePopover` close on any `pointerdown` outside themselves. A modal teleported to `<body>` counts as "outside", so a modal mounted inside a popover (or inside an `EmojiPicker` shown in one) is torn down on the first click. Mount such modals at the app root (`frontend/src/App.vue`) and open them through store state — see `customEmojisStore.isUploadOpen` / `CustomEmojiUploadModal`.
+
+### Soundboard cooldown
+
+The server owns the play cooldown (`backend/internal/websocket/soundboard.go`, per user, not per socket): 80% of the clip, and from the 4th play in a row an escalating wait (5s, 8s, 13s, … capped at 1 min) that resets after 30 s of quiet. After every accepted play, and on every refused one, it sends `soundboard_cooldown` (`retry_after_ms`, `reason: "clip" | "spam"`) to the player's sockets. The client's own guard (`stores/soundboard.ts`) is only an optimistic stand-in until that message arrives; don't let it decide anything the server doesn't. Clip lengths live in `soundboard_sounds.duration_ms`, measured on upload/replace from the stored Ogg or MP3 (`service/soundboardduration.go`, no ffprobe); rows from before migration 69 are measured on their first play. A new stored format needs a measurer there, or its clips fall back to a fixed 2 s.
 
 ### Emoji in plain-text fields
 

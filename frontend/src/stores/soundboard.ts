@@ -1,6 +1,11 @@
 import { defineStore } from "pinia"
 import { ref, computed } from "vue"
-import type { SoundboardSound, SoundPlayedData } from "@/types"
+import type {
+  SoundboardCooldownData,
+  SoundboardCooldownReason,
+  SoundboardSound,
+  SoundPlayedData,
+} from "@/types"
 import { apiService } from "@/services/api"
 import { wsService } from "@/services/websocket"
 import {
@@ -15,8 +20,20 @@ import {
 const VOLUME_KEY = "orbital:soundboard_volume"
 const ENABLED_KEY = "orbital:soundboard_enabled"
 
-// Mirrors the backend per-user cooldown (SoundPlayCooldown).
-export const SOUNDBOARD_COOLDOWN_MS = 2000
+// Mirrors the backend's regular per-user cooldown (soundPlayClipShare and
+// SoundPlayUnknownCooldown): 80% of the clip, or 2 s when its length isn't
+// known yet. The backend is the
+// authority; it answers every play (and every refused one) with
+// "soundboard_cooldown", which also carries the escalated wait for spam.
+export const SOUNDBOARD_UNKNOWN_COOLDOWN_MS = 2000
+export const SOUNDBOARD_COOLDOWN_CLIP_SHARE = 0.8
+
+/** The regular wait after playing a clip of durationMs (0 if unknown). */
+export function soundboardCooldownMs(durationMs: number): number {
+  return durationMs > 0
+    ? Math.round(durationMs * SOUNDBOARD_COOLDOWN_CLIP_SHARE)
+    : SOUNDBOARD_UNKNOWN_COOLDOWN_MS
+}
 
 // How long a user's card stays highlighted when the clip length is not known
 // yet (still loading, or the library has not been fetched).
@@ -54,6 +71,7 @@ export const useSoundboardStore = defineStore("soundboard", () => {
   const volume = ref(readStoredVolume())
   const enabled = ref(readStoredEnabled())
   const cooldownUntil = ref(0)
+  const cooldownReason = ref<SoundboardCooldownReason>("clip")
 
   setSoundboardVolume(volume.value)
   setSoundboardEnabled(enabled.value)
@@ -164,9 +182,21 @@ export const useSoundboardStore = defineStore("soundboard", () => {
   function play(soundId: string): boolean {
     const now = Date.now()
     if (now < cooldownUntil.value) return false
-    cooldownUntil.value = now + SOUNDBOARD_COOLDOWN_MS
+    // Local guard until the server's soundboard_cooldown arrives.
+    const durationMs =
+      getSoundboardDurationMs(soundId) || soundsById.value.get(soundId)?.duration_ms || 0
+    cooldownUntil.value = now + soundboardCooldownMs(durationMs)
+    cooldownReason.value = "clip"
     wsService.sendMessage("play_sound", { sound_id: soundId })
     return true
+  }
+
+  /** soundboard_cooldown from the server: how long playing is blocked and why. */
+  function onCooldown(data: SoundboardCooldownData): void {
+    const ms = Number(data.retry_after_ms)
+    if (!Number.isFinite(ms) || ms < 0) return
+    cooldownUntil.value = Date.now() + ms
+    cooldownReason.value = data.reason === "spam" ? "spam" : "clip"
   }
 
   /** sound_played from the server (including our own plays). */
@@ -239,11 +269,13 @@ export const useSoundboardStore = defineStore("soundboard", () => {
     volume,
     enabled,
     cooldownUntil,
+    cooldownReason,
     search,
     fetchSounds,
     ensureLoaded,
     onLibraryChanged,
     play,
+    onCooldown,
     onSoundPlayed,
     isUserPlayingSound,
     setVolume,

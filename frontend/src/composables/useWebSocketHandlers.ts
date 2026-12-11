@@ -36,6 +36,7 @@ import type {
   MediaStatesMessage,
   UserMediaState,
   SoundPlayedData,
+  SoundboardCooldownData,
 } from "@/types"
 
 import type {
@@ -240,6 +241,18 @@ export function useWebSocketHandlers() {
     }
     wsService.on("sound_played", onSoundPlayed)
     onCleanup(() => wsService.off("sound_played", onSoundPlayed))
+
+    // The server's wait before this user can play again. Sent to every socket
+    // of the user, so listen on both.
+    const onSoundboardCooldown: MessageCallback = (message) => {
+      soundboardStore.onCooldown(message.data as SoundboardCooldownData)
+    }
+    wsService.on("soundboard_cooldown", onSoundboardCooldown)
+    wsService.onGlobal("soundboard_cooldown", onSoundboardCooldown)
+    onCleanup(() => {
+      wsService.off("soundboard_cooldown", onSoundboardCooldown)
+      wsService.offGlobal("soundboard_cooldown", onSoundboardCooldown)
+    })
 
     const onSoundboardUpdated: MessageCallback = () => {
       soundboardStore.onLibraryChanged()

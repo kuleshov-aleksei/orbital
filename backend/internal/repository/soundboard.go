@@ -17,7 +17,7 @@ func NewSoundboardRepository(db *storage.DB) *SoundboardRepository {
 	return &SoundboardRepository{db: db}
 }
 
-const soundboardColumns = `id, name, emoji, aliases, filename, format, file_size, uploaded_by, created_at`
+const soundboardColumns = `id, name, emoji, aliases, filename, format, file_size, uploaded_by, created_at, duration_ms`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -28,7 +28,8 @@ func scanSoundboardSound(row rowScanner) (*models.SoundboardSound, error) {
 	var aliases string
 	var uploadedBy sql.NullString
 	var createdAt time.Time
-	if err := row.Scan(&s.ID, &s.Name, &s.Emoji, &aliases, &s.Filename, &s.Format, &s.FileSize, &uploadedBy, &createdAt); err != nil {
+	var durationMs sql.NullInt64
+	if err := row.Scan(&s.ID, &s.Name, &s.Emoji, &aliases, &s.Filename, &s.Format, &s.FileSize, &uploadedBy, &createdAt, &durationMs); err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal([]byte(aliases), &s.Aliases); err != nil || s.Aliases == nil {
@@ -36,6 +37,9 @@ func scanSoundboardSound(row rowScanner) (*models.SoundboardSound, error) {
 	}
 	s.UploadedBy = uploadedBy.String
 	s.CreatedAt = createdAt
+	if durationMs.Valid {
+		s.DurationMs = &durationMs.Int64
+	}
 	return s, nil
 }
 
@@ -45,8 +49,8 @@ func (r *SoundboardRepository) Create(s *models.SoundboardSound) error {
 		return err
 	}
 	_, err = r.db.Exec(
-		`INSERT INTO soundboard_sounds (`+soundboardColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		s.ID, s.Name, s.Emoji, string(aliases), s.Filename, s.Format, s.FileSize, s.UploadedBy, s.CreatedAt,
+		`INSERT INTO soundboard_sounds (`+soundboardColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.ID, s.Name, s.Emoji, string(aliases), s.Filename, s.Format, s.FileSize, s.UploadedBy, s.CreatedAt, s.DurationMs,
 	)
 	return err
 }
@@ -96,8 +100,14 @@ func (r *SoundboardRepository) Update(s *models.SoundboardSound) error {
 
 // UpdateAudio points a sound at a new stored file.
 func (r *SoundboardRepository) UpdateAudio(s *models.SoundboardSound) error {
-	_, err := r.db.Exec(`UPDATE soundboard_sounds SET filename = ?, format = ?, file_size = ? WHERE id = ?`,
-		s.Filename, s.Format, s.FileSize, s.ID)
+	_, err := r.db.Exec(`UPDATE soundboard_sounds SET filename = ?, format = ?, file_size = ?, duration_ms = ? WHERE id = ?`,
+		s.Filename, s.Format, s.FileSize, s.DurationMs, s.ID)
+	return err
+}
+
+// SetDuration stores a clip length measured after the upload (backfill).
+func (r *SoundboardRepository) SetDuration(id string, durationMs int64) error {
+	_, err := r.db.Exec(`UPDATE soundboard_sounds SET duration_ms = ? WHERE id = ?`, durationMs, id)
 	return err
 }
 

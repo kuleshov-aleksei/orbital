@@ -46,9 +46,9 @@ type Hub struct {
 	pendingAdminSubs  map[string]map[string]bool                    // userID -> roomID -> pending subscription
 
 	// Soundboard (see soundboard.go)
-	soundboard    SoundLookup
-	soundMu       sync.Mutex
-	lastSoundPlay map[string]time.Time // user_id -> last accepted play_sound
+	soundboard SoundLookup
+	soundMu    sync.Mutex
+	soundPlays map[string]*soundPlayState // user_id -> play_sound cooldown
 
 	// Text channels (see textchat.go)
 	textChat    *TextChat

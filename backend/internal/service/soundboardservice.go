@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -134,6 +135,7 @@ func (s *SoundboardService) Create(userID string, data []byte, name, emoji strin
 	if err != nil {
 		return nil, err
 	}
+	durationMs := soundDurationMs(data, format)
 
 	if err := os.MkdirAll(s.soundDir(), 0755); err != nil {
 		return nil, fmt.Errorf("failed to create soundboard directory: %w", err)
@@ -153,6 +155,7 @@ func (s *SoundboardService) Create(userID string, data []byte, name, emoji strin
 		Filename:   filename,
 		Format:     format,
 		FileSize:   int64(len(data)),
+		DurationMs: &durationMs,
 		UploadedBy: userID,
 		CreatedAt:  time.Now(),
 	}
@@ -236,6 +239,8 @@ func (s *SoundboardService) ReplaceAudio(id string, data []byte) (*models.Soundb
 	sound.Filename = filename
 	sound.Format = format
 	sound.FileSize = int64(len(data))
+	durationMs := soundDurationMs(data, format)
+	sound.DurationMs = &durationMs
 	if err := s.repo.UpdateAudio(sound); err != nil {
 		_ = os.Remove(filePath)
 		return nil, fmt.Errorf("failed to save sound record: %w", err)
@@ -301,8 +306,28 @@ func (s *SoundboardService) AudioPath(id string) (string, string, error) {
 	return filePath, contentType, nil
 }
 
-// SoundExists reports whether a sound id is in the library (used by the WS hub).
-func (s *SoundboardService) SoundExists(id string) bool {
+// SoundDuration reports whether a sound id is in the library and its length
+// (0 when unknown). Used by the WS hub for the play cooldown. Rows uploaded
+// before lengths were stored are measured here once and saved.
+func (s *SoundboardService) SoundDuration(id string) (time.Duration, bool) {
 	sound, err := s.repo.GetByID(id)
-	return err == nil && sound != nil
+	if err != nil || sound == nil {
+		return 0, false
+	}
+	if sound.DurationMs != nil {
+		return time.Duration(*sound.DurationMs) * time.Millisecond, true
+	}
+	filename, ok := safeSoundFilename(sound.Filename)
+	if !ok {
+		return 0, true
+	}
+	data, err := os.ReadFile(filepath.Join(s.soundDir(), filename))
+	if err != nil {
+		return 0, true
+	}
+	ms := soundDurationMs(data, sound.Format)
+	if err := s.repo.SetDuration(id, ms); err != nil {
+		log.Printf("[Soundboard] Failed to store the length of %s: %v", id, err)
+	}
+	return time.Duration(ms) * time.Millisecond, true
 }

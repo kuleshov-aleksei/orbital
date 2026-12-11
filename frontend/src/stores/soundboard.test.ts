@@ -20,7 +20,8 @@ vi.mock("@/services/api", () => ({ apiService: api }))
 import {
   matchesSoundQuery,
   useSoundboardStore,
-  SOUNDBOARD_COOLDOWN_MS,
+  SOUNDBOARD_UNKNOWN_COOLDOWN_MS,
+  soundboardCooldownMs,
   SOUNDBOARD_HIGHLIGHT_FALLBACK_MS,
 } from "./soundboard"
 
@@ -69,10 +70,52 @@ describe("soundboard store", () => {
     const store = useSoundboardStore()
     expect(store.play("2")).toBe(true)
     expect(store.play("2")).toBe(false)
-    vi.advanceTimersByTime(SOUNDBOARD_COOLDOWN_MS)
+    vi.advanceTimersByTime(SOUNDBOARD_UNKNOWN_COOLDOWN_MS)
     expect(store.play("2")).toBe(true)
     expect(ws.sendMessage).toHaveBeenCalledTimes(2)
     expect(ws.sendMessage).toHaveBeenCalledWith("play_sound", { sound_id: "2" })
+    vi.useRealTimers()
+  })
+
+  it("waits 80% of a long clip before the next play", () => {
+    vi.useFakeTimers()
+    player.getSoundboardDurationMs.mockReturnValue(4000)
+    const store = useSoundboardStore()
+    expect(store.play("2")).toBe(true)
+    vi.advanceTimersByTime(3199)
+    expect(store.play("2")).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(store.play("2")).toBe(true)
+    expect(soundboardCooldownMs(0)).toBe(SOUNDBOARD_UNKNOWN_COOLDOWN_MS)
+    expect(soundboardCooldownMs(1000)).toBe(800)
+    vi.useRealTimers()
+  })
+
+  it("uses the server-measured length before the clip has loaded", async () => {
+    vi.useFakeTimers()
+    api.getSoundboardSounds.mockResolvedValue([{ ...library[1], duration_ms: 4000 }])
+    const store = useSoundboardStore()
+    await store.fetchSounds()
+    expect(store.play("2")).toBe(true)
+    vi.advanceTimersByTime(3199)
+    expect(store.play("2")).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(store.play("2")).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it("takes the server's escalated cooldown and its reason", () => {
+    vi.useFakeTimers()
+    const store = useSoundboardStore()
+    expect(store.play("2")).toBe(true)
+    store.onCooldown({ retry_after_ms: 13000, reason: "spam" })
+    expect(store.cooldownReason).toBe("spam")
+    vi.advanceTimersByTime(12999)
+    expect(store.play("2")).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(store.play("2")).toBe(true)
+    // A new local play resets the reason until the server answers.
+    expect(store.cooldownReason).toBe("clip")
     vi.useRealTimers()
   })
 

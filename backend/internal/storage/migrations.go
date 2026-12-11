@@ -880,6 +880,13 @@ CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked_id);`,
 		SQL: `ALTER TABLE push_devices ADD COLUMN web_p256dh TEXT NOT NULL DEFAULT '';
 ALTER TABLE push_devices ADD COLUMN web_auth TEXT NOT NULL DEFAULT '';`,
 	},
+	{
+		Version: 69,
+		Name:    "soundboard_sound_duration",
+		// Clip length in ms for the play cooldown (80% of the clip). NULL:
+		// not measured yet; existing rows are measured on their first play.
+		SQL: `ALTER TABLE soundboard_sounds ADD COLUMN duration_ms INTEGER;`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

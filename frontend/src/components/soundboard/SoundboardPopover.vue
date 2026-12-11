@@ -3,7 +3,7 @@
     data-testid="soundboard-popover"
     class="absolute bottom-full mb-2 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg z-50 flex flex-col"
     :class="
-      fullWidth ? 'left-3 right-3' : 'left-1/2 -translate-x-1/2 w-80 max-w-[calc(100vw-2rem)]'
+      fullWidth ? 'left-3 right-3' : 'left-1/2 -translate-x-1/2 w-96 max-w-[calc(100vw-2rem)]'
     "
     @click.stop
     @keydown.esc="$emit('close')">
@@ -33,6 +33,18 @@
       class="px-3 pt-2 text-[11px] text-theme-text-muted">
       Soundboard is muted for you. Others will still hear what you play. Change this in Settings →
       Sounds.
+    </p>
+
+    <p
+      v-if="isCoolingDown"
+      data-testid="soundboard-cooldown"
+      class="px-3 pt-2 flex items-center gap-1.5 text-[11px] tabular-nums"
+      :class="
+        soundboardStore.cooldownReason === 'spam' ? 'text-amber-400' : 'text-theme-text-muted'
+      "
+      aria-live="polite">
+      <PhHourglassMedium class="w-3.5 h-3.5 shrink-0" />
+      <span>{{ cooldownText }}</span>
     </p>
 
     <div class="p-2 max-h-72 overflow-y-auto">
@@ -81,7 +93,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue"
-import { PhMagnifyingGlass, PhPlus, PhSpeakerHigh } from "@phosphor-icons/vue"
+import { PhHourglassMedium, PhMagnifyingGlass, PhPlus, PhSpeakerHigh } from "@phosphor-icons/vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import { usePermissionsStore, useSoundboardStore, useUserStore } from "@/stores"
 import { Permission } from "@/types/permissions"
@@ -107,6 +119,14 @@ const results = computed(() => soundboardStore.search(query.value))
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | null = null
 const isCoolingDown = computed(() => now.value < soundboardStore.cooldownUntil)
+const cooldownSeconds = computed(() =>
+  Math.max(1, Math.ceil((soundboardStore.cooldownUntil - now.value) / 1000)),
+)
+const cooldownText = computed(() =>
+  soundboardStore.cooldownReason === "spam"
+    ? `Too many sounds in a row. Soundboard is blocked for ${cooldownSeconds.value}s.`
+    : `Next sound in ${cooldownSeconds.value}s`,
+)
 
 const tileTitle = (sound: SoundboardSound) =>
   sound.aliases.length ? `${sound.name} (${sound.aliases.join(", ")})` : sound.name

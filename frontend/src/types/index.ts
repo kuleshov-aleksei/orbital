@@ -748,6 +748,8 @@ export interface SoundboardSound {
   aliases: string[]
   format: "mp3" | "ogg"
   file_size: number
+  // Clip length; null until the server has measured it (older uploads)
+  duration_ms?: number | null
   uploaded_by?: string
   created_at: string
   audio_url: string
@@ -812,6 +814,16 @@ export interface SoundPlayedData {
   room_id: string
   sound_id: string
   user_id: string
+}
+
+// Why the soundboard is blocked: the regular wait after a play, or the
+// escalated one after too many plays in a row.
+export type SoundboardCooldownReason = "clip" | "spam"
+
+// Payload of the "soundboard_cooldown" WebSocket event (sent to the player)
+export interface SoundboardCooldownData {
+  retry_after_ms: number
+  reason: SoundboardCooldownReason
 }
 
 // ==================== Remote Stats Collection Types ====================
