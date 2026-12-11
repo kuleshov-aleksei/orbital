@@ -3,7 +3,7 @@
     <div
       v-if="user && anchor"
       ref="popoverRef"
-      class="fixed z-50 w-86 max-w-[calc(100vw-16px)] rounded-xl overflow-hidden bg-theme-bg-secondary border border-theme-border shadow-2xl"
+      class="fixed z-50 w-86 max-w-[calc(100vw-16px)] rounded-xl overflow-x-hidden overflow-y-auto bg-theme-bg-secondary border border-theme-border shadow-2xl"
       :style="positionStyle"
       role="dialog"
       :aria-label="`${alias ?? user.nickname} profile`"
@@ -354,6 +354,7 @@ const emit = defineEmits<{ close: [] }>()
 const MAX_STATUS_LENGTH = 128
 const POPOVER_GAP = 8
 const VIEWPORT_MARGIN = 8
+const MOBILE_BOTTOM_MARGIN = 16
 
 const userStore = useUserStore()
 const usersStore = useUsersStore()
@@ -512,11 +513,28 @@ const voiceRoom = computed(() => {
 })
 
 // --- Positioning: beside the anchor on the side with more room, clamped to viewport
-const position = ref({ top: 0, left: 0 })
+const position = ref({ top: 0, left: 0, maxHeight: 0 })
 const positionStyle = computed(() => ({
   top: `${position.value.top}px`,
   left: `${position.value.left}px`,
+  maxHeight: position.value.maxHeight ? `${position.value.maxHeight}px` : undefined,
 }))
+
+// The popover is fixed and teleported to <body>, so it escapes #app's safe-area
+// padding (Android edge-to-edge: status/navigation bars). Read that padding back:
+// it already resolves Capacitor's --safe-area-inset-* vars and env() fallbacks.
+const safeAreaInsets = () => {
+  const root = document.querySelector<HTMLElement>("body > #app")
+  if (!root) return { top: 0, right: 0, bottom: 0, left: 0 }
+  const style = getComputedStyle(root)
+  const px = (value: string) => parseFloat(value) || 0
+  return {
+    top: px(style.paddingTop),
+    right: px(style.paddingRight),
+    bottom: px(style.paddingBottom),
+    left: px(style.paddingLeft),
+  }
+}
 
 const updatePosition = () => {
   const anchorEl = props.anchor
@@ -529,22 +547,36 @@ const updatePosition = () => {
   }
   const rect = anchorEl.getBoundingClientRect()
   const width = el.offsetWidth
-  const height = el.offsetHeight
-  const vw = window.innerWidth
-  const vh = window.innerHeight
+  const insets = safeAreaInsets()
+  // Usable box: viewport minus system bars, plus a margin. Extra room at the
+  // bottom on mobile keeps the last buttons off the navigation/gesture area.
+  const minX = insets.left + VIEWPORT_MARGIN
+  const maxX = window.innerWidth - insets.right - VIEWPORT_MARGIN
+  const minY = insets.top + VIEWPORT_MARGIN
+  const maxY =
+    window.innerHeight -
+    insets.bottom -
+    (appStore.isMobile ? MOBILE_BOTTOM_MARGIN : VIEWPORT_MARGIN)
+  // Taller than the usable box (small phones, pickers open): cap it and scroll
+  const maxHeight = Math.max(maxY - minY, 0)
+  const height = Math.min(el.scrollHeight, maxHeight)
 
   // Users sidebar (right edge) opens to the left; message avatars (left) to the right
   const leftSide = rect.left - width - POPOVER_GAP
   const rightSide = rect.right + POPOVER_GAP
-  const fitsLeft = leftSide >= VIEWPORT_MARGIN
-  const fitsRight = rightSide + width <= vw - VIEWPORT_MARGIN
-  const preferLeft = rect.left > vw - rect.right
+  const fitsLeft = leftSide >= minX
+  const fitsRight = rightSide + width <= maxX
+  const preferLeft = rect.left > window.innerWidth - rect.right
   let left: number
   if (fitsLeft && (preferLeft || !fitsRight)) left = leftSide
   else if (fitsRight) left = rightSide
-  else left = (vw - width) / 2 // Neither side fits (mobile): center
-  const top = Math.min(Math.max(rect.top, VIEWPORT_MARGIN), vh - height - VIEWPORT_MARGIN)
-  position.value = { top: Math.max(top, VIEWPORT_MARGIN), left: Math.max(left, VIEWPORT_MARGIN) }
+  else left = (minX + maxX - width) / 2 // Neither side fits (mobile): center
+  const top = Math.min(Math.max(rect.top, minY), maxY - height)
+  position.value = {
+    top: Math.max(top, minY),
+    left: Math.max(left, minX),
+    maxHeight,
+  }
 }
 
 // --- Dismissal
