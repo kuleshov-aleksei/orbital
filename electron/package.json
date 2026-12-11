@@ -59,6 +59,7 @@
     "@iconify-json/simple-icons": "^1.2.105",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/howler": "^2.2.13",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.1.1",
     "autoprefixer": "^10.7.1",

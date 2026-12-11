@@ -97,7 +97,7 @@ const spriteUrls: Record<string, string[]> = {
   ],
 }
 
-const loadedSounds: Map<string, ReturnType<typeof Howl>> = new Map()
+const loadedSounds: Map<string, Howl> = new Map()
 const loadedSpriteUrls: Set<string> = new Set()
 
 // Voice budget: Howl defaults to a pool of 5 concurrent voices per sprite.
@@ -148,7 +148,7 @@ function convertToHowlSpriteFormat(
   return result
 }
 
-function loadSound(packId: string): ReturnType<typeof Howl> {
+function loadSound(packId: string): Howl {
   const existing = loadedSounds.get(packId)
   if (existing) {
     existing.volume(globalVolume)
@@ -170,7 +170,7 @@ function loadSound(packId: string): ReturnType<typeof Howl> {
     pool: SPRITE_POOL_SIZE,
     volume: globalVolume,
     preload: true,
-    onloaderror: (_id: string, error: string) => {
+    onloaderror: (_id: number, error: unknown) => {
       console.error(`Failed to load sound pack ${packId}:`, error)
     },
   })
@@ -203,7 +203,7 @@ function playSoundById(packId: string, soundId: string): void {
       console.debug(`[sounds] CAPPED id=${soundId} voices=${voices.size}`)
       return
     }
-    const voiceId = sound.play(resolved) as number
+    const voiceId = sound.play(resolved)
     voices.add(voiceId)
     sound.once(
       "end",

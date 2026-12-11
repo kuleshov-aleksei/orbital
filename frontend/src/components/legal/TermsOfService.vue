@@ -6,8 +6,8 @@
       <p><strong>TL;DR</strong></p>
       <ul>
         <li>
-          Orbital is a free, small chat service run by private individuals, on a
-          best-effort basis. You must be at least {{ LEGAL.minimumAge }} years old to use our service.
+          Orbital is a free, small chat service run by private individuals, on a best-effort basis.
+          You must be at least {{ LEGAL.minimumAge }} years old to use our service.
         </li>
         <li>
           Be decent: no harassment, illegal content, malware, spam, or attacks on the service, and
@@ -24,13 +24,10 @@
           There are no uptime guarantees and we may lose or remove data, so keep copies of anything
           important.
         </li>
-        <li>
-          We can suspend accounts that break these rules.
-        </li>
+        <li>We can suspend accounts that break these rules.</li>
         <li>
           To delete your account or ask anything, email
-          <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a
-          >.
+          <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a>.
         </li>
       </ul>
     </div>
@@ -39,10 +36,9 @@
     <p>
       These terms are an agreement between you and the people who run the Orbital server at
       <a :href="LEGAL.serviceUrl" target="_blank" rel="noopener">{{ serviceHost }}</a>
-      ("we", "us"). Orbital is a small, privately run service for friends and small
-      communities, not a commercial product. By creating an account, signing in, or continuing as a
-      guest you accept these terms and our Privacy Policy. If you do not accept them, do not use
-      Orbital.
+      ("we", "us"). Orbital is a small, privately run service for friends and small communities, not
+      a commercial product. By creating an account, signing in, or continuing as a guest you accept
+      these terms and our Privacy Policy. If you do not accept them, do not use Orbital.
     </p>
 
     <h2>2. What Orbital is</h2>
@@ -82,8 +78,7 @@
       </li>
       <li>
         If you think your account has been compromised, tell us at
-        <a :href="`mailto:${LEGAL.securityEmail}`">{{ LEGAL.securityEmail }}</a
-        >.
+        <a :href="`mailto:${LEGAL.securityEmail}`">{{ LEGAL.securityEmail }}</a>.
       </li>
     </ul>
 
@@ -142,8 +137,7 @@
       Messages and files are not end-to-end encrypted. The people who run the server can technically
       access stored data; we only do so to run, secure or troubleshoot the service, or when the law
       requires it. If you believe someone has misused their permissions, write to
-      <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a
-      >.
+      <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a>.
     </p>
 
     <h2>9. Names, logos and other people's content</h2>
@@ -168,12 +162,12 @@
     <h2>11. Suspension and termination</h2>
     <p>
       You can stop using Orbital at any time and ask us to delete your account by writing to
-      <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a
-      >. We may suspend or close your account if you seriously break these terms, if the law
-      requires it, or if your use puts the service or other members at risk. Where practical, we
-      will tell you first. When your account is closed your right to use Orbital ends; the parts of
-      these terms that by their nature should continue (the content permission for retained copies,
-      disclaimers and liability limits) still apply.
+      <a :href="`mailto:${LEGAL.contactEmail}`">{{ LEGAL.contactEmail }}</a>. We may suspend or
+      close your account if you seriously break these terms, if the law requires it, or if your use
+      puts the service or other members at risk. Where practical, we will tell you first. When your
+      account is closed your right to use Orbital ends; the parts of these terms that by their
+      nature should continue (the content permission for retained copies, disclaimers and liability
+      limits) still apply.
     </p>
 
     <h2>12. Disclaimers</h2>

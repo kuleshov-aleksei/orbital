@@ -9,7 +9,7 @@ import { useCallStore } from "@/stores/call"
 // rather than played out of sync.
 const MAX_LATE_START_MS = 1000
 
-type HowlInstance = ReturnType<typeof Howl>
+type HowlInstance = Howl
 
 const howls = new Map<string, HowlInstance>()
 /** URL each Howl was created from, to detect replaced audio. */

@@ -492,8 +492,8 @@
         <h3 class="text-lg font-semibold text-white mb-4">Delete User</h3>
 
         <p class="text-gray-300 mb-6">
-          Are you sure you want to delete <strong>{{ userToDelete?.nickname }}</strong
-          >? This action cannot be undone.
+          Are you sure you want to delete <strong>{{ userToDelete?.nickname }}</strong>? This action
+          cannot be undone.
         </p>
 
         <div class="flex justify-end gap-3">

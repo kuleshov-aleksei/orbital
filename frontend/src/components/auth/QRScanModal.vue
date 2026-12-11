@@ -88,8 +88,7 @@
           </div>
           <p class="text-theme-text-muted text-sm mb-4">
             Only approve if you recognize this device. Approving signs it in as
-            <span class="font-medium text-theme-text-primary">{{ userStore.nickname }}</span
-            >.
+            <span class="font-medium text-theme-text-primary">{{ userStore.nickname }}</span>.
           </p>
           <div class="flex gap-2">
             <button
