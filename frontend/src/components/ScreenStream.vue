@@ -1,24 +1,27 @@
 <template>
   <div
     class="screen-stream relative bg-theme-bg-primary rounded-lg overflow-hidden border border-theme-border flex flex-col"
-    :class="{ 'border-theme-accent ring-2 ring-theme-accent/50': isFocused }"
+    :class="{ 'border-theme-accent ring-2 ring-theme-accent/50': isFocused, 'w-full h-full': fill }"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave">
     <!-- Video Container - maintains actual stream aspect ratio within available space -->
     <div
       ref="videoContainerRef"
-      class="stream-video-container relative flex items-center justify-center bg-black w-full h-full max-h-[70vh]"
+      class="stream-video-container relative flex items-center justify-center bg-black w-full h-full"
+      :class="{ 'max-h-[70vh]': !fill }"
       @mousemove="onFullscreenMousemove">
       <video
         :id="`screen-${userId}`"
         ref="videoElement"
         class="object-contain w-full max-h-full"
+        :class="{ 'h-full': fill }"
         :style="{ aspectRatio: videoAspectRatio }"
         autoplay
         playsinline
         controlsList="nofullscreen nodownload nomedia"
         @dblclick="toggleFullscreen"
-        @loadedmetadata="handleVideoMetadata" />
+        @loadedmetadata="handleVideoMetadata"
+        @resize="handleVideoMetadata" />
 
       <!-- User Info Overlay -->
       <div
@@ -310,6 +313,8 @@ interface Props {
   isSelfView?: boolean
   volume?: number
   fullscreenHost?: HTMLElement | null
+  // Fill the parent box exactly (grid layout sizes the tile to the stream's aspect ratio)
+  fill?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -319,10 +324,12 @@ const props = withDefaults(defineProps<Props>(), {
   isSelfView: false,
   volume: 80,
   fullscreenHost: null,
+  fill: false,
 })
 
 const emit = defineEmits<{
   "make-focused": []
+  "aspect-ratio": [ratio: number]
   "volume-change": [volume: number, isScreenShare: boolean]
   unsubscribe: []
   "stop-own-screen-share": []
@@ -362,13 +369,18 @@ const isPausedComputed = computed(() => {
   return props.isSelfView && !isHovered.value
 })
 
-// Handle video metadata loaded to get actual dimensions
+// Handle video metadata loaded / intrinsic size changes (adaptive resolution, the sharer
+// switching to a window of another shape) to get actual dimensions
 const handleVideoMetadata = () => {
-  if (videoElement.value) {
-    videoWidth.value = videoElement.value.videoWidth || 1920
-    videoHeight.value = videoElement.value.videoHeight || 1080
+  if (!videoElement.value) return
+  const ratioBefore = videoWidth.value / videoHeight.value
+  videoWidth.value = videoElement.value.videoWidth || 1920
+  videoHeight.value = videoElement.value.videoHeight || 1080
+  const ratio = videoWidth.value / videoHeight.value
+  emit("aspect-ratio", ratio)
+  if (Math.abs(ratio - ratioBefore) > 0.01) {
     console.log(
-      `Screen share dimensions for ${props.userId}: ${videoWidth.value}x${videoHeight.value} (ratio: ${(videoWidth.value / videoHeight.value).toFixed(2)})`,
+      `Screen share dimensions for ${props.userId}: ${videoWidth.value}x${videoHeight.value} (ratio: ${ratio.toFixed(2)})`,
     )
   }
 }

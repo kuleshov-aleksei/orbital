@@ -1,11 +1,13 @@
 <template>
   <div
     class="screen-stream relative bg-gray-900 rounded-lg overflow-hidden border border-gray-600 flex flex-col"
-    :class="{ 'border-indigo-500 ring-2 ring-indigo-500/50': isFocused }"
+    :class="{ 'border-indigo-500 ring-2 ring-indigo-500/50': isFocused, 'w-full h-full': fill }"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave">
     <!-- Video Container - placeholder background -->
-    <div class="relative flex items-center justify-center bg-black w-full h-full min-h-52">
+    <div
+      class="relative flex items-center justify-center bg-black w-full h-full"
+      :class="{ 'min-h-52': !fill }">
       <!-- Placeholder background pattern -->
       <div class="absolute inset-0 bg-gradient-to-br from-gray-800 to-gray-900" />
 
@@ -80,12 +82,15 @@ interface Props {
   quality?: string
   isFocused?: boolean
   showFocusButton?: boolean
+  // Fill the parent box exactly (grid layout sizes the tile)
+  fill?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
   quality: "adaptive",
   isFocused: false,
   showFocusButton: false,
+  fill: false,
 })
 
 defineEmits<{

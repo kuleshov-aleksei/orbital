@@ -1,22 +1,27 @@
 <template>
   <div
     class="camera-stream relative bg-theme-bg-primary rounded-lg overflow-hidden border border-theme-border flex flex-col"
-    :class="{ 'border-theme-accent ring-2 ring-theme-accent/50': isFocused }">
+    :class="{
+      'border-theme-accent ring-2 ring-theme-accent/50': isFocused,
+      'w-full h-full': fill,
+    }">
     <!-- Video Container -->
     <div
-      class="stream-video-container relative flex items-center justify-center bg-black w-full h-full max-h-[70vh]">
+      class="stream-video-container relative flex items-center justify-center bg-black w-full h-full"
+      :class="{ 'max-h-[70vh]': !fill }">
       <video
         :id="`camera-${userId}`"
         ref="videoElement"
         class="object-contain max-h-full w-full"
-        :class="{ 'scale-x-[-1]': shouldMirror }"
+        :class="{ 'scale-x-[-1]': shouldMirror, 'h-full': fill }"
         :style="{ aspectRatio: videoAspectRatio }"
         autoplay
         playsinline
         muted
         controlsList="nofullscreen nodownload nomedia"
         @dblclick="toggleFullscreen"
-        @loadedmetadata="handleVideoMetadata" />
+        @loadedmetadata="handleVideoMetadata"
+        @resize="handleVideoMetadata" />
 
       <!-- User Info Overlay -->
       <div
@@ -117,6 +122,8 @@ interface Props {
   showPipButton?: boolean
   showFullscreenButton?: boolean
   fullscreenHost?: HTMLElement | null
+  // Fill the parent box exactly (grid layout sizes the tile to the stream's aspect ratio)
+  fill?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -127,7 +134,12 @@ const props = withDefaults(defineProps<Props>(), {
   showPipButton: true,
   showFullscreenButton: true,
   fullscreenHost: null,
+  fill: false,
 })
+
+const emit = defineEmits<{
+  "aspect-ratio": [ratio: number]
+}>()
 
 const videoElement = useTemplateRef<HTMLVideoElement>("videoElement")
 const isFullscreen = ref(false)
@@ -163,6 +175,7 @@ const handleVideoMetadata = () => {
   if (videoElement.value) {
     videoWidth.value = videoElement.value.videoWidth || 1280
     videoHeight.value = videoElement.value.videoHeight || 720
+    emit("aspect-ratio", videoWidth.value / videoHeight.value)
   }
 }
 

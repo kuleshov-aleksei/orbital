@@ -101,55 +101,67 @@
         </div>
       </div>
 
-      <!-- Grid Layout: All screens and cameras side by side -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 h-full">
-        <!-- Combine screen shares and cameras, sort by user ID to keep same user's streams together -->
-        <template v-for="item in sortedVideoStreams" :key="item.userId">
-          <!-- Screen Share -->
-          <ScreenStream
-            v-if="item.type === 'screen'"
-            :user-id="item.userId"
-            :user-nickname="item.userNickname"
-            :video-track="item.videoTrack"
-            :audio-track="item.audioTrack"
-            :quality="item.quality"
-            :connection-state="item.connectionState"
-            :is-focused="false"
-            :show-focus-button="sortedVideoStreams.length > 1"
-            :is-self-view="item.isSelfView"
-            :volume="getVolumeForUser(item.userId)"
-            class="h-fit"
-            @make-focused="setFocusedShare(item.userId)"
-            @volume-change="handleVolumeChange(item.userId, $event, true)"
-            @unsubscribe="$emit('unsubscribe-screen-share', item.userId)"
-            @stop-own-screen-share="$emit('stop-own-screen-share')" />
-          <!-- Camera -->
-          <CameraStream
-            v-else
-            :user-id="item.userId"
-            :user-nickname="item.userNickname"
-            :video-track="item.videoTrack"
-            :connection-state="item.connectionState"
-            :is-focused="false"
-            :is-self-view="item.isSelfView"
-            :is-compact="true"
-            class="h-fit"
-            @dblclick="setFocusedShare(item.userId)" />
-        </template>
-
-        <!-- Available screen shares (placeholders) -->
-        <ScreenSharePlaceholder
-          v-for="available in props.availableScreenShares"
-          :key="available.userId"
-          :user-id="available.userId"
-          :user-nickname="available.userNickname"
-          :quality="available.quality"
-          :show-focus-button="
-            sortedVideoStreams.length > 1 || props.availableScreenShares.length > 1
-          "
-          class="h-full"
-          @subscribe="$emit('subscribe-screen-share', available.userId)"
-          @make-focused="setFocusedShare(available.userId)" />
+      <!-- Grid Layout: equal-height tiles that keep each stream's aspect ratio, rows centered.
+           Tiles are a flat list of absolutely positioned boxes so re-flowing never remounts a
+           stream (which would re-attach its track). -->
+      <div
+        v-else
+        ref="gridAreaRef"
+        class="relative flex-1 min-h-0"
+        :class="gridLayout.scroll ? 'overflow-y-auto' : 'overflow-hidden'">
+        <div
+          class="relative w-full"
+          :style="{ height: gridLayout.scroll ? `${gridLayout.contentHeight}px` : '100%' }">
+          <div
+            v-for="(item, index) in gridItems"
+            :key="item.key"
+            class="absolute"
+            :class="{ 'transition-[left,top,width,height] duration-150 ease-out': gridAnimate }"
+            :style="tileStyle(index)">
+            <!-- Screen Share -->
+            <ScreenStream
+              v-if="item.kind === 'screen'"
+              :user-id="item.stream.userId"
+              :user-nickname="item.stream.userNickname"
+              :video-track="item.stream.videoTrack"
+              :audio-track="item.stream.audioTrack"
+              :quality="item.stream.quality"
+              :connection-state="item.stream.connectionState"
+              :is-focused="false"
+              :show-focus-button="gridItems.length > 1"
+              :is-self-view="item.stream.isSelfView"
+              :volume="getVolumeForUser(item.stream.userId)"
+              fill
+              @aspect-ratio="setAspectRatio(item.key, $event)"
+              @make-focused="setFocusedShare(item.stream.userId)"
+              @volume-change="handleVolumeChange(item.stream.userId, $event, true)"
+              @unsubscribe="$emit('unsubscribe-screen-share', item.stream.userId)"
+              @stop-own-screen-share="$emit('stop-own-screen-share')" />
+            <!-- Camera -->
+            <CameraStream
+              v-else-if="item.kind === 'camera'"
+              :user-id="item.stream.userId"
+              :user-nickname="item.stream.userNickname"
+              :video-track="item.stream.videoTrack"
+              :connection-state="item.stream.connectionState"
+              :is-focused="false"
+              :is-self-view="item.stream.isSelfView"
+              :is-compact="true"
+              fill
+              @aspect-ratio="setAspectRatio(item.key, $event)"
+              @dblclick="setFocusedShare(item.stream.userId)" />
+            <!-- Available screen share (placeholder) -->
+            <ScreenSharePlaceholder
+              v-else
+              :user-id="item.available.userId"
+              :user-nickname="item.available.userNickname"
+              :quality="item.available.quality"
+              :show-focus-button="gridItems.length > 1"
+              fill
+              @subscribe="$emit('subscribe-screen-share', item.available.userId)"
+              @make-focused="setFocusedShare(item.available.userId)" />
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -157,12 +169,14 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, onUnmounted, useTemplateRef } from "vue"
+import type { CSSProperties } from "vue"
 import ScreenStream from "./ScreenStream.vue"
 import ScreenSharePlaceholder from "./ScreenSharePlaceholder.vue"
 import CameraStream from "./CameraStream.vue"
 import ParticipantCard from "./ParticipantCard.vue"
 import FloatingSelfView, { type SelfViewPosition } from "./FloatingSelfView.vue"
 import { useRoomStore, useUsersStore } from "@/stores"
+import { computeStreamGrid } from "@/utils/streamGridLayout"
 import type { ScreenShareQuality, User, ConnectionStats } from "@/types"
 import type {
   RemoteVideoTrack,
@@ -491,6 +505,87 @@ const sortedVideoStreams = computed((): VideoStreamItem[] => {
 
   return [...screenItems, ...cameraItems].sort((a, b) => a.sortKey.localeCompare(b.sortKey))
 })
+
+// Grid layout: streams in user order, then placeholders for available-but-unwatched shares
+type AvailableScreenShare = Props["availableScreenShares"][number]
+type GridItem =
+  | { key: string; kind: "screen"; stream: ScreenShare }
+  | { key: string; kind: "camera"; stream: CameraStreamData }
+  | { key: string; kind: "placeholder"; available: AvailableScreenShare }
+
+const GRID_GAP = 16
+const DEFAULT_ASPECT_RATIO = 16 / 9
+
+const gridItems = computed((): GridItem[] => [
+  ...sortedVideoStreams.value.map((item): GridItem => {
+    const key = `${item.type}-${item.userId}`
+    return item.type === "screen"
+      ? { key, kind: "screen", stream: item }
+      : { key, kind: "camera", stream: item }
+  }),
+  ...props.availableScreenShares.map((available): GridItem => ({
+    key: `placeholder-${available.userId}`,
+    kind: "placeholder",
+    available,
+  })),
+])
+
+// Real aspect ratio per tile, reported by the stream once its video metadata is known
+const aspectRatios = ref(new Map<string, number>())
+const setAspectRatio = (key: string, ratio: number) => {
+  if (!Number.isFinite(ratio) || ratio <= 0) return
+  // Adaptive streams change resolution but rarely shape; ignore rounding noise
+  if (Math.abs((aspectRatios.value.get(key) ?? 0) - ratio) < 0.01) return
+  aspectRatios.value.set(key, ratio)
+}
+
+// Grid area size. Zero sizes (the call view hidden with v-show) are ignored so the tiles keep
+// their last layout and stay mounted.
+const gridAreaRef = useTemplateRef<HTMLDivElement>("gridAreaRef")
+const gridSize = ref({ width: 0, height: 0 })
+// Animate re-flows only after the first real measurement, so tiles don't grow in from 0x0
+const gridAnimate = ref(false)
+let gridResizeObserver: ResizeObserver | null = null
+watch(
+  gridAreaRef,
+  (el) => {
+    gridResizeObserver?.disconnect()
+    gridResizeObserver = null
+    gridAnimate.value = false
+    if (!el) return
+    gridResizeObserver = new ResizeObserver(([entry]) => {
+      const width = Math.floor(entry.contentRect.width)
+      const height = Math.floor(entry.contentRect.height)
+      if (width === 0 || height === 0) return
+      gridSize.value = { width, height }
+      if (!gridAnimate.value) requestAnimationFrame(() => (gridAnimate.value = true))
+    })
+    gridResizeObserver.observe(el)
+  },
+  { immediate: true },
+)
+onUnmounted(() => gridResizeObserver?.disconnect())
+
+const gridLayout = computed(() =>
+  computeStreamGrid(
+    gridItems.value.map((item) => aspectRatios.value.get(item.key) ?? DEFAULT_ASPECT_RATIO),
+    gridSize.value.width,
+    gridSize.value.height,
+    GRID_GAP,
+  ),
+)
+
+const tileStyle = (index: number): CSSProperties => {
+  const tile = gridLayout.value.tiles[index]
+  // Not measured yet: keep the stream mounted but invisible
+  if (!tile) return { left: "0px", top: "0px", width: "0px", height: "0px", visibility: "hidden" }
+  return {
+    left: `${tile.x}px`,
+    top: `${tile.y}px`,
+    width: `${tile.w}px`,
+    height: `${tile.h}px`,
+  }
+}
 
 // Get track SID for cache key
 const getTrackKey = (userId: string, videoTrack: { sid?: string } | null): string => {
