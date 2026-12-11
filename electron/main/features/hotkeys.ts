@@ -14,16 +14,27 @@ export type HotkeyBackend = "kglobalaccel" | "portal" | "electron"
 
 let backendPromise: Promise<HotkeyBackend> | null = null
 
-let registeredAccelerators: {
-  mute: string | null
-  deafen: string | null
-  ptt: string | null
-} = {
-  mute: null,
-  deafen: null,
-  ptt: null,
-}
+// Accelerators currently held through globalShortcut.
+const registeredAccelerators = new Set<string>()
 
+/** Builtin + custom hotkeys as (accelerator → renderer event) pairs. */
+function enabledBindings(): { name: string; accelerator: string; event: string }[] {
+  const { hotkeys, customHotkeys } = getConfig()
+  const builtins = [
+    { name: "mute", setting: hotkeys.mute, event: "mute" },
+    { name: "deafen", setting: hotkeys.deafen, event: "deafen" },
+    { name: "ptt", setting: hotkeys.ptt, event: "ptt-pressed" },
+  ].map(({ name, setting, event }) => ({ name, enabled: setting.enabled, accelerator: setting.accelerator, event }))
+  const custom = customHotkeys.map((h) => ({
+    name: h.label || h.action,
+    enabled: h.enabled,
+    accelerator: h.accelerator,
+    event: h.action,
+  }))
+  return [...builtins, ...custom]
+    .filter((b) => b.enabled && b.accelerator)
+    .map(({ name, accelerator, event }) => ({ name, accelerator, event }))
+}
 
 function resolveBackend(): Promise<HotkeyBackend> {
   if (!backendPromise) {
@@ -46,69 +57,37 @@ export function getHotkeyBackend(): Promise<HotkeyBackend> {
 
 function registerElectronHotkeys() {
   globalShortcut.unregisterAll()
-  registeredAccelerators = { mute: null, deafen: null, ptt: null }
+  registeredAccelerators.clear()
 
-  const { mute, deafen, ptt } = getConfig().hotkeys
-
-  if (mute.enabled && mute.accelerator) {
-    if (registeredAccelerators.mute && registeredAccelerators.mute !== mute.accelerator) {
-      globalShortcut.unregister(registeredAccelerators.mute)
+  for (const { name, accelerator, event } of enabledBindings()) {
+    if (registeredAccelerators.has(accelerator)) {
+      log.warn(`[Hotkey] ${accelerator} already used, skipping ${name}`)
+      continue
     }
     try {
-      globalShortcut.register(mute.accelerator, () => {
-        log.info("[Hotkey] Mute triggered")
-        getMainWindow()?.webContents.send("hotkey-triggered", "mute")
+      const ok = globalShortcut.register(accelerator, () => {
+        log.info(`[Hotkey] ${name} triggered`)
+        getMainWindow()?.webContents.send("hotkey-triggered", event)
       })
-      registeredAccelerators.mute = mute.accelerator
-      log.info("[Hotkey] Registered mute:", mute.accelerator)
+      if (!ok) {
+        log.warn(`[Hotkey] ${accelerator} is taken by another app, skipping ${name}`)
+        continue
+      }
+      registeredAccelerators.add(accelerator)
+      log.info(`[Hotkey] Registered ${name}:`, accelerator)
     } catch (e) {
-      log.error("[Hotkey] Failed to register mute:", e)
+      log.error(`[Hotkey] Failed to register ${name}:`, e)
     }
-  } else if (registeredAccelerators.mute) {
-    globalShortcut.unregister(registeredAccelerators.mute)
-    registeredAccelerators.mute = null
-  }
-
-  if (deafen.enabled && deafen.accelerator) {
-    if (registeredAccelerators.deafen && registeredAccelerators.deafen !== deafen.accelerator) {
-      globalShortcut.unregister(registeredAccelerators.deafen)
-    }
-    try {
-      globalShortcut.register(deafen.accelerator, () => {
-        log.info("[Hotkey] Deafen triggered")
-        getMainWindow()?.webContents.send("hotkey-triggered", "deafen")
-      })
-      registeredAccelerators.deafen = deafen.accelerator
-      log.info("[Hotkey] Registered deafen:", deafen.accelerator)
-    } catch (e) {
-      log.error("[Hotkey] Failed to register deafen:", e)
-    }
-  } else if (registeredAccelerators.deafen) {
-    globalShortcut.unregister(registeredAccelerators.deafen)
-    registeredAccelerators.deafen = null
-  }
-
-  if (ptt.enabled && ptt.accelerator) {
-    if (registeredAccelerators.ptt && registeredAccelerators.ptt !== ptt.accelerator) {
-      globalShortcut.unregister(registeredAccelerators.ptt)
-    }
-    try {
-      globalShortcut.register(ptt.accelerator, () => {
-        log.info("[Hotkey] PTT triggered")
-        getMainWindow()?.webContents.send("hotkey-triggered", "ptt-pressed")
-      })
-      registeredAccelerators.ptt = ptt.accelerator
-      log.info("[Hotkey] Registered PTT:", ptt.accelerator)
-    } catch (e) {
-      log.error("[Hotkey] Failed to register PTT:", e)
-    }
-  } else if (registeredAccelerators.ptt) {
-    globalShortcut.unregister(registeredAccelerators.ptt)
-    registeredAccelerators.ptt = null
   }
 }
 
+// True while Settings captures keys: config changes are saved but not grabbed
+// until resume, or the next key the user presses would fire a hotkey instead
+// of reaching the capture field.
+let paused = false
+
 export async function registerAllHotkeys(): Promise<void> {
+  if (paused) return
   const backend = await resolveBackend()
   if (backend === "kglobalaccel") {
     await registerKdeHotkeys()
@@ -124,17 +103,19 @@ export async function unregisterAllHotkeys(): Promise<void> {
     return
   }
   globalShortcut.unregisterAll()
-  registeredAccelerators = { mute: null, deafen: null, ptt: null }
+  registeredAccelerators.clear()
   log.info("[Hotkey] Unregistered all hotkeys")
 }
 
 export async function pauseHotkeys(): Promise<boolean> {
+  paused = true
   await unregisterAllHotkeys()
   log.info("[Hotkey] Hotkeys paused")
   return true
 }
 
 export async function resumeHotkeys(): Promise<boolean> {
+  paused = false
   await registerAllHotkeys()
   log.info("[Hotkey] Hotkeys resumed")
   return true

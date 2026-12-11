@@ -3,6 +3,7 @@ import path from "node:path"
 import fs from "node:fs"
 import log from "electron-log"
 import { normalizeSetting, type UiScaleSetting } from "./uiScalePlan"
+import { normalizeCustomHotkeys, type CustomHotkey } from "./customHotkeysPlan"
 
 export interface HotkeySetting {
   enabled: boolean
@@ -20,6 +21,8 @@ export interface AppConfig {
     deafen: HotkeySetting
     ptt: HotkeySetting
   }
+  /** User-defined hotkeys (e.g. soundboard clips); see customHotkeysPlan.ts. */
+  customHotkeys: CustomHotkey[]
 }
 
 export const DEFAULT_HOTKEYS: AppConfig["hotkeys"] = {
@@ -34,6 +37,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   skipUpdates: false,
   uiScale: "auto",
   hotkeys: DEFAULT_HOTKEYS,
+  customHotkeys: [],
 }
 
 let config: AppConfig = { ...DEFAULT_CONFIG }
@@ -54,6 +58,7 @@ export function loadConfig(): void {
       const hadLegacyVenmicSources = "venmicSources" in parsed
       delete parsed.venmicSources
       config = { ...DEFAULT_CONFIG, ...(parsed as Partial<AppConfig>) }
+      config.customHotkeys = normalizeCustomHotkeys(parsed.customHotkeys)
       log.info("Config loaded from:", configPath)
       if (hadLegacyVenmicSources) {
         saveConfig()
@@ -102,6 +107,25 @@ export function setUiScaleSetting(value: UiScaleSetting): void {
 
 export function setHotkeys(hotkeys: AppConfig["hotkeys"]): void {
   config.hotkeys = hotkeys
+  saveConfig()
+}
+
+export function setCustomHotkeys(list: unknown): CustomHotkey[] {
+  config.customHotkeys = normalizeCustomHotkeys(list)
+  saveConfig()
+  return config.customHotkeys
+}
+
+/** Patches one custom hotkey in place (KDE System Settings edits); no-op if gone. */
+export function patchCustomHotkey(
+  id: string,
+  patch: Partial<Pick<CustomHotkey, "enabled" | "accelerator">>,
+): void {
+  const idx = config.customHotkeys.findIndex((h) => h.id === id)
+  if (idx < 0) return
+  const next = [...config.customHotkeys]
+  next[idx] = { ...next[idx], ...patch }
+  config.customHotkeys = next
   saveConfig()
 }
 

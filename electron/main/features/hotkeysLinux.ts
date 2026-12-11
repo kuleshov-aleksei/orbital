@@ -1,6 +1,7 @@
 import log from "electron-log"
 import { getMainWindow } from "../state"
-import { getConfig, setHotkeys as persistHotkeys } from "./config"
+import { getConfig, patchCustomHotkey, setHotkeys as persistHotkeys } from "./config"
+import { customIdFromKdeAction, kdeActionIdForCustom } from "./customHotkeysPlan"
 
 // KGlobalAccel over D-Bus. Electron's globalShortcut on Wayland goes through
 // the xdg-desktop-portal GlobalShortcuts portal, and on KDE/Plasma the portal
@@ -25,19 +26,59 @@ const COMPONENT_IFACE = "org.kde.kglobalaccel.Component"
 const COMPONENT_UNIQUE = "com.orbital.app"
 const COMPONENT_FRIENDLY = "Orbital"
 
-const ACTIONS = ["mute", "deafen", "ptt"] as const
-type HotkeyAction = (typeof ACTIONS)[number]
+const BUILTIN_ACTIONS = ["mute", "deafen", "ptt"] as const
+type BuiltinAction = (typeof BUILTIN_ACTIONS)[number]
 
-const ACTION_FRIENDLY: Record<HotkeyAction, string> = {
+const ACTION_FRIENDLY: Record<BuiltinAction, string> = {
   mute: "Mute / Unmute",
   deafen: "Deafen / Undeafen",
   ptt: "Push to Talk",
 }
 
-const ACTION_EVENT: Record<HotkeyAction, string> = {
+const ACTION_EVENT: Record<BuiltinAction, string> = {
   mute: "mute",
   deafen: "deafen",
   ptt: "ptt-pressed",
+}
+
+interface HotkeySettingLike {
+  enabled: boolean
+  accelerator: string
+}
+
+/** One kglobalaccel action: a builtin (mute/deafen/ptt) or a custom hotkey. */
+interface KdeBinding {
+  /** Action unique id within our component ("mute", "custom-<id>"). */
+  action: string
+  friendly: string
+  /** Sent to the renderer on `hotkey-triggered`. */
+  event: string
+  setting: HotkeySettingLike
+}
+
+function isBuiltin(action: string): action is BuiltinAction {
+  return (BUILTIN_ACTIONS as readonly string[]).includes(action)
+}
+
+function currentBindings(): KdeBinding[] {
+  const { hotkeys, customHotkeys } = getConfig()
+  const builtins = BUILTIN_ACTIONS.map((a) => ({
+    action: a,
+    friendly: ACTION_FRIENDLY[a],
+    event: ACTION_EVENT[a],
+    setting: hotkeys[a],
+  }))
+  const custom = customHotkeys.map((h) => ({
+    action: kdeActionIdForCustom(h.id),
+    friendly: h.label || h.action,
+    event: h.action,
+    setting: { enabled: h.enabled, accelerator: h.accelerator },
+  }))
+  return [...builtins, ...custom]
+}
+
+function bindingFor(action: string): KdeBinding | undefined {
+  return currentBindings().find((b) => b.action === action)
 }
 
 // SetShortcutFlag (kglobalacceld): IsDefault=8, SetPresent=2, NoAutoloading=4.
@@ -109,7 +150,12 @@ interface DbusModule {
 let bus: any = null
 let globalAccelIface: any = null
 let componentIface: any = null
-let registeredActions = new Set<HotkeyAction>()
+// Active (grabbed) actions → the actionId they were registered with, so they
+// can be deactivated even after leaving the config.
+const registeredActions = new Map<string, string[]>()
+// Every custom action registered this session, active or paused. When one
+// leaves the config it is unregistered so it disappears from KDE settings.
+const knownCustomActions = new Map<string, string[]>()
 let initPromise: Promise<boolean> | null = null
 
 function loadDbus(): DbusModule | null {
@@ -134,13 +180,13 @@ function callGlobalAccel(member: string, signature: string, body: unknown[]): Pr
   }, { timeout: 5000 })
 }
 
-function actionIdFor(action: HotkeyAction): string[] {
-  return [COMPONENT_UNIQUE, action, COMPONENT_FRIENDLY, ACTION_FRIENDLY[action]]
+function actionIdFor(binding: KdeBinding): string[] {
+  return [COMPONENT_UNIQUE, binding.action, COMPONENT_FRIENDLY, binding.friendly]
 }
 
-function emitTriggered(action: HotkeyAction): void {
-  log.info(`[Hotkey] ${action} triggered via kglobalaccel`)
-  getMainWindow()?.webContents.send("hotkey-triggered", ACTION_EVENT[action])
+function emitTriggered(binding: KdeBinding): void {
+  log.info(`[Hotkey] ${binding.action} triggered via kglobalaccel`)
+  getMainWindow()?.webContents.send("hotkey-triggered", binding.event)
 }
 
 // -- Accelerator conversion (Electron format <-> Qt keycode) --
@@ -207,15 +253,20 @@ function keyNameFromQt(key: number): string | null {
   return null
 }
 
+function keypadNameFromQt(key: number): string | null {
+  if (key >= 0x30 && key <= 0x39) return `num${key - 0x30}`
+  const entry = Object.entries(KEYPAD_KEYS).find(([, code]) => code === key)
+  return entry ? entry[0] : null
+}
+
 export function keycodeToAccelerator(keycode: number): string | null {
-  if (keycode & MOD_KEYPAD) return null // app UI has no numpad capture
   const key = keycode & 0x01ffffff
   const parts: string[] = []
   if (keycode & MOD_CONTROL) parts.push("CommandOrControl")
   if (keycode & MOD_SHIFT) parts.push("Shift")
   if (keycode & MOD_ALT) parts.push("Alt")
   if (keycode & MOD_META) parts.push("Meta")
-  const keyName = keyNameFromQt(key)
+  const keyName = keycode & MOD_KEYPAD ? keypadNameFromQt(key) : keyNameFromQt(key)
   if (keyName === null) return null
   parts.push(keyName)
   return parts.join("+")
@@ -232,14 +283,18 @@ function firstKeycode(returnedKeys: unknown): number | null {
   return (keys.find((k) => typeof k === "number" && k !== 0) as number | undefined) ?? null
 }
 
-function persistAction(action: HotkeyAction, patch: Partial<{ enabled: boolean; accelerator: string }>): void {
-  const current = getConfig().hotkeys[action]
-  const hotkeys = getConfig().hotkeys
-  persistHotkeys({ ...hotkeys, [action]: { ...current, ...patch } })
+function persistAction(action: string, patch: Partial<HotkeySettingLike>): void {
+  if (isBuiltin(action)) {
+    const hotkeys = getConfig().hotkeys
+    persistHotkeys({ ...hotkeys, [action]: { ...hotkeys[action], ...patch } })
+    return
+  }
+  const customId = customIdFromKdeAction(action)
+  if (customId) patchCustomHotkey(customId, patch)
 }
 
-function syncBack(action: HotkeyAction, returnedKeys: unknown): void {
-  const current = getConfig().hotkeys[action]
+function syncBack(binding: KdeBinding, returnedKeys: unknown): void {
+  const { action, setting: current } = binding
   const keycode = firstKeycode(returnedKeys)
   if (keycode === null) {
     // The daemon holds no binding (e.g. cleared in KDE System Settings while
@@ -261,11 +316,13 @@ function onYourShortcutsChanged(...args: unknown[]): void {
   const actionId = args[0] as string[] | undefined
   const keys = args[1] as unknown[] | undefined
   const component = actionId?.[0]
-  const action = actionId?.[1] as HotkeyAction | undefined
-  if (component !== COMPONENT_UNIQUE || !action || !ACTIONS.includes(action)) return
+  const action = actionId?.[1]
+  if (component !== COMPONENT_UNIQUE || !action) return
+  const binding = bindingFor(action)
+  if (!binding) return
 
   const keycode = firstKeycode(keys)
-  const current = getConfig().hotkeys[action]
+  const current = binding.setting
   if (keycode === null) {
     // Cleared in KDE System Settings.
     if (current.enabled) {
@@ -288,9 +345,12 @@ function onYourShortcutsChanged(...args: unknown[]): void {
 
 function onGlobalShortcutPressed(...args: unknown[]): void {
   const component = args[0] as string
-  const action = args[1] as HotkeyAction
-  if (component !== COMPONENT_UNIQUE || !ACTIONS.includes(action)) return
-  emitTriggered(action)
+  const action = args[1] as string
+  if (component !== COMPONENT_UNIQUE) return
+  // Unknown ids: a custom hotkey deleted since the daemon grabbed it.
+  const binding = bindingFor(action)
+  if (!binding) return
+  emitTriggered(binding)
 }
 
 // -- Registration --
@@ -313,9 +373,10 @@ async function subscribeToComponent(): Promise<void> {
   }
 }
 
-async function setKeys(action: HotkeyAction, keycode: number | null, flags: number): Promise<unknown> {
-  const actionId = actionIdFor(action)
+async function setKeys(binding: KdeBinding, keycode: number | null, flags: number): Promise<unknown> {
+  const actionId = actionIdFor(binding)
   await callGlobalAccel("doRegister", "as", [actionId])
+  if (!isBuiltin(binding.action)) knownCustomActions.set(binding.action, actionId)
   // a(ai): array of structs, each struct holding the alternative-shortcut int
   // list — dbus-native spells a struct as an array of its members.
   //
@@ -331,14 +392,16 @@ async function setKeys(action: HotkeyAction, keycode: number | null, flags: numb
   ])
 }
 
-async function reapplyAction(action: HotkeyAction): Promise<void> {
-  const setting = getConfig().hotkeys[action]
+async function reapplyAction(action: string): Promise<void> {
+  const binding = bindingFor(action)
+  if (!binding) return
+  const { setting } = binding
   const keycode = setting.enabled ? acceleratorToKeycode(setting.accelerator) : null
   if (setting.enabled && keycode === null) return
   try {
-    await setKeys(action, keycode, FLAG_FORCE)
+    await setKeys(binding, keycode, FLAG_FORCE)
     if (keycode !== null) {
-      registeredActions.add(action)
+      registeredActions.set(action, actionIdFor(binding))
       await subscribeToComponent()
     } else {
       registeredActions.delete(action)
@@ -348,10 +411,36 @@ async function reapplyAction(action: HotkeyAction): Promise<void> {
   }
 }
 
+async function deactivate(action: string, actionId: string[]): Promise<void> {
+  try {
+    await callGlobalAccel("setInactive", "as", [actionId])
+  } catch (e) {
+    log.warn(`[Hotkey] Failed to deactivate ${action}:`, e)
+  }
+  registeredActions.delete(action)
+}
+
+/** Drops custom actions that left the config, so KDE settings no longer lists them. */
+async function forgetRemovedCustomActions(bindings: KdeBinding[]): Promise<void> {
+  const current = new Set(bindings.map((b) => b.action))
+  for (const [action, actionId] of [...knownCustomActions]) {
+    if (current.has(action)) continue
+    await deactivate(action, actionId)
+    try {
+      await callGlobalAccel("unregister", "ss", [COMPONENT_UNIQUE, action])
+    } catch (e) {
+      log.warn(`[Hotkey] Failed to unregister ${action}:`, e)
+    }
+    knownCustomActions.delete(action)
+    log.info(`[Hotkey] Removed ${action}`)
+  }
+}
+
 async function registerActions(flags: number, sync: boolean): Promise<void> {
-  const hotkeys = getConfig().hotkeys
-  for (const action of ACTIONS) {
-    const setting = hotkeys[action]
+  const bindings = currentBindings()
+  await forgetRemovedCustomActions(bindings)
+  for (const binding of bindings) {
+    const { action, setting } = binding
     const keycode = setting.enabled ? acceleratorToKeycode(setting.accelerator) : null
     if (setting.enabled && keycode === null) {
       log.warn(`[Hotkey] Unsupported accelerator for ${action}: ${setting.accelerator}`)
@@ -359,10 +448,10 @@ async function registerActions(flags: number, sync: boolean): Promise<void> {
     try {
       // Disabled/unsupported actions must force-empty their keys: the
       // autoload path would otherwise re-arm whatever the daemon last saved.
-      const returned = await setKeys(action, keycode, keycode === null ? FLAG_FORCE : flags)
+      const returned = await setKeys(binding, keycode, keycode === null ? FLAG_FORCE : flags)
       if (keycode !== null) {
-        registeredActions.add(action)
-        if (sync) syncBack(action, returned)
+        registeredActions.set(action, actionIdFor(binding))
+        if (sync) syncBack(binding, returned)
       } else {
         registeredActions.delete(action)
       }
@@ -462,13 +551,8 @@ export async function registerKdeHotkeys(): Promise<void> {
 
 export async function unregisterKdeHotkeys(): Promise<void> {
   if (!bus) return
-  for (const action of [...registeredActions]) {
-    try {
-      await callGlobalAccel("setInactive", "as", [actionIdFor(action)])
-    } catch (e) {
-      log.warn(`[Hotkey] Failed to deactivate ${action}:`, e)
-    }
-    registeredActions.delete(action)
+  for (const [action, actionId] of [...registeredActions]) {
+    await deactivate(action, actionId)
   }
 }
 
@@ -476,7 +560,7 @@ export function closeKdeHotkeys(): void {
   if (!bus) return
   // Best effort: fire setInactive and let the socket flush before closing, so
   // kglobalacceld releases the grabs instead of holding stale bindings.
-  for (const action of [...registeredActions]) {
+  for (const [action, actionId] of [...registeredActions]) {
     try {
       bus.invoke({
         destination: SERVICE,
@@ -484,13 +568,14 @@ export function closeKdeHotkeys(): void {
         interface: IFACE,
         member: "setInactive",
         signature: "as",
-        body: [actionIdFor(action)],
+        body: [actionId],
       })
     } catch (e) {
       log.warn(`[Hotkey] Failed to deactivate ${action}:`, e)
     }
   }
   registeredActions.clear()
+  knownCustomActions.clear()
   try {
     bus.close()
   } catch (e) {

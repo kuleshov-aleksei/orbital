@@ -1,11 +1,17 @@
 import { onMounted, onUnmounted } from "vue"
 import { isElectron, onHotkeyTriggered } from "@/services/electron"
-import { useCallStore, useRoomStore } from "@/stores"
+import { useCallStore, usePermissionsStore, useRoomStore, useSoundboardStore } from "@/stores"
+import { Permission } from "@/types/permissions"
 import { useMuteDeafenToggle } from "@/composables/useMuteDeafenToggle"
+
+/** Custom hotkey action that plays a soundboard clip: `soundboard:<soundId>`. */
+export const SOUNDBOARD_ACTION_PREFIX = "soundboard:"
 
 export function useKeyboardShortcuts() {
   const callStore = useCallStore()
   const roomStore = useRoomStore()
+  const permissionsStore = usePermissionsStore()
+  const soundboardStore = useSoundboardStore()
   const { toggleMute, toggleDeafen } = useMuteDeafenToggle()
 
   let wasMutedBeforePTT = false
@@ -37,6 +43,16 @@ export function useKeyboardShortcuts() {
       callStore.setMuted(true)
       wasMutedBeforePTT = false
     }
+  }
+
+  // Desktop custom hotkey `soundboard:<soundId>` (Settings → Application).
+  // The backend checks room membership and use_soundboard too; skipping here
+  // just avoids burning the client cooldown on a play that can't happen.
+  const handleSoundboardHotkey = (soundId: string) => {
+    const roomId = roomStore.activeRoomId
+    if (!roomId || !soundId) return
+    if (!permissionsStore.can(Permission.UseSoundboard, { roomId })) return
+    soundboardStore.play(soundId)
   }
 
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -84,6 +100,8 @@ export function useKeyboardShortcuts() {
           } else {
             callStore.setMuted(true)
           }
+        } else if (action.startsWith(SOUNDBOARD_ACTION_PREFIX)) {
+          handleSoundboardHotkey(action.slice(SOUNDBOARD_ACTION_PREFIX.length))
         }
       })
     }

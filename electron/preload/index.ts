@@ -86,6 +86,18 @@ export interface HotkeysConfig {
   ptt: HotkeySetting
 }
 
+/**
+ * User-defined global hotkey. `action` is opaque to the shell and is sent
+ * verbatim on `hotkey-triggered` (e.g. `soundboard:<soundId>`).
+ */
+export interface CustomHotkey {
+  id: string
+  action: string
+  label: string
+  enabled: boolean
+  accelerator: string
+}
+
 export interface License {
   name: string
   version: string
@@ -168,6 +180,8 @@ export interface ElectronAPI {
   pauseHotkeys: () => Promise<{ requiresRestart: boolean }>
   resumeHotkeys: () => Promise<{ requiresRestart: boolean }>
   getHotkeyBackend: () => Promise<string>
+  getCustomHotkeys: () => Promise<CustomHotkey[]>
+  setCustomHotkeys: (hotkeys: CustomHotkey[]) => Promise<{ requiresRestart: boolean }>
   getIsWayland: () => Promise<boolean>
   setThumbarButtons: (state: { isMuted: boolean; isDeafened: boolean } | null) => Promise<boolean>
   onThumbarButtonClick: (callback: (action: string) => void) => void
@@ -307,6 +321,8 @@ const electronAPI: ElectronAPI = {
   pauseHotkeys: () => ipcRenderer.invoke("pause-hotkeys"),
   resumeHotkeys: () => ipcRenderer.invoke("resume-hotkeys"),
   getHotkeyBackend: () => ipcRenderer.invoke("get-hotkey-backend"),
+  getCustomHotkeys: () => ipcRenderer.invoke("get-custom-hotkeys"),
+  setCustomHotkeys: (hotkeys) => ipcRenderer.invoke("set-custom-hotkeys", hotkeys),
   getIsWayland: () => ipcRenderer.invoke("get-is-wayland"),
 
   setThumbarButtons: (state) => ipcRenderer.invoke("set-thumbar-buttons", state),

@@ -593,6 +593,19 @@ export interface HotkeysConfig {
   ptt: HotkeySetting
 }
 
+/**
+ * User-defined desktop hotkey (electron/main/features/customHotkeysPlan.ts).
+ * The shell sends `action` verbatim on `hotkey-triggered`; the app gives it
+ * meaning (`soundboard:<soundId>` plays a soundboard clip).
+ */
+export interface CustomHotkey {
+  id: string
+  action: string
+  label: string
+  enabled: boolean
+  accelerator: string
+}
+
 export interface ElectronAPI {
   getDesktopSources: () => Promise<DesktopSource[]>
   startScreenshare: (
@@ -651,6 +664,9 @@ export interface ElectronAPI {
   pauseHotkeys: () => Promise<{ requiresRestart: boolean }>
   resumeHotkeys: () => Promise<{ requiresRestart: boolean }>
   getHotkeyBackend: () => Promise<string>
+  /** User-defined hotkeys; missing in shells older than electron shell API 7. */
+  getCustomHotkeys?: () => Promise<CustomHotkey[]>
+  setCustomHotkeys?: (hotkeys: CustomHotkey[]) => Promise<{ requiresRestart: boolean }>
   getIsWayland: () => Promise<boolean>
   setThumbarButtons: (state: { isMuted: boolean; isDeafened: boolean } | null) => Promise<boolean>
   onThumbarButtonClick: (callback: (action: string) => void) => void

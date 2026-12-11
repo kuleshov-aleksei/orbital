@@ -18,9 +18,11 @@
       :class="[
         isCapturing
           ? 'border-theme-accent bg-theme-accent/10 text-theme-accent'
-          : enabled
-            ? 'border-theme-border bg-theme-bg-secondary text-theme-text-primary hover:border-theme-text-muted'
-            : 'border-theme-border bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed',
+          : invalid && enabled
+            ? 'border-red-500/70 bg-theme-bg-secondary text-theme-text-primary'
+            : enabled
+              ? 'border-theme-border bg-theme-bg-secondary text-theme-text-primary hover:border-theme-text-muted'
+              : 'border-theme-border bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed',
       ]"
       :disabled="!enabled || !canCapture"
       @click="startCapture">
@@ -30,7 +32,7 @@
       <span v-else class="text-theme-text-muted">Click to set</span>
     </button>
 
-    <div class="w-4">
+    <div v-if="!hideReset" class="w-4">
       <button
         v-if="showReset"
         type="button"
@@ -44,14 +46,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from "vue"
+import { ref, useTemplateRef, watch, onUnmounted } from "vue"
 import { PhArrowCounterClockwise } from "@phosphor-icons/vue"
 
 const props = defineProps<{
   enabled: boolean
   accelerator: string
   canCapture: boolean
-  showReset: boolean
+  showReset?: boolean
+  /** Drops the reset slot entirely (rows without a default). */
+  hideReset?: boolean
+  /** Also accept F1–F24 and numpad keys without a modifier. */
+  allowBareKeys?: boolean
+  /** Highlights the field, e.g. when the combo clashes with another hotkey. */
+  invalid?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -60,7 +68,7 @@ const emit = defineEmits<{
   (e: "reset"): void
 }>()
 
-const captureButton = ref<HTMLButtonElement | null>(null)
+const captureButton = useTemplateRef<HTMLButtonElement>("captureButton")
 const isCapturing = ref(false)
 const pendingKeys = ref<string[]>([])
 const heldKeys = ref<Set<string>>(new Set())
@@ -84,16 +92,59 @@ const MODIFIER_KEYS = [
   "CommandRight",
 ]
 
-function formatAccelerator(acc: string): string {
-  return acc
+// KeyboardEvent.code → Electron accelerator token for numpad keys.
+const NUMPAD_TOKENS: Record<string, string> = {
+  NumpadAdd: "numadd",
+  NumpadSubtract: "numsub",
+  NumpadMultiply: "nummult",
+  NumpadDivide: "numdiv",
+  NumpadDecimal: "numdec",
+}
+
+const NUMPAD_LABELS: Record<string, string> = {
+  numadd: "Num +",
+  numsub: "Num -",
+  nummult: "Num *",
+  numdiv: "Num /",
+  numdec: "Num .",
+}
+
+function isFunctionKey(code: string): boolean {
+  return /^F([1-9]|1[0-9]|2[0-4])$/.test(code)
+}
+
+function isNumpadKey(code: string): boolean {
+  return /^Numpad\d$/.test(code) || code in NUMPAD_TOKENS
+}
+
+/** Electron accelerator token for a non-modifier KeyboardEvent.code. */
+function keyToken(code: string): string {
+  const numpadDigit = /^Numpad(\d)$/.exec(code)
+  if (numpadDigit) return `num${numpadDigit[1]}`
+  if (code in NUMPAD_TOKENS) return NUMPAD_TOKENS[code]
+  const digit = /^Digit(\d)$/.exec(code)
+  if (digit) return digit[1]
+  return code.replace(/^Key/, "")
+}
+
+function formatToken(token: string): string {
+  const numDigit = /^num(\d)$/.exec(token)
+  if (numDigit) return `Num ${numDigit[1]}`
+  if (token in NUMPAD_LABELS) return NUMPAD_LABELS[token]
+  return token
     .replace(/CommandOrControl/gi, "Ctrl")
     .replace(/Control/gi, "Ctrl")
     .replace(/Command/gi, "Cmd")
     .replace(/Meta/gi, "Win")
     .replace(/Arrow/g, "")
+}
+
+function formatAccelerator(acc: string): string {
+  return acc
     .split("+")
     .map((k) => k.trim())
     .filter((k) => k)
+    .map(formatToken)
     .join(" + ")
 }
 
@@ -146,16 +197,24 @@ function handleKeyUp(e: KeyboardEvent) {
   const modifiers = Array.from(heldKeys.value).filter((k) => MODIFIER_KEYS.includes(k))
   const regularKeys = Array.from(heldKeys.value).filter((k) => !MODIFIER_KEYS.includes(k))
 
-  if (modifiers.length > 0 && regularKeys.length > 0) {
-    const accelerator = [...modifiers, regularKeys[0]]
-      .map((k) => {
-        if (k.startsWith("Control")) return "CommandOrControl"
-        if (k.startsWith("Shift")) return "Shift"
-        if (k.startsWith("Alt")) return "Alt"
-        if (k.startsWith("Meta")) return "Meta"
-        return k.replace(/^Key/, "")
-      })
-      .join("+")
+  const bareAllowed =
+    props.allowBareKeys &&
+    modifiers.length === 0 &&
+    regularKeys.length > 0 &&
+    (isFunctionKey(regularKeys[0]) || isNumpadKey(regularKeys[0]))
+
+  if ((modifiers.length > 0 && regularKeys.length > 0) || bareAllowed) {
+    const accelerator = [
+      ...new Set(
+        modifiers.map((k) => {
+          if (k.startsWith("Control")) return "CommandOrControl"
+          if (k.startsWith("Shift")) return "Shift"
+          if (k.startsWith("Alt")) return "Alt"
+          return "Meta"
+        }),
+      ),
+      keyToken(regularKeys[0]),
+    ].join("+")
 
     emit("update:accelerator", accelerator)
   }

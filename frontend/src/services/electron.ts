@@ -4,6 +4,7 @@ import type {
   UpdateErrorInfo,
   ElectronSystemInfoData,
   ElectronUiScaleInfo,
+  CustomHotkey,
 } from "@/types"
 import { debugLog, debugWarn, debugError } from "@/utils/debug"
 
@@ -233,6 +234,24 @@ export async function resumeHotkeys(): Promise<{ requiresRestart: boolean }> {
 export async function getHotkeyBackend(): Promise<string> {
   if (!isElectron()) return "portal"
   return window.electronAPI!.getHotkeyBackend()
+}
+
+/** True when the desktop shell can register user-defined hotkeys (shell API 7+). */
+export function supportsCustomHotkeys(): boolean {
+  return typeof window !== "undefined" && typeof window.electronAPI?.getCustomHotkeys === "function"
+}
+
+export async function getCustomHotkeys(): Promise<CustomHotkey[]> {
+  if (!supportsCustomHotkeys()) return []
+  return window.electronAPI!.getCustomHotkeys!()
+}
+
+export async function setCustomHotkeys(
+  hotkeys: CustomHotkey[],
+): Promise<{ requiresRestart: boolean }> {
+  if (!window.electronAPI?.setCustomHotkeys) return { requiresRestart: false }
+  // Plain objects only: IPC can't clone Vue proxies.
+  return window.electronAPI.setCustomHotkeys(JSON.parse(JSON.stringify(hotkeys)))
 }
 
 export async function getIsWayland(): Promise<boolean> {

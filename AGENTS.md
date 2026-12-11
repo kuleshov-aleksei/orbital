@@ -256,6 +256,7 @@ Rules:
 - Features include: system tray, window controls, auto-updates, deep linking (`orbital://`), desktop capture for screen sharing
 - Frontend interacts with Electron via `window.electronAPI` (see `frontend/src/services/electron.ts`)
 - The desktop app shares the same frontend code as the web version
+- **Global hotkeys**: builtins (mute/deafen/PTT) plus user-defined `customHotkeys` in the main-process `config.json` (`electron/main/features/customHotkeysPlan.ts`). A custom hotkey carries an opaque `action` string that the shell sends verbatim on `hotkey-triggered`; the renderer gives it meaning (`soundboard:<soundId>` in `useKeyboardShortcuts.ts`). New hotkey-driven features should add an action prefix, not a shell change. Both backends (Electron `globalShortcut`, KDE kglobalaccel in `hotkeysLinux.ts`) register the custom list; while Settings is open hotkeys are paused and config changes only apply on resume.
 - **UI scale (handhelds)**: page zoom is owned by the main process (`electron/main/features/uiScale.ts`, pure logic in `uiScalePlan.ts`). It auto-scales on Steam Deck / Legion Go (DMI or SteamOS env) to keep ≥1024 CSS px, honours the `uiScale` config setting (Settings → Application), and is reapplied on every `did-finish-load` because Chromium zoom is per origin. Don't add CSS `zoom` or root font-size scaling on top, and don't drop the Electron desktop-layout pin in `stores/app.ts`.
 
 ### ⚠️ Electron Build Traps (venmic worker / utilityProcess)

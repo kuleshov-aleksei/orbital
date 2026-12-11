@@ -178,6 +178,8 @@
             </button>
           </div>
         </div>
+
+        <SoundboardHotkeys v-if="customHotkeysSupported" :builtin-hotkeys="hotkeys" />
       </div>
     </template>
   </div>
@@ -200,11 +202,13 @@ import {
   getHotkeyBackend,
   getUiScale,
   setUiScale,
+  supportsCustomHotkeys,
   type HotkeysConfig,
 } from "@/services/electron"
 import type { ElectronUiScaleInfo } from "@/types"
 import { PhMonitor, PhWarning } from "@phosphor-icons/vue"
 import HotkeyInput from "./HotkeyInput.vue"
+import SoundboardHotkeys from "./SoundboardHotkeys.vue"
 
 defineProps<{
   hideHeader?: boolean
@@ -219,6 +223,8 @@ const hasCustomHotkeys = computed(() => appSettingsStore.hasCustomHotkeys)
 const isWayland = ref(false)
 const showWaylandNotice = ref(false)
 const hotkeyBackend = ref("")
+// Older desktop shells (shell API < 7) can't register user-defined hotkeys.
+const customHotkeysSupported = supportsCustomHotkeys()
 
 const uiScale = ref<ElectronUiScaleInfo | null>(null)
 const percent = (factor: number) => `${Math.round(factor * 100)}%`
