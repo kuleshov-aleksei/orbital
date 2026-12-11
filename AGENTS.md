@@ -275,6 +275,17 @@ Spec: [`docs/specs/WINDOWS_APP_AUDIO.md`](./docs/specs/WINDOWS_APP_AUDIO.md). On
 - PCM goes helper stdout → main → IPC (`win-audio:pcm`) → preload → page sink (`setWinAudioSink`) → `node.port` → AudioWorklet (`frontend/src/services/winAudio/`). Don't use a `MessagePortMain` for it: on Electron 45 a port forwarded to the page arrived but delivered no messages.
 - Wine runs the CLI but not process loopback: real testing needs Windows.
 
+### Installable web app (PWA) and Web Push
+
+iPhone/iPad users get Orbital as a web app added to the Home Screen (there is no iOS build). Calls end when it leaves the screen; text channels, offline start and push notifications work. Full notes: [`docs/PWA.md`](./docs/PWA.md).
+
+- Pieces: `frontend/public/manifest.webmanifest` + `public/icons/`, PWA meta tags in `index.html`, `services/pwa.ts` (SW registration/updates, install prompt, badge, `.pwa` class on `<html>` for standalone-only CSS), `services/webPush.ts`, `composables/useWebShell.ts` (counterpart of `useNativeShell`), Settings → "App & notifications" (`WebAppSettings.vue`, web only). The installed app is called **Orbital Lite** (manifest, `apple-mobile-web-app-title`). Mobile browser tabs get an install suggestion (`InstallAppBanner.vue`, `shouldSuggestInstall`; "Not now" hides it for 14 days).
+- **The service worker is browser-only**: everything is gated on `!isNative()`. Electron and the Android app never register it, and `vite.config.mobile.ts` drops the `orbital:service-worker` plugin. It is a hand-written template, `frontend/sw/sw.template.js`, which the plugin in `vite.config.ts` turns into `/sw.js` (version + precache list). It never answers `/api`, `/ws` or `/_gallery` (OAuth callbacks are navigations to `/api/...`) and only caches hashed `/assets/*-<hash>.(js|css|woff2)`: `public/assets` (worlds, sounds) also lives under `/assets/` but isn't hashed.
+- In dev the worker is off; `VITE_PWA_DEV=true make dev` serves a push-only one (test on an iPhone through the dev tunnel; Web Push needs HTTPS). `make run-built` tests the real one.
+- **nginx must serve `/sw.js` with `no-cache`** (`docker/nginx.conf` has an exact-match location before the 30-day `*.js` rule); otherwise clients keep the old worker for a month.
+- **Web Push** (`service/push/webpush`, hand-written RFC 8291/8292, no third-party client): push format `webpush`, platform `web`, token = endpoint, keys in `push_devices.web_p256dh/web_auth`. Web devices get only pushes that show a notification, never data-only ones: browsers revoke subscriptions that get silent pushes. The server POSTs to client-supplied endpoints, so only known push service hosts are accepted (`webpush.AllowedEndpoint`); extend that list rather than loosening it. VAPID keys are generated once into `app_settings`; replacing them invalidates every browser subscription. The VAPID subject (`WEBPUSH_SUBJECT`, else an https `EXTERNAL_URL`) is sent exactly as configured: Apple rejects a malformed one (e.g. a doubled `mailto:`) yet may still answer 201.
+- iOS asks for notification permission only from a click inside the Home Screen app; `enableWebPush()` must stay behind a button.
+
 ### Mobile (Android app, Capacitor)
 
 The Android app wraps the same frontend in a Capacitor WebView.
