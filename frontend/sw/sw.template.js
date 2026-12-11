@@ -129,6 +129,9 @@ self.addEventListener("push", (event) => {
       // A mention alerts again even when it replaces an earlier one.
       renotify: Boolean(payload.tag) && data.type === "text_mention",
       icon,
+      // A presigned thumbnail of a sent image (Chrome/Edge draw it; Safari
+      // and Firefox ignore it). It expires after a few minutes.
+      image: payload.image || undefined,
       badge: "/icons/badge-96.png",
       data,
       timestamp: Date.now(),

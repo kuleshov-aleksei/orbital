@@ -59,6 +59,10 @@ type Notification struct {
 	// the app builds the notification from it
 	// (ConversationMessagingService.java).
 	Conversation map[string]string
+	// Image is a short-lived (presigned) URL of a picture to show in the
+	// notification: FCM draws it for FormatNotification devices, browsers
+	// through the service worker. "" for none.
+	Image string
 }
 
 // shown reports whether n has a notification for FormatNotification devices.
@@ -179,7 +183,7 @@ func (s *Service) NotifyUser(userID string, n Notification) {
 			shown = append(shown, d.Token)
 		}
 	}
-	note := Notification{Title: n.Title, Body: n.Body, Tag: n.Tag, Data: n.Data, ChannelID: n.ChannelID}
+	note := Notification{Title: n.Title, Body: n.Body, Tag: n.Tag, Data: n.Data, ChannelID: n.ChannelID, Image: n.Image}
 	var batches []batch
 	if s.sender != nil && len(shown) > 0 && n.shown() {
 		batches = append(batches, batch{tokens: shown, note: note})

@@ -22,6 +22,7 @@ type webPayload struct {
 	Body  string            `json:"body"`
 	Tag   string            `json:"tag,omitempty"`
 	Icon  string            `json:"icon,omitempty"`
+	Image string            `json:"image,omitempty"`
 	Data  map[string]string `json:"data,omitempty"`
 }
 
@@ -70,6 +71,7 @@ func (w *WebPushSender) Send(ctx context.Context, devices []Device, n Notificati
 		Body:  n.Body,
 		Tag:   n.Tag,
 		Icon:  n.Conversation["sender_avatar"],
+		Image: n.Image,
 		Data:  n.Data,
 	})
 	if err != nil {

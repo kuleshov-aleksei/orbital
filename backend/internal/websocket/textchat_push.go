@@ -1,6 +1,7 @@
 package websocket
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/service/push"
 )
@@ -166,6 +168,8 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 		isMentioned[id] = true
 	}
 	var mentionNote, previewNote *push.Notification
+	// Presigned once, and only when someone actually gets a push.
+	image := sync.OnceValue(func() string { return h.pushImage(tc, msg) })
 	// A DM's other member is in mentioned (mentionTargets pings them).
 	for _, userID := range tc.Push.UsersWithDevices() {
 		if userID == msg.SenderID {
@@ -178,7 +182,7 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 				continue
 			}
 			h.textPushes.mention(k, msg.ID, msg.SenderID)
-			note := h.noteFor(tc, msg, true, userID, &mentionNote)
+			note := h.noteFor(tc, msg, true, userID, image, &mentionNote)
 			tc.Push.NotifyUser(userID, note)
 			continue
 		}
@@ -189,7 +193,7 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 			h.logPushSkipped(userID, msg.RoomID)
 			continue
 		}
-		note := h.noteFor(tc, msg, false, userID, &previewNote)
+		note := h.noteFor(tc, msg, false, userID, image, &previewNote)
 		if h.textPushes.message(k, msg.ID, msg.SenderID, func() { h.flushPush(tc, k) }) {
 			tc.Push.NotifyUser(userID, note)
 			continue
@@ -211,12 +215,12 @@ func (h *Hub) logPushSkipped(userID, roomID string) {
 
 // noteFor returns the recipient's notification: built once per message and
 // shared, unless the recipient has a private name for someone in it.
-func (h *Hub) noteFor(tc *TextChat, msg *chatstore.Message, mention bool, userID string, shared **push.Notification) push.Notification {
+func (h *Hub) noteFor(tc *TextChat, msg *chatstore.Message, mention bool, userID string, image func() string, shared **push.Notification) push.Notification {
 	if aliases := recipientAliases(tc, userID, msg); aliases != nil {
-		return h.messageNotification(tc, msg, mention, aliases)
+		return h.messageNotification(tc, msg, mention, aliases, image())
 	}
 	if *shared == nil {
-		n := h.messageNotification(tc, msg, mention, nil)
+		n := h.messageNotification(tc, msg, mention, nil, image())
 		*shared = &n
 	}
 	return **shared
@@ -371,8 +375,9 @@ func (h *Hub) pushTitle(roomID string) string {
 // "#channel" / "Sender: preview". Mentions get their own tag and channel so
 // message summaries never replace them.
 // messageNotification builds the push for a message. aliases are the
-// recipient's private names (nil for the shared notification).
-func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention bool, aliases map[string]string) push.Notification {
+// recipient's private names (nil for the shared notification); image is the
+// presigned thumbnail URL from pushImage ("" for none).
+func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention bool, aliases map[string]string, image string) push.Notification {
 	userName := func(id string) string {
 		if name := aliases[id]; name != "" {
 			return name
@@ -401,6 +406,9 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 		sender = "Someone"
 	}
 	text := strings.Join(strings.Fields(chatstore.PlainText(msg.Content, userName, roleName)), " ")
+	// The message's own text, drawn as a line under the image (the app shows
+	// an image line without its text).
+	caption := text
 	switch {
 	case msg.Poll != nil:
 		text = "created a poll: " + strings.Join(strings.Fields(chatstore.PlainText(msg.Poll.Question, userName, roleName)), " ")
@@ -416,16 +424,14 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 	switch {
 	case text != "":
 	case len(msg.Attachments) > 0:
-		text = "sent an attachment"
+		text = attachmentSummary(msg.Attachments)
 	case msg.GIF != nil:
 		text = "sent a GIF"
 	case strings.TrimSpace(msg.Content) != "":
 		// Only custom emoji, which a notification can't show.
 		text = "sent an emoji"
 	}
-	if r := []rune(text); len(r) > pushPreviewRunes {
-		text = strings.TrimSpace(string(r[:pushPreviewRunes-1])) + "…"
-	}
+	text = truncatePreview(text)
 	body := sender
 	if text != "" {
 		body += ": " + text
@@ -460,6 +466,11 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 			n.Conversation["sender_avatar"] = avatar
 		}
 	}
+	if image != "" {
+		n.Image = image
+		n.Conversation["image"] = image
+		n.Conversation["caption"] = truncatePreview(caption)
+	}
 	if mention {
 		n.Tag = "mention:" + msg.RoomID
 		n.Data["type"] = "text_mention"
@@ -467,6 +478,63 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 		n.ChannelID = push.AndroidChannelID
 	}
 	return n
+}
+
+// pushImageTimeout bounds the lookup and presigning of a push image.
+const pushImageTimeout = 5 * time.Second
+
+// pushImage is a presigned URL of the thumbnail of the message's first
+// image, shown in the notification; "" when there is none. Spoilered and
+// removed images are never shown. The URL expires after a few minutes
+// (chatmedia urlTTL): a push delivered later just shows its text.
+func (h *Hub) pushImage(tc *TextChat, msg *chatstore.Message) string {
+	if tc.Media == nil {
+		return ""
+	}
+	id := ""
+	for _, a := range msg.Attachments {
+		if a.Kind == chatmedia.KindImage && !a.Spoiler && a.Removed == "" {
+			id = a.ID
+			break
+		}
+	}
+	if id == "" {
+		return ""
+	}
+	rec, err := tc.Media.Get(id)
+	if err != nil {
+		log.Printf("[Push] Failed to load attachment %s of %s: %v", id, msg.ID, err)
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), pushImageTimeout)
+	defer cancel()
+	u, _, err := tc.Media.URL(ctx, rec, "thumb")
+	if err != nil {
+		log.Printf("[Push] Failed to presign the image of %s: %v", msg.ID, err)
+		return ""
+	}
+	return u
+}
+
+// attachmentSummary is the push text of a message with only attachments.
+func attachmentSummary(atts []chatstore.Attachment) string {
+	for _, a := range atts {
+		if a.Kind != chatmedia.KindImage {
+			return "sent an attachment"
+		}
+	}
+	if len(atts) == 1 {
+		return "sent an image"
+	}
+	return fmt.Sprintf("sent %d images", len(atts))
+}
+
+// truncatePreview caps a push text at pushPreviewRunes.
+func truncatePreview(text string) string {
+	if r := []rune(text); len(r) > pushPreviewRunes {
+		return strings.TrimSpace(string(r[:pushPreviewRunes-1])) + "…"
+	}
+	return text
 }
 
 // pollWinnerSummary is " — <winner> (N votes)" for a closed poll.

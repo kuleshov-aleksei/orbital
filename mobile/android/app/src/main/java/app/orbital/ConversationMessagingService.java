@@ -31,8 +31,10 @@ import java.util.Map;
  * reach this service, also in the background. Keys:
  *  - type "text_message" / "text_mention": room_id, message_id, title
  *    ("#channel"), sender_id, sender, text, ts (ms), optional sender_avatar
- *    (drawn as the sender's icon, see SenderAvatars). Adds a line to the
- *    channel's notification.
+ *    (drawn as the sender's icon, see SenderAvatars), optional image (a
+ *    short-lived URL of the message's first image, see PushImages) and
+ *    caption (the message's own text, drawn under the image). Adds a line
+ *    (two for an image with a caption) to the channel's notification.
  *  - type "text_read": room_id. The user read the channel somewhere; the
  *    notification goes away.
  *
@@ -130,13 +132,24 @@ public class ConversationMessagingService extends MessagingService {
         // Without an icon Android draws the sender's initials.
         IconCompat avatar = SenderAvatars.icon(this, data.get("sender_avatar"));
         if (avatar != null) sender.setIcon(avatar);
-        NotificationCompat.MessagingStyle.Message line = new NotificationCompat.MessagingStyle.Message(
-            text,
-            ts,
-            sender.build()
-        );
-        line.getExtras().putString(EXTRA_MESSAGE_ID, messageId);
-        style.addMessage(line);
+        Person person = sender.build();
+        // Android 9+ draws an image line as the picture alone (no text), so
+        // a caption follows as its own line. Older ones would show only the
+        // text of both lines: they keep the plain text line.
+        PushImages.Image image = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ? PushImages.fetch(this, data.get("image"), messageId)
+            : null;
+        String caption = valueOr(data.get("caption"), "");
+        if (image != null) {
+            // The text is what shows if the picture can't be drawn.
+            String fallback = caption.isEmpty() ? text : "sent an image";
+            addLine(style, new NotificationCompat.MessagingStyle.Message(fallback, ts, person).setData(image.mime, image.uri), messageId);
+            if (!caption.isEmpty()) {
+                addLine(style, new NotificationCompat.MessagingStyle.Message(caption, ts, person), messageId);
+            }
+        } else {
+            addLine(style, new NotificationCompat.MessagingStyle.Message(text, ts, person), messageId);
+        }
         List<NotificationCompat.MessagingStyle.Message> messages = style.getMessages();
         while (messages.size() > MAX_MESSAGES) messages.remove(0);
 
@@ -165,6 +178,16 @@ public class ConversationMessagingService extends MessagingService {
             .setContentIntent(openChannel(roomId, messageId, mention));
         nm.notify(roomId, CONVERSATION_ID, builder.build());
         postSummary(nm, openChannel(roomId, messageId, mention));
+    }
+
+    /** Adds a line tagged with its message id (for the duplicate check). */
+    private static void addLine(
+        NotificationCompat.MessagingStyle style,
+        NotificationCompat.MessagingStyle.Message line,
+        String messageId
+    ) {
+        line.getExtras().putString(EXTRA_MESSAGE_ID, messageId);
+        style.addMessage(line);
     }
 
     /** Removes a channel's conversation (read elsewhere) and the summary with the last one. */

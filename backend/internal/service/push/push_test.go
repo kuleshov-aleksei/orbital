@@ -56,6 +56,7 @@ func messageNote() Notification {
 			"type": "text_message", "room_id": roomID, "text": "hi",
 			"sender_avatar": "/api/avatars/qkUrdzLDoqslx8EEy2cM7Q==",
 		},
+		Image: "https://s3.example.com/chat/rooms/" + roomID + "/thumb.webp?X-Amz-Signature=abc",
 	}
 }
 
@@ -76,8 +77,14 @@ func TestWebPushGetsOnlyShownNotifications(t *testing.T) {
 		t.Fatalf("web devices = %+v", got)
 	}
 	n := web.notes[0]
-	if n.Title != "general" || n.Tag != roomID || n.Conversation["sender_avatar"] == "" || n.Conversation["text"] != "" {
+	if n.Title != "general" || n.Tag != roomID || n.Conversation["sender_avatar"] == "" || n.Conversation["text"] != "" ||
+		n.Image != messageNote().Image {
 		t.Fatalf("web note = %+v", n)
+	}
+	// The shown FCM push (older apps) keeps the image; the data-only one
+	// carries it in its conversation keys instead.
+	if fcm.notes[0].Image != messageNote().Image || fcm.notes[1].Image != "" {
+		t.Fatalf("fcm notes = %+v", fcm.notes)
 	}
 	// A gone subscription is dropped.
 	if !slices.Equal(devs.deleted, []string{endpoint}) {
@@ -149,7 +156,7 @@ func TestWebPushSender(t *testing.T) {
 	}
 	p := fc.sent[endpoint]
 	if p.Title != "general" || p.Body != "Alice: hi" || p.Tag != "mention:"+roomID ||
-		p.Icon != "/api/avatars/qkUrdzLDoqslx8EEy2cM7Q==" || p.Data["room_id"] != roomID {
+		p.Icon != "/api/avatars/qkUrdzLDoqslx8EEy2cM7Q==" || p.Data["room_id"] != roomID || p.Image != n.Image {
 		t.Fatalf("payload = %+v", p)
 	}
 	if fc.opts.Urgency != webpush.UrgencyHigh || fc.opts.Topic != "m"+roomID {

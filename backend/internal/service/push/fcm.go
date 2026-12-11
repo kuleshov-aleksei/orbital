@@ -70,6 +70,8 @@ func (f *FCMSender) Send(ctx context.Context, tokens []string, n Notification) (
 				Body:      n.Body,
 				Tag:       n.Tag,
 				ChannelID: channel,
+				// Android draws it as a big picture (older APKs).
+				ImageURL: n.Image,
 			}
 		}
 		resp, err := f.client.SendEachForMulticast(ctx, msg)

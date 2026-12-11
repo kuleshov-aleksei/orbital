@@ -139,7 +139,11 @@
     <p>A few outside companies are involved in specific features:</p>
     <ul>
       <li><strong>Google or Discord</strong>, if you sign in with them.</li>
-      <li><strong>Google Firebase</strong>, to deliver notifications to the Android app.</li>
+      <li>
+        <strong>Google Firebase</strong>, to deliver notifications to the Android app. A
+        notification carries a preview of the message and, when it has a picture, a link to a small
+        copy of the picture that stops working after 15 minutes.
+      </li>
       <li>
         <strong>Your browser's push service</strong> (Apple, Google, Mozilla or Microsoft, depending
         on the browser), to deliver notifications to the web app if you turn them on. The

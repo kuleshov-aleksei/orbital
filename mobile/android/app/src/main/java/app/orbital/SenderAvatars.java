@@ -104,7 +104,7 @@ final class SenderAvatars {
             conn.setReadTimeout(TIMEOUT_MS);
             conn.setRequestProperty("X-Orbital-Client", "android/" + BuildConfig.VERSION_NAME.split("-")[0]);
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
-            byte[] data = readLimited(conn.getInputStream());
+            byte[] data = readLimited(conn.getInputStream(), MAX_BYTES);
             if (data == null) return null;
             return circle(decodeScaled(data));
         } catch (IOException | RuntimeException e) {
@@ -115,14 +115,15 @@ final class SenderAvatars {
         }
     }
 
-    private static byte[] readLimited(InputStream in) throws IOException {
+    /** Reads a whole stream, or null when it is larger than maxBytes. Also used by PushImages. */
+    static byte[] readLimited(InputStream in, int maxBytes) throws IOException {
         try (InputStream s = in) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16 * 1024];
             int n;
             while ((n = s.read(buf)) != -1) {
                 out.write(buf, 0, n);
-                if (out.size() > MAX_BYTES) return null;
+                if (out.size() > maxBytes) return null;
             }
             return out.toByteArray();
         }
@@ -170,7 +171,7 @@ final class SenderAvatars {
         if (!tmp.renameTo(file)) tmp.delete();
     }
 
-    private static String sha256(String s) {
+    static String sha256(String s) {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder();
