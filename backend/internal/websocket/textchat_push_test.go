@@ -111,6 +111,9 @@ func withPush(f *textFixture) (*fakeSender, *fakeDevices) {
 	tc.UserName = func(id string) string {
 		return map[string]string{"alice": "Alice", "bob": "Bob"}[id]
 	}
+	tc.UserAvatar = func(id string) string {
+		return map[string]string{"alice": "/api/avatars/3f2b8c1e-9d4a-4e7b-8a61-2c5d0f9e7b13"}[id]
+	}
 	return sender, devices
 }
 
@@ -437,7 +440,8 @@ func TestConversationPushEveryMessage(t *testing.T) {
 		}
 		d := n.Data
 		if d["text"] != want || d["sender"] != "Alice" || d["sender_id"] != "alice" ||
-			d["title"] != "#general" || d["room_id"] != f.text.ID || d["message_id"] == "" || d["ts"] == "" {
+			d["title"] != "#general" || d["room_id"] != f.text.ID || d["message_id"] == "" || d["ts"] == "" ||
+			d["sender_avatar"] != "/api/avatars/3f2b8c1e-9d4a-4e7b-8a61-2c5d0f9e7b13" {
 			t.Fatalf("push %d data = %+v", i, d)
 		}
 	}

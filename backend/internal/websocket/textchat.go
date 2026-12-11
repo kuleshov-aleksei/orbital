@@ -50,6 +50,9 @@ type TextChat struct {
 	Push *push.Service
 	// UserName resolves a user id to a display name for push text.
 	UserName func(userID string) string
+	// UserAvatar resolves a user id to their avatar URL ("" for none), shown
+	// next to their lines in conversation pushes; nil sends none.
+	UserAvatar func(userID string) string
 	// Aliases returns the private names a user gave others (target id →
 	// name), so their pushes read like their app; nil disables them.
 	Aliases func(ownerID string) map[string]string

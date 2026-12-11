@@ -168,7 +168,9 @@ public class CallKeepAliveService extends Service {
         String text = isDeafened ? "Deafened" : isMuted ? "Muted" : "Tap to return to the call";
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_call_notification)
+            .setSmallIcon(R.drawable.ic_stat_orbital)
+            .setColor(ContextCompat.getColor(this, R.color.orbitalAccent))
+            .setLargeIcon(NotificationLogo.get(this))
             .setContentTitle(title)
             .setContentText(text)
             .addAction(

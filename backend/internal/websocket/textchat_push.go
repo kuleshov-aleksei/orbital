@@ -436,6 +436,13 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 			"ts":         strconv.FormatInt(msg.CreatedAtTS, 10),
 		},
 	}
+	// The app draws it as the sender's icon; usually a relative /api/avatars/
+	// path, which the app resolves against its backend URL.
+	if tc.UserAvatar != nil {
+		if avatar := tc.UserAvatar(msg.SenderID); avatar != "" {
+			n.Conversation["sender_avatar"] = avatar
+		}
+	}
 	if mention {
 		n.Tag = "mention:" + msg.RoomID
 		n.Data["type"] = "text_mention"

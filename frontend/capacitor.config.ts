@@ -43,6 +43,12 @@ const config: CapacitorConfig = {
       // Foreground pushes are handled in-app (badge + sound), not as system banners.
       presentationOptions: [],
     },
+    // Read natively (CapConfig) by ConversationMessagingService to load sender
+    // avatars (relative /api/avatars/ paths) while the WebView isn't running.
+    // dev-android has only the dev server, which proxies /api.
+    OrbitalShell: {
+      backendUrl: process.env.VITE_BACKEND_URL || devServerUrl || "",
+    },
   },
 }
 

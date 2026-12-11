@@ -279,6 +279,12 @@ func main() {
 					return u.Nickname
 				}
 				return ""
+			},
+			UserAvatar: func(id string) string {
+				if u := userLookup(id); u != nil {
+					return u.AvatarURL
+				}
+				return ""
 			}}
 		if userAliases != nil {
 			textChat.Aliases = func(ownerID string) map[string]string {

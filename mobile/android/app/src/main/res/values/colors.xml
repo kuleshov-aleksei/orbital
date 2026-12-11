@@ -2,4 +2,6 @@
 <resources>
     <!-- The app's dark background (capacitor.config.ts backgroundColor). -->
     <color name="orbitalWindowBackground">#1e1f22</color>
+    <!-- Logo purple: tints the notification small icon and app name (setColor). -->
+    <color name="orbitalAccent">#8B5CF6</color>
 </resources>

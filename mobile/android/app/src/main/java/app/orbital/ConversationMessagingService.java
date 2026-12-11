@@ -13,6 +13,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.drawable.IconCompat;
 import com.capacitorjs.plugins.pushnotifications.MessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 import java.util.ArrayList;
@@ -28,7 +30,8 @@ import java.util.Map;
  * "messaging", see backend/internal/websocket/textchat_push.go), which always
  * reach this service, also in the background. Keys:
  *  - type "text_message" / "text_mention": room_id, message_id, title
- *    ("#channel"), sender_id, sender, text, ts (ms). Adds a line to the
+ *    ("#channel"), sender_id, sender, text, ts (ms), optional sender_avatar
+ *    (drawn as the sender's icon, see SenderAvatars). Adds a line to the
  *    channel's notification.
  *  - type "text_read": room_id. The user read the channel somewhere; the
  *    notification goes away.
@@ -124,6 +127,9 @@ public class ConversationMessagingService extends MessagingService {
         Person.Builder sender = new Person.Builder().setName(senderName);
         String senderId = data.get("sender_id");
         if (senderId != null && !senderId.isEmpty()) sender.setKey(senderId);
+        // Without an icon Android draws the sender's initials.
+        IconCompat avatar = SenderAvatars.icon(this, data.get("sender_avatar"));
+        if (avatar != null) sender.setIcon(avatar);
         NotificationCompat.MessagingStyle.Message line = new NotificationCompat.MessagingStyle.Message(
             text,
             ts,
@@ -143,7 +149,9 @@ public class ConversationMessagingService extends MessagingService {
             this,
             mention ? MENTIONS_CHANNEL_ID : MESSAGES_CHANNEL_ID
         )
-            .setSmallIcon(R.drawable.ic_mention_notification)
+            .setSmallIcon(R.drawable.ic_stat_orbital)
+            .setColor(ContextCompat.getColor(this, R.color.orbitalAccent))
+            .setLargeIcon(NotificationLogo.get(this))
             .setStyle(style)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(mention ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT)
@@ -185,7 +193,9 @@ public class ConversationMessagingService extends MessagingService {
         String summary = list.size() == 1 ? "New messages" : "New messages in " + list.size() + " channels";
         inbox.setSummaryText(summary);
         Notification n = new NotificationCompat.Builder(this, MESSAGES_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_mention_notification)
+            .setSmallIcon(R.drawable.ic_stat_orbital)
+            .setColor(ContextCompat.getColor(this, R.color.orbitalAccent))
+            .setLargeIcon(NotificationLogo.get(this))
             .setContentTitle("Orbital")
             .setContentText(summary)
             .setStyle(inbox)

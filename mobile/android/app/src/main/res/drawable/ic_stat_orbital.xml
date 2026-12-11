@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome status-bar icon: the Orbital logo (planet with a tilted ring).
+     Android draws small icons from alpha only, so the color logo can't be used here.
+     The even-odd fill of planet + ring outer + ring inner ellipse leaves the ring
+     as a band outside the planet and a cut-out across it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="-20">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M5,12a7,7 0,1 0,14 0a7,7 0,1 0,-14 0Z M0.7,12a11.3,4.1 0,1 0,22.6 0a11.3,4.1 0,1 0,-22.6 0Z M2.4,12a9.6,2.4 0,1 0,19.2 0a9.6,2.4 0,1 0,-19.2 0Z" />
+    </group>
+</vector>
