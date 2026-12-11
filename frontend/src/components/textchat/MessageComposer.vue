@@ -674,7 +674,9 @@ watch(composerPanel, (panel, prev) => {
   el?.blur()
   dockBaseline = { width: window.innerWidth, height: window.innerHeight }
   measureDockHeight()
-  // Android back closes the panel before it leaves the channel.
+  // Android back closes the panel before it leaves the channel. Switching tabs
+  // (emoji <-> GIF) re-runs this: replace the handler, don't stack a second one.
+  stopDockBackHandler?.()
   stopDockBackHandler = pushBackHandler(() => textChatStore.closeComposerPanel())
 })
 

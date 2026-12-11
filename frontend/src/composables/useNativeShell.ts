@@ -6,7 +6,7 @@ import { registerPush, setupPush } from "@/services/push"
 import { useAppStore } from "@/stores/app"
 import { useTextChatStore } from "@/stores/textChat"
 import { useUserStore } from "@/stores/user"
-import { debugWarn } from "@/utils/debug"
+import { debugLog, debugWarn } from "@/utils/debug"
 
 /**
  * Android shell integration: system bar styling, hardware back button, app
@@ -36,16 +36,29 @@ export function useNativeShell(options: { onResume?: () => void } = {}) {
       // then send the app to the background. Never exit: that would drop an
       // active call.
       App.addListener("backButton", () => {
-        if (runBackHandler()) return
+        // Kept in the debug log buffer: which step a back press took (old
+        // Android versions sent back through the focused WebView too).
+        const state = {
+          view: appStore.mobileView,
+          panel: textChatStore.composerPanel,
+          focus: document.activeElement?.tagName ?? null,
+        }
+        if (runBackHandler()) {
+          debugLog("[NativeShell] back: overlay handler", state)
+          return
+        }
         if (appStore.mobileUserSidebarOpen || appStore.mobileSidebarOpen) {
+          debugLog("[NativeShell] back: close sidebars", state)
           appStore.closeAllMobileSidebars()
         } else if (appStore.mobileView === "room") {
+          debugLog("[NativeShell] back: leave room view", state)
           // Same as the header back arrow (TextChannelView backToList): an open
           // text channel must be closed too, or it stays active in the sidebar
           // and tapping it again is ignored.
           textChatStore.closeChannel()
           appStore.showRoomsView()
         } else {
+          debugLog("[NativeShell] back: minimize", state)
           void App.minimizeApp()
         }
       }),
