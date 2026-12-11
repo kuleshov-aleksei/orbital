@@ -130,7 +130,7 @@ func (ps *PermissionService) dmPerms(sub Subject, roomID string) permissions.Per
 		canSend = false // the other account was deleted
 	}
 	if canSend {
-		p |= permissions.SendMessages | base&permissions.AttachFiles
+		p |= permissions.SendMessages | permissions.AddReactions | base&permissions.AttachFiles
 	}
 	return p
 }

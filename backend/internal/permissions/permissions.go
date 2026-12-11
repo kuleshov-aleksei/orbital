@@ -64,6 +64,10 @@ const (
 	// SendDirectMessages allows starting direct messages and sending in
 	// them. Server-wide, role-level only. Reading an existing DM never needs it.
 	SendDirectMessages Permission = 1 << 21
+	// AddReactions allows reacting to text channel messages and voting in
+	// polls, independent of SendMessages (read-only announcement channels).
+	// Overwritable per room/category.
+	AddReactions Permission = 1 << 22
 )
 
 // All is every defined permission.
@@ -71,7 +75,7 @@ const All = Administrator | ManageRoles | ManageRooms | ManageAudio |
 	UploadSounds | ManageSoundboard | UploadEmojis | ManageEmojis |
 	ViewRoom | Connect | Speak | Video | Screenshare | SendMessages |
 	UseBoombox | KickMembers | MuteMembers | MoveMembers | UseSoundboard |
-	ManageMessages | AttachFiles | SendDirectMessages
+	ManageMessages | AttachFiles | SendDirectMessages | AddReactions
 
 // RoleOnly are permissions that cannot be set through overwrites.
 const RoleOnly = Administrator | ManageRoles | ManageAudio | UploadSounds | ManageSoundboard |
@@ -88,7 +92,7 @@ const voiceScoped = Speak | Video | Screenshare | UseBoombox | UseSoundboard
 
 // DefaultEveryone is the seed permission set for the @everyone role.
 const DefaultEveryone = ViewRoom | Connect | Speak | Video | Screenshare | SendMessages | UseBoombox |
-	UseSoundboard | UploadSounds | AttachFiles | SendDirectMessages
+	UseSoundboard | UploadSounds | AttachFiles | SendDirectMessages | AddReactions
 
 // DefaultGuestDeny is the seed deny mask for the Guest system role.
 const DefaultGuestDeny = Video | Screenshare | UploadSounds | AttachFiles | SendDirectMessages
@@ -126,6 +130,7 @@ var Names = map[string]Permission{
 	"manage_messages":      ManageMessages,
 	"attach_files":         AttachFiles,
 	"send_direct_messages": SendDirectMessages,
+	"add_reactions":        AddReactions,
 }
 
 // Overwrite is an allow/deny pair for one subject on one room or category.

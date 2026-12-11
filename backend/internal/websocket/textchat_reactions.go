@@ -28,7 +28,7 @@ func (c *Client) handleTextReactionToggle(data interface{}) {
 		c.sendStoreError(err, "", req.MessageID)
 		return
 	}
-	if !c.hub.canInRoom(c.hub.permissionService(), c, msg.RoomID, permissions.SendMessages) {
+	if !c.hub.canInRoom(c.hub.permissionService(), c, msg.RoomID, permissions.AddReactions) {
 		sendPermissionDenied(c, "text_reaction_toggle", msg.RoomID)
 		c.sendTextError(textErrForbidden, "You don't have permission to react here", "", req.MessageID)
 		return

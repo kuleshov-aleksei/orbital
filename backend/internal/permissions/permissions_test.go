@@ -69,7 +69,7 @@ func TestCompute(t *testing.T) {
 		{
 			name:    "no connect clears voice perms",
 			in:      Input{Everyone: DefaultEveryone, EveryoneOverwrite: ow(0, Connect)},
-			want:    ViewRoom | SendMessages,
+			want:    ViewRoom | SendMessages | AddReactions,
 			wantNot: Speak | Video | Screenshare | UseBoombox | UseSoundboard,
 		},
 		{

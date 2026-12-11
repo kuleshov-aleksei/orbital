@@ -24,6 +24,7 @@ export const Permission = {
   ManageMessages: 1 << 19,
   AttachFiles: 1 << 20,
   SendDirectMessages: 1 << 21,
+  AddReactions: 1 << 22,
 } as const
 
 export type PermissionName = keyof typeof Permission
@@ -110,6 +111,12 @@ export const PERMISSION_INFO: Array<{
     key: "SendMessages",
     label: "Send Messages",
     description: "Write in the room chat",
+    group: "room",
+  },
+  {
+    key: "AddReactions",
+    label: "Add Reactions",
+    description: "React to messages and vote in polls",
     group: "room",
   },
   {

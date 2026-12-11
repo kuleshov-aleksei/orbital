@@ -115,7 +115,8 @@
           :my-user-id="userStore.userId ?? ''"
           :can-manage="canManage"
           :can-pin="canPin"
-          :can-send="canSend" />
+          :can-send="canSend"
+          :can-react="canReact" />
 
         <div
           v-if="textChatStore.lastError"
@@ -227,6 +228,10 @@ const typingHidden = computed(() => appStore.isMobile && textChatStore.composerP
 // UX hints only; the backend checks every send/delete/pin.
 const canSend = computed(() =>
   permissionsStore.can(Permission.SendMessages, { roomId: props.channel.id }),
+)
+// Reactions and poll votes have their own bit, so read-only channels allow them.
+const canReact = computed(() =>
+  permissionsStore.can(Permission.AddReactions, { roomId: props.channel.id }),
 )
 const canManage = computed(() =>
   permissionsStore.can(Permission.ManageMessages, { roomId: props.channel.id }),

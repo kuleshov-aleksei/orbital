@@ -197,7 +197,7 @@
             v-if="message.poll"
             :message-id="message.id"
             :poll="message.poll"
-            :can-vote="canReply"
+            :can-vote="canReact"
             :can-end="isOwn || canManage"
             :pending="!!pendingStatus"
             @show-voters="$emit('show-voters')" />
@@ -233,7 +233,7 @@
             v-if="message.reactions.length && !pendingStatus"
             :reactions="message.reactions"
             :my-user-id="myUserId"
-            :can-react="canReply"
+            :can-react="canReact"
             @toggle="(emoji) => $emit('react', emoji)"
             @add="(e) => $emit('add-reaction', e)"
             @show-reactors="(emoji) => $emit('show-reactions', emoji)" />
@@ -282,7 +282,7 @@
       class="message-toolbar absolute -top-3 right-4 hidden group-hover:flex group-focus-within:flex items-center rounded-md border border-theme-border bg-theme-bg-secondary shadow-md"
       role="toolbar"
       aria-label="Message actions">
-      <template v-if="canReply">
+      <template v-if="canReact">
         <button
           v-for="emoji in recentReactions"
           :key="emoji"
@@ -297,7 +297,7 @@
         <span class="w-px h-5 bg-theme-border mx-0.5" aria-hidden="true" />
       </template>
       <button
-        v-if="canReply"
+        v-if="canReact"
         type="button"
         :class="toolbarBtn"
         title="Add reaction"
@@ -444,6 +444,8 @@ const props = withDefaults(
     /** Pin/unpin: canManage, or a member of a direct message. */
     canPin?: boolean
     canReply?: boolean
+    /** React and vote in polls (AddReactions). */
+    canReact?: boolean
     highlighted?: boolean
     editing?: boolean
     /** Mobile: the bottom composer is editing this message (highlight only). */
@@ -459,6 +461,7 @@ const props = withDefaults(
     canManage: false,
     canPin: false,
     canReply: true,
+    canReact: true,
     highlighted: false,
     editing: false,
     editingInComposer: false,

@@ -16,7 +16,7 @@
           data-testid="message-action-sheet">
           <div class="mx-auto mt-2 mb-1 h-1 w-10 rounded-full bg-theme-border" aria-hidden="true" />
 
-          <div v-if="canReply" class="flex items-center justify-between gap-1 px-3 py-2">
+          <div v-if="canReact" class="flex items-center justify-between gap-1 px-3 py-2">
             <button
               v-for="emoji in recentReactions"
               :key="emoji"
@@ -149,6 +149,8 @@ const props = defineProps<{
   /** Pin/unpin: canManage, or a member of a direct message. */
   canPin: boolean
   canReply: boolean
+  /** React (AddReactions; works in read-only channels). */
+  canReact: boolean
 }>()
 
 const emit = defineEmits<{

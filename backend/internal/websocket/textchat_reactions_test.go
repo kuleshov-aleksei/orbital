@@ -28,13 +28,24 @@ func TestReactionToggle(t *testing.T) {
 	}
 }
 
+// A read-only channel (SendMessages denied) still allows reacting.
+func TestReactionInReadOnlyChannel(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.postAs(t, f.alice, "announcement")
+	f.overwrite(f.text.ID, models.OverwriteSubjectUser, "bob", 0, permissions.SendMessages)
+	f.bob.handleTextReactionToggle(map[string]interface{}{"message_id": id, "emoji": "👍"})
+	if got := messagesOfType(t, f.alice, "text_message_updated"); len(got) != 1 {
+		t.Fatalf("alice got %d updates, want the reaction", len(got))
+	}
+}
+
 func TestReactionDeniedPaths(t *testing.T) {
 	f := newTextFixture(t)
 	id := f.postAs(t, f.alice, "hi")
-	f.overwrite(f.text.ID, models.OverwriteSubjectUser, "bob", 0, permissions.SendMessages)
+	f.overwrite(f.text.ID, models.OverwriteSubjectUser, "bob", 0, permissions.AddReactions)
 	f.bob.handleTextReactionToggle(map[string]interface{}{"message_id": id, "emoji": "👍"})
 	if code := errorCode(t, f.bob); code != textErrForbidden {
-		t.Fatalf("react without SendMessages: %s", code)
+		t.Fatalf("react without AddReactions: %s", code)
 	}
 	if got := messagesOfType(t, f.alice, "text_message_updated"); len(got) != 0 {
 		t.Fatal("denied reaction was broadcast")

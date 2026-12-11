@@ -26,7 +26,7 @@ type textPollCloseRequest struct {
 const maxPollVoteIDs = 2 * chatstore.MaxPollOptions
 
 // handleTextPollVote replaces the sender's vote; no options retracts it.
-// Voting needs SendMessages, like reacting.
+// Voting needs AddReactions, like reacting, so read-only channels can vote.
 func (c *Client) handleTextPollVote(data interface{}) {
 	tc := c.hub.textChatService()
 	userID := c.identity()
@@ -47,7 +47,7 @@ func (c *Client) handleTextPollVote(data interface{}) {
 		c.sendStoreError(err, "", req.MessageID)
 		return
 	}
-	if !c.hub.canInRoom(c.hub.permissionService(), c, msg.RoomID, permissions.SendMessages) {
+	if !c.hub.canInRoom(c.hub.permissionService(), c, msg.RoomID, permissions.AddReactions) {
 		sendPermissionDenied(c, "text_poll_vote", msg.RoomID)
 		c.sendTextError(textErrForbidden, "You don't have permission to vote here", "", req.MessageID)
 		return

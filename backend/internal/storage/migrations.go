@@ -887,6 +887,15 @@ ALTER TABLE push_devices ADD COLUMN web_auth TEXT NOT NULL DEFAULT '';`,
 		// not measured yet; existing rows are measured on their first play.
 		SQL: `ALTER TABLE soundboard_sounds ADD COLUMN duration_ms INTEGER;`,
 	},
+	{
+		Version: 70,
+		Name:    "grant_add_reactions",
+		// Reactions and poll votes used to need send_messages. Existing
+		// databases get the new bit on @everyone, so channels that deny
+		// sending (announcements) now allow reacting.
+		SQL: fmt.Sprintf(`UPDATE roles SET permissions = permissions | %d WHERE id = 'everyone';`,
+			permissions.AddReactions),
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

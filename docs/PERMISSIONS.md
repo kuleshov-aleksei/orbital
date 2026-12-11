@@ -33,6 +33,7 @@ Upgrading from an older version converts legacy admins to an **Admin** role with
 | Use Boombox | role + override | Play music through the boombox | ✓ |
 | Use Soundboard | role + override | Play soundboard clips to the room | ✓ |
 | Send Messages | role + override | Write in the in-call chat and in text channels | ✓ |
+| Add Reactions | role + override | React to messages and vote in polls in text channels; independent of Send Messages, so read-only channels still allow it | ✓ |
 | Attach Files | role + override | Upload images, audio and video in text channels | ✓ (not guests) |
 | Manage Messages | role + override | Delete other members' messages and files, pin messages in text channels | |
 | Kick Members | role + override | Disconnect lower-ranked members | |

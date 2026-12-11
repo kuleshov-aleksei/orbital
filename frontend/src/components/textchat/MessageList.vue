@@ -95,6 +95,7 @@
           :can-manage="canManage"
           :can-pin="canPin"
           :can-reply="canSend"
+          :can-react="canReact"
           :highlighted="view.highlightId === item.message.id"
           :editing="textChatStore.editingId === item.message.id && !editsInComposer(item.message)"
           :editing-in-composer="
@@ -176,6 +177,7 @@
       :can-manage="canManage"
       :can-pin="canPin"
       :can-reply="canSend"
+      :can-react="canReact"
       @close="actionsFor = null"
       @react="(emoji) => withActionsMessage((m) => textChatStore.toggleReaction(m.id, emoji))"
       @add-reaction="withActionsMessage((m) => openReactionPicker(m.id))"
@@ -246,6 +248,8 @@ const props = defineProps<{
   /** Pin/unpin (canManage, or a member of a direct message). */
   canPin: boolean
   canSend: boolean
+  /** React and vote in polls (AddReactions; works in read-only channels). */
+  canReact: boolean
 }>()
 
 const textChatStore = useTextChatStore()

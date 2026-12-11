@@ -73,8 +73,8 @@ func TestDMOnlyMembersCanSeeIt(t *testing.T) {
 
 	for name, sub := range map[string]Subject{"alice": f.alice, "bob": f.bob} {
 		p := f.ps.RoomPerms(sub, room.ID)
-		if !p.Has(permissions.ViewRoom | permissions.SendMessages | permissions.AttachFiles) {
-			t.Fatalf("%s perms = %b, want view+send+attach", name, p)
+		if !p.Has(permissions.ViewRoom | permissions.SendMessages | permissions.AddReactions | permissions.AttachFiles) {
+			t.Fatalf("%s perms = %b, want view+send+react+attach", name, p)
 		}
 		if p&(permissions.ManageMessages|permissions.ManageRooms|permissions.Connect) != 0 {
 			t.Fatalf("%s perms = %b: a DM never grants moderation, management or voice", name, p)
@@ -170,7 +170,7 @@ func TestDMBlockStopsSendingBothWays(t *testing.T) {
 	}
 	for name, sub := range map[string]Subject{"alice": f.alice, "bob": f.bob} {
 		p := f.ps.RoomPerms(sub, room.ID)
-		if !p.Has(permissions.ViewRoom) || p.Has(permissions.SendMessages) || p.Has(permissions.AttachFiles) {
+		if !p.Has(permissions.ViewRoom) || p.Has(permissions.SendMessages) || p.Has(permissions.AddReactions) || p.Has(permissions.AttachFiles) {
 			t.Fatalf("%s perms while blocked = %b, want read only", name, p)
 		}
 	}
@@ -194,7 +194,7 @@ func TestDMNeedsTheSendPermission(t *testing.T) {
 	// started before the guest restriction: reads, never sends.
 	room := f.open(t, f.alice, f.guest)
 	p := f.ps.RoomPerms(f.guest, room.ID)
-	if !p.Has(permissions.ViewRoom) || p.Has(permissions.SendMessages) {
+	if !p.Has(permissions.ViewRoom) || p.Has(permissions.SendMessages) || p.Has(permissions.AddReactions) {
 		t.Fatalf("guest perms = %b, want read only", p)
 	}
 	if !f.ps.CanInRoom(f.alice, room.ID, permissions.SendMessages) {
@@ -230,7 +230,7 @@ func TestDMWithDeletedAccountIsReadOnly(t *testing.T) {
 		t.Fatalf("DM gone after the other account was deleted")
 	}
 	p := f.ps.RoomPerms(f.alice, room.ID)
-	if !p.Has(permissions.ViewRoom) || p.Has(permissions.SendMessages) {
+	if !p.Has(permissions.ViewRoom) || p.Has(permissions.SendMessages) || p.Has(permissions.AddReactions) {
 		t.Fatalf("alice perms after bob's deletion = %b, want read only", p)
 	}
 }

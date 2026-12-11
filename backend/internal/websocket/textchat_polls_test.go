@@ -110,13 +110,24 @@ func TestPollRejectsAttachmentsAndBadInput(t *testing.T) {
 	}
 }
 
-func TestPollVoteDeniedWithoutSendMessages(t *testing.T) {
+// A read-only channel (SendMessages denied) still allows voting.
+func TestPollVoteInReadOnlyChannel(t *testing.T) {
 	f := newTextFixture(t)
 	id := f.createPoll(t, nil)
 	f.overwrite(f.text.ID, models.OverwriteSubjectUser, "bob", 0, permissions.SendMessages)
 	f.bob.handleTextPollVote(map[string]interface{}{"message_id": id, "option_ids": []interface{}{"o1"}})
+	if m, _ := f.store.Get(t.Context(), id); m.Poll.VoterCount() != 1 {
+		t.Fatal("vote in a read-only channel was not stored")
+	}
+}
+
+func TestPollVoteDeniedWithoutAddReactions(t *testing.T) {
+	f := newTextFixture(t)
+	id := f.createPoll(t, nil)
+	f.overwrite(f.text.ID, models.OverwriteSubjectUser, "bob", 0, permissions.AddReactions)
+	f.bob.handleTextPollVote(map[string]interface{}{"message_id": id, "option_ids": []interface{}{"o1"}})
 	if code := errorCode(t, f.bob); code != textErrForbidden {
-		t.Fatalf("vote without SendMessages: %s", code)
+		t.Fatalf("vote without AddReactions: %s", code)
 	}
 	if got := messagesOfType(t, f.alice, "text_message_updated"); len(got) != 0 {
 		t.Fatal("denied vote was broadcast")
