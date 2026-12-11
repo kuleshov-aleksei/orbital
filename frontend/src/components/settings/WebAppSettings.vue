@@ -155,6 +155,8 @@ const statusText = computed(() => {
       return "Notifications are blocked for this site. Allow them in your browser or system settings."
     case "unavailable":
       return "This server doesn't send browser notifications."
+    case "dev-off":
+      return "Push is off on this dev server: restart it with VITE_PWA_DEV=true make dev."
     default:
       return "This browser doesn't support push notifications."
   }

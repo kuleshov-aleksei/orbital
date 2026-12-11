@@ -11,12 +11,14 @@ const pwa = vi.hoisted(() => ({
   ios: false,
   standalone: false,
   supported: true,
+  devOff: false,
   registration: null as unknown,
 }))
 vi.mock("@/services/pwa", () => ({
   isIOS: () => pwa.ios,
   isStandalone: () => pwa.standalone,
   webPushSupported: () => pwa.supported,
+  devWorkerOff: () => pwa.devOff,
   getRegistration: async () => pwa.registration,
 }))
 
@@ -102,6 +104,9 @@ describe("web push", () => {
     expect(await enableWebPush("")).toBe("unavailable")
     pwa.supported = false
     expect(await enableWebPush(SERVER_KEY)).toBe("unsupported")
+    pwa.devOff = true
+    expect(await enableWebPush(SERVER_KEY)).toBe("dev-off")
+    pwa.devOff = false
     expect(notification.requestPermission).not.toHaveBeenCalled()
   })
 

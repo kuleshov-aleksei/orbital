@@ -86,6 +86,22 @@ export function serviceWorkerEnabled(): boolean {
   return import.meta.env.PROD || import.meta.env.VITE_PWA_DEV === "true"
 }
 
+/**
+ * A dev server started without VITE_PWA_DEV=true, in a browser that could do
+ * Web Push: push is off only because the dev worker isn't served.
+ */
+export function devWorkerOff(): boolean {
+  return (
+    import.meta.env.DEV &&
+    import.meta.env.VITE_PWA_DEV !== "true" &&
+    !isNative() &&
+    typeof navigator !== "undefined" &&
+    "serviceWorker" in navigator &&
+    typeof window !== "undefined" &&
+    "PushManager" in window
+  )
+}
+
 /** Web Push can work here (it still needs the server key and permission). */
 export function webPushSupported(): boolean {
   return (

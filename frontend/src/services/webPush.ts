@@ -1,6 +1,12 @@
 import { ref } from "vue"
 import { apiService } from "@/services/api"
-import { getRegistration, isIOS, isStandalone, webPushSupported } from "@/services/pwa"
+import {
+  devWorkerOff,
+  getRegistration,
+  isIOS,
+  isStandalone,
+  webPushSupported,
+} from "@/services/pwa"
 import { debugLog, debugWarn } from "@/utils/debug"
 
 /**
@@ -18,6 +24,8 @@ import { debugLog, debugWarn } from "@/utils/debug"
 export type WebPushStatus =
   /** No service worker or Push API here (Electron, Android app, old browser). */
   | "unsupported"
+  /** Dev server without VITE_PWA_DEV=true: no service worker, so no push. */
+  | "dev-off"
   /** iOS Safari tab: push only works after Add to Home Screen. */
   | "install"
   /** The server has no Web Push key configured. */
@@ -50,6 +58,7 @@ function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
 
 function baseStatus(serverKey: string): WebPushStatus | null {
   if (isIOS() && !isStandalone()) return "install"
+  if (devWorkerOff()) return "dev-off"
   if (!webPushSupported()) return "unsupported"
   if (!serverKey) return "unavailable"
   if (Notification.permission === "denied") return "denied"
