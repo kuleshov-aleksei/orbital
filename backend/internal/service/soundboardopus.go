@@ -15,7 +15,7 @@ import (
 const (
 	// MaxSoundboardDuration is enforced server-side for WAV uploads (the
 	// browser editor trims to this length before uploading).
-	MaxSoundboardDuration = 5 * time.Second
+	MaxSoundboardDuration = 10 * time.Second
 	// soundboardDurationSlack absorbs rounding from the client-side trim.
 	soundboardDurationSlack = 50 * time.Millisecond
 

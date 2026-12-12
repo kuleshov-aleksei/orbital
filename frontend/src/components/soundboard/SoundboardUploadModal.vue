@@ -127,7 +127,7 @@ import { useSoundboardStore } from "@/stores"
 const emit = defineEmits<{ close: [] }>()
 // Keep in sync with backend/internal/service/soundboard{service,opus}.go.
 const MAX_UPLOAD_BYTES = 1024 * 1024
-const MAX_DURATION_S = 5
+const MAX_DURATION_S = 10
 const MAX_NAME = 32
 const MAX_ALIASES = 10
 // Limits for the source file; it is trimmed before upload.

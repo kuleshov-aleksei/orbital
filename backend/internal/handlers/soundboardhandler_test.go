@@ -226,11 +226,21 @@ func TestSoundboardWAVUploadIsTranscodedToOpus(t *testing.T) {
 	}
 }
 
+// A clip at the full duration limit must also fit under the upload size cap.
+func TestSoundboardWAVUploadAcceptsMaxDuration(t *testing.T) {
+	f, h, _ := newSoundboardFixture(t)
+	maxLen := service.MaxSoundboardDuration.Seconds()
+	rec := uploadSound(t, f, h, "user", silentWAV(maxLen), validFields())
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("%gs WAV: %d, want 201 (%s)", maxLen, rec.Code, rec.Body.String())
+	}
+}
+
 func TestSoundboardWAVUploadRejectsLongOrUnsupported(t *testing.T) {
 	f, h, _ := newSoundboardFixture(t)
-	long := silentWAV(6)
+	long := silentWAV(10.5)
 	if rec := uploadSound(t, f, h, "user", long, validFields()); rec.Code != http.StatusBadRequest {
-		t.Fatalf("6s WAV: %d, want 400 (%s)", rec.Code, rec.Body.String())
+		t.Fatalf("10.5s WAV: %d, want 400 (%s)", rec.Code, rec.Body.String())
 	}
 	stereo := silentWAV(1)
 	binary.LittleEndian.PutUint16(stereo[22:], 2)
@@ -254,8 +264,8 @@ func TestSoundboardReplaceAudio(t *testing.T) {
 	if rec := replaceAudio(t, f, h, "owner", "missing", silentWAV(1)); rec.Code != http.StatusNotFound {
 		t.Fatalf("replace missing sound: %d, want 404", rec.Code)
 	}
-	if rec := replaceAudio(t, f, h, "owner", original.ID, silentWAV(6)); rec.Code != http.StatusBadRequest {
-		t.Fatalf("replace with 6s WAV: %d, want 400", rec.Code)
+	if rec := replaceAudio(t, f, h, "owner", original.ID, silentWAV(10.5)); rec.Code != http.StatusBadRequest {
+		t.Fatalf("replace with 10.5s WAV: %d, want 400", rec.Code)
 	}
 
 	before := n.n

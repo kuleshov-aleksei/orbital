@@ -119,7 +119,7 @@ func TestEncodeWAVToOpusRejects(t *testing.T) {
 		data []byte
 		want error
 	}{
-		{"too long", testWAV(1, 48000, 16, 6), ErrSoundTooLong},
+		{"too long", testWAV(1, 48000, 16, 11), ErrSoundTooLong},
 		{"stereo", testWAV(2, 48000, 16, 0.5), ErrSoundInvalidWAV},
 		{"44.1 kHz", testWAV(1, 44100, 16, 0.5), ErrSoundInvalidWAV},
 		{"8-bit", testWAV(1, 48000, 8, 0.5), ErrSoundInvalidWAV},

@@ -59,7 +59,7 @@ func TestMP3Duration(t *testing.T) {
 }
 
 func TestOggDurationOfEncodedClip(t *testing.T) {
-	for _, seconds := range []float64{0.5, 2.5, 5} {
+	for _, seconds := range []float64{0.5, 2.5, 5, 10} {
 		ogg, err := encodeWAVToOpus(testWAV(1, 48000, 16, seconds))
 		if err != nil {
 			t.Fatal(err)

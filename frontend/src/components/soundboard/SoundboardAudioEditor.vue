@@ -103,7 +103,7 @@ import { pcmToWav16 } from "@/utils/wav"
 const props = defineProps<{ audio: DecodedAudio }>()
 
 // Keep in sync with MaxSoundboardDuration in backend/internal/service/soundboardopus.go.
-const MAX_DURATION_S = 5
+const MAX_DURATION_S = 10
 /** Within this many LU of the target counts as "already fine". */
 const TARGET_TOLERANCE_LU = 2
 
