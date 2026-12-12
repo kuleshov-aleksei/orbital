@@ -24,7 +24,9 @@
         :user-id="dm.otherUserId"
         :size="isMobileView ? 40 : 32"
         :status="usersStore.presenceOf(dm.otherUserId)" />
-      <div class="min-w-0 flex-1">
+      <!-- w-0: long names/previews must not widen the sidebar (mobile is
+           flex-1, not a fixed width), so `truncate` can cut them off -->
+      <div class="w-0 min-w-0 flex-1">
         <div class="flex items-center gap-2">
           <span
             class="truncate text-sm"
@@ -90,12 +92,20 @@ function preview(dm: DirectMessage): string {
       ? usersStore.displayName(id)
       : (permissionsStore.roles.find((r) => r.id === id)?.name ?? "role"),
   ).trim()
-  if (text) return you + text
-  if (msg.poll) return `${you}📊 ${emojiTextToPlain(msg.poll.question)}`
+  if (text) return you + clip(text)
+  if (msg.poll) return `${you}📊 ${clip(emojiTextToPlain(msg.poll.question))}`
   if (msg.gif) return `${you}GIF`
   const files = msg.attachments?.length ?? 0
   if (files) return `${you}📎 ${files === 1 ? "File" : `${files} files`}`
   return you.trim()
+}
+
+/** Longest preview kept (characters); CSS truncates what's visible. */
+const PREVIEW_MAX_CHARS = 120
+
+function clip(text: string): string {
+  const chars = Array.from(text)
+  return chars.length > PREVIEW_MAX_CHARS ? chars.slice(0, PREVIEW_MAX_CHARS).join("") : text
 }
 
 /** "14:05" today, "Mon" this week, else "12.11". */
