@@ -104,62 +104,82 @@
       <!-- Grid Layout: equal-height tiles that keep each stream's aspect ratio, rows centered.
            Tiles are a flat list of absolutely positioned boxes so re-flowing never remounts a
            stream (which would re-attach its track). -->
-      <div
-        v-else
-        ref="gridAreaRef"
-        class="relative flex-1 min-h-0"
-        :class="gridLayout.scroll ? 'overflow-y-auto' : 'overflow-hidden'">
+      <div v-else class="flex-1 min-h-0 flex flex-col">
         <div
-          class="relative w-full"
-          :style="{ height: gridLayout.scroll ? `${gridLayout.contentHeight}px` : '100%' }">
+          ref="gridAreaRef"
+          class="relative flex-1 min-h-0"
+          :class="gridLayout.scroll ? 'overflow-y-auto' : 'overflow-hidden'">
           <div
-            v-for="(item, index) in gridItems"
-            :key="item.key"
-            class="absolute"
-            :class="{ 'transition-[left,top,width,height] duration-150 ease-out': gridAnimate }"
-            :style="tileStyle(index)">
-            <!-- Screen Share -->
-            <ScreenStream
-              v-if="item.kind === 'screen'"
-              :user-id="item.stream.userId"
-              :user-nickname="item.stream.userNickname"
-              :video-track="item.stream.videoTrack"
-              :audio-track="item.stream.audioTrack"
-              :quality="item.stream.quality"
-              :connection-state="item.stream.connectionState"
-              :is-focused="false"
-              :show-focus-button="gridItems.length > 1"
-              :is-self-view="item.stream.isSelfView"
-              :volume="getVolumeForUser(item.stream.userId)"
-              fill
-              @aspect-ratio="setAspectRatio(item.key, $event)"
-              @make-focused="setFocusedShare(item.stream.userId)"
-              @volume-change="handleVolumeChange(item.stream.userId, $event, true)"
-              @unsubscribe="$emit('unsubscribe-screen-share', item.stream.userId)"
-              @stop-own-screen-share="$emit('stop-own-screen-share')" />
-            <!-- Camera -->
-            <CameraStream
-              v-else-if="item.kind === 'camera'"
-              :user-id="item.stream.userId"
-              :user-nickname="item.stream.userNickname"
-              :video-track="item.stream.videoTrack"
-              :connection-state="item.stream.connectionState"
-              :is-focused="false"
-              :is-self-view="item.stream.isSelfView"
-              :is-compact="true"
-              fill
-              @aspect-ratio="setAspectRatio(item.key, $event)"
-              @dblclick="setFocusedShare(item.stream.userId)" />
-            <!-- Available screen share (placeholder) -->
-            <ScreenSharePlaceholder
-              v-else
-              :user-id="item.available.userId"
-              :user-nickname="item.available.userNickname"
-              :quality="item.available.quality"
-              :show-focus-button="gridItems.length > 1"
-              fill
-              @subscribe="$emit('subscribe-screen-share', item.available.userId)"
-              @make-focused="setFocusedShare(item.available.userId)" />
+            class="relative w-full"
+            :style="{ height: gridLayout.scroll ? `${gridLayout.contentHeight}px` : '100%' }">
+            <div
+              v-for="(item, index) in gridItems"
+              :key="item.key"
+              class="absolute"
+              :class="{ 'transition-[left,top,width,height] duration-150 ease-out': gridAnimate }"
+              :style="tileStyle(index)">
+              <!-- Screen Share -->
+              <ScreenStream
+                v-if="item.kind === 'screen'"
+                :user-id="item.stream.userId"
+                :user-nickname="item.stream.userNickname"
+                :video-track="item.stream.videoTrack"
+                :audio-track="item.stream.audioTrack"
+                :quality="item.stream.quality"
+                :connection-state="item.stream.connectionState"
+                :is-focused="false"
+                :show-focus-button="gridItems.length > 1"
+                :is-self-view="item.stream.isSelfView"
+                :volume="getVolumeForUser(item.stream.userId)"
+                :show-hide-button="item.stream.isSelfView"
+                fill
+                @aspect-ratio="setAspectRatio(item.key, $event)"
+                @hide-self="ownScreenHidden = true"
+                @make-focused="setFocusedShare(item.stream.userId)"
+                @volume-change="handleVolumeChange(item.stream.userId, $event, true)"
+                @unsubscribe="$emit('unsubscribe-screen-share', item.stream.userId)"
+                @stop-own-screen-share="$emit('stop-own-screen-share')" />
+              <!-- Camera -->
+              <CameraStream
+                v-else-if="item.kind === 'camera'"
+                :user-id="item.stream.userId"
+                :user-nickname="item.stream.userNickname"
+                :video-track="item.stream.videoTrack"
+                :connection-state="item.stream.connectionState"
+                :is-focused="false"
+                :is-self-view="item.stream.isSelfView"
+                :is-compact="true"
+                fill
+                @aspect-ratio="setAspectRatio(item.key, $event)"
+                @dblclick="setFocusedShare(item.stream.userId)" />
+              <!-- Available screen share (placeholder) -->
+              <ScreenSharePlaceholder
+                v-else
+                :user-id="item.available.userId"
+                :user-nickname="item.available.userNickname"
+                :quality="item.available.quality"
+                :show-focus-button="gridItems.length > 1"
+                fill
+                @subscribe="$emit('subscribe-screen-share', item.available.userId)"
+                @make-focused="setFocusedShare(item.available.userId)" />
+            </div>
+          </div>
+        </div>
+        <!-- Own screen share collapsed out of the grid: its own strip so it never covers a tile -->
+        <div v-if="ownScreenCollapsed" class="flex-none flex justify-end pt-2">
+          <div
+            class="flex items-center gap-2 p-1 rounded-full bg-theme-bg-tertiary/90 border border-theme-border shadow-lg">
+            <UserAvatar :user-id="props.currentUserId" :size="24" :show-status="false" />
+            <PhMonitor class="w-4 h-4 text-theme-text-secondary" />
+            <span class="text-sm text-theme-text-secondary">You're sharing</span>
+            <button
+              type="button"
+              class="px-3 py-1 rounded-full bg-theme-bg-hover hover:bg-theme-accent hover:text-white text-theme-text-primary text-sm flex items-center gap-1.5 transition-colors"
+              title="Show your stream"
+              @click="ownScreenHidden = false">
+              <PhEye class="w-4 h-4" />
+              Show
+            </button>
           </div>
         </div>
       </div>
@@ -175,6 +195,8 @@ import ScreenSharePlaceholder from "./ScreenSharePlaceholder.vue"
 import CameraStream from "./CameraStream.vue"
 import ParticipantCard from "./ParticipantCard.vue"
 import FloatingSelfView, { type SelfViewPosition } from "./FloatingSelfView.vue"
+import UserAvatar from "./UserAvatar.vue"
+import { PhEye, PhMonitor } from "@phosphor-icons/vue"
 import { useRoomStore, useUsersStore } from "@/stores"
 import { computeStreamGrid } from "@/utils/streamGridLayout"
 import type { ScreenShareQuality, User, ConnectionStats } from "@/types"
@@ -516,13 +538,28 @@ type GridItem =
 const GRID_GAP = 16
 const DEFAULT_ASPECT_RATIO = 16 / 9
 
+// The current user can collapse their own screen share out of the grid into a small chip.
+// Only for the current share: ScreenShareArea is never unmounted (VoiceCallView uses v-show),
+// so the flag resets when the share ends (stop sharing or leaving the call).
+const ownScreenHidden = ref(false)
+const ownScreenShare = computed(() => props.screenShares.find((s) => s.isSelfView) ?? null)
+watch(
+  () => !!ownScreenShare.value,
+  (hasShare) => {
+    if (!hasShare) ownScreenHidden.value = false
+  },
+)
+const ownScreenCollapsed = computed(() => ownScreenHidden.value && !!ownScreenShare.value)
+
 const gridItems = computed((): GridItem[] => [
-  ...sortedVideoStreams.value.map((item): GridItem => {
-    const key = `${item.type}-${item.userId}`
-    return item.type === "screen"
-      ? { key, kind: "screen", stream: item }
-      : { key, kind: "camera", stream: item }
-  }),
+  ...sortedVideoStreams.value
+    .filter((item) => !(ownScreenCollapsed.value && item.type === "screen" && item.isSelfView))
+    .map((item): GridItem => {
+      const key = `${item.type}-${item.userId}`
+      return item.type === "screen"
+        ? { key, kind: "screen", stream: item }
+        : { key, kind: "camera", stream: item }
+    }),
   ...props.availableScreenShares.map((available): GridItem => ({
     key: `placeholder-${available.userId}`,
     kind: "placeholder",

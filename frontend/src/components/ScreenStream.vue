@@ -115,6 +115,16 @@
                 @input="handleVolumeChange" />
             </div>
 
+            <!-- Hide own stream (grid layout collapses it into a chip) -->
+            <button
+              v-if="isSelfView && showHideButton"
+              type="button"
+              class="p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
+              title="Hide your stream"
+              @click="$emit('hide-self')">
+              <PhEyeSlash class="w-4 h-4" />
+            </button>
+
             <!-- Stop Watching Button -->
             <button
               type="button"
@@ -286,6 +296,7 @@ import {
   PhSpeakerLow,
   PhSpeakerNone,
   PhImageBroken,
+  PhEyeSlash,
   PhMicrophone,
   PhMicrophoneSlash,
   PhHeadphones,
@@ -310,6 +321,8 @@ interface Props {
   connectionState?: string
   isFocused?: boolean
   showFocusButton?: boolean
+  // Own stream only: show a button that collapses it out of the grid
+  showHideButton?: boolean
   isSelfView?: boolean
   volume?: number
   fullscreenHost?: HTMLElement | null
@@ -321,6 +334,7 @@ const props = withDefaults(defineProps<Props>(), {
   connectionState: "connecting",
   isFocused: false,
   showFocusButton: false,
+  showHideButton: false,
   isSelfView: false,
   volume: 80,
   fullscreenHost: null,
@@ -329,6 +343,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   "make-focused": []
+  "hide-self": []
   "aspect-ratio": [ratio: number]
   "volume-change": [volume: number, isScreenShare: boolean]
   unsubscribe: []
