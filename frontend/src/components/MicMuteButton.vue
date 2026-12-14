@@ -2,14 +2,14 @@
   <button
     type="button"
     data-testid="mic-mute-button"
-    class="control-button relative"
+    class="orb-button control-button relative"
     :class="[
       sizeClasses,
       isLocked
-        ? 'bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed'
+        ? 'orb-button-secondary bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed'
         : isMuted
-          ? 'bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
-          : 'bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary',
+          ? 'orb-button-danger bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
+          : 'orb-button-secondary bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary',
     ]"
     :title="buttonTitle"
     :aria-disabled="isLocked"

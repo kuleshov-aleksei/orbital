@@ -71,6 +71,8 @@ Theme CSS targets stable `orb-*` classes (`services/theme/hooks.ts`, the canonic
 
 New components: put the matching hook on new rows, panels and buttons. `scripts`-free: hooks are plain classes in templates.
 
+Every button with a filled or bordered look gets `orb-button` plus the variant that matches its current colour, toggles included: idle `orb-button-secondary`, on `orb-button-primary`, muted/deafened `orb-button-danger` (`MicMuteButton.vue`). A button without the hook stays flat while its neighbours get the theme's bevel or shape. Icon-only buttons with no background of their own (close ×, toolbar icons) need no hook.
+
 ## Rules (custom CSS)
 
 Checked on the client (`parse.ts`, instant feedback) and on the server (`service/themecss`, token-based, the authority):

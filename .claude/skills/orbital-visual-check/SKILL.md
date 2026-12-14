@@ -22,31 +22,38 @@ description: Use to see a UI or CSS change in the real app — seeded demo serve
 Keep scripts in a scratch folder inside the repo (`./scratchdir/orb-visual-<topic>/`), and require Playwright by absolute path (Node resolves modules from the script's folder):
 
 ```js
-// /tmp/orb-visual-<topic>/shot.cjs — run: node /tmp/orb-visual-<topic>/shot.cjs
+// ./scratchdir/orb-visual-<topic>/shot.cjs
+// run: node ./scratchdir/orb-visual-<topic>/shot.cjs <tag> [theme-id]   e.g. `before classic-95`
 const { chromium } = require("/home/encamy/github/orbital/frontend/node_modules/@playwright/test")
 const OUT = __dirname
+const TAG = process.argv[2] || "shot"
+const THEME = process.argv[3] || "default"
 ;(async () => {
   const browser = await chromium.launch()
-  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } })
+  // deviceScaleFactor 2 makes 1px borders and bevels readable in clips.
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 }, deviceScaleFactor: 2 })
   page.on("console", (m) => { if (m.type() === "error" && !/unload/.test(m.text())) console.log("console:", m.text()) })
   await page.goto("http://127.0.0.1:3090/")
+  await page.evaluate((id) => localStorage.setItem("orbital_theme_v2",
+    JSON.stringify({ v: 2, active: { kind: "builtin", id }, drafts: [] })), THEME)
+  await page.reload()
   await page.locator("#login").fill("user1@test.com")
   await page.locator("#password").fill("P@ssword123")
   await page.locator('form button[type="submit"]').click()
   await page.getByTestId("welcome-view").waitFor()
   await page.getByText("general-chat").first().click()
   await page.getByTestId("text-composer").waitFor()
-  await page.screenshot({ path: `${OUT}/chat.png` })                                  // full window
-  await page.screenshot({ path: `${OUT}/header.png`, clip: { x: 500, y: 0, width: 900, height: 260 } })
+  await page.screenshot({ path: `${OUT}/${TAG}-chat.png`, scale: "css" })                // full window
+  await page.screenshot({ path: `${OUT}/${TAG}-header.png`, clip: { x: 500, y: 0, width: 900, height: 260 } })
   await browser.close()
 })().catch((e) => { console.error(e); process.exit(1) })
 ```
 
-Then read the PNGs with the Read tool and say what you see. Take the same shot before and after a fix when you can.
+Then read the PNGs with the Read tool and say what you see. Take the same shot before and after a fix when you can (`node shot.cjs before vgui-olive`, fix, `node shot.cjs after vgui-olive`).
 
 ## Recipes
 
-- **Switch theme**: `localStorage.setItem("orbital_theme_v2", JSON.stringify({ v: 2, active: { kind: "builtin", id }, drafts: [] }))`, then `page.reload()`. Ids are in `frontend/src/services/theme/builtins.ts` (`default`, `classic-95` (light), `vgui-olive`, …). Check at least Default and one light theme for colour work.
+- **Switch theme**: pass the id as the second argument of the template. Ids are in `frontend/src/services/theme/builtins.ts` (`default`, `classic-95` (light), `vgui-olive`, …). Check at least Default and one light theme for colour work.
 - **Settings / theme editor**: `getByTitle("Settings").first()` → `getByRole("button", { name: "Appearance" }).first()` → `theme-new`; upload with `getByTestId("theme-background-file").setInputFiles(path)`; `theme-editor-apply`; close with `getByLabel("Close settings")`.
 - **Useful test ids**: `channel-notify-button`, `text-search-input`, `text-composer`, `settings-close`, `welcome-view`. Voice room: click its name (e.g. `ARC Gaiders`); the mic fails in headless Chromium, which is fine for screenshots.
 - **Why does it look like that**: `getComputedStyle(el)` values and CSS variables (`getPropertyValue("--orb-accent")`), and the rules that match an element:

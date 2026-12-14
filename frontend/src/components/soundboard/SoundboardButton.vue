@@ -4,13 +4,13 @@
       <button
         type="button"
         data-testid="soundboard-button"
-        class="control-button h-10 w-14 rounded-lg"
+        class="orb-button control-button h-10 w-14 rounded-lg"
         :class="
           isLocked
-            ? 'bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed'
+            ? 'orb-button-secondary bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed'
             : isOpen
-              ? 'bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent'
-              : 'bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary'
+              ? 'orb-button-primary bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent'
+              : 'orb-button-secondary bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary'
         "
         :title="buttonTitle"
         @click.stop="toggle">

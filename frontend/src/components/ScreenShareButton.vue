@@ -3,14 +3,14 @@
     <!-- Screen Share Button -->
     <button
       type="button"
-      class="control-button"
+      class="orb-button control-button"
       :class="[
         sizeClasses,
         isScreenSharing
-          ? 'bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent'
+          ? 'orb-button-primary bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent'
           : isLocked
-            ? 'bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed'
-            : 'bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary',
+            ? 'orb-button-secondary bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed'
+            : 'orb-button-secondary bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary',
       ]"
       :title="buttonTitle"
       @click="handleClick">

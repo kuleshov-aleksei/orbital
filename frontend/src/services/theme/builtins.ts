@@ -11,7 +11,7 @@ export interface BuiltinTheme {
 
 const DEFAULT_TOKENS = Object.fromEntries(TOKENS.map((t) => [t.name, t.default]))
 
-const VGUI_CSS = `/* Bevels: light top-left edge, dark bottom-right edge. */
+const VGUI_CSS = `/* Bevels on controls: light top-left edge, dark bottom-right edge. */
 :root {
   --vg-hi: #8c9284;
   --vg-lo: #282e22;
@@ -19,9 +19,19 @@ const VGUI_CSS = `/* Bevels: light top-left edge, dark bottom-right edge. */
   --vg-inset: inset 1px 1px 0 var(--vg-lo), inset -1px -1px 0 var(--vg-hi);
 }
 
+/* Panes are flat and split by one dark line, like the borders under the
+   top bars: bevelled panes side by side give lines that change shade. */
+@media (min-width: 1024px) {
+  .orb-room-list,
+  .orb-user-panel {
+    box-shadow: inset -1px 0 0 var(--vg-lo);
+  }
+  .orb-member-list {
+    box-shadow: inset 1px 0 0 var(--vg-lo);
+  }
+}
 .orb-header,
 .orb-user-panel {
-  box-shadow: var(--vg-outset);
   border-color: var(--vg-lo);
 }
 .orb-header h1,
@@ -39,11 +49,6 @@ const VGUI_CSS = `/* Bevels: light top-left edge, dark bottom-right edge. */
 .orb-dm-item[data-selected] {
   background: #958831;
   color: #ffffff;
-}
-
-.orb-chat,
-.orb-voice-grid {
-  box-shadow: var(--vg-inset);
 }
 
 .orb-button {
