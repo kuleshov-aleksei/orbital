@@ -1,13 +1,14 @@
 <template>
-  <div class="modal-overlay fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50">
-    <div class="modal-content bg-gray-800 rounded-lg p-6 w-full max-w-md">
+  <div
+    class="orb-modal-backdrop modal-overlay fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50">
+    <div class="modal-content bg-theme-bg-secondary rounded-lg p-6 w-full max-w-md">
       <!-- Modal Header -->
       <div class="flex items-center justify-between mb-6">
-        <h2 class="text-xl font-semibold text-white">{{ title }}</h2>
+        <h2 class="text-xl font-semibold text-theme-text-primary">{{ title }}</h2>
 
         <button
           type="button"
-          class="text-gray-400 hover:text-white transition-colors duration-200"
+          class="text-theme-text-muted hover:text-theme-text-primary transition-colors duration-200"
           @click="$emit('close')">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -23,7 +24,7 @@
       <form @submit.prevent="handleSubmit">
         <!-- Room Name -->
         <div class="mb-6">
-          <label for="roomName" class="block text-sm font-medium text-gray-300 mb-2">
+          <label for="roomName" class="block text-sm font-medium text-theme-text-secondary mb-2">
             Room Name
           </label>
 
@@ -34,20 +35,20 @@
             required
             placeholder="Enter room name"
             data-testid="edit-room-name-input"
-            input-class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            input-class="w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent" />
 
           <div class="flex justify-between mt-1">
-            <p v-if="roomNameError" class="text-red-500 text-sm">
+            <p v-if="roomNameError" class="text-theme-danger text-sm">
               {{ roomNameError }}
             </p>
 
-            <p class="text-gray-500 text-xs">{{ roomNameCharCount }}/100 characters</p>
+            <p class="text-theme-text-faint text-xs">{{ roomNameCharCount }}/100 characters</p>
           </div>
         </div>
 
         <!-- Max Users (not for text channels) -->
         <div v-if="initialType !== 'text'" class="mb-6">
-          <label for="maxUsers" class="block text-sm font-medium text-gray-300 mb-2">
+          <label for="maxUsers" class="block text-sm font-medium text-theme-text-secondary mb-2">
             Maximum Users ({{ configStore.minUsers }} - {{ configStore.maxUsers }})
           </label>
 
@@ -58,23 +59,23 @@
             required
             :min="configStore.minUsers"
             :max="configStore.maxUsers"
-            class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            class="orb-input w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent" />
 
-          <p v-if="maxUsersError" class="text-red-500 text-sm mt-1">
+          <p v-if="maxUsersError" class="text-theme-danger text-sm mt-1">
             {{ maxUsersError }}
           </p>
         </div>
 
         <!-- World Type (only for spatial rooms) -->
         <div v-if="roomType === 'spatial_audio'" class="mb-6">
-          <label for="roomWorld" class="block text-sm font-medium text-gray-300 mb-2">
+          <label for="roomWorld" class="block text-sm font-medium text-theme-text-secondary mb-2">
             World Type
           </label>
 
           <select
             id="roomWorld"
             v-model="roomWorld"
-            class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+            class="orb-input w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent">
             <option v-for="world in availableWorlds" :key="world.id" :value="world.id">
               {{ world.label }}
             </option>
@@ -85,14 +86,14 @@
         <div class="flex space-x-3">
           <button
             type="button"
-            class="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors duration-200"
+            class="orb-button orb-button-secondary flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors duration-200"
             @click="$emit('close')">
             Cancel
           </button>
 
           <button
             type="submit"
-            class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors duration-200"
+            class="orb-button orb-button-primary flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors duration-200"
             :disabled="!isValid">
             Save Changes
           </button>

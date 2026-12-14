@@ -896,6 +896,55 @@ ALTER TABLE push_devices ADD COLUMN web_auth TEXT NOT NULL DEFAULT '';`,
 		SQL: fmt.Sprintf(`UPDATE roles SET permissions = permissions | %d WHERE id = 'everyone';`,
 			permissions.AddReactions),
 	},
+	{
+		Version: 71,
+		Name:    "create_themes",
+		// User themes (docs/specs/THEMES.md "Sharing"). definition is the
+		// approved (published) version, pending the one waiting for a super
+		// admin; both are JSON. theme_assets are images in S3 under themes/;
+		// erased with the owner's account.
+		SQL: `CREATE TABLE IF NOT EXISTS themes (
+			id TEXT PRIMARY KEY,
+			owner_id TEXT NOT NULL,
+			name TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			definition TEXT NOT NULL DEFAULT '',
+			pending TEXT NOT NULL DEFAULT '',
+			version INTEGER NOT NULL DEFAULT 0,
+			has_css INTEGER NOT NULL DEFAULT 0,
+			base TEXT NOT NULL DEFAULT 'dark',
+			review TEXT NOT NULL DEFAULT '',
+			review_note TEXT NOT NULL DEFAULT '',
+			reviewed_by TEXT NOT NULL DEFAULT '',
+			reviewed_at INTEGER,
+			installs INTEGER NOT NULL DEFAULT 0,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL,
+			submitted_at INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE INDEX IF NOT EXISTS idx_themes_owner ON themes(owner_id);
+		CREATE INDEX IF NOT EXISTS idx_themes_review ON themes(review);
+		CREATE TABLE IF NOT EXISTS theme_assets (
+			id TEXT PRIMARY KEY,
+			owner_id TEXT NOT NULL,
+			s3_key TEXT NOT NULL,
+			content_type TEXT NOT NULL,
+			width INTEGER NOT NULL,
+			height INTEGER NOT NULL,
+			bytes INTEGER NOT NULL,
+			source_url TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_theme_assets_owner ON theme_assets(owner_id, created_at);`,
+	},
+	{
+		Version: 72,
+		Name:    "grant_submit_themes",
+		// Everyone may submit themes for review; guests may not.
+		SQL: fmt.Sprintf(`UPDATE roles SET permissions = permissions | %d WHERE id = 'everyone';
+UPDATE roles SET deny_permissions = deny_permissions | %d WHERE id = 'guest';`,
+			permissions.SubmitThemes, permissions.SubmitThemes),
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

@@ -30,9 +30,9 @@ const icon = computed(() =>
 const toneClass = computed(() => {
   switch (props.tone) {
     case "danger":
-      return "border-red-500/40 bg-red-500/10"
+      return "border-theme-danger-fill/40 bg-theme-danger-fill/10"
     case "warning":
-      return "border-amber-500/40 bg-amber-500/10"
+      return "border-theme-warning-fill/40 bg-theme-warning-fill/10"
     default:
       return "border-theme-border bg-theme-bg-tertiary/60"
   }
@@ -41,9 +41,9 @@ const toneClass = computed(() => {
 const iconClass = computed(() => {
   switch (props.tone) {
     case "danger":
-      return "text-red-400"
+      return "text-theme-danger"
     case "warning":
-      return "text-amber-400"
+      return "text-theme-warning"
     default:
       return "text-theme-accent"
   }

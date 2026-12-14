@@ -12,14 +12,14 @@
   <!-- Mobile User Sidebar Overlay -->
   <div
     v-if="appStore.isMobile && appStore.mobileUserSidebarOpen"
-    class="fixed inset-0 bg-theme-backdrop z-30"
+    class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop z-30"
     @click="appStore.closeMobileUserSidebar()"></div>
 
   <!-- Mobile User Sidebar -->
   <UserSidebar
     v-if="appStore.isMobile"
     :is-open="appStore.mobileUserSidebarOpen"
-    class="fixed right-0 top-0 h-full w-60 bg-gray-800 z-40 safe-area-pad"
+    class="fixed right-0 top-0 h-full w-60 bg-theme-bg-secondary z-40 safe-area-pad"
     :users="visibleUsers"
     :user-count="visibleUsers.length"
     :room-id="roomStore.activeRoomId || ''"

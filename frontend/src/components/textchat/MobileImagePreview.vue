@@ -28,12 +28,12 @@
           <PhArrowLeft v-else class="w-6 h-6" />
         </button>
         <div class="flex-1 min-w-0 flex flex-col">
-          <span class="truncate text-sm text-white/90">
+          <span class="truncate text-sm text-theme-text-primary/90">
             {{ mode === "crop" ? "Crop" : item.name }}
           </span>
           <span
             v-if="mode === 'view' && items.length > 1"
-            class="text-xs text-white/50 tabular-nums"
+            class="text-xs text-theme-text-primary/50 tabular-nums"
             data-testid="mobile-preview-position">
             {{ index + 1 }} / {{ items.length }}
           </span>
@@ -50,7 +50,7 @@
             class="w-7 h-7 flex items-center justify-center rounded-full border-2 text-sm font-bold"
             :class="
               item.selectionOrder > 0
-                ? 'border-white bg-theme-accent text-white'
+                ? 'border-white bg-theme-accent text-theme-text-on-accent'
                 : 'border-white/90 bg-black/25 text-transparent'
             "
             aria-hidden="true">
@@ -85,7 +85,7 @@
               class="max-w-full max-h-full object-contain pointer-events-none"
               :data-testid="s.offset === 0 ? 'mobile-preview-image' : undefined"
               @error="broken.add(s.item.src)" />
-            <p v-else class="text-sm text-white/60">This photo could not be shown.</p>
+            <p v-else class="text-sm text-theme-text-primary/60">This photo could not be shown.</p>
           </div>
           <span
             v-if="item.edit"
@@ -96,7 +96,7 @@
         <p
           v-if="error || notice"
           class="shrink-0 px-4 pb-1 text-xs"
-          :class="error ? 'text-red-300' : 'text-white/80'"
+          :class="error ? 'text-theme-danger' : 'text-theme-text-primary/80'"
           data-testid="mobile-preview-error">
           {{ error || notice }}
         </p>
@@ -115,7 +115,7 @@
           <button
             v-if="actionLabel"
             type="button"
-            class="ml-auto h-11 px-5 rounded-full bg-theme-accent text-sm font-semibold text-white active:opacity-80 disabled:opacity-50"
+            class="orb-button orb-button-primary ml-auto h-11 px-5 rounded-full bg-theme-accent text-sm font-semibold text-theme-text-on-accent active:opacity-80 disabled:opacity-50"
             :disabled="actionDisabled"
             data-testid="mobile-preview-action"
             @click="emit('action', item.key)">
@@ -128,11 +128,11 @@
         <div class="flex-1 min-h-0 flex flex-col pb-1">
           <ImageCropEditor ref="editor" :source="file" :initial="item.edit" variant="fullscreen" />
         </div>
-        <p v-if="error" class="shrink-0 px-4 pb-1 text-xs text-red-300">{{ error }}</p>
+        <p v-if="error" class="shrink-0 px-4 pb-1 text-xs text-theme-danger">{{ error }}</p>
         <div class="shrink-0 flex items-center gap-2 px-3 py-2">
           <button
             type="button"
-            class="h-11 px-4 rounded-full text-sm text-white/80 active:bg-white/10"
+            class="h-11 px-4 rounded-full text-sm text-theme-text-primary/80 active:bg-white/10"
             :disabled="saving"
             data-testid="mobile-preview-reset"
             @click="editor?.reset()">
@@ -140,14 +140,14 @@
           </button>
           <button
             type="button"
-            class="ml-auto h-11 px-4 rounded-full text-sm text-white/80 active:bg-white/10"
+            class="ml-auto h-11 px-4 rounded-full text-sm text-theme-text-primary/80 active:bg-white/10"
             :disabled="saving"
             @click="mode = 'view'">
             Cancel
           </button>
           <button
             type="button"
-            class="h-11 px-5 rounded-full bg-theme-accent text-sm font-semibold text-white active:opacity-80 disabled:opacity-50"
+            class="orb-button orb-button-primary h-11 px-5 rounded-full bg-theme-accent text-sm font-semibold text-theme-text-on-accent active:opacity-80 disabled:opacity-50"
             :disabled="saving || !editor?.ready"
             data-testid="mobile-preview-crop-done"
             @click="saveCrop">

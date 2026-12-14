@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
       data-testid="delete-message-modal"
       @click.self="$emit('close')"
       @keydown.escape="$emit('close')">
@@ -20,14 +20,14 @@
         <div class="flex gap-3">
           <button
             type="button"
-            class="flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors"
+            class="orb-button orb-button-secondary flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors"
             @click="$emit('close')">
             Cancel
           </button>
           <button
             ref="confirmButton"
             type="button"
-            class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors"
+            class="orb-button orb-button-danger flex-1 px-4 py-2 bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded-lg transition-colors"
             data-testid="confirm-delete-message"
             @click="$emit('confirm')">
             Delete

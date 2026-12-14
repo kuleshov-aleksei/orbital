@@ -1,5 +1,5 @@
 <template>
-  <div v-show="isVisible" class="flex-1 p-4 lg:p-6 overflow-y-auto">
+  <div v-show="isVisible" class="orb-voice-grid flex-1 p-4 lg:p-6 overflow-y-auto">
     <div
       v-if="users.length > 0"
       class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-6xl mx-auto">

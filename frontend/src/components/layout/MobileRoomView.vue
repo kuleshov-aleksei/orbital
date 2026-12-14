@@ -7,7 +7,7 @@
     <button
       v-if="!appStore.mobileBackPeek"
       type="button"
-      class="fixed safe-top-4 right-4 z-30 w-10 h-10 rounded-full bg-gray-700/90 hover:bg-gray-600 text-gray-300 hover:text-white shadow-lg flex items-center justify-center transition-all duration-200"
+      class="orb-button orb-button-secondary fixed safe-top-4 right-4 z-30 w-10 h-10 rounded-full bg-theme-bg-tertiary/90 hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary shadow-lg flex items-center justify-center transition-all duration-200"
       title="Open user list"
       @click="appStore.toggleMobileUserSidebar()">
       <PhCaretDoubleLeft class="w-5 h-5" />

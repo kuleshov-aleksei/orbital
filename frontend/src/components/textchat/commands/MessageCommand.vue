@@ -26,8 +26,8 @@
         class="ml-1 rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wide"
         :class="
           command.label === 'critical_success'
-            ? 'bg-emerald-500/20 text-emerald-400'
-            : 'bg-red-500/20 text-red-400'
+            ? 'bg-theme-success-fill/20 text-theme-success'
+            : 'bg-theme-danger-fill/20 text-theme-danger'
         "
         data-testid="command-label">
         {{ command.label === "critical_success" ? "Critical Success" : "Critical Failure" }}
@@ -69,7 +69,7 @@
         </button>
         <button
           type="button"
-          class="px-1.5 rounded text-xs text-theme-text-muted hover:text-red-400 hover:bg-theme-bg-hover transition-colors"
+          class="px-1.5 rounded text-xs text-theme-text-muted hover:text-theme-danger hover:bg-theme-bg-hover transition-colors"
           data-testid="reminder-cancel"
           @click="openEditor(true)">
           Cancel
@@ -84,7 +84,7 @@
       data-testid="poll-closed-card">
       <PhTrophy
         class="w-5 h-5 flex-shrink-0 mt-0.5"
-        :class="command.options?.length ? 'text-amber-400' : 'text-theme-text-muted'"
+        :class="command.options?.length ? 'text-theme-warning' : 'text-theme-text-muted'"
         weight="fill" />
       <div class="min-w-0">
         <div v-if="!command.options?.length" class="text-theme-text-secondary">

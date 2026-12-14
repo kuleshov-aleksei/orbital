@@ -29,7 +29,7 @@
         </div>
         <p
           class="mt-1.5 text-xs"
-          :class="error ? 'text-red-400' : 'text-theme-text-muted'"
+          :class="error ? 'text-theme-danger' : 'text-theme-text-muted'"
           aria-live="polite">
           {{ statusText }}
         </p>
@@ -62,7 +62,7 @@ const statusText = computed(() => {
 function segmentClass(i: number): string {
   const lit = (i / SEGMENTS) * 100 <= levelPercent.value
   if (!lit) return "bg-theme-bg-hover"
-  return isHearing.value ? "bg-emerald-500" : "bg-theme-text-muted"
+  return isHearing.value ? "bg-theme-success-fill" : "bg-theme-text-muted"
 }
 
 // Re-open the mic so the test reflects the chosen device and processing.

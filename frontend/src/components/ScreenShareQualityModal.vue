@@ -2,7 +2,9 @@
   <Teleport to="body">
     <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center">
       <!-- Backdrop -->
-      <div class="absolute inset-0 bg-theme-backdrop backdrop-blur-sm" @click="handleCancel" />
+      <div
+        class="orb-modal-backdrop absolute inset-0 bg-theme-backdrop backdrop-blur-sm"
+        @click="handleCancel" />
 
       <!-- Electron Modal: Combined Quality + Source Selection -->
       <div
@@ -51,8 +53,8 @@
           </div>
 
           <div v-else-if="sourcesError" class="text-center py-8">
-            <PhWarning class="w-12 h-12 text-red-400 mx-auto mb-2" />
-            <p class="text-red-400">{{ sourcesError }}</p>
+            <PhWarning class="w-12 h-12 text-theme-danger mx-auto mb-2" />
+            <p class="text-theme-danger">{{ sourcesError }}</p>
           </div>
 
           <div v-else class="grid grid-cols-3 gap-3">
@@ -107,7 +109,7 @@
             <div v-if="winAudioMode === 'app'" class="flex items-center gap-2">
               <select
                 v-model="selectedWinAppPid"
-                class="flex-1 min-w-0 bg-theme-bg-tertiary border border-theme-border rounded-lg px-2 py-1.5 text-sm text-theme-text-primary">
+                class="orb-input flex-1 min-w-0 bg-theme-bg-tertiary border border-theme-border rounded-lg px-2 py-1.5 text-sm text-theme-text-primary">
                 <option :value="null" disabled>
                   {{ winAudioApps.length ? "Choose an app" : "No apps are playing audio" }}
                 </option>
@@ -125,7 +127,9 @@
               </button>
             </div>
           </div>
-          <div v-else-if="selectedSourceIsWindow" class="flex items-start text-xs text-amber-400">
+          <div
+            v-else-if="selectedSourceIsWindow"
+            class="flex items-start text-xs text-theme-warning">
             <PhInfo class="w-4 h-4 mr-1.5 shrink-0 mt-0.5" />
             <span>
               System audio can only be captured when sharing an entire screen. Audio capture is not
@@ -158,14 +162,14 @@
           class="px-5 py-3 border-t border-theme-border flex justify-end space-x-2 flex-shrink-0">
           <button
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-theme-bg-tertiary text-sm text-theme-text-secondary hover:bg-theme-bg-primary transition-colors duration-200"
+            class="orb-button orb-button-secondary px-3 py-1.5 rounded-lg bg-theme-bg-tertiary text-sm text-theme-text-secondary hover:bg-theme-bg-primary transition-colors duration-200"
             @click="handleCancel">
             Cancel
           </button>
 
           <button
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-theme-accent text-sm text-theme-text-on-accent hover:bg-theme-accent/80 transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+            class="orb-button orb-button-primary px-3 py-1.5 rounded-lg bg-theme-accent text-sm text-theme-text-on-accent hover:bg-theme-accent/80 transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="!selectedSourceId || isStarting"
             @click="handleStartShare">
             <div
@@ -248,13 +252,13 @@
         <div class="px-5 py-3 border-t border-theme-border flex justify-end space-x-2">
           <button
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-theme-bg-tertiary text-sm text-theme-text-secondary hover:bg-theme-bg-primary transition-colors duration-200"
+            class="orb-button orb-button-secondary px-3 py-1.5 rounded-lg bg-theme-bg-tertiary text-sm text-theme-text-secondary hover:bg-theme-bg-primary transition-colors duration-200"
             @click="handleCancel">
             Cancel
           </button>
           <button
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-theme-accent text-sm text-theme-text-on-accent hover:bg-theme-accent/80 transition-colors duration-200 flex items-center"
+            class="orb-button orb-button-primary px-3 py-1.5 rounded-lg bg-theme-accent text-sm text-theme-text-on-accent hover:bg-theme-accent/80 transition-colors duration-200 flex items-center"
             @click="handleBrowserStartShare">
             <PhMonitorPlay class="w-4 h-4 mr-1.5" />
             Start

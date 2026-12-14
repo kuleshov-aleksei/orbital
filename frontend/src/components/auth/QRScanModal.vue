@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isOpen"
-    class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50"
+    class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50"
     @click.self="close">
     <div class="bg-theme-bg-secondary rounded-xl shadow-xl w-full max-w-md mx-4 overflow-hidden">
       <div class="px-5 py-4 border-b border-theme-border flex items-center justify-between">
@@ -21,13 +21,13 @@
         <!-- Camera error -->
         <div
           v-if="phase === 'error'"
-          class="p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-300 text-sm mb-4">
+          class="p-3 bg-theme-danger-fill/20 border border-theme-danger-fill rounded-lg text-theme-danger text-sm mb-4">
           {{ errorMessage }}
         </div>
         <button
           v-if="phase === 'error'"
           type="button"
-          class="w-full py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200"
+          class="orb-button orb-button-primary w-full py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200"
           @click="startScanning">
           Try again
         </button>
@@ -46,7 +46,7 @@
               autoplay />
             <div
               v-if="phase === 'starting'"
-              class="absolute inset-0 flex items-center justify-center text-white/80 text-sm">
+              class="absolute inset-0 flex items-center justify-center text-theme-text-primary/80 text-sm">
               Starting camera…
             </div>
           </div>
@@ -57,7 +57,7 @@
             <select
               id="qr-camera-select"
               v-model="selectedCamera"
-              class="w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
+              class="orb-input w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
               @change="switchCamera">
               <option v-for="cam in cameras" :key="cam.deviceId" :value="cam.deviceId">
                 {{ cam.label || "Camera" }}
@@ -93,14 +93,14 @@
           <div class="flex gap-2">
             <button
               type="button"
-              class="flex-1 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg font-medium transition-colors duration-200"
+              class="orb-button orb-button-secondary flex-1 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg font-medium transition-colors duration-200"
               :disabled="phase !== 'confirm'"
               @click="deny">
               Deny
             </button>
             <button
               type="button"
-              class="flex-1 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200 disabled:opacity-50"
+              class="orb-button orb-button-primary flex-1 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200 disabled:opacity-50"
               :disabled="phase !== 'confirm'"
               @click="approve">
               Approve sign-in
@@ -115,12 +115,12 @@
 
         <!-- Done -->
         <div v-if="phase === 'done'" class="py-4 text-center">
-          <PhCheckCircle class="w-12 h-12 text-green-400 mx-auto mb-3" />
+          <PhCheckCircle class="w-12 h-12 text-theme-success mx-auto mb-3" />
           <p class="text-theme-text-primary font-medium mb-1">Device linked</p>
           <p class="text-theme-text-muted text-sm mb-4">The new device is now signed in.</p>
           <button
             type="button"
-            class="px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200"
+            class="orb-button orb-button-primary px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200"
             @click="close">
             Done
           </button>

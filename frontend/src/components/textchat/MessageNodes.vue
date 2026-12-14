@@ -4,7 +4,7 @@
     <br v-else-if="node.type === 'br'" />
     <mark
       v-else-if="node.type === 'highlight'"
-      class="rounded-sm px-px bg-amber-400/30 text-theme-text-primary"
+      class="rounded-sm px-px bg-theme-warning/30 text-theme-text-primary"
       >{{ node.text }}</mark
     >
     <strong v-else-if="node.type === 'bold'" class="font-semibold"

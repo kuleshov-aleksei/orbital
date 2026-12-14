@@ -1,7 +1,7 @@
 <template>
   <div
     :data-testid="`sidebar-room-${room.id}`"
-    class="room-card px-2 py-1.5 rounded-lg cursor-pointer transition-all duration-200 group"
+    class="orb-room-item room-card px-2 py-1.5 rounded-lg cursor-pointer transition-all duration-200 group"
     :class="{
       'bg-transparent hover:bg-theme-bg-hover text-theme-text-primary': isActive,
       'bg-transparent hover:bg-theme-bg-hover active:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary':
@@ -12,6 +12,8 @@
     }"
     :title="isLocked ? 'You don\'t have permission to join this room' : undefined"
     :data-locked="isLocked || undefined"
+    :data-selected="isActive || undefined"
+    :data-unread="(isUnread && !isActive) || undefined"
     v-bind="isDraggable ? { draggable: true } : {}"
     @click="$emit('click')"
     @click.capture="longPress.onClickCapture"
@@ -76,7 +78,7 @@
 
           <span
             v-if="room.type === 'text' && mentionCount > 0"
-            class="ml-2 min-w-[1.25rem] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0"
+            class="ml-2 min-w-[1.25rem] h-5 px-1.5 rounded-full bg-theme-danger-fill text-theme-text-on-fill text-[11px] font-bold flex items-center justify-center flex-shrink-0"
             data-testid="text-channel-mentions"
             :aria-label="`${mentionCount} unread ${mentionCount === 1 ? 'mention' : 'mentions'}`"
             >{{ mentionCount > 99 ? "99+" : mentionCount }}</span
@@ -112,7 +114,7 @@
             <!-- Avatar, ringed while speaking (only known inside our own call) -->
             <span
               class="relative mr-2 flex-shrink-0 rounded-full transition-shadow duration-200"
-              :class="{ 'ring-2 ring-green-500': isSpeaking(user.id) }"
+              :class="{ 'ring-2 ring-theme-success-fill': isSpeaking(user.id) }"
               :data-speaking="isSpeaking(user.id) || undefined">
               <UserAvatar
                 :user-id="user.id"
@@ -131,20 +133,20 @@
           <div class="flex items-center gap-1 flex-shrink-0">
             <PhMicrophone
               v-if="!user.is_muted && !user.is_deafened"
-              class="w-3.5 h-3.5 text-green-400" />
+              class="w-3.5 h-3.5 text-theme-success" />
 
-            <PhMicrophoneSlash v-if="user.is_muted" class="w-3.5 h-3.5 text-red-400" />
+            <PhMicrophoneSlash v-if="user.is_muted" class="w-3.5 h-3.5 text-theme-danger" />
 
-            <PhHeadphones v-if="user.is_deafened" class="w-3.5 h-3.5 text-red-400" />
+            <PhHeadphones v-if="user.is_deafened" class="w-3.5 h-3.5 text-theme-danger" />
 
             <PhVideoCamera
               v-if="user.is_camera_enabled"
-              class="w-3.5 h-3.5 text-blue-400"
+              class="w-3.5 h-3.5 text-theme-info"
               aria-label="Camera on" />
 
             <PhMonitor
               v-if="user.is_screen_sharing"
-              class="w-3.5 h-3.5 text-blue-400"
+              class="w-3.5 h-3.5 text-theme-info"
               aria-label="Sharing screen" />
           </div>
         </div>

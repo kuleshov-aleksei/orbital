@@ -1,6 +1,6 @@
 <template>
   <div
-    class="user-card flex items-center px-3 py-2 rounded-lg hover:bg-theme-bg-hover transition-colors duration-200 cursor-pointer group relative"
+    class="orb-member user-card flex items-center px-3 py-2 rounded-lg hover:bg-theme-bg-hover transition-colors duration-200 cursor-pointer group relative"
     :data-testid="`user-card-${user.id}`"
     role="button"
     tabindex="0"
@@ -42,11 +42,11 @@
       </div>
 
       <div class="text-xs text-theme-text-muted truncate">
-        <span v-if="user.is_speaking" class="text-green-400">Speaking...</span>
+        <span v-if="user.is_speaking" class="text-theme-success">Speaking...</span>
 
-        <span v-else-if="user.is_deafened" class="text-red-400">Deafened</span>
+        <span v-else-if="user.is_deafened" class="text-theme-danger">Deafened</span>
 
-        <span v-else-if="user.is_muted" class="text-red-400">Muted</span>
+        <span v-else-if="user.is_muted" class="text-theme-danger">Muted</span>
 
         <span
           v-else-if="user.custom_status || user.custom_status_emoji"
@@ -73,7 +73,7 @@
     <div
       class="ml-2 flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
       <!-- Muted Icon -->
-      <div v-if="user.is_muted" class="w-4 h-4 text-red-400">
+      <div v-if="user.is_muted" class="w-4 h-4 text-theme-danger">
         <svg fill="currentColor" viewBox="0 0 20 20">
           <path
             fill-rule="evenodd"
@@ -83,7 +83,7 @@
       </div>
 
       <!-- Speaking Indicator -->
-      <div v-if="user.is_speaking" class="w-4 h-4 text-green-400 animate-pulse">
+      <div v-if="user.is_speaking" class="w-4 h-4 text-theme-success animate-pulse">
         <PhSpeakerHigh class="w-3 h-3" />
       </div>
 
@@ -177,7 +177,7 @@ const openProfile = (event: Event) => {
   appearance: none;
   width: 12px;
   height: 12px;
-  background: #10b981;
+  background: var(--orb-success-fill);
   cursor: pointer;
   border-radius: 50%;
 }
@@ -186,7 +186,7 @@ const openProfile = (event: Event) => {
   appearance: none;
   width: 12px;
   height: 12px;
-  background: #10b981;
+  background: var(--orb-success-fill);
   cursor: pointer;
   border-radius: 50%;
   border: none;

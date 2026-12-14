@@ -45,10 +45,12 @@
       <p
         v-for="hint in search.hints"
         :key="hint"
-        class="text-xs px-3 py-2 rounded-md bg-amber-900/30 text-amber-200">
+        class="text-xs px-3 py-2 rounded-md bg-theme-warning-tint/30 text-theme-warning">
         {{ hint }}
       </p>
-      <p v-if="search.error" class="text-sm text-red-400 text-center py-4">{{ search.error }}</p>
+      <p v-if="search.error" class="text-sm text-theme-danger text-center py-4">
+        {{ search.error }}
+      </p>
       <div v-else-if="search.loading && !search.hits.length" class="flex justify-center py-6">
         <PhSpinner class="w-5 h-5 animate-spin text-theme-text-muted" />
       </div>

@@ -2,7 +2,9 @@
   <div
     class="rounded-lg border p-4"
     :class="
-      danger ? 'border-red-500/40 bg-red-500/5' : 'border-theme-border bg-theme-bg-secondary/60'
+      danger
+        ? 'border-theme-danger-fill/40 bg-theme-danger-fill/5'
+        : 'border-theme-border bg-theme-bg-secondary/60'
     ">
     <div v-if="title || $slots.actions" class="mb-3 flex items-start justify-between gap-4">
       <div class="min-w-0">

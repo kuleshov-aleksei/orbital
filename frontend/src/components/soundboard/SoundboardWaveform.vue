@@ -68,7 +68,7 @@ function destroy() {
 async function render() {
   destroy()
   if (!container.value || props.pcm.length === 0) return
-  const muted = themeColor("--color-text-muted", "#9ca3af")
+  const muted = themeColor("--orb-text-muted", "#9ca3af")
   const instance = WaveSurfer.create({
     container: container.value,
     height: "auto",
@@ -92,7 +92,7 @@ async function render() {
   region = regions.addRegion({
     start: range.value.start,
     end: range.value.end,
-    color: "color-mix(in srgb, var(--color-accent) 30%, transparent)",
+    color: "color-mix(in srgb, var(--orb-accent) 30%, transparent)",
     drag: true,
     resize: true,
     minLength: 0.05,

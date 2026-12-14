@@ -1,5 +1,5 @@
 <template>
-  <div class="px-2 py-2" data-testid="dm-list">
+  <div class="orb-dm-list px-2 py-2" data-testid="dm-list">
     <p
       v-if="!dmStore.list.length"
       class="px-3 py-6 text-sm text-theme-text-muted text-center"
@@ -12,13 +12,14 @@
       v-for="dm in dmStore.list"
       :key="dm.roomId"
       type="button"
-      class="w-full flex items-center gap-3 px-2 py-2 rounded-lg text-left transition-colors duration-150"
+      class="orb-dm-item w-full flex items-center gap-3 px-2 py-2 rounded-lg text-left transition-colors duration-150"
       :class="
         textChatStore.activeChannelId === dm.roomId
           ? 'bg-theme-bg-tertiary text-theme-text-primary'
           : 'hover:bg-theme-bg-tertiary/60 text-theme-text-secondary'
       "
       :data-testid="`dm-item-${dm.otherUserId}`"
+      :data-selected="textChatStore.activeChannelId === dm.roomId || undefined"
       @click="$emit('room-selected', dm.roomId)">
       <UserAvatar
         :user-id="dm.otherUserId"
@@ -47,7 +48,7 @@
       </div>
       <span
         v-if="textNotifyStore.mentionCount(dm.roomId) > 0"
-        class="flex-shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-semibold flex items-center justify-center"
+        class="flex-shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-theme-danger-fill text-theme-text-on-fill text-[11px] font-semibold flex items-center justify-center"
         :data-testid="`dm-unread-${dm.otherUserId}`">
         {{ textNotifyStore.mentionCount(dm.roomId) }}
       </span>

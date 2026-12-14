@@ -14,7 +14,7 @@
         v-model="query"
         type="text"
         placeholder="Search emoji"
-        class="flex-1 min-w-0 px-2 py-1 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+        class="orb-input flex-1 min-w-0 px-2 py-1 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
         data-testid="emoji-search"
         @keydown.enter.prevent="pickFirstResult($event)" />
     </div>
@@ -372,7 +372,7 @@ onMounted(() => {
 }
 .emoji-cell:hover,
 .emoji-cell:focus-visible {
-  background-color: var(--color-bg-hover);
+  background-color: var(--orb-bg-hover);
   outline: none;
 }
 </style>

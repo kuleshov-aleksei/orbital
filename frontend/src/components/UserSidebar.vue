@@ -1,7 +1,7 @@
 <template>
   <div
     ref="sidebarRoot"
-    class="user-sidebar flex flex-col fixed lg:relative inset-y-0 right-0 z-40 lg:z-auto transition-all duration-300 bg-theme-bg-secondary"
+    class="orb-member-list user-sidebar flex flex-col fixed lg:relative inset-y-0 right-0 z-40 lg:z-auto transition-all duration-300 bg-theme-bg-secondary"
     data-testid="user-sidebar"
     :class="sidebarClasses">
     <!-- Mobile Close Button -->
@@ -31,7 +31,7 @@
       <!-- Toggle Button - Integrated into header -->
       <button
         type="button"
-        class="flex items-center justify-center w-7 h-7 rounded-md bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary transition-all duration-200"
+        class="orb-button orb-button-secondary flex items-center justify-center w-7 h-7 rounded-md bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary transition-all duration-200"
         :class="{ 'rotate-180': isCollapsed }"
         :title="isCollapsed ? 'Expand' : 'Collapse'"
         @click="toggleCollapse">
@@ -83,7 +83,7 @@
         <!-- Speaking indicator ring -->
         <div
           v-if="user.is_speaking"
-          class="absolute inset-0 rounded-full ring-2 ring-green-400 ring-offset-2 ring-offset-theme-bg-secondary"></div>
+          class="absolute inset-0 rounded-full ring-2 ring-theme-success ring-offset-2 ring-offset-theme-bg-secondary"></div>
       </div>
       <!-- Show "+X" if there are more users -->
       <div

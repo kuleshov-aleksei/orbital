@@ -10,7 +10,7 @@
       </div>
       <div class="min-w-0">
         <h3 class="text-sm font-semibold text-theme-text-primary">Mic check</h3>
-        <p class="text-xs" :class="error ? 'text-red-400' : 'text-theme-text-muted'">
+        <p class="text-xs" :class="error ? 'text-theme-danger' : 'text-theme-text-muted'">
           {{ statusText }}
         </p>
       </div>
@@ -21,7 +21,7 @@
       <select
         v-model="selectedDevice"
         aria-label="Input device"
-        class="min-w-0 w-48 shrink bg-theme-bg-tertiary text-theme-text-primary text-sm rounded-lg px-2 py-1.5 border border-theme-border focus:outline-none focus:border-theme-accent">
+        class="orb-input min-w-0 w-48 shrink bg-theme-bg-tertiary text-theme-text-primary text-sm rounded-lg px-2 py-1.5 border border-theme-border focus:outline-none focus:border-theme-accent">
         <option value="">System default</option>
         <option
           v-for="device in audioStore.availableInputDevices"
@@ -34,7 +34,7 @@
         <div
           data-testid="mic-check-meter"
           class="h-full rounded-full transition-[width] duration-75"
-          :class="isHearing ? 'bg-green-500' : 'bg-theme-text-muted'"
+          :class="isHearing ? 'bg-theme-success-fill' : 'bg-theme-text-muted'"
           :style="{ width: `${levelPercent}%` }"></div>
       </div>
     </div>
@@ -43,7 +43,7 @@
       type="button"
       :data-testid="isActive ? 'mic-check-stop' : 'mic-check-start'"
       :disabled="isStarting"
-      class="shrink-0 px-3 py-1.5 rounded-lg bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-default"
+      class="orb-button orb-button-secondary shrink-0 px-3 py-1.5 rounded-lg bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-default"
       @click="isActive ? stop() : start()">
       {{ isActive ? "Stop" : isStarting ? "Starting…" : "Test your mic" }}
     </button>

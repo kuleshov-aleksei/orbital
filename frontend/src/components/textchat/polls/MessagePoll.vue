@@ -126,7 +126,7 @@
         <button
           v-if="selecting && poll.multiple"
           type="button"
-          class="px-3 py-1.5 rounded-md font-semibold bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50"
+          class="orb-button orb-button-primary px-3 py-1.5 rounded-md font-semibold bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50"
           :disabled="busy || !selectionChanged || (!selection.length && !voted)"
           data-testid="poll-submit-vote"
           @click="submitSelection">
@@ -161,7 +161,7 @@
         <button
           v-if="!confirmingEnd"
           type="button"
-          class="text-theme-text-secondary hover:text-red-400"
+          class="text-theme-text-secondary hover:text-theme-danger"
           data-testid="poll-end"
           @click="confirmingEnd = true">
           End poll
@@ -170,7 +170,7 @@
           <span class="text-theme-text-secondary">End now?</span>
           <button
             type="button"
-            class="font-semibold text-red-400 hover:text-red-300"
+            class="font-semibold text-theme-danger hover:text-theme-danger"
             data-testid="poll-end-confirm"
             @click="endPoll">
             End

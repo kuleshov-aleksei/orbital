@@ -45,7 +45,7 @@
       <button
         v-if="d.key === selected"
         type="button"
-        class="absolute left-1/2 -top-5 -translate-x-1/2 w-5 h-5 rounded-full bg-theme-accent text-theme-text-on-accent border-2 border-white shadow cursor-alias touch-none flex items-center justify-center"
+        class="orb-button orb-button-primary absolute left-1/2 -top-5 -translate-x-1/2 w-5 h-5 rounded-full bg-theme-accent text-theme-text-on-accent border-2 border-white shadow cursor-alias touch-none flex items-center justify-center"
         title="Drag to rotate"
         aria-label="Rotate toy"
         @pointerdown.stop="startRotate($event, d)">

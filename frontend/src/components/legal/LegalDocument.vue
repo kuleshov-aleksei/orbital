@@ -11,18 +11,18 @@ defineProps<{ doc: LegalDocId }>()
 <style>
 /* Not scoped: the rules style the markup of the child document components. */
 .legal-doc {
-  color: var(--color-text-secondary);
+  color: var(--orb-text-secondary);
   font-size: 0.9375rem;
   line-height: 1.65;
 }
 .legal-doc h2 {
-  color: var(--color-text-primary);
+  color: var(--orb-text-primary);
   font-size: 1.125rem;
   font-weight: 600;
   margin: 1.75rem 0 0.5rem;
 }
 .legal-doc h3 {
-  color: var(--color-text-primary);
+  color: var(--orb-text-primary);
   font-size: 1rem;
   font-weight: 600;
   margin: 1.25rem 0 0.375rem;
@@ -45,25 +45,25 @@ defineProps<{ doc: LegalDocId }>()
   margin-bottom: 0.375rem;
 }
 .legal-doc strong {
-  color: var(--color-text-primary);
+  color: var(--orb-text-primary);
   font-weight: 600;
 }
 .legal-doc a {
-  color: var(--color-accent);
+  color: var(--orb-accent);
   text-decoration: underline;
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
 }
 .legal-doc a:hover {
-  color: var(--color-accent-hover);
+  color: var(--orb-accent-hover);
 }
 .legal-doc .legal-meta {
-  color: var(--color-text-muted);
+  color: var(--orb-text-muted);
   font-size: 0.8125rem;
 }
 .legal-doc .legal-summary {
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
+  background: var(--orb-bg-tertiary);
+  border: 1px solid var(--orb-border);
   border-radius: 0.5rem;
   padding: 0.875rem 1rem 0.25rem;
   margin-bottom: 1rem;

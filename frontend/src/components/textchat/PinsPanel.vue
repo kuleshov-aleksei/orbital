@@ -52,7 +52,7 @@
         <div class="flex gap-2 mt-2 text-xs">
           <button
             type="button"
-            class="px-2 py-1 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary"
+            class="orb-button orb-button-secondary px-2 py-1 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary"
             data-testid="pinned-jump"
             @click="$emit('jump', m.id)">
             Jump
@@ -60,7 +60,7 @@
           <button
             v-if="canManage"
             type="button"
-            class="px-2 py-1 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary"
+            class="orb-button orb-button-secondary px-2 py-1 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary"
             data-testid="pinned-unpin"
             @click="$emit('unpin', m.id)">
             Unpin

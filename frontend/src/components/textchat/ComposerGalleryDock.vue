@@ -53,7 +53,7 @@
         <button
           v-if="permission === 'prompt'"
           type="button"
-          class="px-4 py-2 rounded-md bg-theme-accent text-sm font-semibold text-white active:opacity-80"
+          class="orb-button orb-button-primary px-4 py-2 rounded-md bg-theme-accent text-sm font-semibold text-theme-text-on-accent active:opacity-80"
           data-testid="gallery-allow"
           @click="allow">
           Allow access
@@ -61,14 +61,14 @@
         <button
           v-else
           type="button"
-          class="px-4 py-2 rounded-md bg-theme-accent text-sm font-semibold text-white active:opacity-80"
+          class="orb-button orb-button-primary px-4 py-2 rounded-md bg-theme-accent text-sm font-semibold text-theme-text-on-accent active:opacity-80"
           data-testid="gallery-settings"
           @click="gallery.openSettings()">
           Open settings
         </button>
         <button
           type="button"
-          class="px-4 py-2 rounded-md bg-theme-bg-tertiary text-sm text-theme-text-primary active:bg-theme-bg-hover"
+          class="orb-button orb-button-secondary px-4 py-2 rounded-md bg-theme-bg-tertiary text-sm text-theme-text-primary active:bg-theme-bg-hover"
           :disabled="!online"
           @click="emit('files')">
           Browse files
@@ -95,7 +95,7 @@
         <!-- Camera: nothing touches the camera until this is tapped. -->
         <button
           type="button"
-          class="tile flex flex-col items-center justify-center gap-1.5 bg-theme-bg-tertiary text-theme-text-secondary active:bg-theme-bg-hover"
+          class="orb-button orb-button-secondary tile flex flex-col items-center justify-center gap-1.5 bg-theme-bg-tertiary text-theme-text-secondary active:bg-theme-bg-hover"
           :disabled="capturing || !online"
           aria-label="Take a photo"
           data-testid="gallery-camera"
@@ -166,7 +166,7 @@
               class="w-6 h-6 flex items-center justify-center rounded-full border-2 text-xs font-bold"
               :class="
                 order(item.id) > 0
-                  ? 'border-white bg-theme-accent text-white'
+                  ? 'border-white bg-theme-accent text-theme-text-on-accent'
                   : 'border-white/90 bg-black/25 text-transparent'
               "
               aria-hidden="true">
@@ -212,7 +212,7 @@
       </button>
       <button
         type="button"
-        class="ml-auto px-4 py-2 rounded-md bg-theme-accent text-sm font-semibold text-white active:opacity-80 disabled:opacity-50"
+        class="orb-button orb-button-primary ml-auto px-4 py-2 rounded-md bg-theme-accent text-sm font-semibold text-theme-text-on-accent active:opacity-80 disabled:opacity-50"
         :disabled="!online || reading"
         data-testid="gallery-attach"
         @click="attachSelected">
@@ -573,12 +573,12 @@ onBeforeUnmount(() => {
   border-radius: 0.375rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--color-theme-text-muted);
+  color: var(--orb-text-muted);
 }
 
 .dock-btn:active {
-  background-color: var(--color-theme-bg-hover);
-  color: var(--color-theme-text-primary);
+  background-color: var(--orb-bg-hover);
+  color: var(--orb-text-primary);
 }
 
 .dock-btn:disabled {

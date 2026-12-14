@@ -24,6 +24,7 @@ Upgrading from an older version converts legacy admins to an **Admin** role with
 | Manage Soundboard | role | Rename, edit and delete any soundboard clip | |
 | Upload Emojis | role | Add custom emojis | |
 | Manage Emojis | role | Rename and delete any custom emoji | |
+| Submit Themes | role | Send themes to the gallery for review and upload theme images; publishing still needs the super admin's approval ([specs/THEMES.md](specs/THEMES.md)) | ✓ (not guests) |
 | Manage Rooms | role + override | Create, edit, delete and reorder rooms and categories | |
 | View Room | role + override | See the room, its members and their media state | ✓ |
 | Connect | role + override | Join a voice room | ✓ |

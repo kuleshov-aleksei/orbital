@@ -1,7 +1,7 @@
 <template>
   <div
     ref="containerRef"
-    class="relative w-full bg-gray-900 rounded-xl border border-gray-700"
+    class="relative w-full bg-theme-bg-primary rounded-xl border border-theme-border-subtle"
     :style="{ aspectRatio: '1 / 1', maxWidth: '650px', width: '100%' }">
     <!-- SVG connection lines (viewBox matches svgSize coordinate space) -->
     <svg
@@ -33,11 +33,11 @@
         }">
         <div
           class="flex flex-col items-center gap-px text-[10px] font-mono whitespace-nowrap leading-tight">
-          <span class="text-gray-300 flex items-center gap-0.5">
+          <span class="text-theme-text-secondary flex items-center gap-0.5">
             {{ line.shortA }}<PhArrowRight :size="16" />{{ line.shortB }}:
             {{ formatBitrate(line.bitrateAtoB) }}
           </span>
-          <span class="text-gray-300 flex items-center gap-0.5">
+          <span class="text-theme-text-secondary flex items-center gap-0.5">
             {{ line.shortB }}<PhArrowRight :size="16" />{{ line.shortA }}:
             {{ formatBitrate(line.bitrateBtoA) }}
           </span>
@@ -63,7 +63,7 @@
       @click.stop="onAvatarClick(node.userId)">
       <UserAvatar :user-id="node.userId" :size="avatarSize" :show-status="false" />
       <div class="text-center mt-1">
-        <div class="text-xs text-gray-400 truncate max-w-[64px]">
+        <div class="text-xs text-theme-text-muted truncate max-w-[64px]">
           {{ getNickname(node.userId) }}
         </div>
       </div>
@@ -80,8 +80,8 @@
     <!-- Empty state -->
     <div v-if="allUserIds.length === 0" class="absolute inset-0 flex items-center justify-center">
       <div class="text-center">
-        <div class="text-gray-400 text-sm">No participants</div>
-        <div class="text-gray-500 text-xs mt-1">Waiting for stats reports...</div>
+        <div class="text-theme-text-muted text-sm">No participants</div>
+        <div class="text-theme-text-faint text-xs mt-1">Waiting for stats reports...</div>
       </div>
     </div>
   </div>

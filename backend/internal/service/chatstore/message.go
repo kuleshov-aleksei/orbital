@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -310,6 +311,22 @@ const (
 var gifProviderDomains = map[string][]string{
 	"klipy": {"klipy.com"},
 	"giphy": {"giphy.com"},
+}
+
+// GIFMediaSources lists the CSP sources (`https://<domain>` and
+// `https://*.<domain>`) of every provider's media hosts, sorted: exactly the
+// hosts NormalizeGIF accepts, so any stored GIF can be shown. Every provider
+// is listed, not only the configured one, so old messages keep rendering
+// after the provider changes.
+func GIFMediaSources() []string {
+	var out []string
+	for _, domains := range gifProviderDomains {
+		for _, d := range domains {
+			out = append(out, "https://"+d, "https://*."+d)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 var gifIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)

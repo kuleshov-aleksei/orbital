@@ -6,17 +6,20 @@
       </span>
       <span
         v-if="userStore.currentUser?.emailVerified === true"
-        class="flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium bg-green-600/20 text-green-400">
+        class="flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium bg-theme-success-fill/20 text-theme-success">
         Verified
       </span>
       <span
         v-else-if="userStore.currentUser?.emailVerified === false"
-        class="flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium bg-yellow-600/20 text-yellow-400">
+        class="flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium bg-theme-warning-fill/20 text-theme-warning">
         Not verified
       </span>
     </div>
 
-    <p v-if="notice && !open" class="mb-3 text-sm text-green-400" data-testid="email-change-notice">
+    <p
+      v-if="notice && !open"
+      class="mb-3 text-sm text-theme-success"
+      data-testid="email-change-notice">
       {{ notice }}
     </p>
 
@@ -25,6 +28,7 @@
       <input
         id="new-email"
         v-model="newEmail"
+        class="orb-input"
         type="email"
         autocomplete="email"
         required
@@ -37,6 +41,7 @@
       <input
         id="email-change-password"
         v-model="password"
+        class="orb-input"
         type="password"
         autocomplete="current-password"
         required
@@ -46,21 +51,21 @@
         We'll send a link to the new address. Your email changes once you open it.
       </p>
 
-      <p v-if="errorMessage" class="text-xs text-red-400" data-testid="email-change-error">
+      <p v-if="errorMessage" class="text-xs text-theme-danger" data-testid="email-change-error">
         {{ errorMessage }}
       </p>
 
       <div class="flex gap-2 pt-1">
         <button
           type="submit"
-          class="flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="orb-button orb-button-primary flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           :disabled="submitting || !newEmail.trim() || !password || !connectionStore.isOnline"
           data-testid="email-change-submit">
           {{ submitting ? "Saving…" : "Change email" }}
         </button>
         <button
           type="button"
-          class="flex-1 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200"
+          class="orb-button orb-button-secondary flex-1 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200"
           :disabled="submitting"
           @click="close">
           Cancel
@@ -71,7 +76,7 @@
     <button
       v-else
       type="button"
-      class="flex items-center gap-2 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+      class="orb-button orb-button-secondary flex items-center gap-2 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
       :disabled="!connectionStore.isOnline"
       data-testid="email-change-open"
       @click="openForm">

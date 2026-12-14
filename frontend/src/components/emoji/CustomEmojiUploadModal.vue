@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4"
       @click.self="close"
       @keydown.esc="close">
       <div
@@ -55,7 +55,7 @@
               <div class="min-w-0">
                 <button
                   type="button"
-                  class="px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
+                  class="orb-button orb-button-secondary px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
                   :disabled="isUploading"
                   @click="fileInput?.click()">
                   {{ items.length ? "Add images" : "Choose images" }}
@@ -91,7 +91,7 @@
                 :maxlength="MAX_NAME"
                 placeholder="Party parrot"
                 data-testid="custom-emoji-name"
-                class="w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary" />
+                class="orb-input w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary" />
             </div>
 
             <div>
@@ -132,13 +132,13 @@
                   :maxlength="MAX_NAME"
                   :disabled="!item.valid || isUploading"
                   :title="item.file.name"
-                  class="w-full px-2 py-1 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary disabled:opacity-60" />
-                <p v-if="item.error" class="mt-0.5 text-[11px] text-red-400 truncate">
+                  class="orb-input w-full px-2 py-1 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary disabled:opacity-60" />
+                <p v-if="item.error" class="mt-0.5 text-[11px] text-theme-danger truncate">
                   {{ item.error }}
                 </p>
                 <p
                   v-else-if="duplicateIds.has(item.id)"
-                  class="mt-0.5 text-[11px] text-red-400 truncate">
+                  class="mt-0.5 text-[11px] text-theme-danger truncate">
                   Duplicate name in this batch
                 </p>
               </div>
@@ -146,7 +146,9 @@
                 <PhSpinner
                   v-if="item.status === 'uploading'"
                   class="w-4 h-4 animate-spin text-theme-text-muted" />
-                <PhWarningCircle v-else-if="item.status === 'error'" class="w-4 h-4 text-red-400" />
+                <PhWarningCircle
+                  v-else-if="item.status === 'error'"
+                  class="w-4 h-4 text-theme-danger" />
                 <button
                   v-else
                   type="button"
@@ -160,27 +162,27 @@
             </li>
           </ul>
 
-          <p v-if="isBatch && overLimit" class="text-xs text-amber-400">
+          <p v-if="isBatch && overLimit" class="text-xs text-theme-warning">
             Only {{ remainingSlots }} of {{ uploadable.length }} will fit: the library holds up to
             {{ customEmojisStore.max }} emojis.
           </p>
           <p v-if="uploadedCount > 0" class="text-sm text-theme-text-secondary">
             Uploaded {{ uploadedCount }}. Fix the remaining ones and try again.
           </p>
-          <p v-if="error || single?.error" class="text-sm text-red-400">
+          <p v-if="error || single?.error" class="text-sm text-theme-danger">
             {{ error || single?.error }}
           </p>
 
           <div class="flex justify-end gap-2 pt-1">
             <button
               type="button"
-              class="px-4 py-2 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
+              class="orb-button orb-button-secondary px-4 py-2 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
               @click="close">
               Cancel
             </button>
             <button
               type="submit"
-              class="px-4 py-2 text-sm rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed"
+              class="orb-button orb-button-primary px-4 py-2 text-sm rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed"
               :disabled="!canSubmit"
               data-testid="custom-emoji-submit">
               {{ submitLabel }}

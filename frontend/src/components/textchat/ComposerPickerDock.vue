@@ -119,7 +119,7 @@ watch(
   border-radius: 0.375rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--color-theme-text-muted);
+  color: var(--orb-text-muted);
   transition:
     background-color 150ms ease-out,
     color 150ms ease-out;
@@ -127,13 +127,13 @@ watch(
 
 .picker-tab:active,
 .picker-tab--active {
-  background-color: var(--color-theme-bg-hover);
-  color: var(--color-theme-text-primary);
+  background-color: var(--orb-bg-hover);
+  color: var(--orb-text-primary);
 }
 
 @media (hover: hover) {
   .picker-tab:hover {
-    color: var(--color-theme-text-primary);
+    color: var(--orb-text-primary);
   }
 }
 </style>

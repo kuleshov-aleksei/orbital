@@ -1,17 +1,21 @@
 <template>
-  <div class="bg-gray-800 rounded-lg border border-gray-700" data-testid="soundboard-admin">
-    <div class="p-4 border-b border-gray-700 flex items-center justify-between gap-4">
-      <h2 class="text-lg font-semibold text-white">Soundboard</h2>
+  <div
+    class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle"
+    data-testid="soundboard-admin">
+    <div class="p-4 border-b border-theme-border-subtle flex items-center justify-between gap-4">
+      <h2 class="text-lg font-semibold text-theme-text-primary">Soundboard</h2>
       <div class="flex items-center gap-3">
         <input
           v-model="query"
           type="text"
           placeholder="Search"
-          class="bg-gray-700 text-white px-2 py-1 rounded text-sm border border-gray-600 focus:border-indigo-500 outline-none w-40" />
-        <span class="text-sm text-gray-400 whitespace-nowrap">{{ sounds.length }} sounds</span>
+          class="orb-input bg-theme-bg-tertiary text-theme-text-primary px-2 py-1 rounded text-sm border border-theme-border focus:border-theme-accent outline-none w-40" />
+        <span class="text-sm text-theme-text-muted whitespace-nowrap"
+          >{{ sounds.length }} sounds</span
+        >
         <button
           type="button"
-          class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+          class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
           :disabled="soundboardStore.isLoading"
           @click="soundboardStore.fetchSounds()">
           {{ soundboardStore.isLoading ? "Loading..." : "Refresh" }}
@@ -20,7 +24,7 @@
           v-if="canUpload"
           type="button"
           data-testid="soundboard-admin-upload"
-          class="px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded transition-colors flex items-center gap-1.5"
+          class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded transition-colors flex items-center gap-1.5"
           @click="isUploadOpen = true">
           <PhUploadSimple class="w-4 h-4" />
           Upload
@@ -28,36 +32,36 @@
       </div>
     </div>
 
-    <p v-if="error" class="px-4 pt-3 text-sm text-red-400">{{ error }}</p>
+    <p v-if="error" class="px-4 pt-3 text-sm text-theme-danger">{{ error }}</p>
 
-    <div class="divide-y divide-gray-700">
+    <div class="divide-y divide-theme-border-subtle">
       <div
         v-for="sound in sounds"
         :key="sound.id"
-        class="p-4 hover:bg-gray-700/50 transition-colors">
+        class="p-4 hover:bg-theme-bg-tertiary/50 transition-colors">
         <!-- Edit mode -->
         <div v-if="editingId === sound.id" class="space-y-2">
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="h-8 w-8 shrink-0 rounded flex items-center justify-center bg-gray-700 hover:bg-gray-600"
+              class="orb-button orb-button-secondary h-8 w-8 shrink-0 rounded flex items-center justify-center bg-theme-bg-tertiary hover:bg-theme-bg-hover"
               title="Pick an emoji"
               @click="isPickerOpen = !isPickerOpen">
               <EmojiGlyph v-if="draft.emoji" :emoji-ref="draft.emoji" :size="18" />
-              <PhSmiley v-else class="w-4 h-4 text-gray-400" />
+              <PhSmiley v-else class="w-4 h-4 text-theme-text-muted" />
             </button>
             <input
               v-model="draft.name"
               type="text"
               maxlength="32"
               placeholder="Name"
-              class="bg-gray-700 text-white px-2 py-1 rounded text-sm border border-gray-600 focus:border-indigo-500 outline-none flex-1"
+              class="orb-input bg-theme-bg-tertiary text-theme-text-primary px-2 py-1 rounded text-sm border border-theme-border focus:border-theme-accent outline-none flex-1"
               @keyup.enter="save(sound.id)"
               @keyup.escape="cancelEdit" />
             <button
               v-if="draft.emoji"
               type="button"
-              class="text-xs text-gray-400 hover:text-white"
+              class="text-xs text-theme-text-muted hover:text-theme-text-primary"
               @click="draft.emoji = ''">
               Clear emoji
             </button>
@@ -71,19 +75,19 @@
             v-model="draft.aliases"
             type="text"
             placeholder="Aliases, comma separated"
-            class="bg-gray-700 text-white px-2 py-1 rounded text-sm border border-gray-600 focus:border-indigo-500 outline-none w-full"
+            class="orb-input bg-theme-bg-tertiary text-theme-text-primary px-2 py-1 rounded text-sm border border-theme-border focus:border-theme-accent outline-none w-full"
             @keyup.enter="save(sound.id)"
             @keyup.escape="cancelEdit" />
           <div class="flex justify-end gap-2">
             <button
               type="button"
-              class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded"
+              class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
               @click="cancelEdit">
               Cancel
             </button>
             <button
               type="button"
-              class="px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded disabled:opacity-50"
+              class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded disabled:opacity-50"
               :disabled="busyId === sound.id || !draft.name.trim()"
               @click="save(sound.id)">
               {{ busyId === sound.id ? "Saving..." : "Save" }}
@@ -96,11 +100,11 @@
           <div class="flex items-center gap-3 min-w-0">
             <span class="w-8 text-center shrink-0">
               <EmojiGlyph v-if="sound.emoji" :emoji-ref="sound.emoji" :size="20" />
-              <PhSpeakerHigh v-else class="w-5 h-5 text-gray-500 inline" />
+              <PhSpeakerHigh v-else class="w-5 h-5 text-theme-text-faint inline" />
             </span>
             <div class="min-w-0">
-              <div class="font-medium text-white truncate">{{ sound.name }}</div>
-              <div class="text-sm text-gray-400 truncate">
+              <div class="font-medium text-theme-text-primary truncate">{{ sound.name }}</div>
+              <div class="text-sm text-theme-text-muted truncate">
                 <span v-if="sound.aliases.length">{{ sound.aliases.join(", ") }} · </span>
                 {{ formatSize(sound.file_size) }} · {{ uploaderName(sound.uploaded_by) }} ·
                 {{ new Date(sound.created_at).toLocaleDateString() }}
@@ -111,23 +115,23 @@
           <div class="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              class="h-8 w-8 flex items-center justify-center bg-gray-600 hover:bg-gray-500 text-white rounded"
+              class="orb-button orb-button-secondary h-8 w-8 flex items-center justify-center bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
               title="Preview (only you hear it)"
               @click="previewSoundboardSound(sound)">
               <PhPlay class="w-4 h-4" />
             </button>
             <template v-if="confirmDeleteId === sound.id">
-              <span class="text-sm text-gray-300">Delete?</span>
+              <span class="text-sm text-theme-text-secondary">Delete?</span>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded disabled:opacity-50"
+                class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded disabled:opacity-50"
                 :disabled="busyId === sound.id"
                 @click="remove(sound.id)">
                 {{ busyId === sound.id ? "Deleting..." : "Yes" }}
               </button>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
                 @click="confirmDeleteId = null">
                 No
               </button>
@@ -135,13 +139,13 @@
             <template v-else>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
                 @click="startEdit(sound)">
                 Edit
               </button>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded flex items-center gap-1.5"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded flex items-center gap-1.5"
                 title="Trim and normalize this clip"
                 @click="audioEditSound = sound">
                 <PhWaveform class="w-4 h-4" />
@@ -149,7 +153,7 @@
               </button>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded"
+                class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded"
                 @click="confirmDeleteId = sound.id">
                 Delete
               </button>
@@ -167,8 +171,8 @@
     <SoundboardUploadModal v-if="isUploadOpen" @close="isUploadOpen = false" />
 
     <div v-if="sounds.length === 0 && !soundboardStore.isLoading" class="p-8 text-center">
-      <PhMusicNotes class="w-12 h-12 text-gray-600 mx-auto mb-4" />
-      <p class="text-gray-400">
+      <PhMusicNotes class="w-12 h-12 text-theme-text-faint mx-auto mb-4" />
+      <p class="text-theme-text-muted">
         {{ query ? "No sounds match your search" : "No soundboard sounds yet" }}
       </p>
     </div>

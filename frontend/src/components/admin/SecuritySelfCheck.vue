@@ -3,12 +3,12 @@
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <div class="flex items-center gap-2">
-          <PhShieldCheck class="w-5 h-5 text-indigo-400" />
+          <PhShieldCheck class="w-5 h-5 text-theme-text-link" />
 
-          <h2 class="text-lg font-semibold text-white">Security self-check</h2>
+          <h2 class="text-lg font-semibold text-theme-text-primary">Security self-check</h2>
         </div>
 
-        <p class="text-sm text-gray-400 mt-1">
+        <p class="text-sm text-theme-text-muted mt-1">
           Checks the running backend configuration for common production risks. Secrets are never
           displayed.
         </p>
@@ -16,7 +16,7 @@
 
       <button
         type="button"
-        class="inline-flex items-center justify-center gap-2 px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors disabled:opacity-50"
+        class="orb-button orb-button-secondary inline-flex items-center justify-center gap-2 px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors disabled:opacity-50"
         :disabled="loading"
         @click="loadReport">
         <PhArrowsClockwise class="w-4 h-4" :class="{ 'animate-spin': loading }" />
@@ -26,13 +26,13 @@
 
     <div
       v-if="error"
-      class="rounded-lg border border-red-700 bg-red-900/20 p-4 text-sm text-red-300">
+      class="rounded-lg border border-theme-danger-fill bg-theme-danger-tint/20 p-4 text-sm text-theme-danger">
       {{ error }}
     </div>
 
     <div
       v-if="loading && !report"
-      class="rounded-lg border border-gray-700 bg-gray-800 p-8 text-center text-sm text-gray-400">
+      class="rounded-lg border border-theme-border-subtle bg-theme-bg-secondary p-8 text-center text-sm text-theme-text-muted">
       Running configuration checks...
     </div>
 
@@ -43,10 +43,10 @@
         <div class="min-w-0 flex-1">
           <p class="font-semibold" :class="overallTextClass">{{ overallLabel }}</p>
 
-          <p class="text-sm text-gray-300 mt-1">{{ summaryText }}</p>
+          <p class="text-sm text-theme-text-secondary mt-1">{{ summaryText }}</p>
         </div>
 
-        <span class="text-xs text-gray-400 whitespace-nowrap">
+        <span class="text-xs text-theme-text-muted whitespace-nowrap">
           {{ report.checks.length }} checks
         </span>
       </div>
@@ -55,7 +55,7 @@
         <div
           v-for="check in report.checks"
           :key="check.id"
-          class="rounded-lg border border-gray-700 bg-gray-800 p-4">
+          class="rounded-lg border border-theme-border-subtle bg-theme-bg-secondary p-4">
           <div class="flex items-start gap-3">
             <component
               :is="iconFor(check.status)"
@@ -64,7 +64,7 @@
 
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <h3 class="font-medium text-white">{{ check.title }}</h3>
+                <h3 class="font-medium text-theme-text-primary">{{ check.title }}</h3>
 
                 <span
                   class="px-2 py-0.5 text-xs font-medium rounded border"
@@ -79,28 +79,28 @@
                 </span>
               </div>
 
-              <p class="text-sm text-gray-300 mt-2">
+              <p class="text-sm text-theme-text-secondary mt-2">
                 <template
                   v-for="(part, index) in inlineTextParts(check.message)"
                   :key="`message-${check.id}-${index}`">
                   <code
                     v-if="index % 2 === 1"
-                    class="px-1 py-0.5 rounded bg-gray-900/70 font-mono text-xs text-gray-200">
+                    class="px-1 py-0.5 rounded bg-theme-bg-primary/70 font-mono text-xs text-theme-text-secondary">
                     {{ part }}
                   </code>
                   <span v-else>{{ part }}</span>
                 </template>
               </p>
 
-              <p class="text-sm text-gray-400 mt-2">
-                <span class="font-medium text-gray-300">Recommendation:</span>
+              <p class="text-sm text-theme-text-muted mt-2">
+                <span class="font-medium text-theme-text-secondary">Recommendation:</span>
 
                 <template
                   v-for="(part, index) in inlineTextParts(check.recommendation)"
                   :key="`recommendation-${check.id}-${index}`">
                   <code
                     v-if="index % 2 === 1"
-                    class="px-1 py-0.5 rounded bg-gray-900/70 font-mono text-xs text-gray-200">
+                    class="px-1 py-0.5 rounded bg-theme-bg-primary/70 font-mono text-xs text-theme-text-secondary">
                     {{ part }}
                   </code>
                   <span v-else>{{ part }}</span>
@@ -111,7 +111,7 @@
         </div>
       </div>
 
-      <p class="text-xs text-gray-500">
+      <p class="text-xs text-theme-text-faint">
         Checked {{ formatDate(report.generated_at) }}. Results reflect the backend process
         environment; restart the backend after changing <code>.env</code>.
       </p>
@@ -195,11 +195,11 @@ const summaryText = computed(() => {
 const overallCardClass = computed(() => {
   switch (report.value?.overall_status) {
     case "fail":
-      return "border-red-700 bg-red-900/20"
+      return "border-theme-danger-fill bg-theme-danger-tint/20"
     case "warn":
-      return "border-amber-700 bg-amber-900/20"
+      return "border-theme-warning-fill bg-theme-warning-tint/20"
     default:
-      return "border-green-700 bg-green-900/20"
+      return "border-theme-success-fill bg-theme-success-tint/20"
   }
 })
 
@@ -217,22 +217,22 @@ const overallIcon = computed(() => {
 const overallIconClass = computed(() => {
   switch (report.value?.overall_status) {
     case "fail":
-      return "text-red-400"
+      return "text-theme-danger"
     case "warn":
-      return "text-amber-400"
+      return "text-theme-warning"
     default:
-      return "text-green-400"
+      return "text-theme-success"
   }
 })
 
 const overallTextClass = computed(() => {
   switch (report.value?.overall_status) {
     case "fail":
-      return "text-red-300"
+      return "text-theme-danger"
     case "warn":
-      return "text-amber-300"
+      return "text-theme-warning"
     default:
-      return "text-green-300"
+      return "text-theme-success"
   }
 })
 
@@ -252,41 +252,41 @@ const iconFor = (status: SecurityCheckStatus) => {
 const statusTextClass = (status: SecurityCheckStatus) => {
   switch (status) {
     case "pass":
-      return "text-green-400"
+      return "text-theme-success"
     case "warn":
-      return "text-amber-400"
+      return "text-theme-warning"
     case "fail":
-      return "text-red-400"
+      return "text-theme-danger"
     default:
-      return "text-sky-400"
+      return "text-theme-info"
   }
 }
 
 const statusBadgeClass = (status: SecurityCheckStatus) => {
   switch (status) {
     case "pass":
-      return "border-green-700 bg-green-500/15 text-green-300"
+      return "border-theme-success-fill bg-theme-success-fill/15 text-theme-success"
     case "warn":
-      return "border-amber-700 bg-amber-500/15 text-amber-300"
+      return "border-theme-warning-fill bg-theme-warning-fill/15 text-theme-warning"
     case "fail":
-      return "border-red-700 bg-red-500/15 text-red-300"
+      return "border-theme-danger-fill bg-theme-danger-fill/15 text-theme-danger"
     default:
-      return "border-sky-700 bg-sky-500/15 text-sky-300"
+      return "border-theme-info-fill bg-theme-info-fill/15 text-theme-info"
   }
 }
 
 const severityBadgeClass = (severity: SecurityCheckSeverity) => {
   switch (severity) {
     case "critical":
-      return "border-red-700 bg-red-600/20 text-red-300"
+      return "border-theme-danger-fill bg-theme-danger-fill/20 text-theme-danger"
     case "high":
       return "border-orange-700 bg-orange-600/20 text-orange-300"
     case "medium":
-      return "border-amber-700 bg-amber-600/20 text-amber-300"
+      return "border-theme-warning-fill bg-theme-warning-fill/20 text-theme-warning"
     case "low":
-      return "border-sky-700 bg-sky-600/20 text-sky-300"
+      return "border-theme-info-fill bg-theme-info-fill/20 text-theme-info"
     default:
-      return "border-gray-600 bg-gray-600/30 text-gray-300"
+      return "border-theme-border bg-theme-bg-hover/30 text-theme-text-secondary"
   }
 }
 

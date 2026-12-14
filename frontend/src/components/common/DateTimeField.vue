@@ -8,6 +8,7 @@
           :id="id"
           ref="dateInput"
           v-model="dateText"
+          class="orb-input"
           type="text"
           inputmode="numeric"
           autocomplete="off"
@@ -30,6 +31,7 @@
       </div>
       <input
         v-model="timeText"
+        class="orb-input"
         type="text"
         inputmode="numeric"
         autocomplete="off"
@@ -80,7 +82,7 @@
           class="h-8 rounded text-sm tabular-nums transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           :class="[
             day.selected
-              ? 'bg-theme-accent text-white'
+              ? 'bg-theme-accent text-theme-text-on-accent'
               : day.inMonth
                 ? 'text-theme-text-primary hover:bg-theme-bg-hover'
                 : 'text-theme-text-muted hover:bg-theme-bg-hover',
@@ -124,7 +126,7 @@ const emit = defineEmits<{ "update:modelValue": [value: number | null] }>()
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 // No width here: each input sets its own (w-full would beat the time's w-24).
 const inputClass =
-  "px-3 py-2 tabular-nums rounded-lg bg-theme-bg-tertiary border border-theme-border text-theme-text-primary focus:outline-none focus:border-theme-accent aria-[invalid=true]:border-red-400"
+  "px-3 py-2 tabular-nums rounded-lg bg-theme-bg-tertiary border border-theme-border text-theme-text-primary focus:outline-none focus:border-theme-accent aria-[invalid=true]:border-theme-danger"
 const navBtn =
   "p-1.5 rounded text-theme-text-secondary hover:bg-theme-bg-hover disabled:opacity-30 disabled:cursor-not-allowed"
 

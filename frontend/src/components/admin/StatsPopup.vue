@@ -1,6 +1,6 @@
 <template>
   <div
-    class="stats-popup fixed z-50 bg-gray-800 border border-gray-700 rounded-xl shadow-2xl p-4 pointer-events-auto"
+    class="stats-popup fixed z-50 bg-theme-bg-secondary border border-theme-border-subtle rounded-xl shadow-2xl p-4 pointer-events-auto"
     :style="{
       left: '50%',
       top: '50%',
@@ -12,27 +12,28 @@
     @mouseleave="$emit('popup-leave')">
     <div class="overflow-y-auto space-y-4" :style="{ maxHeight: POPUP_HEIGHT - 32 + 'px' }">
       <!-- Header -->
-      <div class="flex items-center gap-3 pb-3 border-b border-gray-700">
+      <div class="flex items-center gap-3 pb-3 border-b border-theme-border-subtle">
         <UserAvatar :user-id="hoveredUserId" :size="36" :show-status="false" />
         <div>
-          <div class="text-sm font-semibold text-white">
+          <div class="text-sm font-semibold text-theme-text-primary">
             {{ getUserDisplay(hoveredUserId).nickname }}
           </div>
-          <div class="text-xs text-gray-400">Ping: {{ getLatestRtt(hoveredUserId) }}ms</div>
+          <div class="text-xs text-theme-text-muted">Ping: {{ getLatestRtt(hoveredUserId) }}ms</div>
         </div>
       </div>
 
       <!-- Per-pair stats: side-by-side columns -->
       <div v-for="otherId in otherUserIds" :key="otherId">
         <div
-          class="text-xs font-medium text-gray-300 uppercase tracking-wider border-b border-gray-700/50 pb-1 mb-2">
+          class="text-xs font-medium text-theme-text-secondary uppercase tracking-wider border-b border-theme-border-subtle/50 pb-1 mb-2">
           {{ getUserDisplay(hoveredUserId).nickname }} &harr; {{ getUserDisplay(otherId).nickname }}
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <template v-for="direction in ['outbound', 'inbound']" :key="direction">
             <div class="min-w-0">
-              <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5 text-center">
+              <div
+                class="text-[10px] text-theme-text-faint uppercase tracking-wider mb-1.5 text-center">
                 <template v-if="direction === 'inbound'">
                   {{ getUserDisplay(hoveredUserId).nickname }} &rarr;
                   {{ getUserDisplay(otherId).nickname }}
@@ -58,37 +59,39 @@
                     ),
                   )"
                   :key="obs.track_type"
-                  class="bg-gray-700/40 rounded-lg p-2 mb-1.5"
+                  class="bg-theme-bg-tertiary/40 rounded-lg p-2 mb-1.5"
                   :class="isScreenShare(obs.track_type) ? 'col-span-2' : ''">
                   <div class="flex items-center justify-between mb-1">
-                    <span class="text-[10px] font-medium text-gray-400 uppercase">{{
+                    <span class="text-[10px] font-medium text-theme-text-muted uppercase">{{
                       obs.track_type
                     }}</span>
-                    <span class="text-[10px] text-gray-500">{{ obs.codec || "N/A" }}</span>
+                    <span class="text-[10px] text-theme-text-faint">{{ obs.codec || "N/A" }}</span>
                   </div>
                   <div class="grid grid-cols-3 gap-1 text-[10px] mb-1">
                     <div>
-                      <span class="text-gray-500">Jitter</span>
-                      <span class="text-white font-mono block">{{ formatMs(obs.jitter) }}</span>
+                      <span class="text-theme-text-faint">Jitter</span>
+                      <span class="text-theme-text-primary font-mono block">{{
+                        formatMs(obs.jitter)
+                      }}</span>
                     </div>
                     <div>
-                      <span class="text-gray-500">Loss</span>
-                      <span class="text-white font-mono block">{{
+                      <span class="text-theme-text-faint">Loss</span>
+                      <span class="text-theme-text-primary font-mono block">{{
                         formatPct(obs.packet_loss)
                       }}</span>
                     </div>
                     <div>
-                      <span class="text-gray-500">Bitrate</span>
-                      <span class="text-white font-mono block">{{
+                      <span class="text-theme-text-faint">Bitrate</span>
+                      <span class="text-theme-text-primary font-mono block">{{
                         formatBitrate(obs.bitrate)
                       }}</span>
                     </div>
                   </div>
-                  <div v-if="obs.resolution" class="text-[10px] text-gray-500 mb-1">
+                  <div v-if="obs.resolution" class="text-[10px] text-theme-text-faint mb-1">
                     {{ obs.resolution }}{{ obs.fps ? ` @ ${obs.fps}fps` : "" }}
                   </div>
                   <div class="grid grid-cols-3 gap-1">
-                    <div class="p-0.5 bg-gray-800 rounded overflow-hidden">
+                    <div class="p-0.5 bg-theme-bg-secondary rounded overflow-hidden">
                       <LineChart
                         v-if="
                           getMetricHistory(
@@ -112,7 +115,7 @@
                         "
                         :height="CHART_HEIGHT" />
                     </div>
-                    <div class="p-0.5 bg-gray-800 rounded overflow-hidden">
+                    <div class="p-0.5 bg-theme-bg-secondary rounded overflow-hidden">
                       <LineChart
                         v-if="
                           getMetricHistory(
@@ -136,7 +139,7 @@
                         "
                         :height="CHART_HEIGHT" />
                     </div>
-                    <div class="p-0.5 bg-gray-800 rounded overflow-hidden">
+                    <div class="p-0.5 bg-theme-bg-secondary rounded overflow-hidden">
                       <LineChart
                         v-if="
                           getBitrateChartData(
@@ -163,12 +166,14 @@
                   <!-- Extra charts for screen share (full width) -->
                   <div class="grid grid-cols-2 gap-1 text-[10px] mb-1">
                     <div v-if="obs.fps">
-                      <span class="text-gray-500">FPS</span>
-                      <span class="text-white font-mono block">{{ formatFps(obs.fps) }}</span>
+                      <span class="text-theme-text-faint">FPS</span>
+                      <span class="text-theme-text-primary font-mono block">{{
+                        formatFps(obs.fps)
+                      }}</span>
                     </div>
                     <div v-if="obs.dropped_frames">
-                      <span class="text-gray-500">Dropped frames</span>
-                      <span class="text-white font-mono block">{{
+                      <span class="text-theme-text-faint">Dropped frames</span>
+                      <span class="text-theme-text-primary font-mono block">{{
                         formatDroppedFrames(obs.dropped_frames)
                       }}</span>
                     </div>
@@ -179,7 +184,7 @@
                       (obs.fps !== undefined || obs.dropped_frames !== undefined)
                     "
                     class="grid grid-cols-2 gap-1 mt-1">
-                    <div class="p-0.5 bg-gray-800 rounded overflow-hidden">
+                    <div class="p-0.5 bg-theme-bg-secondary rounded overflow-hidden">
                       <LineChart
                         v-if="obs.fps !== undefined"
                         :data="
@@ -196,7 +201,7 @@
                         "
                         :height="CHART_HEIGHT" />
                     </div>
-                    <div class="p-0.5 bg-gray-800 rounded overflow-hidden">
+                    <div class="p-0.5 bg-theme-bg-secondary rounded overflow-hidden">
                       <LineChart
                         v-if="obs.dropped_frames !== undefined"
                         :data="
@@ -215,7 +220,9 @@
                   </div>
                 </div>
               </template>
-              <div v-else class="text-[10px] text-gray-500 italic text-center py-2">No data</div>
+              <div v-else class="text-[10px] text-theme-text-faint italic text-center py-2">
+                No data
+              </div>
             </div>
           </template>
         </div>

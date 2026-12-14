@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex rounded overflow-hidden border border-gray-600 flex-shrink-0"
+    class="flex rounded overflow-hidden border border-theme-border flex-shrink-0"
     :class="{ 'w-full': size === 'lg' }"
     role="radiogroup"
     :aria-label="label">
@@ -17,7 +17,7 @@
         size === 'lg' ? 'flex-1 h-11 text-base' : 'w-9 h-8 text-sm',
         modelValue === state.value
           ? state.activeClass
-          : 'bg-gray-900 text-gray-500 hover:bg-gray-700',
+          : 'bg-theme-bg-primary text-theme-text-faint hover:bg-theme-bg-tertiary',
       ]"
       :disabled="disabled"
       @click="$emit('update:modelValue', state.value)">
@@ -50,9 +50,24 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits<{ "update:modelValue": [value: TriState] }>()
 
 const states: Array<{ value: TriState; symbol: string; title: string; activeClass: string }> = [
-  { value: "deny", symbol: "✕", title: "Deny", activeClass: "bg-red-600 text-white" },
-  { value: "inherit", symbol: "/", title: "Inherit", activeClass: "bg-gray-600 text-white" },
-  { value: "allow", symbol: "✓", title: "Allow", activeClass: "bg-green-600 text-white" },
+  {
+    value: "deny",
+    symbol: "✕",
+    title: "Deny",
+    activeClass: "bg-theme-danger-fill text-theme-text-on-fill",
+  },
+  {
+    value: "inherit",
+    symbol: "/",
+    title: "Inherit",
+    activeClass: "bg-theme-bg-hover text-theme-text-primary",
+  },
+  {
+    value: "allow",
+    symbol: "✓",
+    title: "Allow",
+    activeClass: "bg-theme-success-fill text-theme-text-on-fill",
+  },
 ]
 
 const visibleStates = computed(() =>

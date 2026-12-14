@@ -1,8 +1,10 @@
 <template>
   <div
     ref="cardElement"
-    class="participant-card overflow-visible relative rounded-lg cursor-pointer transition-all duration-200 border-2"
+    class="orb-voice-tile participant-card overflow-visible relative rounded-lg cursor-pointer transition-all duration-200 border-2"
     :class="cardClasses"
+    :data-speaking="isSpeaking || undefined"
+    :data-muted="isMuted || undefined"
     @contextmenu="handleContextMenu"
     @click="handleCardClick"
     @mouseenter="handleMouseEnter"
@@ -26,7 +28,7 @@
             <div class="flex justify-between text-xs">
               <span class="text-theme-text-muted">Ping:</span>
 
-              <span class="text-green-400">{{ formatNumber(stats.ping) }}ms</span>
+              <span class="text-theme-success">{{ formatNumber(stats.ping) }}ms</span>
             </div>
 
             <!-- Audio Stats -->
@@ -39,7 +41,7 @@
               <div class="flex justify-between text-xs">
                 <span class="text-theme-text-muted">Jitter:</span>
 
-                <span class="text-blue-400">{{ formatNumber(stats.audio.jitter) }}ms</span>
+                <span class="text-theme-info">{{ formatNumber(stats.audio.jitter) }}ms</span>
               </div>
 
               <div class="flex justify-between text-xs">
@@ -53,7 +55,7 @@
               <div class="flex justify-between text-xs">
                 <span class="text-theme-text-muted">Bitrate:</span>
 
-                <span class="text-purple-400">{{ formatBitrate(stats.audio.bitrate) }}</span>
+                <span class="text-theme-text-link">{{ formatBitrate(stats.audio.bitrate) }}</span>
               </div>
             </template>
 
@@ -68,33 +70,33 @@
               <div class="flex justify-between text-xs">
                 <span class="text-theme-text-muted">Resolution:</span>
 
-                <span class="text-purple-400">{{ stats.video.resolution || "–" }}</span>
+                <span class="text-theme-text-link">{{ stats.video.resolution || "–" }}</span>
               </div>
 
               <!-- Frame Rate -->
               <div class="flex justify-between text-xs">
                 <span class="text-theme-text-muted">Frame Rate:</span>
 
-                <span class="text-purple-400">{{ formatNumber(stats.video.fps || 0) }} fps</span>
+                <span class="text-theme-text-link">{{ formatNumber(stats.video.fps || 0) }} fps</span>
               </div>
 
               <!-- Codec -->
               <div class="flex justify-between text-xs">
                 <span class="text-theme-text-muted">Codec:</span>
 
-                <span class="text-purple-400">{{ stats.video.codec || "–" }}</span>
+                <span class="text-theme-text-link">{{ stats.video.codec || "–" }}</span>
               </div>
 
               <!-- Jitter -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Jitter:</span>
+                <span class="text-theme-text-faint">Jitter:</span>
 
-                <span class="text-blue-400">{{ formatNumber(stats.video.jitter) }}ms</span>
+                <span class="text-theme-info">{{ formatNumber(stats.video.jitter) }}ms</span>
               </div>
 
               <!-- Packet Loss -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Packet Loss:</span>
+                <span class="text-theme-text-faint">Packet Loss:</span>
 
                 <span :class="getPacketLossClass(stats.video.packetLoss)">
                   {{ formatNumber(stats.video.packetLoss) }}%
@@ -103,9 +105,9 @@
 
               <!-- Bitrate -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Bitrate:</span>
+                <span class="text-theme-text-faint">Bitrate:</span>
 
-                <span class="text-purple-400">{{ formatBitrate(stats.video.bitrate) }}</span>
+                <span class="text-theme-text-link">{{ formatBitrate(stats.video.bitrate) }}</span>
               </div>
 
               <!-- Quality Limitation (only show if present and not "none") -->
@@ -115,90 +117,92 @@
                   stats.video.qualityLimitationReason !== 'none'
                 "
                 class="flex justify-between text-xs">
-                <span class="text-gray-500">Quality:</span>
+                <span class="text-theme-text-faint">Quality:</span>
 
-                <span class="text-yellow-400">{{ stats.video.qualityLimitationReason }}</span>
+                <span class="text-theme-warning">{{ stats.video.qualityLimitationReason }}</span>
               </div>
             </template>
 
             <!-- Local Video Stats (current user's own camera) -->
             <template v-if="stats.localVideo">
               <div
-                class="text-xs font-medium text-amber-400 mt-2 pt-1 border-t border-amber-700/50">
+                class="text-xs font-medium text-theme-warning mt-2 pt-1 border-t border-theme-warning-fill/50">
                 My Camera
               </div>
 
               <!-- Resolution -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Resolution:</span>
+                <span class="text-theme-text-faint">Resolution:</span>
 
-                <span class="text-amber-400">{{ stats.localVideo.resolution || "–" }}</span>
+                <span class="text-theme-warning">{{ stats.localVideo.resolution || "–" }}</span>
               </div>
 
               <!-- Frame Rate -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Frame Rate:</span>
+                <span class="text-theme-text-faint">Frame Rate:</span>
 
-                <span class="text-amber-400"
+                <span class="text-theme-warning"
                   >{{ formatNumber(stats.localVideo.fps || 0) }} fps</span
                 >
               </div>
 
               <!-- Codec -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Codec:</span>
+                <span class="text-theme-text-faint">Codec:</span>
 
-                <span class="text-amber-400">{{ stats.localVideo.codec || "–" }}</span>
+                <span class="text-theme-warning">{{ stats.localVideo.codec || "–" }}</span>
               </div>
 
               <!-- Bitrate -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Bitrate:</span>
+                <span class="text-theme-text-faint">Bitrate:</span>
 
-                <span class="text-amber-400">{{ formatBitrate(stats.localVideo.bitrate) }}</span>
+                <span class="text-theme-warning">{{
+                  formatBitrate(stats.localVideo.bitrate)
+                }}</span>
               </div>
             </template>
 
             <!-- Screen Share Stats -->
             <template v-if="stats.screenShare">
               <div
-                class="text-xs font-medium text-indigo-300 mt-2 pt-1 border-t border-indigo-700/50">
+                class="text-xs font-medium text-theme-text-link mt-2 pt-1 border-t border-theme-accent/50">
                 Screen Share
               </div>
 
               <!-- Resolution -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Resolution:</span>
+                <span class="text-theme-text-faint">Resolution:</span>
 
-                <span class="text-indigo-400">{{ stats.screenShare.resolution || "–" }}</span>
+                <span class="text-theme-text-link">{{ stats.screenShare.resolution || "–" }}</span>
               </div>
 
               <!-- Frame Rate -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Frame Rate:</span>
+                <span class="text-theme-text-faint">Frame Rate:</span>
 
-                <span class="text-indigo-400"
+                <span class="text-theme-text-link"
                   >{{ formatNumber(stats.screenShare.fps || 0) }} fps</span
                 >
               </div>
 
               <!-- Codec -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Codec:</span>
+                <span class="text-theme-text-faint">Codec:</span>
 
-                <span class="text-indigo-400">{{ stats.screenShare.codec || "–" }}</span>
+                <span class="text-theme-text-link">{{ stats.screenShare.codec || "–" }}</span>
               </div>
 
               <!-- Jitter -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Jitter:</span>
+                <span class="text-theme-text-faint">Jitter:</span>
 
-                <span class="text-blue-400">{{ formatNumber(stats.screenShare.jitter) }}ms</span>
+                <span class="text-theme-info">{{ formatNumber(stats.screenShare.jitter) }}ms</span>
               </div>
 
               <!-- Packet Loss -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Packet Loss:</span>
+                <span class="text-theme-text-faint">Packet Loss:</span>
 
                 <span :class="getPacketLossClass(stats.screenShare.packetLoss)">
                   {{ formatNumber(stats.screenShare.packetLoss) }}%
@@ -207,24 +211,24 @@
 
               <!-- Bitrate -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Bitrate:</span>
+                <span class="text-theme-text-faint">Bitrate:</span>
 
-                <span class="text-purple-400">{{ formatBitrate(stats.screenShare.bitrate) }}</span>
+                <span class="text-theme-text-link">{{ formatBitrate(stats.screenShare.bitrate) }}</span>
               </div>
 
               <!-- Frames -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Frames:</span>
+                <span class="text-theme-text-faint">Frames:</span>
 
-                <span class="text-green-400">
+                <span class="text-theme-success">
                   {{ stats.screenShare.framesDecoded || 0 }}
-                  <span class="text-gray-500">/</span>
+                  <span class="text-theme-text-faint">/</span>
 
                   <span
                     :class="
                       stats.screenShare.framesDropped && stats.screenShare.framesDropped > 0
-                        ? 'text-red-400'
-                        : 'text-green-400'
+                        ? 'text-theme-danger'
+                        : 'text-theme-success'
                     ">
                     {{ stats.screenShare.framesDropped || 0 }}
                   </span>
@@ -238,9 +242,11 @@
                   stats.screenShare.qualityLimitationReason !== 'none'
                 "
                 class="flex justify-between text-xs">
-                <span class="text-gray-500">Quality:</span>
+                <span class="text-theme-text-faint">Quality:</span>
 
-                <span class="text-yellow-400">{{ stats.screenShare.qualityLimitationReason }}</span>
+                <span class="text-theme-warning">{{
+                  stats.screenShare.qualityLimitationReason
+                }}</span>
               </div>
 
               <!-- NACK/PLI/FIR Counts (only show if any are present) -->
@@ -251,9 +257,9 @@
                   stats.screenShare.firCount
                 "
                 class="flex justify-between text-xs">
-                <span class="text-gray-500">Recovery:</span>
+                <span class="text-theme-text-faint">Recovery:</span>
 
-                <span class="text-orange-400">
+                <span class="text-theme-warning">
                   N:{{ stats.screenShare.nackCount || 0 }} P:{{
                     stats.screenShare.pliCount || 0
                   }}
@@ -264,29 +270,30 @@
 
             <!-- Screen Share Audio Stats -->
             <template v-if="stats.screenShareAudio">
-              <div class="text-xs font-medium text-cyan-300 mt-2 pt-1 border-t border-cyan-700/50">
+              <div
+                class="text-xs font-medium text-theme-info mt-2 pt-1 border-t border-theme-info-fill/50">
                 Screen Share Audio
               </div>
 
               <!-- Codec -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Codec:</span>
+                <span class="text-theme-text-faint">Codec:</span>
 
-                <span class="text-cyan-400">{{ stats.screenShareAudio.codec || "–" }}</span>
+                <span class="text-theme-info">{{ stats.screenShareAudio.codec || "–" }}</span>
               </div>
 
               <!-- Jitter -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Jitter:</span>
+                <span class="text-theme-text-faint">Jitter:</span>
 
-                <span class="text-blue-400"
+                <span class="text-theme-info"
                   >{{ formatNumber(stats.screenShareAudio.jitter) }}ms</span
                 >
               </div>
 
               <!-- Packet Loss -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Packet Loss:</span>
+                <span class="text-theme-text-faint">Packet Loss:</span>
 
                 <span :class="getPacketLossClass(stats.screenShareAudio.packetLoss)">
                   {{ formatNumber(stats.screenShareAudio.packetLoss) }}%
@@ -295,9 +302,9 @@
 
               <!-- Bitrate -->
               <div class="flex justify-between text-xs">
-                <span class="text-gray-500">Bitrate:</span>
+                <span class="text-theme-text-faint">Bitrate:</span>
 
-                <span class="text-cyan-400">{{
+                <span class="text-theme-info">{{
                   formatBitrate(stats.screenShareAudio.bitrate)
                 }}</span>
               </div>
@@ -361,8 +368,8 @@
             </button>
             <!-- Mute/Deafen indicators -->
             <div v-if="isMuted || isDeafened" class="flex gap-0.5">
-              <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-red-400" />
-              <PhHeadphones v-if="isDeafened" class="w-3 h-3 text-red-400" />
+              <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-theme-danger" />
+              <PhHeadphones v-if="isDeafened" class="w-3 h-3 text-theme-danger" />
             </div>
           </div>
         </div>
@@ -378,10 +385,10 @@
           class="absolute w-16 h-16 flex items-center justify-center transition-opacity duration-300"
           :class="isSpeaking ? 'opacity-100' : 'opacity-0'">
           <div
-            class="absolute rounded-full border-2 border-green-500 animate-breathe bg-green-500/20 opacity-25 w-20 h-20"
+            class="absolute rounded-full border-2 border-theme-success-fill animate-breathe bg-theme-success-fill/20 opacity-25 w-20 h-20"
             style="animation-delay: 0ms" />
           <div
-            class="absolute rounded-full border-2 border-green-500 animate-breathe bg-green-500/20 w-16 h-16"
+            class="absolute rounded-full border-2 border-theme-success-fill animate-breathe bg-theme-success-fill/20 w-16 h-16"
             style="animation-delay: 150ms" />
         </div>
         <!-- Avatar (always visible) -->
@@ -406,8 +413,8 @@
         </button>
         <!-- Mute/Deafen indicators -->
         <div v-if="isMuted || isDeafened" class="flex gap-0.5">
-          <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-red-400" />
-          <PhHeadphones v-if="isDeafened" class="w-3 h-3 text-red-400" />
+          <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-theme-danger" />
+          <PhHeadphones v-if="isDeafened" class="w-3 h-3 text-theme-danger" />
         </div>
       </div>
 
@@ -415,24 +422,24 @@
       <div class="absolute top-2 left-2 flex gap-1">
         <div
           v-if="isScreenSharing && !hasAvailableScreenShare"
-          class="w-6 h-6 bg-indigo-600 rounded-full flex items-center justify-center"
+          class="w-6 h-6 bg-theme-accent rounded-full flex items-center justify-center"
           :title="'Sharing screen'">
-          <PhMonitorPlay class="w-3 h-3 text-white" />
+          <PhMonitorPlay class="w-3 h-3 text-theme-text-primary" />
         </div>
 
         <div
           v-if="isCameraEnabled"
-          class="w-6 h-6 bg-purple-600 rounded-full flex items-center justify-center"
+          class="w-6 h-6 bg-theme-accent rounded-full flex items-center justify-center"
           :title="'Camera enabled'">
-          <PhCamera class="w-3 h-3 text-white" />
+          <PhCamera class="w-3 h-3 text-theme-text-on-accent" />
         </div>
 
         <!-- Available Screen Share Prompt -->
         <div
           v-if="hasAvailableScreenShare && !isCurrentUser"
-          class="w-6 h-6 bg-yellow-600 rounded-full flex items-center justify-center"
+          class="w-6 h-6 bg-theme-warning-fill rounded-full flex items-center justify-center"
           title="Screen share available">
-          <PhMonitor class="w-3 h-3 text-white" />
+          <PhMonitor class="w-3 h-3 text-theme-text-primary" />
         </div>
       </div>
 
@@ -442,7 +449,7 @@
         class="absolute inset-0 flex items-center justify-center z-20">
         <button
           type="button"
-          class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-white text-sm font-medium flex items-center transition-colors shadow-lg"
+          class="orb-button orb-button-primary px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover rounded-lg text-theme-text-on-accent text-sm font-medium flex items-center transition-colors shadow-lg"
           @click.stop="$emit('subscribe-screen-share', userId)">
           <PhPlay class="w-4 h-4 mr-2" />
           View
@@ -634,8 +641,8 @@ const cardClasses = computed(() => {
   // Background and border. The soundboard highlight wins over the usual
   // background so the card reads purple for as long as the clip plays.
   if (isPlayingSoundboard.value) {
-    if (!isVideoMode.value) classes.push("bg-purple-600/25")
-    classes.push("border-purple-500 soundboard-playing")
+    if (!isVideoMode.value) classes.push("bg-theme-accent/25")
+    classes.push("border-theme-accent soundboard-playing")
   } else if (props.isCurrentUser && (!props.isScreenSharing || props.forceAudioMode)) {
     classes.push("bg-theme-accent/30 border-theme-accent")
   } else if (!props.isScreenSharing || props.forceAudioMode) {
@@ -644,7 +651,7 @@ const cardClasses = computed(() => {
 
   // Speaking border (the soundboard purple border takes precedence)
   if (!isPlayingSoundboard.value && isSpeaking.value && showSpeakingBorder) {
-    classes.push(props.isCurrentUser ? "border-theme-accent" : "border-green-500")
+    classes.push(props.isCurrentUser ? "border-theme-accent" : "border-theme-success-fill")
   }
 
   return classes
@@ -726,9 +733,9 @@ const formatBitrate = (value: number): string => {
 }
 
 const getPacketLossClass = (value: number): string => {
-  if (value === 0) return "text-green-400"
-  if (value < 1) return "text-yellow-400"
-  return "text-red-400"
+  if (value === 0) return "text-theme-success"
+  if (value < 1) return "text-theme-warning"
+  return "text-theme-danger"
 }
 
 const handleContextMenu = (event: MouseEvent) => {
@@ -892,7 +899,7 @@ onMounted(() => {
   appearance: none;
   width: 12px;
   height: 12px;
-  background: #10b981;
+  background: var(--orb-success-fill);
   cursor: pointer;
   border-radius: 50%;
 }
@@ -901,7 +908,7 @@ onMounted(() => {
   appearance: none;
   width: 12px;
   height: 12px;
-  background: #10b981;
+  background: var(--orb-success-fill);
   cursor: pointer;
   border-radius: 50%;
   border: none;

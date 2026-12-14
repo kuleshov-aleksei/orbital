@@ -40,7 +40,7 @@
             >
             <span
               class="ml-auto text-sm tabular-nums"
-              :class="usedPct >= 90 ? 'text-amber-300' : 'text-theme-text-muted'"
+              :class="usedPct >= 90 ? 'text-theme-warning' : 'text-theme-text-muted'"
               >{{ usedPct }}%</span
             >
           </div>
@@ -51,13 +51,13 @@
             aria-valuemin="0"
             :aria-valuemax="usage.quota_bytes"
             :aria-valuetext="`${formatBytes(usage.used_bytes)} of ${formatBytes(usage.quota_bytes)}`">
-            <div class="bg-emerald-500" :style="{ width: pct(usage.protected_bytes) }" />
+            <div class="bg-theme-success-fill" :style="{ width: pct(usage.protected_bytes) }" />
             <div class="bg-theme-accent" :style="{ width: pct(unprotectedBytes) }" />
             <div class="bg-theme-text-muted/60" :style="{ width: pct(usage.pending_bytes) }" />
           </div>
           <div class="flex flex-wrap gap-4 mt-2 text-xs text-theme-text-muted">
             <span class="flex items-center gap-1.5"
-              ><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> Protected
+              ><span class="w-2.5 h-2.5 rounded-sm bg-theme-success-fill" /> Protected
               {{ formatBytes(usage.protected_bytes) }}</span
             >
             <span class="flex items-center gap-1.5"
@@ -84,7 +84,7 @@
               class="px-3 py-1.5 text-sm transition-colors"
               :class="
                 filters.kind === k.value
-                  ? 'bg-theme-accent text-white'
+                  ? 'bg-theme-accent text-theme-text-on-accent'
                   : 'text-theme-text-secondary hover:bg-theme-bg-hover'
               "
               :aria-pressed="filters.kind === k.value"
@@ -92,19 +92,20 @@
               {{ k.label }}
             </button>
           </div>
-          <select v-model="filters.roomId" :class="field" aria-label="Channel">
+          <select v-model="filters.roomId" class="orb-input" :class="field" aria-label="Channel">
             <option value="">All channels</option>
             <option v-for="r in textRooms" :key="r.id" :value="r.id">
               #{{ emojiTextToPlain(r.name) }}
             </option>
           </select>
-          <select v-model="filters.sort" :class="field" aria-label="Sort">
+          <select v-model="filters.sort" class="orb-input" :class="field" aria-label="Sort">
             <option value="oldest">Oldest first (removed first)</option>
             <option value="newest">Newest first</option>
             <option value="largest">Largest first</option>
           </select>
           <input
             v-model="search"
+            class="orb-input"
             type="search"
             placeholder="Search file names"
             :class="[field, 'flex-1 min-w-[160px]']"
@@ -113,7 +114,7 @@
             <input
               v-model="filters.protectedOnly"
               type="checkbox"
-              class="accent-[var(--color-accent)]" />
+              class="accent-[var(--orb-accent)]" />
             Protected only
           </label>
         </div>
@@ -128,7 +129,10 @@
           <button type="button" :class="smallBtn" @click="bulk('unprotect')">
             Allow auto-removal
           </button>
-          <button type="button" :class="[smallBtn, '!text-red-400']" @click="confirmBulkDelete">
+          <button
+            type="button"
+            :class="[smallBtn, '!text-theme-danger']"
+            @click="confirmBulkDelete">
             {{ confirmDelete ? `Click again to delete ${selected.size}` : "Delete" }}
           </button>
           <button
@@ -139,7 +143,7 @@
           </button>
         </div>
 
-        <p v-if="error" class="mb-3 text-sm text-red-400" role="alert">{{ error }}</p>
+        <p v-if="error" class="mb-3 text-sm text-theme-danger" role="alert">{{ error }}</p>
 
         <!-- Files -->
         <div class="rounded-lg border border-theme-border overflow-hidden">
@@ -151,7 +155,7 @@
               :checked="allSelected"
               :indeterminate="selected.size > 0 && !allSelected"
               aria-label="Select all"
-              class="accent-[var(--color-accent)]"
+              class="accent-[var(--orb-accent)]"
               @change="toggleAll" />
             <span />
             <span>Name</span>
@@ -170,7 +174,7 @@
               type="checkbox"
               :checked="selected.has(f.id)"
               :aria-label="`Select ${f.filename}`"
-              class="accent-[var(--color-accent)]"
+              class="accent-[var(--orb-accent)]"
               @change="toggle(f.id)" />
             <FileThumb :file="f" />
             <div class="min-w-0">
@@ -178,12 +182,12 @@
                 {{ f.filename }}
               </div>
               <div class="flex flex-wrap gap-1.5 mt-0.5">
-                <span v-if="f.protected" class="badge bg-emerald-500/15 text-emerald-300">
+                <span v-if="f.protected" class="badge bg-theme-success-fill/15 text-theme-success">
                   <PhLock class="w-3 h-3" weight="fill" /> Protected
                 </span>
                 <span
                   v-if="f.removal_next"
-                  class="badge bg-amber-500/15 text-amber-300 cursor-help"
+                  class="badge bg-theme-warning-fill/15 text-theme-warning cursor-help"
                   :title="removalNextHint">
                   Removed next
                 </span>
@@ -235,14 +239,16 @@
                 :aria-pressed="f.protected"
                 data-testid="my-file-protect"
                 @click="protect(f)">
-                <PhLock v-if="f.protected" class="w-4 h-4 text-emerald-400" weight="fill" />
+                <PhLock v-if="f.protected" class="w-4 h-4 text-theme-success" weight="fill" />
                 <PhLockOpen v-else class="w-4 h-4" />
               </button>
               <button
                 type="button"
                 :class="[
                   iconBtn,
-                  confirmId === f.id ? '!text-red-400 bg-red-500/10' : 'hover:!text-red-400',
+                  confirmId === f.id
+                    ? '!text-theme-danger bg-theme-danger-fill/10'
+                    : 'hover:!text-theme-danger',
                 ]"
                 :title="confirmId === f.id ? 'Click again to delete' : 'Delete'"
                 :aria-label="confirmId === f.id ? 'Confirm delete' : 'Delete'"

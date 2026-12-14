@@ -18,6 +18,8 @@ Opening:
 
 Closing: Escape, the X, or Android/browser back (`pushBackHandler`). On phones, back from a page returns to the list first.
 
+Unsaved work: a page that holds edits (the theme editor) registers `setSettingsLeaveGuard` (`shell/useSettingsNav.ts`). Closing settings, switching page and the phone's back-to-list wait for it and stay put when it answers false (the editor asks Save / Close without saving / Keep editing). On desktop, search hides the current page instead of unmounting it, so typing in search never throws edits away. Code that calls `modalStore.closeModal()` directly bypasses the guard.
+
 ## Adding a setting
 
 1. Put the control on its page inside a `<SettingsSection id="…" title="…">`, as a `<SettingRow label description>` with a building block as the control. Don't copy switch/select/slider markup.

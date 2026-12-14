@@ -14,7 +14,7 @@
         isCapturing
           ? 'border-theme-accent bg-theme-accent/10 text-theme-accent'
           : invalid && enabled
-            ? 'border-red-500/70 bg-theme-bg-secondary text-theme-text-primary'
+            ? 'border-theme-danger-fill/70 bg-theme-bg-secondary text-theme-text-primary'
             : enabled
               ? 'border-theme-border bg-theme-bg-secondary text-theme-text-primary hover:border-theme-text-muted'
               : 'border-theme-border bg-theme-bg-tertiary text-theme-text-muted cursor-not-allowed',

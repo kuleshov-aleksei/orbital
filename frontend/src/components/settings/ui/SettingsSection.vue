@@ -8,7 +8,7 @@
       <div class="min-w-0">
         <h2
           class="text-xs font-semibold uppercase tracking-wide"
-          :class="danger ? 'text-red-400' : 'text-theme-text-secondary'">
+          :class="danger ? 'text-theme-danger' : 'text-theme-text-secondary'">
           {{ title }}
         </h2>
         <p v-if="description" class="mt-1 text-[13px] leading-snug text-theme-text-muted">

@@ -6,7 +6,7 @@
     :class="[
       sizeClasses,
       isDeafened
-        ? 'bg-red-600 hover:bg-red-700 text-white'
+        ? 'bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
         : 'bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary',
     ]"
     :title="buttonTitle"

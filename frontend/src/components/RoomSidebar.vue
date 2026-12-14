@@ -1,6 +1,6 @@
 <template>
   <div
-    class="room-sidebar"
+    class="orb-room-list room-sidebar"
     :class="{
       'w-72 bg-theme-bg-secondary flex flex-col min-h-0': !isMobileView,
       'flex-1 flex flex-col min-h-0 bg-theme-bg-primary': isMobileView,
@@ -38,7 +38,7 @@
           <img src="/orbital-text-128.png" alt="" class="block w-6 h-6" />
           <span
             v-if="dmUnread && dmStore.home !== 'dms'"
-            class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-theme-bg-secondary"
+            class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-theme-danger-fill ring-2 ring-theme-bg-secondary"
             data-testid="sidebar-dms-unread" />
         </span>
         <span class="truncate">DMs</span>
@@ -63,12 +63,14 @@
         <p
           v-if="connectionVisible"
           class="text-xs truncate flex items-center gap-1.5"
-          :class="connectionShown === 'offline' ? 'text-amber-300' : 'text-theme-text-muted'"
+          :class="connectionShown === 'offline' ? 'text-theme-warning' : 'text-theme-text-muted'"
           data-testid="sidebar-connection-status">
           <span
             v-if="connectionShown === 'connecting'"
             class="w-2.5 h-2.5 rounded-full border-2 border-current border-t-transparent animate-spin flex-shrink-0" />
-          <span v-else class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse flex-shrink-0" />
+          <span
+            v-else
+            class="w-1.5 h-1.5 rounded-full bg-theme-warning animate-pulse flex-shrink-0" />
           {{ connectionLabel }}
         </p>
         <p
@@ -84,12 +86,12 @@
     <p
       v-if="showHomeSwitch && connectionVisible"
       class="px-4 py-1.5 text-xs truncate flex items-center gap-1.5 border-b border-theme-border"
-      :class="connectionShown === 'offline' ? 'text-amber-300' : 'text-theme-text-muted'"
+      :class="connectionShown === 'offline' ? 'text-theme-warning' : 'text-theme-text-muted'"
       data-testid="sidebar-connection-status">
       <span
         v-if="connectionShown === 'connecting'"
         class="w-2.5 h-2.5 rounded-full border-2 border-current border-t-transparent animate-spin flex-shrink-0" />
-      <span v-else class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse flex-shrink-0" />
+      <span v-else class="w-1.5 h-1.5 rounded-full bg-theme-warning animate-pulse flex-shrink-0" />
       {{ connectionLabel }}
     </p>
 
@@ -106,7 +108,7 @@
         v-if="draggedCategory"
         class="h-2 rounded transition-all duration-200"
         :class="{
-          'bg-purple-500/50 h-4': activeCategoryDropZone?.position === 'before-first',
+          'bg-theme-accent/50 h-4': activeCategoryDropZone?.position === 'before-first',
         }"
         @dragover.prevent="handleCategoryDropZoneDragOver($event, 'before-first')"
         @drop="handleCategoryDropZoneDrop($event, 0)" />
@@ -115,9 +117,9 @@
         <div class="mb-4">
           <div class="px-2 py-1">
             <div
-              class="w-full flex items-center justify-between px-2 py-1 text-xs font-medium text-theme-text-muted hover:text-theme-text-primary transition-colors duration-200 cursor-pointer group"
+              class="orb-category w-full flex items-center justify-between px-2 py-1 text-xs font-medium text-theme-text-muted hover:text-theme-text-primary transition-colors duration-200 cursor-pointer group"
               :class="{
-                'ring-2 ring-purple-400 ring-offset-2 ring-offset-theme-bg-primary':
+                'ring-2 ring-theme-accent ring-offset-2 ring-offset-theme-bg-primary':
                   draggedCategory && draggedCategory.id === category.id,
                 'touch-category': isMobileView,
               }"
@@ -156,7 +158,7 @@
               v-if="draggedRoom"
               class="h-2 rounded transition-all duration-200"
               :class="{
-                'bg-indigo-500/50 h-8':
+                'bg-theme-accent-hover/50 h-8':
                   activeDropZone?.categoryId === category.id &&
                   activeDropZone?.position === 'before-first',
               }"
@@ -185,7 +187,7 @@
                 v-if="draggedRoom && index < category.rooms.length - 1"
                 class="h-2 rounded transition-all duration-200"
                 :class="{
-                  'bg-indigo-500/50 h-8':
+                  'bg-theme-accent-hover/50 h-8':
                     activeDropZone?.categoryId === category.id &&
                     activeDropZone?.position === index,
                 }"
@@ -198,7 +200,7 @@
               v-if="draggedRoom"
               class="h-2 rounded transition-all duration-200"
               :class="{
-                'bg-indigo-500/50 h-8':
+                'bg-theme-accent-hover/50 h-8':
                   activeDropZone?.categoryId === category.id &&
                   activeDropZone?.position === 'after-last',
               }"
@@ -208,7 +210,7 @@
             <!-- Drop zone at the end of category -->
             <div
               v-if="draggedRoom && draggedRoom.category !== category.id"
-              class="h-8 rounded-lg border-2 border-dashed border-indigo-400 bg-indigo-500/10 flex items-center justify-center text-xs text-indigo-300"
+              class="h-8 rounded-lg border-2 border-dashed border-theme-accent bg-theme-accent-hover/10 flex items-center justify-center text-xs text-theme-text-link"
               @dragover.prevent="handleCategoryDragOver($event, category.id)"
               @drop="handleCategoryDrop($event, category.id)">
               Drop here to move to {{ category.name }}
@@ -221,7 +223,7 @@
           v-if="draggedCategory && categoryIndex < categorizedRooms.length - 1"
           class="h-2 rounded transition-all duration-200"
           :class="{
-            'bg-purple-500/50 h-4': activeCategoryDropZone?.position === categoryIndex,
+            'bg-theme-accent/50 h-4': activeCategoryDropZone?.position === categoryIndex,
           }"
           @dragover.prevent="handleCategoryDropZoneDragOver($event, categoryIndex)"
           @drop="handleCategoryDropZoneDrop($event, categoryIndex + 1)" />
@@ -232,7 +234,7 @@
         v-if="draggedCategory"
         class="h-2 rounded transition-all duration-200"
         :class="{
-          'bg-purple-500/50 h-4': activeCategoryDropZone?.position === 'after-last',
+          'bg-theme-accent/50 h-4': activeCategoryDropZone?.position === 'after-last',
         }"
         @dragover.prevent="handleCategoryDropZoneDragOver($event, 'after-last')"
         @drop="handleCategoryDropZoneDrop($event, categorizedRooms.length)" />
@@ -246,7 +248,7 @@
       <button
         type="button"
         data-testid="create-room-sidebar"
-        class="w-full flex items-center justify-center px-3 py-2 bg-theme-accent hover:bg-theme-accent-hover rounded-lg transition-colors duration-200"
+        class="orb-button orb-button-primary w-full flex items-center justify-center px-3 py-2 bg-theme-accent hover:bg-theme-accent-hover rounded-lg transition-colors duration-200"
         @click="$emit('create-room')">
         <PhPlus class="w-4 h-4 mr-2 text-theme-text-on-accent" />
 
@@ -302,7 +304,7 @@
       <button
         v-if="canManageContextCategory"
         type="button"
-        class="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-theme-bg-hover hover:text-red-300 transition-colors"
+        class="w-full px-4 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors"
         @click="handleDeleteCategory">
         <div class="flex items-center gap-2">
           <PhTrash class="w-4 h-4" />
@@ -461,7 +463,7 @@
       <button
         v-if="canManageContextRoom"
         type="button"
-        class="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-theme-bg-hover hover:text-red-300 transition-colors"
+        class="w-full px-4 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors"
         @click="handleDeleteRoom">
         <div class="flex items-center gap-2">
           <PhTrash class="w-4 h-4" />
@@ -515,7 +517,7 @@
         v-if="canManageContextCategory"
         type="button"
         role="menuitem"
-        :class="[actionSheetRow, '!text-red-400']"
+        :class="[actionSheetRow, '!text-theme-danger']"
         @click="handleDeleteCategory">
         <PhTrash class="w-5 h-5" /> Delete
       </button>
@@ -628,7 +630,7 @@
           v-if="canManageContextRoom"
           type="button"
           role="menuitem"
-          :class="[actionSheetRow, '!text-red-400']"
+          :class="[actionSheetRow, '!text-theme-danger']"
           @click="handleDeleteRoom">
           <PhTrash class="w-5 h-5" /> Delete
         </button>
@@ -1519,13 +1521,13 @@ const reorderCategories = async (
     border-color 150ms;
 }
 .home-tab-active {
-  color: var(--color-text-primary);
-  border-bottom-color: var(--color-accent);
+  color: var(--orb-text-primary);
+  border-bottom-color: var(--orb-accent);
 }
 .home-tab-idle {
-  color: var(--color-text-muted);
+  color: var(--orb-text-muted);
 }
 .home-tab-idle:hover {
-  color: var(--color-text-primary);
+  color: var(--orb-text-primary);
 }
 </style>

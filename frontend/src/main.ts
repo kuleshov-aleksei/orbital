@@ -2,7 +2,7 @@ import { createApp, type Component } from "vue"
 import { createPinia } from "pinia"
 import App from "./App.vue"
 import router from "./router"
-import { useConfigStore, useConnectionStore, useSoundPackStore } from "./stores"
+import { useConfigStore, useConnectionStore, useSoundPackStore, useThemeStore } from "./stores"
 import { initPwa, registerServiceWorker } from "./services/pwa"
 import "./style.css"
 
@@ -31,6 +31,9 @@ soundPackStore.loadFromStorage()
 console.log("[Orbital] Loading config...")
 const configLoad = configStore.loadConfig()
 const hasCachedConfig = configStore.hydrateFromCache()
+// Theme before the first render (no flash). The cached config above has
+// already narrowed the CSP, so a theme's background and CSS can go in too.
+useThemeStore(pinia)
 ;(hasCachedConfig ? Promise.resolve() : configLoad)
   .then(() => {
     console.log("[Orbital] Config loaded, mounting app...")

@@ -9,7 +9,7 @@
         <div class="absolute inset-0 bg-black/50" @click="$emit('close')" />
         <div
           ref="panel"
-          class="sheet-panel relative max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-theme-border bg-theme-bg-secondary shadow-2xl"
+          class="orb-menu sheet-panel relative max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-theme-border bg-theme-bg-secondary shadow-2xl"
           role="menu"
           :aria-label="title"
           tabindex="-1"

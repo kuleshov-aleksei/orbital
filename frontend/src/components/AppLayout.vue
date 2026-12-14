@@ -1,6 +1,6 @@
 <template>
   <div
-    class="app-layout h-full bg-theme-bg-primary text-theme-text-primary flex flex-col lg:flex-row overflow-hidden">
+    class="orb-layout app-layout h-full bg-theme-bg-primary text-theme-text-primary flex flex-col lg:flex-row overflow-hidden">
     <!-- Auth View - Blocks entire app until user completes auth -->
     <AuthView v-if="!userStore.hasCompletedAuth" />
 
@@ -109,6 +109,8 @@ import {
 import { useOfflinePersistence } from "@/composables/useOfflinePersistence"
 import { createVersionChecker } from "@/services/version"
 import { isNative } from "@/services/platform"
+import { useRoute, useRouter } from "vue-router"
+import { useModalStore } from "@/stores/modal"
 
 // Initialize composables (auto-initialize on mount)
 useUserSession()
@@ -240,6 +242,19 @@ const handleElectronSourceSelected = async (
     )
   }
 }
+
+// /themes/<id> links land here with ?theme=: show the gallery.
+const route = useRoute()
+const router = useRouter()
+watch(
+  () => [route.query.theme, userStore.hasCompletedAuth] as const,
+  ([theme, authed]) => {
+    if (typeof theme !== "string" || !authed) return
+    useModalStore().openUserSettingsModal("appearance", "gallery")
+    void router.replace({ query: { ...route.query, theme: undefined } })
+  },
+  { immediate: true },
+)
 
 // Initialize data on mount (only if authenticated)
 onMounted(async () => {

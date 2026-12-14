@@ -6,7 +6,7 @@
       @contextmenu.prevent="$emit('close')" />
     <div
       ref="menu"
-      class="fixed z-[91] min-w-[220px] py-1 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-xl text-sm"
+      class="orb-menu fixed z-[91] min-w-[220px] py-1 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-xl text-sm"
       :style="{ left: `${pos.x}px`, top: `${pos.y}px` }"
       role="menu"
       :aria-label="`Actions for ${attachment.filename}`"
@@ -61,7 +61,7 @@
         <button
           type="button"
           role="menuitem"
-          :class="[item, '!text-red-400']"
+          :class="[item, '!text-theme-danger']"
           data-testid="attachment-delete"
           @click="onDelete">
           <PhTrash class="w-4 h-4" />

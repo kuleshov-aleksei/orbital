@@ -19,7 +19,7 @@
     <Transition name="pop">
       <div
         v-if="open && !isMobile"
-        class="absolute bottom-full left-0 mb-2 z-30 w-60 rounded-lg border border-theme-border bg-theme-bg-secondary p-1 shadow-xl"
+        class="orb-menu absolute bottom-full left-0 mb-2 z-30 w-60 rounded-lg border border-theme-border bg-theme-bg-secondary p-1 shadow-xl"
         role="menu"
         data-testid="composer-plus-menu">
         <button
@@ -54,7 +54,7 @@
           @keydown.escape.prevent.stop="close">
           <div class="absolute inset-0 bg-black/50" @click="close" />
           <div
-            class="sheet-panel relative rounded-t-2xl border-t border-theme-border bg-theme-bg-secondary shadow-2xl px-2 pb-2"
+            class="orb-menu sheet-panel relative rounded-t-2xl border-t border-theme-border bg-theme-bg-secondary shadow-2xl px-2 pb-2"
             role="menu"
             aria-label="Add to message"
             data-testid="composer-plus-sheet">

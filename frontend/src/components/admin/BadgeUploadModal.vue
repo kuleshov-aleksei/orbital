@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[80] p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[80] p-4"
       @click.self="close"
       @keydown.esc="close">
       <div
@@ -41,7 +41,7 @@
               <div class="min-w-0">
                 <button
                   type="button"
-                  class="px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
+                  class="orb-button orb-button-secondary px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
                   :disabled="isUploading"
                   @click="fileInput?.click()">
                   {{ file ? "Choose another" : "Choose image" }}
@@ -79,7 +79,7 @@
               :maxlength="MAX_NAME"
               placeholder="Night Owl"
               data-testid="badge-name"
-              class="w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary" />
+              class="orb-input w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary" />
             <p class="mt-1 text-[11px] text-theme-text-muted">
               {{ nameChars }} / {{ MAX_NAME }} — names are unique.
             </p>
@@ -98,27 +98,27 @@
               rows="3"
               placeholder="What it was awarded for"
               data-testid="badge-description"
-              class="w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary resize-none" />
+              class="orb-input w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary resize-none" />
             <p class="mt-1 text-[11px] text-theme-text-muted">
               {{ descriptionChars }} / {{ MAX_DESCRIPTION }}
             </p>
           </div>
 
-          <p v-if="error" class="text-sm text-red-400" data-testid="badge-upload-error">
+          <p v-if="error" class="text-sm text-theme-danger" data-testid="badge-upload-error">
             {{ error }}
           </p>
 
           <div class="flex justify-end gap-2 pt-1">
             <button
               type="button"
-              class="px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
+              class="orb-button orb-button-secondary px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
               :disabled="isUploading"
               @click="close">
               Cancel
             </button>
             <button
               type="submit"
-              class="px-3 py-1.5 text-sm rounded bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+              class="orb-button orb-button-primary px-3 py-1.5 text-sm rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50"
               :disabled="!canSubmit"
               data-testid="badge-upload-submit">
               {{ isUploading ? "Uploading…" : "Upload" }}

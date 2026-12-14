@@ -1,0 +1,125 @@
+# Themes
+
+Users pick a built-in theme, build their own (colors, gradients, fonts, corners, a background image, custom CSS), and share them through a gallery that the super admin moderates. This file is also the spec for theme authors: it is complete enough to hand to an LLM with a Fluxer/BetterDiscord theme and ask for an Orbital one.
+
+## Format
+
+A theme is JSON (`frontend/src/services/theme/types.ts`, validated by `parse.ts` on the client and `service/themedef.go` on the server; unknown fields are dropped):
+
+```json
+{
+  "schema": 1,
+  "name": "VGUI Olive",
+  "description": "Early-2000s olive game launcher",
+  "author": "optional credit",
+  "base": "dark",
+  "tokens": { "bg-primary": "#3e4637", "accent": "#958831" },
+  "gradients": { "header": "linear-gradient(90deg, #000080, #1084d0)" },
+  "background": { "asset": "<uuid>", "fit": "cover", "position": "center", "blur": 0, "dim": 0.2, "surface_opacity": 0.7 },
+  "radius": "square",
+  "fonts": { "sans": "classic", "heading": "verdana", "mono": "mono" },
+  "css": ".orb-header { box-shadow: inset 0 -1px 0 #282e22; }"
+}
+```
+
+| Field | Values |
+|---|---|
+| `base` | `dark` or `light`. Sets `color-scheme` and the defaults of unset status colors. |
+| `tokens` | Token name → color: `#rgb`, `#rrggbb(aa)`, `rgb()/rgba()/hsl()/hwb()/lab()/lch()/oklab()/oklch()` with plain numbers, or `transparent`. No named colors, no `var()`. |
+| `gradients` | Slots `app`, `sidebar`, `header`, `accent` → `linear-/radial-/conic-gradient(...)` built from colors, stops, angles and positions (one layer, ≤ 600 chars). Painted over the slot's surface color. |
+| `background` | An uploaded theme image (`asset` id) with `fit` (`cover`/`contain`/`tile`), `position` (`center`/`top`/`bottom`/`left`/`right`), `blur` 0–20 px, `dim` 0–0.9, `surface_opacity` 0.1–1 (the app, primary and secondary surfaces become see-through so the image shows). The image is drawn as `.orb-app::before` inside the app's own stacking context (and again as `.orb-settings::before`, so the editor shows it), above the app gradient, which it replaces. |
+| `radius` | `default`, `square` (all corners 0) or `round`. Avatars and dots stay round. |
+| `fonts` | `sans`, `heading`, `mono` → `system`, `classic` (Tahoma), `verdana`, `serif`, `mono`, `pixel` (bundled Pixelify Sans), `rounded`. Themes cannot load fonts. |
+| `css` | Custom CSS, ≤ 64 KB, see Rules. |
+
+Limits: name 48, description 200, author 48 characters; whole theme 128 KB.
+
+## Tokens
+
+Each token is a CSS variable `--orb-<name>` on `:root`; Tailwind utilities read them through `@theme inline` in `frontend/src/style.css` (`bg-theme-bg-primary` → `var(--orb-bg-primary)`). The full list with labels and Default values is `services/theme/tokens.ts` (the backend copy in `themedef.go` is checked by a test).
+
+| Group | Tokens |
+|---|---|
+| Surfaces | `bg-app` (window backdrop), `bg-primary` (chat, voice grid, pages), `bg-secondary` (sidebars, headers, cards, modals), `bg-tertiary` (inputs, rows), `bg-hover`, `bg-strong` (neutral buttons, badges), `bg-elevated` (menus, popovers), `bg-input`, `bg-selected` (current room/DM), `border-subtle`, `border`, `border-strong`, `backdrop` (behind dialogs) |
+| Text | `text-primary`, `text-secondary`, `text-muted`, `text-faint`, `text-link`, `text-on-accent`, `text-on-fill` (on danger/success/warning/info buttons) |
+| Accent | `accent`, `accent-hover`, `accent-tint`, `focus`, `selection`, `mention-bg`, `mention-border` |
+| Status | `danger`, `success`, `warning`, `info` (text/icons), each with `-fill` (buttons), `-fill-hover` and `-tint` (soft backgrounds) |
+| Presence | `online`, `idle`, `dnd`, `offline`, `speaking` |
+| Other | `scrollbar-thumb`, `scrollbar-track` |
+
+Unset tokens are derived (`services/theme/resolve.ts`): `bg-elevated` = `bg-secondary`, `bg-input` = `bg-tertiary`, `bg-selected` = `bg-hover`, `border-subtle` = `bg-tertiary`, `focus` = `accent`, `selection` = `accent` at 45 %, `text-link` = `accent-hover` (dark) / `accent` (light), `accent-tint`, `bg-app`, `bg-strong`, `border-strong`, `text-faint` are mixes; other unset tokens use Default's value (readable light variants for status colors when `base` is `light`). Theme CSS can also read the font variables `--orb-font-sans/-heading/-mono`, `--orb-gradient-<slot>` and Tailwind's `--radius-*`.
+
+**Rule for app code:** never hard-code `gray-*`, `indigo-*`, `red-*`… or `text-white` on themed surfaces; use the `theme-*` utilities. Brand colors (Discord blurple) and media letterboxing (`bg-black`) are the exceptions.
+
+## Hooks
+
+Theme CSS targets stable `orb-*` classes (`services/theme/hooks.ts`, the canonical list with descriptions; a unit test checks each is used). Tailwind classes change between versions and must not be targeted. **Never rename or remove a hook**: published themes depend on them. Add new ones instead.
+
+| Hook | What | State attributes |
+|---|---|---|
+| `orb-app`, `orb-layout` | App root, main layout | |
+| `orb-room-list`, `orb-category`, `orb-room-item` | Left sidebar, category heading, room/channel row | `data-selected`, `data-unread`, `data-locked` |
+| `orb-dm-list`, `orb-dm-item` | Direct messages | `data-selected` |
+| `orb-user-panel` | Your name and controls under the room list | |
+| `orb-header` | Top bar of a room/channel | |
+| `orb-member-list`, `orb-member` | Right sidebar and its rows | |
+| `orb-chat`, `orb-message`, `orb-reaction`, `orb-composer` | Message list, a message, a reaction chip, the input bar | `orb-message[data-mention]` |
+| `orb-voice-grid`, `orb-voice-tile`, `orb-control-bar` | Call grid, participant tile, call controls | `data-speaking`, `data-muted` |
+| `orb-settings`, `orb-menu`, `orb-popover`, `orb-modal-backdrop` | Settings window, context or dropdown menu (also suggestion lists and mobile action sheets), popover, dialog backdrop (the dialog is `.orb-modal-backdrop > *`) | |
+| `orb-button` + `orb-button-primary/-secondary/-danger/-danger-outline/-ghost` | Filled buttons | |
+| `orb-input`, `orb-switch` | Text fields/selects (on fields with chips or icons, the visible frame; the message composer has its own hook), on/off switch | `orb-switch[data-checked]` |
+
+New components: put the matching hook on new rows, panels and buttons. `scripts`-free: hooks are plain classes in templates.
+
+## Rules (custom CSS)
+
+Checked on the client (`parse.ts`, instant feedback) and on the server (`service/themecss`, token-based, the authority):
+
+- No `@import`, `@font-face`, `@namespace`; no `image()`, `image-set()`, `cross-fade()`, `element()`, `src()`, `paint()`, `expression()`; no `behavior`, `-moz-binding`; no `</style`. Escapes and comments are decoded first, and custom property values (`--x: url(...)`) are checked too. An escaped unquoted url (`u\72l(...)`) is refused.
+- `url()` must be a theme asset (`/api/themes/assets/<uuid>`) or an `https://` URL. Drafts may keep https URLs (the browser won't load them, see CSP); **submitting copies them into theme images and rewrites the CSS**, so a published theme never references another host. The editor's "Copy images now" does the same early.
+
+## CSP
+
+`index.html` ships a broad bootstrap policy. Once `/api/config` is known, `services/csp.ts` adds a second `<meta>` policy limiting `img-src`/`media-src` to the app, the backend origin, the S3 public endpoint and the GIF CDNs (`*.klipy.com`, `*.giphy.com`, always both). The list comes from the server (`csp` in `/api/config`, `RoomHandler.cspConfig`). A theme's background and custom CSS are applied only after this policy is in place (`apply.ts`). New features that show outside images must go through the backend or add their host there. A changed S3 endpoint applies on the next start. `connect-src` is not narrowed yet (LiveKit, uploads, GIF search).
+
+## How a theme is applied
+
+`stores/theme.ts` keeps the active theme and local drafts in `orbital_theme_v2` (a snapshot, so drafts and gallery themes render before login and offline) and is created in `main.ts` before mount. `apply.ts` writes three `<style>` elements after the app CSS: `#orb-theme-vars` (tokens, fonts, gradients, radii), `#orb-theme-background`, `#orb-theme-css`. They are unlayered, and the defaults in `style.css` (`:root` tokens, `html`/`body`) sit in `@layer base`, so a theme wins whatever order the stylesheets load in. Keep new global defaults that a theme should override in a layer too.
+
+Safety net: a non-built-in theme with CSS must be confirmed in 15 s (`ThemeKeepDialog`, drawn in Default colors; hiding it only undoes the theme), and is saved only when kept. `Ctrl+Shift+Alt+X` or `?safe-theme=1` resets to Default and turns custom CSS off until restart.
+
+## Sharing
+
+- **Submit** (`POST /api/themes`, `PUT /api/themes/{id}` for a new version; needs `submit_themes`, not granted to guests): validated, external images copied, stored as `pending`. Limits: 10 themes, 3 pending, 50 images per user (at the cap the oldest image no stored theme uses is replaced), 10 submissions a day.
+- **Review** (super admin, Admin panel → Themes; `/api/admin/themes...`): preview in the app, the full CSS with the source of each copied image, approve / deny with a note / take down. The owner is told live (`theme_review_updated`). A published theme stays live while a new version is reviewed.
+- **Gallery** (Settings → Appearance → Gallery, `GET /api/themes`): lists approved themes (without CSS); "Use" loads the full theme and counts an install. Links `<server>/themes/<id>` show as a theme card in chat and open the gallery elsewhere.
+- **Images**: `POST /api/themes/assets` (upload), `/assets/import` (from an https URL), `GET /api/themes/assets/{id}` (public, like emoji images: CSS can't send auth headers; 302 to a presigned S3 URL). Need S3 (`themes.assets` in `/api/config`).
+- Account deletion removes the user's themes, image rows and S3 objects.
+
+## Presets
+
+`services/theme/builtins.ts`: Default, True Black, Retrowave, Catppuccin, Solarized, **VGUI Olive** (dark, bevels, mustard selection) and **Classic 95** (light, grey 3D, navy title bars). The last two are the reference examples of tokens + fonts + hook CSS.
+
+## Translating a Fluxer / BetterDiscord theme
+
+Map variables, then rewrite selectors against the hooks above. Drop rules that only target the other app's class names.
+
+| Fluxer | Orbital |
+|---|---|
+| `--background-primary` (page) / `--background-secondary-lighter` (chat) | `bg-primary` |
+| `--background-secondary` (rail, channel list) | `bg-secondary` (and `bg-app`) |
+| `--background-tertiary`, `--background-textarea` | `bg-tertiary`, `bg-input` |
+| `--background-modifier-hover` / `-selected` | `bg-hover` / `bg-selected` |
+| `--text-primary/-secondary/-tertiary`, `--text-link` | `text-primary/-secondary/-muted`, `text-link` |
+| `--brand-primary`, `--brand-primary-light` | `accent`, `accent-hover` |
+| `--status-online/-idle/-dnd/-offline` | `online`, `idle`, `dnd`, `offline` |
+| `--status-danger`, `--accent-success/-warning/-info` | `danger`, `success`, `warning`, `info` |
+| `--border-color`, `--focus-primary` | `border`, `focus` |
+| `--markup-mention-fill/-border` | `mention-bg`, `mention-border` |
+| `--radius-*: 0` | `"radius": "square"` |
+| `--font-sans` | `fonts.sans` (closest preset) |
+| `ChannelItem…Selected` / `DirectMessageList…dmItemSelected` | `.orb-room-item[data-selected]` / `.orb-dm-item[data-selected]` |
+| `GuildHeader…`, `ChannelHeader…` | `.orb-header` |
+| `Button.module__…` | `.orb-button` (+ variant) |
+| `ContextMenu…`, `PopoverPopout…`, `Modal.module__root` | `.orb-menu`, `.orb-popover`, `.orb-modal-backdrop > *` |
+| `VoiceCallView…lkParticipantTile`, `[data-speaking]` | `.orb-voice-tile[data-speaking]` |

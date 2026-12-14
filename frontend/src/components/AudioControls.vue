@@ -19,7 +19,7 @@
   <div
     v-else
     data-testid="audio-controls"
-    class="flex items-center shrink-0 justify-center gap-2 px-4 py-3">
+    class="orb-control-bar flex items-center shrink-0 justify-center gap-2 px-4 py-3">
     <!-- Group: Mute + Audio quick-settings caret + Deafen -->
     <div :class="groupClass">
       <div class="flex items-center">
@@ -44,7 +44,7 @@
         <button
           v-if="hasMultipleCameras"
           type="button"
-          class="h-10 w-6 rounded-r-lg flex items-center justify-center transition-colors cursor-pointer bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary"
+          class="orb-button orb-button-secondary h-10 w-6 rounded-r-lg flex items-center justify-center transition-colors cursor-pointer bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary"
           title="Switch Camera"
           @click="handleFlipCamera">
           <PhArrowsClockwise class="w-4 h-4 pointer-events-none" />
@@ -66,7 +66,7 @@
     <button
       v-if="callStore.watchingUserIds.size > 0"
       type="button"
-      class="control-button h-12 w-16 rounded-lg bg-amber-600 hover:bg-amber-700"
+      class="control-button h-12 w-16 rounded-lg bg-theme-warning-fill hover:bg-theme-warning-fill-hover"
       title="Stop watching"
       @click="callStore.triggerStopWatching()">
       <PhImageBroken class="w-5 h-5" />
@@ -76,7 +76,7 @@
     <button
       v-else
       type="button"
-      class="control-button h-12 w-16 rounded-lg bg-red-600 hover:bg-red-700"
+      class="orb-button orb-button-danger control-button h-12 w-16 rounded-lg bg-theme-danger-fill hover:bg-theme-danger-fill-hover"
       title="Leave Room"
       @click="handleLeaveRoom">
       <PhSignOut class="w-5 h-5" />

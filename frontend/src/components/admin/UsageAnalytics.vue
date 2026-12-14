@@ -2,14 +2,14 @@
   <div class="space-y-4">
     <!-- Summary -->
     <div class="flex items-center justify-between">
-      <h2 class="text-lg font-semibold text-white">Usage Analytics</h2>
+      <h2 class="text-lg font-semibold text-theme-text-primary">Usage Analytics</h2>
 
       <div class="flex items-center gap-4">
-        <span class="text-sm text-gray-400">{{ report?.total_users ?? 0 }} users</span>
+        <span class="text-sm text-theme-text-muted">{{ report?.total_users ?? 0 }} users</span>
 
         <button
           type="button"
-          class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+          class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
           :disabled="loading"
           @click="loadReport">
           <span v-if="loading">Loading...</span>
@@ -19,24 +19,24 @@
     </div>
     <!-- Summary cards -->
     <div v-if="report" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
-        <p class="text-sm text-gray-400">Total users</p>
+      <div class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
+        <p class="text-sm text-theme-text-muted">Total users</p>
 
-        <p class="text-2xl font-bold text-white mt-1">{{ report.total_users }}</p>
+        <p class="text-2xl font-bold text-theme-text-primary mt-1">{{ report.total_users }}</p>
       </div>
 
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
-        <p class="text-sm text-gray-400">Total time in calls</p>
+      <div class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
+        <p class="text-sm text-theme-text-muted">Total time in calls</p>
 
-        <p class="text-2xl font-bold text-white mt-1">
+        <p class="text-2xl font-bold text-theme-text-primary mt-1">
           {{ formatDuration(report.total_duration_seconds) }}
         </p>
       </div>
 
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
-        <p class="text-sm text-gray-400">Average session length</p>
+      <div class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
+        <p class="text-sm text-theme-text-muted">Average session length</p>
 
-        <p class="text-2xl font-bold text-white mt-1">
+        <p class="text-2xl font-bold text-theme-text-primary mt-1">
           {{
             report.total_sessions > 0
               ? formatDuration(Math.round(report.total_duration_seconds / report.total_sessions))
@@ -49,11 +49,11 @@
     <!-- Platform distribution pie chart -->
     <div
       v-if="systemPie.values.length > 0"
-      class="bg-gray-800 rounded-lg border border-gray-700 p-4">
+      class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-medium text-gray-300">Users by system</h3>
+        <h3 class="text-sm font-medium text-theme-text-secondary">Users by system</h3>
 
-        <span class="text-xs text-gray-500">Distinct users per browser / OS</span>
+        <span class="text-xs text-theme-text-faint">Distinct users per browser / OS</span>
       </div>
 
       <div class="mx-auto max-w-md" style="height: 220px">
@@ -68,7 +68,7 @@
 
     <!-- Sankey diagrams -->
     <div v-if="report && report.total_sessions > 0" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
+      <div class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
         <SankeyDiagram
           title="Users per platform"
           :subtitle="usersSankeySubtitle"
@@ -78,7 +78,7 @@
           :format-value="formatUsers" />
       </div>
 
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
+      <div class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
         <SankeyDiagram
           title="Time in calls per platform"
           subtitle="Total time spent connected"
@@ -92,17 +92,17 @@
     <!-- Daily time distribution -->
     <div
       v-if="report && report.daily_time_sankey.entries.length > 0"
-      class="bg-gray-800 rounded-lg border border-gray-700 p-4">
+      class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
       <div class="flex items-center justify-between mb-3">
         <div>
-          <h3 class="text-sm font-medium text-gray-300">Daily time in calls</h3>
-          <p class="text-xs text-gray-500 mt-0.5">Total time spent connected per day</p>
+          <h3 class="text-sm font-medium text-theme-text-secondary">Daily time in calls</h3>
+          <p class="text-xs text-theme-text-faint mt-0.5">Total time spent connected per day</p>
         </div>
 
         <div class="flex items-center gap-2">
           <select
             v-model="timeRangePreset"
-            class="bg-gray-700 text-white text-sm px-2 py-1 rounded border border-gray-600 focus:border-indigo-500 focus:outline-none">
+            class="orb-input bg-theme-bg-tertiary text-theme-text-primary text-sm px-2 py-1 rounded border border-theme-border focus:border-theme-accent focus:outline-none">
             <option value="7d">Last 7 days</option>
             <option value="14d">Last 14 days</option>
             <option value="30d">Last 30 days</option>
@@ -114,12 +114,12 @@
             <input
               v-model="customStartDate"
               type="date"
-              class="bg-gray-700 text-white text-sm px-2 py-1 rounded border border-gray-600 focus:border-indigo-500 focus:outline-none" />
-            <span class="text-gray-500 text-sm">to</span>
+              class="orb-input bg-theme-bg-tertiary text-theme-text-primary text-sm px-2 py-1 rounded border border-theme-border focus:border-theme-accent focus:outline-none" />
+            <span class="text-theme-text-faint text-sm">to</span>
             <input
               v-model="customEndDate"
               type="date"
-              class="bg-gray-700 text-white text-sm px-2 py-1 rounded border border-gray-600 focus:border-indigo-500 focus:outline-none" />
+              class="orb-input bg-theme-bg-tertiary text-theme-text-primary text-sm px-2 py-1 rounded border border-theme-border focus:border-theme-accent focus:outline-none" />
           </template>
         </div>
       </div>
@@ -130,7 +130,7 @@
           :data="dailyTimeChartData"
           :height="240"
           :format-value="formatHours" />
-        <div v-else class="flex items-center justify-center h-full text-gray-500 text-sm">
+        <div v-else class="flex items-center justify-center h-full text-theme-text-faint text-sm">
           No data for selected time range
         </div>
       </div>
@@ -139,18 +139,18 @@
     <!-- Electron app versions -->
     <div
       v-if="report && report.electron_versions.length > 0"
-      class="bg-gray-800 rounded-lg border border-gray-700">
-      <div class="p-4 border-b border-gray-700">
-        <h2 class="text-lg font-semibold text-white">Electron app versions</h2>
+      class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle">
+      <div class="p-4 border-b border-theme-border-subtle">
+        <h2 class="text-lg font-semibold text-theme-text-primary">Electron app versions</h2>
 
-        <p class="text-xs text-gray-500 mt-0.5">
+        <p class="text-xs text-theme-text-faint mt-0.5">
           Latest deployment version run by each Electron user
         </p>
       </div>
 
       <table class="w-full text-sm">
         <thead>
-          <tr class="text-left text-gray-400 border-b border-gray-700">
+          <tr class="text-left text-theme-text-muted border-b border-theme-border-subtle">
             <th class="px-4 py-2 font-medium">Version</th>
 
             <th class="px-4 py-2 font-medium text-right">User count</th>
@@ -159,31 +159,31 @@
           </tr>
         </thead>
 
-        <tbody class="divide-y divide-gray-700">
+        <tbody class="divide-y divide-theme-border-subtle">
           <tr v-for="v in report.electron_versions" :key="v.version">
-            <td class="px-4 py-2 text-white font-mono">{{ v.version }}</td>
+            <td class="px-4 py-2 text-theme-text-primary font-mono">{{ v.version }}</td>
 
             <td class="px-4 py-2 text-right">
               <div class="relative inline-block group">
                 <span
-                  class="text-indigo-400 border-b border-dashed border-indigo-500/50 cursor-default">
+                  class="text-theme-text-link border-b border-dashed border-theme-accent/50 cursor-default">
                   {{ v.user_count }}
                 </span>
 
                 <div
-                  class="pointer-events-none absolute right-0 bottom-full z-10 mb-2 hidden group-hover:block w-max max-w-xs rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-left text-xs text-gray-200 shadow-lg">
+                  class="pointer-events-none absolute right-0 bottom-full z-10 mb-2 hidden group-hover:block w-max max-w-xs rounded-lg border border-theme-border bg-theme-bg-primary px-3 py-2 text-left text-xs text-theme-text-secondary shadow-lg">
                   <div v-for="(name, i) in v.users" :key="i" class="whitespace-nowrap">
                     {{ name }}
                   </div>
 
-                  <div v-if="v.user_count > v.users.length" class="mt-1 text-gray-500">
+                  <div v-if="v.user_count > v.users.length" class="mt-1 text-theme-text-faint">
                     and {{ v.user_count - v.users.length }} more
                   </div>
                 </div>
               </div>
             </td>
 
-            <td class="px-4 py-2 text-gray-300 text-right">
+            <td class="px-4 py-2 text-theme-text-secondary text-right">
               {{ formatVersionDate(v.last_used) }}
             </td>
           </tr>
@@ -194,15 +194,15 @@
     <!-- Platform breakdown table -->
     <div
       v-if="report && report.platforms.length > 0"
-      class="bg-gray-800 rounded-lg border border-gray-700">
-      <div class="p-4 border-b border-gray-700 flex items-center justify-between">
-        <h2 class="text-lg font-semibold text-white">Platform breakdown</h2>
+      class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle">
+      <div class="p-4 border-b border-theme-border-subtle flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-theme-text-primary">Platform breakdown</h2>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="text-left text-gray-400 border-b border-gray-700">
+            <tr class="text-left text-theme-text-muted border-b border-theme-border-subtle">
               <th class="px-4 py-2 font-medium">Platform</th>
 
               <th class="px-4 py-2 font-medium">System</th>
@@ -215,29 +215,29 @@
             </tr>
           </thead>
 
-          <tbody class="divide-y divide-gray-700">
+          <tbody class="divide-y divide-theme-border-subtle">
             <tr v-for="stat in report.platforms" :key="`${stat.platform}:${stat.system_name}`">
-              <td class="px-4 py-2 text-gray-300">
+              <td class="px-4 py-2 text-theme-text-secondary">
                 <span
                   class="px-2 py-0.5 text-xs rounded"
                   :class="
                     stat.platform === 'electron'
-                      ? 'bg-purple-600/20 text-purple-400'
+                      ? 'bg-theme-info/20 text-theme-info'
                       : stat.platform.startsWith('web')
-                        ? 'bg-indigo-600/20 text-indigo-400'
-                        : 'bg-gray-600/20 text-gray-400'
+                        ? 'bg-theme-accent/20 text-theme-text-link'
+                        : 'bg-theme-bg-hover/20 text-theme-text-muted'
                   ">
                   {{ displayName(stat.platform) }}
                 </span>
               </td>
 
-              <td class="px-4 py-2 text-white">{{ displayName(stat.system_name) }}</td>
+              <td class="px-4 py-2 text-theme-text-primary">{{ displayName(stat.system_name) }}</td>
 
-              <td class="px-4 py-2 text-gray-300 text-right">{{ stat.users }}</td>
+              <td class="px-4 py-2 text-theme-text-secondary text-right">{{ stat.users }}</td>
 
-              <td class="px-4 py-2 text-gray-300 text-right">{{ stat.sessions }}</td>
+              <td class="px-4 py-2 text-theme-text-secondary text-right">{{ stat.sessions }}</td>
 
-              <td class="px-4 py-2 text-gray-300 text-right">
+              <td class="px-4 py-2 text-theme-text-secondary text-right">
                 {{ formatDuration(stat.duration_seconds) }}
               </td>
             </tr>
@@ -249,12 +249,14 @@
     <!-- Empty state -->
     <div
       v-else-if="report && !loading"
-      class="bg-gray-800 rounded-lg border border-gray-700 p-8 text-center">
-      <PhChartBar class="w-12 h-12 text-gray-600 mx-auto mb-4" />
+      class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-8 text-center">
+      <PhChartBar class="w-12 h-12 text-theme-text-faint mx-auto mb-4" />
 
-      <p class="text-gray-400">No session data yet</p>
+      <p class="text-theme-text-muted">No session data yet</p>
 
-      <p class="text-gray-500 text-sm mt-1">Sessions are recorded when users join a call.</p>
+      <p class="text-theme-text-faint text-sm mt-1">
+        Sessions are recorded when users join a call.
+      </p>
     </div>
   </div>
 </template>

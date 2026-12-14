@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/kuleshov-aleksei/orbital/internal/config"
@@ -39,11 +42,40 @@ type RoomHandler struct {
 	wsHub           *websocket.Hub
 	textChat        *websocket.TextChat // nil when text channels are disabled
 	emailEnabled    bool                // SMTP configured (verification, password reset)
+	// mediaOrigins are object storage origins clients load media from
+	// (presigned S3 URLs), advertised in the config's CSP allowlist.
+	mediaOrigins []string
+	// themeAssets: theme images can be uploaded (S3 configured).
+	themeAssets bool
 }
+
+// SetThemeAssets reports in /api/config whether theme images work.
+func (h *RoomHandler) SetThemeAssets(enabled bool) { h.themeAssets = enabled }
 
 // SetEmailEnabled reports in /api/config whether account email works.
 func (h *RoomHandler) SetEmailEnabled(enabled bool) {
 	h.emailEnabled = enabled
+}
+
+// SetMediaOrigins adds the origins of these URLs (e.g. the S3 public
+// endpoint) to the CSP allowlist in /api/config. Values that are not an
+// http(s) URL with a host are ignored.
+func (h *RoomHandler) SetMediaOrigins(urls ...string) {
+	for _, raw := range urls {
+		if origin, ok := cspOrigin(raw); ok && !slices.Contains(h.mediaOrigins, origin) {
+			h.mediaOrigins = append(h.mediaOrigins, origin)
+		}
+	}
+}
+
+// cspOrigin reduces a URL to a CSP host source: scheme://host[:port], no
+// path (a path in a CSP source would also restrict which files match).
+func cspOrigin(raw string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return "", false
+	}
+	return u.Scheme + "://" + strings.ToLower(u.Host), true
 }
 
 // SetTextChat enables creating text channels and cleans up their messages
@@ -628,6 +660,31 @@ type AppConfigResponse struct {
 	// WebPushKey is the VAPID public key browsers subscribe with; empty when
 	// Web Push is off.
 	WebPushKey string `json:"web_push_key,omitempty"`
+	// CSP lists the outside hosts clients may load images and media from;
+	// the client narrows its Content-Security-Policy to them (and itself).
+	CSP CSPConfig `json:"csp"`
+	// Themes: what the theme gallery supports (docs/specs/THEMES.md).
+	Themes ThemesConfig `json:"themes"`
+}
+
+// ThemesConfig is the client view of theme features.
+type ThemesConfig struct {
+	// Assets: background images and url() images can be uploaded.
+	Assets bool `json:"assets"`
+}
+
+// CSPConfig holds CSP host sources (origins or `https://*.domain`), never a
+// bare scheme like `https:`.
+type CSPConfig struct {
+	Img   []string `json:"img"`
+	Media []string `json:"media"`
+}
+
+// cspConfig builds the allowlist: object storage (attachments, link preview
+// thumbnails, theme assets) and the GIF providers' media hosts.
+func (h *RoomHandler) cspConfig() CSPConfig {
+	sources := append(append([]string{}, h.mediaOrigins...), chatstore.GIFMediaSources()...)
+	return CSPConfig{Img: sources, Media: append([]string{}, sources...)}
 }
 
 // AttachmentsConfig is the client view of the attachment limits.
@@ -651,6 +708,8 @@ func (h *RoomHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 		},
 		TextChannels: h.textChat != nil,
 		Email:        h.emailEnabled,
+		CSP:          h.cspConfig(),
+		Themes:       ThemesConfig{Assets: h.themeAssets},
 	}
 	if h.textChat != nil && h.textChat.Media != nil {
 		l := h.textChat.Media.Limits()

@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
       data-testid="community-editors-modal"
       @click.self="$emit('close')"
       @keydown.escape="$emit('close')">
@@ -18,7 +18,7 @@
           v-model="query"
           type="search"
           placeholder="Search people and roles"
-          class="w-full rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent mb-3"
+          class="orb-input w-full rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent mb-3"
           data-testid="community-editors-search" />
 
         <div class="flex-1 min-h-0 overflow-y-auto -mx-2 px-2">
@@ -35,11 +35,11 @@
                 v-model="roleIds"
                 type="checkbox"
                 :value="role.id"
-                class="accent-[var(--color-theme-accent)]"
+                class="accent-[var(--orb-accent)]"
                 data-testid="community-editor-role" />
               <span
                 class="w-3 h-3 rounded-full flex-shrink-0"
-                :style="{ backgroundColor: role.color || 'var(--color-theme-text-muted)' }" />
+                :style="{ backgroundColor: role.color || 'var(--orb-text-muted)' }" />
               <span class="text-sm text-theme-text-primary truncate">{{ role.name }}</span>
             </label>
           </template>
@@ -56,7 +56,7 @@
               v-model="userIds"
               type="checkbox"
               :value="user.id"
-              class="accent-[var(--color-theme-accent)]"
+              class="accent-[var(--orb-accent)]"
               data-testid="community-editor-user" />
             <UserAvatar :user-id="user.id" :size="24" :show-status="false" />
             <span class="text-sm truncate" :style="permissionsStore.nameStyleOf(user.id)">{{
@@ -68,19 +68,19 @@
           </p>
         </div>
 
-        <p v-if="tooMany" class="text-xs text-red-400 mt-3">
+        <p v-if="tooMany" class="text-xs text-theme-danger mt-3">
           Pick at most {{ MAX_EDITORS }} people and {{ MAX_EDITORS }} roles.
         </p>
         <div class="flex gap-3 mt-4">
           <button
             type="button"
-            class="flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors"
+            class="orb-button orb-button-secondary flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors"
             @click="$emit('close')">
             Cancel
           </button>
           <button
             type="button"
-            class="flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors disabled:opacity-50"
+            class="orb-button orb-button-primary flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors disabled:opacity-50"
             :disabled="tooMany"
             data-testid="community-editors-save"
             @click="save">

@@ -1,8 +1,5 @@
 <template>
-  <div
-    id="app"
-    :data-theme="themeStore.currentTheme"
-    class="h-full bg-theme-bg-primary text-theme-text-primary">
+  <div id="app" class="orb-app h-full bg-theme-bg-primary text-theme-text-primary">
     <router-view />
     <CustomEmojiUploadModal
       v-if="customEmojisStore.isUploadOpen"
@@ -43,6 +40,8 @@
     <InstallAppBanner
       v-else-if="suggestInstall && !installDismissed && !roomStore.isInRoom && !onStaticPage"
       v-model:dismissed="installDismissed" />
+    <!-- A theme with custom CSS undoes itself unless kept (stores/theme.ts). -->
+    <ThemeKeepDialog v-if="themeStore.pendingKeep" />
   </div>
 </template>
 
@@ -69,6 +68,7 @@ import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"
 import OtaReadyToast from "@/components/appupdate/OtaReadyToast.vue"
+import ThemeKeepDialog from "@/components/themes/ThemeKeepDialog.vue"
 import WebUpdateToast from "@/components/appupdate/WebUpdateToast.vue"
 import InstallAppBanner from "@/components/appupdate/InstallAppBanner.vue"
 import { updateAvailable as pwaUpdateAvailable, shouldSuggestInstall } from "@/services/pwa"
@@ -202,14 +202,6 @@ const cleanupOnUnload = () => {
     wsLeave.close()
   }
 }
-
-watch(
-  () => themeStore.currentTheme,
-  (newTheme) => {
-    document.body.dataset.theme = newTheme
-  },
-  { immediate: true },
-)
 
 watch(
   () => appStore.isMobile,

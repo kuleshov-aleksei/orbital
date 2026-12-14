@@ -9,7 +9,7 @@
     <!-- Auto-removal after an upload (docs/specs/CHAT_SYSTEM.md §7.12.3) -->
     <div
       v-if="attachmentsStore.evictionNotice"
-      class="flex items-center gap-2 mb-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200"
+      class="flex items-center gap-2 mb-1.5 px-3 py-1.5 rounded-lg bg-theme-warning-fill/10 border border-theme-warning-fill/30 text-xs text-theme-warning"
       role="status"
       data-testid="eviction-notice">
       <PhInfo class="w-4 h-4 flex-shrink-0" />
@@ -31,7 +31,7 @@
     </div>
     <div
       v-if="attachmentsStore.composerError"
-      class="flex items-center gap-2 mb-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300"
+      class="flex items-center gap-2 mb-1.5 px-3 py-1.5 rounded-lg bg-theme-danger-fill/10 border border-theme-danger-fill/30 text-xs text-theme-danger"
       role="alert">
       <span class="flex-1">{{ attachmentsStore.composerError }}</span>
       <button
@@ -51,7 +51,7 @@
       <PhPencilSimple class="w-4 h-4 flex-shrink-0 text-theme-accent" />
       <span class="min-w-0 flex-1">
         <span class="block font-semibold text-theme-accent">Editing message</span>
-        <span v-if="editError" class="block text-red-400" role="alert">{{ editError }}</span>
+        <span v-if="editError" class="block text-theme-danger" role="alert">{{ editError }}</span>
         <span v-else class="block truncate">{{ editPreview }}</span>
       </span>
       <button
@@ -123,7 +123,7 @@
         </div>
         <span class="text-[11px] text-theme-text-muted"> GIF · send with your message </span>
       </div>
-      <div ref="box" class="relative flex items-end gap-2 px-3 py-2">
+      <div ref="box" class="orb-composer relative flex items-end gap-2 px-3 py-2">
         <ComposerPlusMenu
           v-if="(canAttach || canSend) && !editTarget"
           :can-attach="canAttach"
@@ -168,7 +168,7 @@
           @blur="onBlur" />
         <span
           v-if="quotaWarning"
-          class="self-center flex-shrink-0 text-[11px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 cursor-pointer"
+          class="self-center flex-shrink-0 text-[11px] px-1.5 py-0.5 rounded bg-theme-warning-fill/15 text-theme-warning cursor-pointer"
           :title="`Storage ${Math.round(attachmentsStore.usageRatio * 100)}% full: your oldest unprotected files are removed automatically.`"
           data-testid="quota-warning"
           @click="openStoragePage()"
@@ -177,7 +177,7 @@
         <span
           v-if="charCount > maxChars - 200"
           class="text-[11px] self-center"
-          :class="charCount > maxChars ? 'text-red-400' : 'text-theme-text-muted'"
+          :class="charCount > maxChars ? 'text-theme-danger' : 'text-theme-text-muted'"
           >{{ maxChars - charCount }}</span
         >
         <!-- Mobile: community posts are sent from the Send long-press menu. -->
@@ -1527,7 +1527,7 @@ function draftStore() {
   width: 2.5rem;
   height: 0.25rem;
   border-radius: 9999px;
-  background-color: var(--color-theme-text-muted);
+  background-color: var(--orb-text-muted);
   opacity: 0.5;
 }
 

@@ -2,7 +2,7 @@
   <!-- Error Message -->
   <div
     v-if="appStore.errorMessage"
-    class="fixed top-4 left-1/2 transform -translate-x-1/2 bg-red-600 text-white px-4 py-2 rounded-lg z-50 max-w-md text-center">
+    class="fixed top-4 left-1/2 transform -translate-x-1/2 bg-theme-danger-fill text-theme-text-on-fill px-4 py-2 rounded-lg z-50 max-w-md text-center">
     {{ appStore.errorMessage }}
   </div>
 

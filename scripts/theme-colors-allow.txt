@@ -1,0 +1,6 @@
+# Files where hard-coded Tailwind colours are intended (scripts/check-theme-colors.sh).
+# One path per line, relative to the repo root, with the reason after "#".
+# Prefer theme-* utilities: list a file here only when the colour is the content.
+frontend/src/components/admin/SecuritySelfCheck.vue # severity scale: "high" needs an orange step between warning and danger
+frontend/src/components/admin/SearchIndexingAdmin.vue # status bar segments: "waiting to retry" needs an orange step between warning and danger
+frontend/src/components/textchat/attachments/AttachmentLightbox.vue # media viewer on a black backdrop in every theme

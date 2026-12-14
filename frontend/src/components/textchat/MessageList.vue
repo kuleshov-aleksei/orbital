@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex-1 min-h-0">
+  <div class="orb-chat relative flex-1 min-h-0">
     <div
       ref="scroller"
       class="h-full overflow-y-auto overflow-x-hidden pb-4 [overflow-anchor:none]"
@@ -58,10 +58,10 @@
         <div
           v-else-if="item.kind === 'new'"
           ref="divider"
-          class="flex items-center gap-2 px-4 my-2 text-[11px] font-bold text-red-400 select-none"
+          class="flex items-center gap-2 px-4 my-2 text-[11px] font-bold text-theme-danger select-none"
           role="separator"
           data-testid="new-messages-divider">
-          <div class="flex-1 h-px bg-red-500/70" />
+          <div class="flex-1 h-px bg-theme-danger-fill/70" />
           <span>New messages</span>
         </div>
         <EphemeralMessage
@@ -135,7 +135,7 @@
     </div>
     <div
       v-else-if="view.error"
-      class="absolute inset-x-0 top-4 mx-auto w-fit px-4 py-2 rounded-lg bg-red-900/60 border border-red-800 text-sm text-red-200">
+      class="absolute inset-x-0 top-4 mx-auto w-fit px-4 py-2 rounded-lg bg-theme-danger-tint/60 border border-theme-danger-tint text-sm text-theme-danger">
       {{ view.error }}
       <button type="button" class="ml-2 underline" @click="textChatStore.openChannel(roomId)">
         Retry
@@ -145,7 +145,7 @@
     <button
       v-if="showJumpToPresent"
       type="button"
-      class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-theme-accent text-theme-text-on-accent text-xs font-semibold shadow-lg hover:bg-theme-accent-hover flex items-center gap-1"
+      class="orb-button orb-button-primary absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-theme-accent text-theme-text-on-accent text-xs font-semibold shadow-lg hover:bg-theme-accent-hover flex items-center gap-1"
       data-testid="jump-to-present"
       @click="jumpToPresent">
       Jump to present

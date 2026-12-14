@@ -15,7 +15,7 @@
           <path
             :d="segmentPath(i)"
             :fill="segmentColor(i)"
-            stroke="var(--color-theme-bg-primary)"
+            stroke="var(--orb-bg-primary)"
             stroke-width="1.5" />
           <text
             :transform="`rotate(${(i + 0.5) * step - 90})`"
@@ -29,7 +29,7 @@
             {{ shorten(label) }}
           </text>
         </g>
-        <circle r="10" fill="var(--color-theme-bg-secondary)" stroke="var(--color-theme-border)" />
+        <circle r="10" fill="var(--orb-bg-secondary)" stroke="var(--orb-border)" />
       </svg>
       <!-- Pointer at the top -->
       <svg
@@ -38,7 +38,7 @@
         height="20"
         viewBox="0 0 18 20"
         aria-hidden="true">
-        <path d="M1 1 H17 L9 19 Z" fill="var(--color-theme-text-primary)" />
+        <path d="M1 1 H17 L9 19 Z" fill="var(--orb-text-primary)" />
       </svg>
     </div>
     <div class="flex items-center gap-2 text-sm min-h-6">

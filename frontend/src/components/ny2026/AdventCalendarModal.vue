@@ -1,24 +1,24 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4 safe-area-pad"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4 safe-area-pad"
       role="dialog"
       aria-modal="true"
       aria-label="Advent calendar"
       data-testid="ny2026-calendar"
       @click.self="close">
       <div
-        class="ny-calendar relative w-full max-w-xl max-h-full overflow-y-auto rounded-xl shadow-2xl p-5 text-white">
+        class="ny-calendar relative w-full max-w-xl max-h-full overflow-y-auto rounded-xl shadow-2xl p-5 text-theme-text-primary">
         <div class="flex items-start gap-3 mb-4">
           <div class="flex-1 min-w-0">
             <h2 class="text-lg font-semibold">Advent calendar</h2>
-            <p class="text-sm text-white/75">
+            <p class="text-sm text-theme-text-primary/75">
               Open a day to get a toy, then hang it on a friend's tree.
             </p>
           </div>
           <button
             type="button"
-            class="p-1.5 rounded text-white/70 hover:text-white hover:bg-white/10"
+            class="p-1.5 rounded text-theme-text-primary/70 hover:text-theme-text-primary hover:bg-white/10"
             aria-label="Close"
             @click="close">
             <PhX class="w-5 h-5" />
@@ -71,10 +71,12 @@
           </button>
         </div>
 
-        <p v-if="ny.state && !ny.state.calendar_active" class="mt-4 text-sm text-white/75">
+        <p
+          v-if="ny.state && !ny.state.calendar_active"
+          class="mt-4 text-sm text-theme-text-primary/75">
           The first day opens on {{ firstDayLabel }}.
         </p>
-        <p v-if="error" class="mt-3 text-sm text-red-200" role="alert">{{ error }}</p>
+        <p v-if="error" class="mt-3 text-sm text-theme-danger" role="alert">{{ error }}</p>
 
         <!-- Reveal of the toy just granted -->
         <Transition name="ny-reveal">
@@ -88,7 +90,7 @@
               class="ny-reveal-toy w-40 h-40 object-contain" />
             <div>
               <div class="text-lg font-semibold">A new toy!</div>
-              <div class="text-sm text-white/75">
+              <div class="text-sm text-theme-text-primary/75">
                 Hang it on a friend's tree from their profile or in a call.
               </div>
             </div>

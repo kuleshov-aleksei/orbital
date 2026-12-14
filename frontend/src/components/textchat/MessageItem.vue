@@ -1,6 +1,7 @@
 <template>
   <div
-    class="message-item group relative px-4 transition-colors"
+    class="orb-message message-item group relative px-4 transition-colors"
+    :data-mention="mentionsMe || undefined"
     :class="[
       compact ? 'py-0.5' : 'pt-2 pb-0.5 mt-2',
       highlighted ? 'message-flash' : isMobile ? '' : 'hover:bg-theme-bg-secondary/60',
@@ -146,7 +147,7 @@
               ref="editInput"
               v-model="draft"
               rows="1"
-              class="edit-input w-full resize-none rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent"
+              class="orb-input edit-input w-full resize-none rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent"
               data-testid="edit-message-input"
               @input="autosize"
               @keydown.enter.exact="onEditEnter"
@@ -165,7 +166,7 @@
                 @click="saveEdit">
                 Save
               </button>
-              <span v-if="editError" class="text-red-400 self-center">{{ editError }}</span>
+              <span v-if="editError" class="text-theme-danger self-center">{{ editError }}</span>
             </p>
             <p v-else class="text-[11px] text-theme-text-muted mt-0.5">
               Escape to
@@ -179,7 +180,7 @@
               <button type="button" class="text-theme-accent hover:underline" @click="saveEdit">
                 save
               </button>
-              <span v-if="editError" class="text-red-400 ml-2">{{ editError }}</span>
+              <span v-if="editError" class="text-theme-danger ml-2">{{ editError }}</span>
             </p>
           </div>
           <MessageContent
@@ -207,14 +208,15 @@
             :is-own="isOwn"
             :can-manage="canManage"
             :pending="!!pendingStatus" />
+          <ThemeLinkCard v-for="id in themeIds" :id="id" :key="id" />
           <MessageEmbeds
-            v-if="message.embeds?.length && !message.embeds_suppressed && !editing"
-            :embeds="message.embeds"
+            v-if="linkEmbeds.length && !message.embeds_suppressed && !editing"
+            :embeds="linkEmbeds"
             :removable="(isOwn || canManage) && !pendingStatus"
             @remove="$emit('remove-embeds')" />
           <p
             v-if="hasCollabDraft && !editing"
-            class="text-xs text-amber-300 mt-1 flex items-center gap-2"
+            class="text-xs text-theme-warning mt-1 flex items-center gap-2"
             data-testid="community-draft-hint">
             You have unsaved changes to this post.
             <button
@@ -259,16 +261,21 @@
               Discard
             </button>
           </div>
-          <div v-if="pendingStatus === 'failed'" class="text-xs text-red-400 mt-0.5 flex gap-2">
+          <div
+            v-if="pendingStatus === 'failed'"
+            class="text-xs text-theme-danger mt-0.5 flex gap-2">
             <span>{{ pendingError || "Not delivered." }}</span>
             <button
               type="button"
-              class="underline hover:text-red-300"
+              class="underline hover:text-theme-danger"
               data-testid="retry-message"
               @click="$emit('retry')">
               Retry
             </button>
-            <button type="button" class="underline hover:text-red-300" @click="$emit('discard')">
+            <button
+              type="button"
+              class="underline hover:text-theme-danger"
+              @click="$emit('discard')">
               Discard
             </button>
           </div>
@@ -371,7 +378,7 @@
       <button
         v-if="isOwn || canManage || isMyReminder"
         type="button"
-        :class="[toolbarBtn, '!text-red-400 hover:!text-red-300']"
+        :class="[toolbarBtn, '!text-theme-danger hover:!text-theme-danger']"
         title="Delete (Shift+click skips confirmation)"
         aria-label="Delete"
         data-testid="delete-message"
@@ -404,6 +411,8 @@ import MessageGif from "./MessageGif.vue"
 import ReactionBar from "./ReactionBar.vue"
 import MessageAttachments from "./attachments/MessageAttachments.vue"
 import MessageEmbeds from "./embeds/MessageEmbeds.vue"
+import ThemeLinkCard from "@/components/themes/ThemeLinkCard.vue"
+import { isThemeLink, themeLinkIds } from "@/services/theme/links"
 import MessageCommand from "./commands/MessageCommand.vue"
 import MessagePoll from "./polls/MessagePoll.vue"
 import CommunityAuthors from "./community/CommunityAuthors.vue"
@@ -645,6 +654,10 @@ function nameOf(userId: string): string {
 }
 
 // Highlighted when it mentions you directly or through one of your roles.
+// Gallery theme links render as theme cards (services/theme/links.ts), not link previews.
+const themeIds = computed(() => (props.editing ? [] : themeLinkIds(props.message.content ?? "")))
+const linkEmbeds = computed(() => (props.message.embeds ?? []).filter((e) => !isThemeLink(e.url)))
+
 const mentionsMe = computed(() => {
   const me = props.myUserId
   if (!me || props.message.sender_id === me) return false
@@ -748,7 +761,7 @@ function copyText() {
 @keyframes message-flash {
   0%,
   40% {
-    background-color: color-mix(in srgb, var(--color-theme-accent) 22%, transparent);
+    background-color: color-mix(in srgb, var(--orb-accent) 22%, transparent);
   }
   100% {
     background-color: transparent;
@@ -758,9 +771,9 @@ function copyText() {
 /* Community post: a card, so it reads as a shared document. Its border
    comes from the accent so it stays apart from mentions (amber). */
 .community-post {
-  --community-card-bg: var(--color-theme-bg-secondary);
+  --community-card-bg: var(--orb-bg-secondary);
   margin: 0.5rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--color-theme-accent) 30%, var(--color-theme-border));
+  border: 1px solid color-mix(in srgb, var(--orb-accent) 30%, var(--orb-border));
   border-radius: 0.5rem;
   background-color: var(--community-card-bg);
   padding-top: 0.75rem;
@@ -768,26 +781,26 @@ function copyText() {
 }
 
 .mention-me {
-  background-color: color-mix(in srgb, #f0b232 9%, transparent);
-  box-shadow: inset 2px 0 0 #f0b232;
+  background-color: var(--orb-mention-bg);
+  box-shadow: inset 2px 0 0 var(--orb-mention-border);
 }
 
 /* Being edited in the bottom composer (mobile). */
 .editing-in-composer {
-  background-color: color-mix(in srgb, var(--color-theme-accent) 12%, transparent);
-  box-shadow: inset 3px 0 0 var(--color-theme-accent);
+  background-color: color-mix(in srgb, var(--orb-accent) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--orb-accent);
 }
 
 /* Pinned: accent tint so it reads apart from the amber mention highlight. */
 .pinned-message {
-  background-color: color-mix(in srgb, var(--color-theme-accent) 7%, transparent);
-  box-shadow: inset 2px 0 0 var(--color-theme-accent);
+  background-color: color-mix(in srgb, var(--orb-accent) 7%, transparent);
+  box-shadow: inset 2px 0 0 var(--orb-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .message-flash {
     animation: none;
-    background-color: color-mix(in srgb, var(--color-theme-accent) 15%, transparent);
+    background-color: color-mix(in srgb, var(--orb-accent) 15%, transparent);
   }
 }
 </style>

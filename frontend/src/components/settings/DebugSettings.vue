@@ -29,7 +29,7 @@
           can read them.
           <span
             class="mt-1 block font-medium"
-            :class="sendLogsSuccess ? 'text-emerald-400' : 'text-red-400'"
+            :class="sendLogsSuccess ? 'text-theme-success' : 'text-theme-danger'"
             role="status">
             {{ sendLogsStatus }}
           </span>

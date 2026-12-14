@@ -38,7 +38,7 @@
         <div v-if="loading && sessions.length === 0" class="py-3 text-sm text-theme-text-muted">
           Loading sessions…
         </div>
-        <div v-else-if="loadError" class="py-3 text-sm text-red-400">
+        <div v-else-if="loadError" class="py-3 text-sm text-theme-danger">
           {{ loadError }}
           <button
             type="button"
@@ -84,7 +84,7 @@
             <button
               v-if="!session.current"
               type="button"
-              class="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md text-theme-text-secondary hover:text-white hover:bg-red-600 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md text-theme-text-secondary hover:text-theme-text-on-fill hover:bg-theme-danger-fill transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               :disabled="busy || !connectionStore.isOnline"
               :aria-label="`Sign out ${session.device_name}`"
               @click="revoke(session)">
@@ -94,7 +94,7 @@
           </li>
         </ul>
 
-        <p v-if="actionError" class="mt-2 text-xs text-red-400">{{ actionError }}</p>
+        <p v-if="actionError" class="mt-2 text-xs text-theme-danger">{{ actionError }}</p>
 
         <div v-if="otherSessionCount > 0" class="pt-3">
           <div v-if="confirmingRevokeAll" class="space-y-2">
@@ -160,9 +160,9 @@
               v-model="deleteConfirm"
               :type="usesPassword ? 'password' : 'text'"
               :autocomplete="usesPassword ? 'current-password' : 'off'"
-              class="h-10 w-full px-3 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-red-500"
+              class="orb-input h-10 w-full px-3 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-danger-fill"
               data-testid="delete-account-input" />
-            <p v-if="deleteError" class="text-xs text-red-400">{{ deleteError }}</p>
+            <p v-if="deleteError" class="text-xs text-theme-danger">{{ deleteError }}</p>
             <div class="flex gap-2">
               <SettingsButton
                 type="submit"

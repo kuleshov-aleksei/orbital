@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="relative block overflow-hidden rounded-lg bg-theme-bg-tertiary border border-theme-border/60 focus-visible:ring-2 focus-visible:ring-theme-accent"
+    class="orb-button orb-button-secondary relative block overflow-hidden rounded-lg bg-theme-bg-tertiary border border-theme-border/60 focus-visible:ring-2 focus-visible:ring-theme-accent"
     :style="boxStyle"
     :aria-label="hidden ? 'Spoiler image, press to reveal' : `Open image ${attachment.filename}`"
     data-testid="attachment-image"

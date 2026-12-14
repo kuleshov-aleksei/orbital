@@ -15,13 +15,13 @@
           v-model="query"
           type="text"
           placeholder="Search sounds"
-          class="w-full pl-7 pr-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+          class="orb-input w-full pl-7 pr-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
           @keydown.enter.prevent="playFirst" />
       </div>
       <button
         v-if="canUpload"
         type="button"
-        class="h-8 w-8 shrink-0 rounded flex items-center justify-center bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary"
+        class="orb-button orb-button-secondary h-8 w-8 shrink-0 rounded flex items-center justify-center bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary"
         title="Upload a sound"
         @click="$emit('upload')">
         <PhPlus class="w-4 h-4" />
@@ -40,7 +40,7 @@
       data-testid="soundboard-cooldown"
       class="px-3 pt-2 flex items-center gap-1.5 text-[11px] tabular-nums"
       :class="
-        soundboardStore.cooldownReason === 'spam' ? 'text-amber-400' : 'text-theme-text-muted'
+        soundboardStore.cooldownReason === 'spam' ? 'text-theme-warning' : 'text-theme-text-muted'
       "
       aria-live="polite">
       <PhHourglassMedium class="w-3.5 h-3.5 shrink-0" />
@@ -53,7 +53,7 @@
         class="py-6 text-center text-sm text-theme-text-muted">
         Loading…
       </div>
-      <div v-else-if="soundboardStore.error" class="py-6 text-center text-sm text-red-400">
+      <div v-else-if="soundboardStore.error" class="py-6 text-center text-sm text-theme-danger">
         {{ soundboardStore.error }}
       </div>
       <div v-else-if="results.length === 0" class="py-6 text-center text-sm text-theme-text-muted">
@@ -71,7 +71,7 @@
           v-for="sound in results"
           :key="sound.id"
           type="button"
-          class="flex flex-col items-center gap-1 px-1 py-2 rounded-md bg-theme-bg-tertiary transition-colors"
+          class="orb-button orb-button-secondary flex flex-col items-center gap-1 px-1 py-2 rounded-md bg-theme-bg-tertiary transition-colors"
           :class="
             isCoolingDown
               ? 'opacity-50 cursor-wait'

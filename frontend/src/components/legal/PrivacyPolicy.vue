@@ -85,6 +85,12 @@
         <strong>Account emails.</strong> A short record of emails we sent you (such as address
         confirmation or password reset), without the links in them.
       </li>
+      <li>
+        <strong>Themes you share.</strong> Themes you submit to the gallery, the images you upload
+        for them, and copies of any images from other websites that a theme uses (our server
+        downloads them when you submit, so viewers never contact those sites). Themes you only keep
+        for yourself stay on your device.
+      </li>
     </ul>
     <p>
       Your online status (online, away, on mobile) is shown to others while you're connected, but no
@@ -130,6 +136,10 @@
       <li>
         <strong>Administrators</strong> can see account details, logs you sent and usage totals, and
         can delete accounts and content.
+      </li>
+      <li>
+        <strong>Shared themes</strong> are checked by the server owner before they appear in the
+        gallery; once approved, every member can see and use them, with your nickname as the author.
       </li>
       <li>
         <strong>The people who run the server</strong> have technical access to everything on it,
@@ -188,6 +198,14 @@
         accounts stay until an administrator deletes them or you ask us to.
       </li>
       <li><strong>Messages and files:</strong> until they or their channel are deleted.</li>
+      <li>
+        <strong>Shared themes:</strong> until you remove them from the gallery or delete your
+        account. Members who already use a theme keep their copy on their device.
+      </li>
+      <li>
+        <strong>Theme images:</strong> until you delete your account. Once you have 50, each new one
+        replaces your oldest image that no shared theme uses.
+      </li>
       <li>
         <strong>Direct messages:</strong> until their author deletes them. They stay for the other
         person after one of you deletes the account.

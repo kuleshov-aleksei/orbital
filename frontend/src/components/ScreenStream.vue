@@ -57,9 +57,9 @@
             <div
               class="w-2 h-2 rounded-full mr-1"
               :class="{
-                'bg-green-400': connectionState === 'connected',
-                'bg-yellow-400': connectionState === 'connecting',
-                'bg-red-400': connectionState === 'failed' || connectionState === 'closed',
+                'bg-theme-success': connectionState === 'connected',
+                'bg-theme-warning': connectionState === 'connecting',
+                'bg-theme-danger': connectionState === 'failed' || connectionState === 'closed',
                 'bg-theme-text-muted': !connectionState || connectionState === 'new',
               }" />
 
@@ -80,7 +80,7 @@
           <div v-if="!isFocused && showFocusButton">
             <button
               type="button"
-              class="px-3 py-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary text-sm flex items-center transition-colors"
+              class="orb-button orb-button-secondary px-3 py-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary text-sm flex items-center transition-colors"
               @click="$emit('make-focused')">
               <PhArrowsOut class="w-4 h-4 mr-1" />
               Focus
@@ -104,7 +104,7 @@
                 <PhSpeakerLow
                   v-else-if="localVolume > 0 && !isMuted"
                   class="w-4 h-4 text-theme-text-primary" />
-                <PhSpeakerNone v-else class="w-4 h-4 text-red-400" />
+                <PhSpeakerNone v-else class="w-4 h-4 text-theme-danger" />
               </button>
               <input
                 v-model.number="localVolume"
@@ -119,7 +119,7 @@
             <button
               v-if="isSelfView && showHideButton"
               type="button"
-              class="p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
+              class="orb-button orb-button-secondary p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
               title="Hide your stream"
               @click="$emit('hide-self')">
               <PhEyeSlash class="w-4 h-4" />
@@ -128,7 +128,7 @@
             <!-- Stop Watching Button -->
             <button
               type="button"
-              class="p-2 bg-amber-600 hover:bg-amber-700 rounded-lg text-theme-text-primary text-xs flex items-center gap-1.5 transition-colors"
+              class="p-2 bg-theme-warning-fill hover:bg-theme-warning-fill-hover rounded-lg text-theme-text-primary text-xs flex items-center gap-1.5 transition-colors"
               :title="isSelfView ? 'Stop sharing' : 'Stop watching'"
               @click="isSelfView ? $emit('stop-own-screen-share') : $emit('unsubscribe')">
               <PhImageBroken class="w-4 h-4" />
@@ -137,7 +137,7 @@
 
             <button
               type="button"
-              class="p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
+              class="orb-button orb-button-secondary p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
               :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'"
               @click="toggleFullscreen">
               <PhArrowsOut v-if="!isFullscreen" class="w-4 h-4" />
@@ -147,7 +147,7 @@
 
             <button
               type="button"
-              class="p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
+              class="orb-button orb-button-secondary p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
               title="Picture in Picture"
               @click="togglePiP">
               <PhPictureInPicture class="w-4 h-4" />
@@ -172,9 +172,13 @@
               class="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
               :title="isMuted ? 'Unmute' : 'Mute'"
               @click="toggleMute">
-              <PhSpeakerHigh v-if="localVolume > 50 && !isMuted" class="w-5 h-5 text-white" />
-              <PhSpeakerLow v-else-if="localVolume > 0 && !isMuted" class="w-5 h-5 text-white" />
-              <PhSpeakerNone v-else class="w-5 h-5 text-red-400" />
+              <PhSpeakerHigh
+                v-if="localVolume > 50 && !isMuted"
+                class="w-5 h-5 text-theme-text-primary" />
+              <PhSpeakerLow
+                v-else-if="localVolume > 0 && !isMuted"
+                class="w-5 h-5 text-theme-text-primary" />
+              <PhSpeakerNone v-else class="w-5 h-5 text-theme-danger" />
             </button>
             <input
               v-model.number="localVolume"
@@ -193,8 +197,8 @@
               class="w-9 h-9 rounded-full flex items-center justify-center transition-colors"
               :class="
                 isCallMuted
-                  ? 'bg-red-600 hover:bg-red-700 text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
+                  ? 'bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
+                  : 'bg-white/10 hover:bg-white/20 text-theme-text-primary'
               "
               :title="isCallMuted ? 'Unmute' : 'Mute'"
               @click="toggleCallMute">
@@ -208,8 +212,8 @@
               class="w-9 h-9 rounded-full flex items-center justify-center transition-colors relative"
               :class="
                 isCallDeafened
-                  ? 'bg-red-600 hover:bg-red-700 text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
+                  ? 'bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
+                  : 'bg-white/10 hover:bg-white/20 text-theme-text-primary'
               "
               :title="isCallDeafened ? 'Undeafen' : 'Deafen'"
               @click="toggleCallDeafen">
@@ -228,7 +232,7 @@
             <!-- Exit Fullscreen -->
             <button
               type="button"
-              class="p-2 bg-white/10 hover:bg-white/20 rounded-lg text-white transition-colors"
+              class="p-2 bg-white/10 hover:bg-white/20 rounded-lg text-theme-text-primary transition-colors"
               title="Exit Fullscreen"
               @click="toggleFullscreen">
               <PhArrowsIn class="w-5 h-5" />
@@ -237,7 +241,7 @@
             <!-- Stop Watching / Stop Sharing -->
             <button
               type="button"
-              class="p-2 bg-red-600/80 hover:bg-red-600 rounded-lg text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              class="orb-button orb-button-danger p-2 bg-theme-danger-fill/80 hover:bg-theme-danger-fill rounded-lg text-theme-text-on-fill text-xs font-medium flex items-center gap-1.5 transition-colors"
               :title="isSelfView ? 'Stop sharing' : 'Stop watching'"
               @click="isSelfView ? $emit('stop-own-screen-share') : $emit('unsubscribe')">
               <PhImageBroken class="w-5 h-5" />

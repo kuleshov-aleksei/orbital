@@ -22,7 +22,7 @@
           Loading licenses…
         </div>
 
-        <div v-else-if="error" class="py-4 text-center text-sm text-red-400">
+        <div v-else-if="error" class="py-4 text-center text-sm text-theme-danger">
           {{ error }}
         </div>
 
@@ -32,7 +32,7 @@
             type="search"
             placeholder="Filter libraries"
             aria-label="Filter libraries"
-            class="mb-3 h-9 w-full rounded-lg border border-theme-border bg-theme-bg-tertiary px-3 text-sm text-theme-text-primary focus:border-theme-accent focus:outline-none" />
+            class="orb-input mb-3 h-9 w-full rounded-lg border border-theme-border bg-theme-bg-tertiary px-3 text-sm text-theme-text-primary focus:border-theme-accent focus:outline-none" />
           <ul
             class="divide-y divide-theme-border/60 rounded-lg border border-theme-border bg-theme-bg-secondary/60">
             <li

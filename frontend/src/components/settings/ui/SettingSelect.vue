@@ -6,7 +6,7 @@
       :aria-labelledby="labelledby"
       :aria-label="label"
       :disabled="disabled"
-      class="h-10 w-full cursor-pointer appearance-none truncate rounded-lg border border-theme-border bg-theme-bg-tertiary pl-3 pr-9 text-sm text-theme-text-primary transition-colors hover:border-theme-text-muted focus:border-theme-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      class="orb-input h-10 w-full cursor-pointer appearance-none truncate rounded-lg border border-theme-border bg-theme-bg-tertiary pl-3 pr-9 text-sm text-theme-text-primary transition-colors hover:border-theme-text-muted focus:border-theme-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)">
       <option
         v-for="option in options"

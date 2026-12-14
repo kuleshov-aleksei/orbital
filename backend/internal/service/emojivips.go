@@ -115,6 +115,9 @@ type webpEncodeOptions struct {
 	animatedSourceLimit int
 	// maxFrames caps animation length.
 	maxFrames int
+	// staticQuality > 0 stores still images as lossy WebP at that quality
+	// (large photos, theme backgrounds) instead of lossless.
+	staticQuality int
 }
 
 var (
@@ -174,7 +177,11 @@ func encodeWebPImage(data []byte, opts webpEncodeOptions) (out []byte, animated 
 	defer C.g_object_unref(C.gpointer(thumb))
 
 	if !animated {
-		out, err = saveEmojiWebP(thumb, true)
+		if opts.staticQuality > 0 {
+			out, err = saveWebP(thumb, false, opts.staticQuality)
+		} else {
+			out, err = saveEmojiWebP(thumb, true)
+		}
 		return out, false, err
 	}
 
@@ -218,7 +225,12 @@ func encodeBadgeWebP(data []byte) (out []byte, animated bool, err error) {
 }
 
 func saveEmojiWebP(img *C.VipsImage, lossless bool) ([]byte, error) {
-	mode, quality := C.int(0), C.int(animatedEmojiQuality)
+	return saveWebP(img, lossless, animatedEmojiQuality)
+}
+
+// saveWebP encodes lossless, or lossy at quality.
+func saveWebP(img *C.VipsImage, lossless bool, q int) ([]byte, error) {
+	mode, quality := C.int(0), C.int(q)
 	if lossless {
 		mode, quality = 1, 100
 	}

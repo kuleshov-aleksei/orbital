@@ -14,13 +14,13 @@
       </template>
 
       <template v-else-if="state === 'done'">
-        <PhCheckCircle class="w-10 h-10 text-green-400 mx-auto mb-2" />
+        <PhCheckCircle class="w-10 h-10 text-theme-success mx-auto mb-2" />
         <h1 class="text-2xl font-bold text-theme-text-primary">{{ text.doneTitle }}</h1>
         <p class="mt-2 text-theme-text-muted">{{ doneBody }}</p>
       </template>
 
       <template v-else>
-        <PhWarningCircle class="w-10 h-10 text-red-400 mx-auto mb-2" />
+        <PhWarningCircle class="w-10 h-10 text-theme-danger mx-auto mb-2" />
         <h1 class="text-2xl font-bold text-theme-text-primary">This link doesn't work</h1>
         <p class="mt-2 text-theme-text-muted" data-testid="verify-email-error">{{ errorText }}</p>
       </template>

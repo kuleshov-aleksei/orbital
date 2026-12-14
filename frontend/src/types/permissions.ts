@@ -25,6 +25,7 @@ export const Permission = {
   AttachFiles: 1 << 20,
   SendDirectMessages: 1 << 21,
   AddReactions: 1 << 22,
+  SubmitThemes: 1 << 23,
 } as const
 
 export type PermissionName = keyof typeof Permission
@@ -38,7 +39,8 @@ export const ROLE_ONLY_PERMISSIONS =
   Permission.ManageSoundboard |
   Permission.UploadEmojis |
   Permission.ManageEmojis |
-  Permission.SendDirectMessages
+  Permission.SendDirectMessages |
+  Permission.SubmitThemes
 
 /** Human-readable labels and grouping for permission editors. */
 export const PERMISSION_INFO: Array<{
@@ -93,6 +95,12 @@ export const PERMISSION_INFO: Array<{
     key: "SendDirectMessages",
     label: "Send Direct Messages",
     description: "Start private conversations and reply in them",
+    group: "server",
+  },
+  {
+    key: "SubmitThemes",
+    label: "Submit Themes",
+    description: "Send themes to the gallery for review and upload theme images",
     group: "server",
   },
   {

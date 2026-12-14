@@ -16,8 +16,8 @@
             :maxlength="MAX_TYPING_PHRASE_LENGTH * 2"
             placeholder="{name} is smashing the keyboard"
             :aria-label="`Typing phrase ${i + 1}`"
-            class="h-10 flex-1 min-w-0 px-3 bg-theme-bg-tertiary border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
-            :class="errors[i] ? 'border-red-400' : 'border-theme-border'"
+            class="orb-input h-10 flex-1 min-w-0 px-3 bg-theme-bg-tertiary border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
+            :class="errors[i] ? 'border-theme-danger' : 'border-theme-border'"
             :data-testid="`typing-phrase-input-${i}`" />
           <button
             type="button"
@@ -28,7 +28,7 @@
             <PhX class="w-4 h-4" />
           </button>
         </div>
-        <div v-if="errors[i]" class="text-xs text-red-400">{{ errors[i] }}</div>
+        <div v-if="errors[i]" class="text-xs text-theme-danger">{{ errors[i] }}</div>
         <div v-else-if="draft[i]?.trim()" class="text-xs text-theme-text-muted truncate">
           <span class="typing-dots" aria-hidden="true"><span /><span /><span /></span>
           {{ preview(draft[i]!) }}
@@ -46,7 +46,7 @@
     <div v-if="draft.length < MAX_TYPING_PHRASES" class="flex flex-wrap gap-1.5">
       <button
         type="button"
-        class="h-8 px-3 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary text-xs font-medium rounded-full transition-colors inline-flex items-center gap-1"
+        class="orb-button orb-button-secondary h-8 px-3 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary text-xs font-medium rounded-full transition-colors inline-flex items-center gap-1"
         data-testid="typing-phrase-add"
         @click="addPhrase('')">
         <PhPlus class="w-3 h-3" />
@@ -76,7 +76,7 @@
       </span>
     </div>
 
-    <div v-if="saveError" class="text-xs text-red-400" data-testid="typing-phrase-error">
+    <div v-if="saveError" class="text-xs text-theme-danger" data-testid="typing-phrase-error">
       {{ saveError }}
     </div>
   </div>

@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4 safe-area-pad"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4 safe-area-pad"
       @pointerdown="backdropDown = $event.target === $event.currentTarget"
       @click.self="onBackdropClick"
       @keydown.esc="$emit('close')">
@@ -30,7 +30,7 @@
           :initial="upload.edit"
           variant="dialog" />
 
-        <p v-if="applyError" class="text-xs text-red-400">{{ applyError }}</p>
+        <p v-if="applyError" class="text-xs text-theme-danger">{{ applyError }}</p>
 
         <div class="flex items-center gap-2">
           <button
@@ -51,7 +51,7 @@
             </button>
             <button
               type="button"
-              class="h-9 px-4 rounded bg-theme-accent text-white font-medium hover:opacity-90 disabled:opacity-50"
+              class="orb-button orb-button-primary h-9 px-4 rounded bg-theme-accent text-theme-text-on-accent font-medium hover:opacity-90 disabled:opacity-50"
               :disabled="applying || !editor?.ready"
               data-testid="image-edit-apply"
               @click="apply(editor?.result() ?? null)">

@@ -42,12 +42,12 @@
           v-if="screenShareAudioNotification"
           class="absolute top-20 right-4 z-40 pointer-events-auto">
           <div
-            class="bg-amber-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 max-w-xs">
+            class="bg-theme-warning-fill text-theme-text-on-fill px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 max-w-xs">
             <PhWarning class="w-5 h-5 flex-shrink-0" />
             <span class="text-sm">{{ screenShareAudioNotification }}</span>
             <button
               type="button"
-              class="flex-shrink-0 p-1 hover:bg-amber-700 rounded transition-colors"
+              class="flex-shrink-0 p-1 hover:bg-theme-warning-fill-hover rounded transition-colors"
               @click="screenShareAudioNotification = null">
               <PhX class="w-4 h-4" />
             </button>
@@ -74,19 +74,19 @@
           class="absolute top-20 right-4 left-4 sm:left-auto z-40"
           data-testid="voice-connection-failed">
           <div
-            class="bg-red-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 sm:max-w-sm">
+            class="bg-theme-danger-fill text-theme-text-on-fill px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 sm:max-w-sm">
             <PhWarning class="w-5 h-5 flex-shrink-0" />
             <span class="text-sm flex-1">Can't connect to voice.</span>
             <button
               type="button"
-              class="flex-shrink-0 px-3 py-1 bg-white text-red-700 text-sm font-medium rounded hover:bg-red-50 transition-colors disabled:opacity-60"
+              class="flex-shrink-0 px-3 py-1 bg-white text-theme-danger text-sm font-medium rounded hover:bg-theme-danger-tint transition-colors disabled:opacity-60"
               :disabled="joining"
               @click="handleRetryConnection">
               {{ joining ? "Retrying..." : "Retry" }}
             </button>
             <button
               type="button"
-              class="flex-shrink-0 px-3 py-1 border border-white/70 text-white text-sm font-medium rounded hover:bg-red-700 transition-colors"
+              class="flex-shrink-0 px-3 py-1 border border-white/70 text-theme-text-on-fill text-sm font-medium rounded hover:bg-theme-danger-fill-hover transition-colors"
               @click="$emit('leave-room')">
               Leave
             </button>

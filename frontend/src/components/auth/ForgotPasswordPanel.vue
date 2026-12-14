@@ -27,7 +27,7 @@
       </p>
       <div
         v-if="errorMessage"
-        class="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-300 text-sm">
+        class="mb-4 p-3 bg-theme-danger-fill/20 border border-theme-danger-fill rounded-lg text-theme-danger text-sm">
         {{ errorMessage }}
       </div>
       <label class="block text-theme-text-muted text-sm mb-1" for="forgot-email">Email</label>
@@ -38,11 +38,11 @@
         autocomplete="email"
         required
         placeholder="your@email.com"
-        class="w-full px-4 py-2.5 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent"
+        class="orb-input w-full px-4 py-2.5 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent"
         data-testid="forgot-password-email" />
       <button
         type="submit"
-        class="mt-4 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        class="orb-button orb-button-primary mt-4 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
         :disabled="submitting || !email"
         data-testid="forgot-password-submit">
         {{ submitting ? "Sending…" : "Send reset link" }}

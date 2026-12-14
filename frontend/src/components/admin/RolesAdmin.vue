@@ -1,9 +1,11 @@
 <template>
-  <div class="bg-gray-800 rounded-lg border border-gray-700" data-testid="roles-admin">
-    <div class="p-4 border-b border-gray-700 flex items-center justify-between gap-4">
+  <div
+    class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle"
+    data-testid="roles-admin">
+    <div class="p-4 border-b border-theme-border-subtle flex items-center justify-between gap-4">
       <div>
-        <h2 class="text-lg font-semibold text-white">Roles</h2>
-        <p class="text-sm text-gray-400">
+        <h2 class="text-lg font-semibold text-theme-text-primary">Roles</h2>
+        <p class="text-sm text-theme-text-muted">
           Roles apply from the bottom up: <em>@everyone</em>, then <em>Guest</em> (guest accounts),
           then custom roles. <em>Owner</em> sits on top and only sets the owner's name and colour.
           Each role can allow (✓), deny (✕) or inherit (/) a permission, and higher roles win. Room
@@ -13,7 +15,7 @@
       <button
         type="button"
         data-testid="create-role"
-        class="px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded transition-colors flex-shrink-0 disabled:opacity-50"
+        class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded transition-colors flex-shrink-0 disabled:opacity-50"
         :disabled="busy || !permissionsStore.canManageRoles"
         @click="createRole">
         Create role
@@ -22,12 +24,15 @@
 
     <div class="flex flex-col md:flex-row min-h-[420px]">
       <!-- Role list -->
-      <div class="md:w-64 border-b md:border-b-0 md:border-r border-gray-700 p-2 space-y-1">
+      <div
+        class="md:w-64 border-b md:border-b-0 md:border-r border-theme-border-subtle p-2 space-y-1">
         <div
           v-for="(role, index) in orderedRoles"
           :key="role.id"
           class="flex items-center gap-1 rounded"
-          :class="selectedId === role.id ? 'bg-gray-700' : 'hover:bg-gray-700/50'">
+          :class="
+            selectedId === role.id ? 'bg-theme-bg-tertiary' : 'hover:bg-theme-bg-tertiary/50'
+          ">
           <button
             type="button"
             class="flex-1 min-w-0 flex items-center gap-2 px-2 py-2 text-left text-sm"
@@ -36,16 +41,16 @@
             <span
               class="w-3 h-3 rounded-full flex-shrink-0"
               :style="{ backgroundColor: role.color || '#6b7280' }"></span>
-            <span class="truncate text-gray-200">{{ role.name }}</span>
+            <span class="truncate text-theme-text-secondary">{{ role.name }}</span>
             <PhLock
               v-if="!permissionsStore.canManageRole(role)"
-              class="w-3.5 h-3.5 text-gray-500 flex-shrink-0"
+              class="w-3.5 h-3.5 text-theme-text-faint flex-shrink-0"
               title="Above your highest role" />
           </button>
           <template v-if="!role.system_key">
             <button
               type="button"
-              class="p-1 text-gray-400 hover:text-white disabled:opacity-30"
+              class="p-1 text-theme-text-muted hover:text-theme-text-primary disabled:opacity-30"
               title="Move up"
               :disabled="busy || index === 0 || !canMove(role, orderedRoles[index - 1])"
               @click="swap(role, orderedRoles[index - 1])">
@@ -53,7 +58,7 @@
             </button>
             <button
               type="button"
-              class="p-1 text-gray-400 hover:text-white disabled:opacity-30"
+              class="p-1 text-theme-text-muted hover:text-theme-text-primary disabled:opacity-30"
               title="Move down"
               :disabled="
                 busy ||
@@ -72,7 +77,8 @@
         <fieldset :disabled="!editable || busy" class="space-y-6">
           <div class="flex flex-col sm:flex-row gap-3">
             <label class="flex-1">
-              <span class="block text-xs font-medium uppercase tracking-wide text-gray-400 mb-1"
+              <span
+                class="block text-xs font-medium uppercase tracking-wide text-theme-text-muted mb-1"
                 >Name</span
               >
               <input
@@ -81,16 +87,17 @@
                 type="text"
                 maxlength="32"
                 :disabled="!isCustomisable || !editable"
-                class="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded text-white text-sm disabled:opacity-60" />
+                class="orb-input w-full px-3 py-2 bg-theme-bg-primary border border-theme-border-subtle rounded text-theme-text-primary text-sm disabled:opacity-60" />
             </label>
             <label v-if="isCustomisable">
-              <span class="block text-xs font-medium uppercase tracking-wide text-gray-400 mb-1"
+              <span
+                class="block text-xs font-medium uppercase tracking-wide text-theme-text-muted mb-1"
                 >Color</span
               >
               <input
                 v-model="draft.color"
                 type="color"
-                class="h-[38px] w-16 bg-gray-900 border border-gray-700 rounded" />
+                class="h-[38px] w-16 bg-theme-bg-primary border border-theme-border-subtle rounded" />
             </label>
           </div>
 
@@ -99,31 +106,32 @@
             :color="draft.color"
             :nickname="previewNickname" />
 
-          <p v-if="isOwnerRole" class="text-sm text-gray-400">
+          <p v-if="isOwnerRole" class="text-sm text-theme-text-muted">
             Held automatically by the server owner and always shown on top. The owner bypasses every
             permission, so only the name and colour can be changed.
           </p>
-          <p v-else-if="selected.system_key === 'everyone'" class="text-sm text-gray-400">
+          <p v-else-if="selected.system_key === 'everyone'" class="text-sm text-theme-text-muted">
             The base layer for every signed-in user, including guests. Other roles inherit from it.
           </p>
-          <p v-else-if="selected.system_key === 'guest'" class="text-sm text-gray-400">
+          <p v-else-if="selected.system_key === 'guest'" class="text-sm text-theme-text-muted">
             Applied automatically to guest accounts, right above <em>@everyone</em>. Deny something
             here to take it away from guests only.
           </p>
 
           <div v-for="group in groups" :key="group.id">
-            <h3 class="text-xs font-medium uppercase tracking-wide text-gray-400 mb-2">
+            <h3 class="text-xs font-medium uppercase tracking-wide text-theme-text-muted mb-2">
               {{ group.label }}
             </h3>
-            <div class="divide-y divide-gray-700/60 border border-gray-700 rounded">
+            <div
+              class="divide-y divide-theme-border-subtle/60 border border-theme-border-subtle rounded">
               <div
                 v-for="info in group.items"
                 :key="info.key"
                 class="flex items-center justify-between gap-4 px-3 py-2.5"
                 :class="{ 'opacity-50': !isToggleable(Permission[info.key]) }">
                 <span class="min-w-0">
-                  <span class="block text-sm text-gray-200">{{ info.label }}</span>
-                  <span class="block text-xs text-gray-500">{{ info.description }}</span>
+                  <span class="block text-sm text-theme-text-secondary">{{ info.label }}</span>
+                  <span class="block text-xs text-theme-text-faint">{{ info.description }}</span>
                 </span>
                 <PermissionTriState
                   :model-value="stateOf(Permission[info.key])"
@@ -139,14 +147,14 @@
 
         <!-- Members -->
         <div v-if="!selected.system_key">
-          <h3 class="text-xs font-medium uppercase tracking-wide text-gray-400 mb-2">
+          <h3 class="text-xs font-medium uppercase tracking-wide text-theme-text-muted mb-2">
             Members ({{ members.length }})
           </h3>
           <div class="flex gap-2 mb-2">
             <select
               v-model="memberToAdd"
               data-testid="role-add-member"
-              class="flex-1 px-3 py-2 bg-gray-900 border border-gray-700 rounded text-white text-sm"
+              class="orb-input flex-1 px-3 py-2 bg-theme-bg-primary border border-theme-border-subtle rounded text-theme-text-primary text-sm"
               :disabled="!editable || busy">
               <option value="">Add member…</option>
               <option v-for="user in nonMembers" :key="user.id" :value="user.id">
@@ -155,51 +163,53 @@
             </select>
             <button
               type="button"
-              class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded disabled:opacity-50"
+              class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded disabled:opacity-50"
               :disabled="!memberToAdd || !editable || busy"
               @click="addMember">
               Add
             </button>
           </div>
-          <ul class="divide-y divide-gray-700/60 border border-gray-700 rounded">
+          <ul
+            class="divide-y divide-theme-border-subtle/60 border border-theme-border-subtle rounded">
             <li
               v-for="user in members"
               :key="user.id"
               class="flex items-center justify-between px-3 py-2 text-sm">
-              <span class="text-gray-200">{{ user.nickname }}</span>
+              <span class="text-theme-text-secondary">{{ user.nickname }}</span>
               <button
                 type="button"
-                class="text-red-400 hover:text-red-300 disabled:opacity-40"
+                class="text-theme-danger hover:text-theme-danger disabled:opacity-40"
                 :disabled="!editable || busy"
                 @click="removeMember(user.id)">
                 Remove
               </button>
             </li>
-            <li v-if="members.length === 0" class="px-3 py-2 text-sm text-gray-500">
+            <li v-if="members.length === 0" class="px-3 py-2 text-sm text-theme-text-faint">
               Nobody has this role yet.
             </li>
           </ul>
         </div>
 
-        <div class="flex items-center justify-between gap-3 pt-2 border-t border-gray-700">
+        <div
+          class="flex items-center justify-between gap-3 pt-2 border-t border-theme-border-subtle">
           <button
             v-if="!selected.system_key"
             type="button"
-            class="px-3 py-1.5 text-sm text-red-400 hover:text-red-300 disabled:opacity-40"
+            class="px-3 py-1.5 text-sm text-theme-danger hover:text-theme-danger disabled:opacity-40"
             :disabled="!editable || busy"
             @click="deleteRole">
             Delete role
           </button>
           <span v-else></span>
           <div class="flex items-center gap-3">
-            <span v-if="error" class="text-sm text-red-400">{{ error }}</span>
-            <span v-else-if="!editable" class="text-sm text-gray-500"
+            <span v-if="error" class="text-sm text-theme-danger">{{ error }}</span>
+            <span v-else-if="!editable" class="text-sm text-theme-text-faint"
               >You can't edit this role.</span
             >
             <button
               type="button"
               data-testid="role-save"
-              class="px-4 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded disabled:opacity-50"
+              class="orb-button orb-button-primary px-4 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded disabled:opacity-50"
               :disabled="!editable || busy || !dirty"
               @click="save">
               {{ busy ? "Saving…" : "Save changes" }}

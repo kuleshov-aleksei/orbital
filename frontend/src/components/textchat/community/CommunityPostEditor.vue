@@ -3,7 +3,7 @@
     <!-- Our text from before a reconnect that couldn't be merged safely -->
     <div
       v-if="collab.conflictText.value"
-      class="mb-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-theme-text-secondary"
+      class="mb-1.5 rounded-md border border-theme-warning-fill/40 bg-theme-warning-fill/10 px-3 py-2 text-xs text-theme-text-secondary"
       role="alert"
       data-testid="community-editor-conflict">
       <p>
@@ -37,7 +37,7 @@
       :value="collab.text.value"
       :readonly="!collab.ready.value"
       rows="3"
-      class="edit-input w-full resize-none rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent"
+      class="orb-input edit-input w-full resize-none rounded-md bg-theme-bg-tertiary border border-theme-border px-3 py-2 text-sm text-theme-text-primary focus:outline-none focus:border-theme-accent"
       :class="{ 'opacity-60': !collab.ready.value }"
       :aria-busy="!collab.ready.value"
       aria-label="Edit community post"
@@ -62,13 +62,15 @@
         <span>{{ editingNowText }}</span>
       </span>
       <span :class="statusClass" data-testid="community-editor-status">{{ statusText }}</span>
-      <span :class="overLimit ? 'text-red-400' : ''">{{ length }}/{{ COMMUNITY_MAX_LENGTH }}</span>
+      <span :class="overLimit ? 'text-theme-danger' : ''"
+        >{{ length }}/{{ COMMUNITY_MAX_LENGTH }}</span
+      >
       <span class="ml-auto flex items-center gap-3">
         <!-- A failed Done keeps the editor open; leaving then loses the text -->
         <button
           v-if="saveFailed"
           type="button"
-          class="text-red-400 hover:underline"
+          class="text-theme-danger hover:underline"
           data-testid="community-editor-discard"
           @click="discard">
           Discard changes
@@ -173,7 +175,7 @@ const statusText = computed(() => {
 watch(collab.status, (value) => {
   if (value === "saved") saveFailed.value = false
 })
-const statusClass = computed(() => (collab.status.value === "error" ? "text-red-400" : ""))
+const statusClass = computed(() => (collab.status.value === "error" ? "text-theme-danger" : ""))
 
 const closing = ref(false)
 /** Done couldn't save: offer to leave without saving. */

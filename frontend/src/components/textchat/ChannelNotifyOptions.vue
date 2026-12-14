@@ -1,6 +1,6 @@
 <template>
   <div
-    class="w-64 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg py-1 text-sm"
+    class="orb-menu w-64 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg py-1 text-sm"
     role="menu"
     data-testid="channel-notify-menu"
     @keydown.escape.stop="$emit('done')">

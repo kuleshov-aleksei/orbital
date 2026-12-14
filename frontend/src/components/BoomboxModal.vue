@@ -27,14 +27,14 @@
       </button>
     </div>
 
-    <div v-if="uploadError" class="text-sm text-red-500 mb-2">{{ uploadError }}</div>
+    <div v-if="uploadError" class="text-sm text-theme-danger mb-2">{{ uploadError }}</div>
 
     <!-- Action buttons -->
     <div class="flex gap-2">
       <button
         v-if="!isPlaying"
         type="button"
-        class="flex-1 px-3 py-2 bg-theme-accent hover:bg-theme-accent-hover text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+        class="orb-button orb-button-primary flex-1 px-3 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
         :disabled="!selectedTrackId"
         @click="handlePlay">
         Play
@@ -42,14 +42,14 @@
       <button
         v-else
         type="button"
-        class="flex-1 px-3 py-2 bg-theme-accent hover:bg-theme-accent-hover text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+        class="orb-button orb-button-primary flex-1 px-3 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
         :disabled="!selectedTrackId"
         @click="handleQueue">
         Queue
       </button>
       <button
         type="button"
-        class="px-3 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg text-sm transition-colors"
+        class="orb-button orb-button-secondary px-3 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg text-sm transition-colors"
         @click="handleUpload">
         Upload
       </button>
@@ -72,13 +72,13 @@
     <div v-if="amIPlaying" class="flex gap-2 mt-2">
       <button
         type="button"
-        class="flex-1 px-3 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg text-sm transition-colors"
+        class="orb-button orb-button-secondary flex-1 px-3 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg text-sm transition-colors"
         @click="handleSkip">
         Skip
       </button>
       <button
         type="button"
-        class="flex-1 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
+        class="orb-button orb-button-danger flex-1 px-3 py-2 bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded-lg text-sm font-medium transition-colors"
         @click="handleStop">
         Stop
       </button>

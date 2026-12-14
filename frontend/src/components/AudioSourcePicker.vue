@@ -1,36 +1,36 @@
 <template>
   <div class="audio-source-picker">
-    <label class="text-xs font-medium text-gray-400 uppercase tracking-wide block mb-2">
+    <label class="text-xs font-medium text-theme-text-muted uppercase tracking-wide block mb-2">
       Select Audio Sources
     </label>
 
     <div v-if="isLoading" class="flex items-center justify-center py-4">
-      <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-500" />
+      <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-theme-accent" />
     </div>
 
     <div v-else-if="error" class="text-center py-4">
-      <PhWarning class="w-8 h-8 text-red-400 mx-auto mb-2" />
-      <p class="text-red-400 text-sm">{{ error }}</p>
+      <PhWarning class="w-8 h-8 text-theme-danger mx-auto mb-2" />
+      <p class="text-theme-danger text-sm">{{ error }}</p>
     </div>
 
     <div v-else>
       <div class="relative mb-2">
         <PhMagnifyingGlass
-          class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+          class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-text-faint" />
         <input
           v-model="searchQuery"
           type="text"
           placeholder="Search apps or PID..."
-          class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-gray-600 bg-gray-700/30 text-sm text-gray-200 placeholder-gray-500 focus:border-indigo-500 focus:outline-none" />
+          class="orb-input w-full pl-8 pr-3 py-1.5 rounded-lg border border-theme-border bg-theme-bg-tertiary/30 text-sm text-theme-text-secondary placeholder-theme-text-faint focus:border-theme-accent focus:outline-none" />
       </div>
 
       <label class="flex items-center gap-2 mb-2 cursor-pointer select-none">
         <input
           v-model="showAllProcesses"
           type="checkbox"
-          class="accent-indigo-500"
+          class="accent-theme-accent"
           @change="loadSources(showAllProcesses)" />
-        <span class="text-xs text-gray-500">Show system processes</span>
+        <span class="text-xs text-theme-text-faint">Show system processes</span>
       </label>
 
       <div class="space-y-1 max-h-40 overflow-y-auto">
@@ -41,31 +41,37 @@
           class="w-full flex items-center p-2 rounded-lg border transition-all duration-200 text-left"
           :class="[
             isSelected(source)
-              ? 'border-indigo-500 bg-indigo-500/10'
-              : 'border-gray-600 bg-gray-700/30 hover:border-gray-500',
+              ? 'border-theme-accent bg-theme-accent-hover/10'
+              : 'border-theme-border bg-theme-bg-tertiary/30 hover:border-theme-border-strong',
           ]"
           @click="toggleSource(source)">
           <div
             class="w-4 h-4 rounded border flex items-center justify-center mr-2 flex-shrink-0"
-            :class="isSelected(source) ? 'border-indigo-500 bg-indigo-500' : 'border-gray-500'">
-            <PhCheck v-if="isSelected(source)" class="w-3 h-3 text-white" />
+            :class="
+              isSelected(source)
+                ? 'border-theme-accent bg-theme-accent-hover'
+                : 'border-theme-border-strong'
+            ">
+            <PhCheck v-if="isSelected(source)" class="w-3 h-3 text-theme-text-primary" />
           </div>
-          <span class="text-sm text-gray-200 truncate flex-1">{{ source.name }}</span>
+          <span class="text-sm text-theme-text-secondary truncate flex-1">{{ source.name }}</span>
           <span
             v-if="!source.hasAudio"
-            class="text-[10px] text-gray-500 ml-2 flex-shrink-0"
+            class="text-[10px] text-theme-text-faint ml-2 flex-shrink-0"
             title="No active audio output yet - will be captured automatically once it starts playing audio">
             no active output
           </span>
         </button>
 
-        <p v-if="filteredSources.length === 0" class="text-sm text-gray-500 text-center py-4">
+        <p
+          v-if="filteredSources.length === 0"
+          class="text-sm text-theme-text-faint text-center py-4">
           {{ searchQuery ? "No apps match your search" : "No apps available" }}
         </p>
       </div>
     </div>
 
-    <p class="text-xs text-gray-500 mt-2">
+    <p class="text-xs text-theme-text-faint mt-2">
       Select applications to capture audio from during screen share. Apps without an active audio
       output are picked up automatically once they start producing sound.
     </p>

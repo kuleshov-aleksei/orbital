@@ -8,7 +8,7 @@
         class="pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow-lg border"
         :class="
           shownStatus === 'offline'
-            ? 'bg-amber-950/90 border-amber-700/60 text-amber-100'
+            ? 'bg-theme-warning-tint/90 border-theme-warning-fill/60 text-theme-warning'
             : 'bg-theme-bg-secondary/95 border-theme-border text-theme-text-secondary'
         "
         role="status"
@@ -16,12 +16,12 @@
         <span
           v-if="shownStatus === 'connecting'"
           class="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
-        <span v-else class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+        <span v-else class="w-2 h-2 rounded-full bg-theme-warning animate-pulse" />
         <span>{{ label }}</span>
         <button
           v-if="shownStatus === 'offline'"
           type="button"
-          class="underline underline-offset-2 hover:text-white"
+          class="underline underline-offset-2 hover:text-theme-text-primary"
           @click="retry">
           Retry
         </button>

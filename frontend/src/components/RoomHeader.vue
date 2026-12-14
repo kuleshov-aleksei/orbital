@@ -1,6 +1,6 @@
 <template>
   <header
-    class="bg-theme-bg-secondary px-6 py-4 border-b border-theme-border overflow-hidden h-16 max-w-full">
+    class="orb-header bg-theme-bg-secondary px-6 py-4 border-b border-theme-border overflow-hidden h-16 max-w-full">
     <div class="flex items-center justify-between">
       <div class="flex items-center">
         <!-- Back to room list button (mobile only, doesn't leave room) -->
@@ -70,7 +70,7 @@
         <button
           v-if="isMobile"
           type="button"
-          class="flex items-center px-3 py-1.5 bg-theme-bg-tertiary rounded-lg hover:bg-theme-bg-primary transition-colors duration-200"
+          class="orb-button orb-button-secondary flex items-center px-3 py-1.5 bg-theme-bg-tertiary rounded-lg hover:bg-theme-bg-primary transition-colors duration-200"
           @click="$emit('toggle-user-sidebar')">
           <PhUsers class="w-4 h-4 m-1" />
         </button>

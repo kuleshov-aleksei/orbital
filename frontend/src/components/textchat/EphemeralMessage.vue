@@ -65,7 +65,7 @@
                 </button>
                 <button
                   type="button"
-                  :class="[rowBtn, 'hover:!text-red-400']"
+                  :class="[rowBtn, 'hover:!text-theme-danger']"
                   data-testid="ephemeral-reminder-cancel"
                   @click="openEditor(row, true)">
                   Cancel
@@ -162,7 +162,7 @@ function editAndRetry() {
 
 <style scoped>
 .ephemeral-message {
-  box-shadow: inset 2px 0 0 var(--color-theme-accent);
-  background-color: color-mix(in srgb, var(--color-theme-accent) 6%, transparent);
+  box-shadow: inset 2px 0 0 var(--orb-accent);
+  background-color: color-mix(in srgb, var(--orb-accent) 6%, transparent);
 }
 </style>

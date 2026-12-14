@@ -18,7 +18,9 @@
             ever forget it.
           </template>
         </p>
-        <p v-if="error" class="mt-1 text-red-400" data-testid="email-verify-error">{{ error }}</p>
+        <p v-if="error" class="mt-1 text-theme-danger" data-testid="email-verify-error">
+          {{ error }}
+        </p>
         <button
           v-if="status !== 'sent'"
           type="button"

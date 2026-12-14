@@ -27,18 +27,18 @@
         style="pointer-events: auto"
         data-testid="voice-connection-failed">
         <div
-          class="bg-red-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 sm:max-w-sm">
+          class="bg-theme-danger-fill text-theme-text-on-fill px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 sm:max-w-sm">
           <span class="text-sm flex-1">Can't connect to voice.</span>
           <button
             type="button"
-            class="flex-shrink-0 px-3 py-1 bg-white text-red-700 text-sm font-medium rounded hover:bg-red-50 transition-colors disabled:opacity-60"
+            class="flex-shrink-0 px-3 py-1 bg-white text-theme-danger text-sm font-medium rounded hover:bg-theme-danger-tint transition-colors disabled:opacity-60"
             :disabled="retrying"
             @click="handleRetryConnection">
             {{ retrying ? "Retrying..." : "Retry" }}
           </button>
           <button
             type="button"
-            class="flex-shrink-0 px-3 py-1 border border-white/70 text-white text-sm font-medium rounded hover:bg-red-700 transition-colors"
+            class="flex-shrink-0 px-3 py-1 border border-white/70 text-theme-text-on-fill text-sm font-medium rounded hover:bg-theme-danger-fill-hover transition-colors"
             @click="$emit('leave-room')">
             Leave
           </button>
@@ -53,7 +53,7 @@
         <div class="relative">
           <button
             type="button"
-            class="w-10 h-10 rounded-xl bg-theme-bg-secondary border border-theme-border flex items-center justify-center text-theme-text-muted hover:text-theme-text-primary hover:bg-theme-bg-hover transition-all duration-200"
+            class="orb-button orb-button-secondary w-10 h-10 rounded-xl bg-theme-bg-secondary border border-theme-border flex items-center justify-center text-theme-text-muted hover:text-theme-text-primary hover:bg-theme-bg-hover transition-all duration-200"
             title="Character"
             @click="showCharacterPicker = !showCharacterPicker">
             <PhUserCircle class="w-5 h-5" />

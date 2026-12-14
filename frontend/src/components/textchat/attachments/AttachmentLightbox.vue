@@ -18,14 +18,14 @@
         aria-hidden="true" />
       <div
         data-chrome
-        class="relative flex items-center gap-2 text-sm text-white/90"
+        class="relative flex items-center gap-2 text-sm text-theme-text-primary/90"
         :style="{ opacity: chromeOpacity }"
         :class="isMobile ? 'pl-4 pr-1 py-1' : 'px-4 py-2'">
         <!-- Mobile: name and meta on two lines, so a long name truncates instead of
              squeezing the buttons. -->
         <div class="min-w-0 flex" :class="isMobile ? 'flex-col' : 'items-center gap-2'">
           <span class="truncate">{{ current.filename }}</span>
-          <span class="text-white/50 flex-shrink-0" :class="isMobile ? 'text-xs' : ''">
+          <span class="text-theme-text-primary/50 flex-shrink-0" :class="isMobile ? 'text-xs' : ''">
             {{ formatBytes(current.size)
             }}<template v-if="images.length > 1"> · {{ index + 1 }} / {{ images.length }}</template>
           </span>
@@ -41,8 +41,11 @@
             :disabled="copyState === 'busy'"
             @click="copyCurrent">
             <PhSpinner v-if="copyState === 'busy'" class="w-5 h-5 animate-spin" />
-            <PhCheck v-else-if="copyState === 'done'" class="w-5 h-5 text-green-400" />
-            <PhCopy v-else class="w-5 h-5" :class="{ 'text-red-400': copyState === 'error' }" />
+            <PhCheck v-else-if="copyState === 'done'" class="w-5 h-5 text-theme-success" />
+            <PhCopy
+              v-else
+              class="w-5 h-5"
+              :class="{ 'text-theme-danger': copyState === 'error' }" />
           </button>
           <button
             type="button"
@@ -94,7 +97,7 @@
         <PhSpinner
           v-if="frame && !loadedIds.has(current.id)"
           data-chrome
-          class="absolute bottom-3 right-3 w-5 h-5 text-white/70 animate-spin"
+          class="absolute bottom-3 right-3 w-5 h-5 text-theme-text-primary/70 animate-spin"
           aria-label="Loading full image" />
         <button
           v-if="images.length > 1"

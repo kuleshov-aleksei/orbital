@@ -21,7 +21,7 @@
 
       <div
         v-if="errorMessage"
-        class="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-300 text-sm">
+        class="mb-4 p-3 bg-theme-danger-fill/20 border border-theme-danger-fill rounded-lg text-theme-danger text-sm">
         {{ errorMessage }}
       </div>
 
@@ -30,7 +30,7 @@
       <button
         type="button"
         data-testid="terms-gate-continue"
-        class="mt-5 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        class="orb-button orb-button-primary mt-5 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
         :disabled="!accepted || isSaving"
         @click="handleContinue">
         {{ isSaving ? "Please wait..." : "Continue" }}

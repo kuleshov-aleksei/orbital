@@ -9,7 +9,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="h-8 px-2.5 rounded flex items-center gap-1.5 text-xs bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
+        class="orb-button orb-button-secondary h-8 px-2.5 rounded flex items-center gap-1.5 text-xs bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
         :title="isPreviewing ? 'Stop' : 'Preview the selection as it will be uploaded'"
         @click="togglePreview">
         <PhStop v-if="isPreviewing" class="w-4 h-4" />
@@ -18,7 +18,7 @@
       </button>
       <button
         type="button"
-        class="h-8 px-2.5 rounded flex items-center gap-1.5 text-xs bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
+        class="orb-button orb-button-secondary h-8 px-2.5 rounded flex items-center gap-1.5 text-xs bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
         title="Select only the audible part"
         @click="trimSilence">
         <PhScissors class="w-4 h-4" />
@@ -26,7 +26,7 @@
       </button>
       <button
         type="button"
-        class="h-8 px-2.5 rounded flex items-center gap-1.5 text-xs bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
+        class="orb-button orb-button-secondary h-8 px-2.5 rounded flex items-center gap-1.5 text-xs bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
         title="Select from the start"
         @click="resetRange">
         <PhArrowCounterClockwise class="w-4 h-4" />
@@ -50,7 +50,9 @@
           v-if="measurement && Number.isFinite(measurement.integratedLufs)"
           class="font-mono px-1.5 py-0.5 rounded"
           :class="
-            isNearTarget ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
+            isNearTarget
+              ? 'bg-theme-success-fill/15 text-theme-success'
+              : 'bg-theme-warning-fill/15 text-theme-warning'
           ">
           {{ measurement.integratedLufs.toFixed(1) }} LUFS
         </span>
@@ -67,13 +69,13 @@
         <input
           v-model="normalize"
           type="checkbox"
-          class="accent-[var(--color-accent)]"
+          class="accent-[var(--orb-accent)]"
           :disabled="!gain" />
         Normalize to {{ TARGET_LUFS }} LUFS
         <span v-if="normalize && gain" class="font-mono text-theme-text-secondary">
           {{ gain.gainDb >= 0 ? "+" : "" }}{{ gain.gainDb.toFixed(1) }} dB
         </span>
-        <span v-if="normalize && gain?.limited" class="text-amber-300">
+        <span v-if="normalize && gain?.limited" class="text-theme-warning">
           limited by peak (≈{{ resultingLufs?.toFixed(1) }} LUFS)
         </span>
       </label>

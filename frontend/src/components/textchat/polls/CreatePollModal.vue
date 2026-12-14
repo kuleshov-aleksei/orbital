@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-50 flex bg-theme-backdrop"
+      class="orb-modal-backdrop fixed inset-0 z-50 flex bg-theme-backdrop"
       :class="isMobile ? 'items-end' : 'items-center justify-center p-4'"
       data-testid="create-poll-modal"
       @click.self="close"
@@ -48,7 +48,7 @@
               Question
               <span
                 class="font-normal normal-case tabular-nums"
-                :class="questionLength > POLL_LIMITS.questionChars ? 'text-red-400' : ''"
+                :class="questionLength > POLL_LIMITS.questionChars ? 'text-theme-danger' : ''"
                 >{{ questionLength }}/{{ POLL_LIMITS.questionChars }}</span
               >
             </label>
@@ -88,8 +88,9 @@
                   <input
                     :ref="(el) => setOptionRef(i, el)"
                     v-model="opt.text"
+                    class="orb-input"
                     type="text"
-                    :class="[inputClass, isDuplicate(i) ? '!border-red-400' : '']"
+                    :class="[inputClass, isDuplicate(i) ? '!border-theme-danger' : '']"
                     :placeholder="i < POLL_LIMITS.minOptions ? `Answer ${i + 1}` : 'Add an answer'"
                     :aria-label="`Answer ${i + 1}`"
                     :maxlength="POLL_LIMITS.optionChars * 4"
@@ -104,7 +105,7 @@
                     class="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] tabular-nums"
                     :class="
                       emojiTextLength(opt.text) > POLL_LIMITS.optionChars
-                        ? 'text-red-400'
+                        ? 'text-theme-danger'
                         : 'text-theme-text-muted'
                     "
                     >{{ POLL_LIMITS.optionChars - emojiTextLength(opt.text) }}</span
@@ -112,7 +113,7 @@
                 </div>
                 <button
                   type="button"
-                  class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-md text-theme-text-muted hover:text-red-400 hover:bg-theme-bg-hover disabled:opacity-0 disabled:pointer-events-none"
+                  class="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-md text-theme-text-muted hover:text-theme-danger hover:bg-theme-bg-hover disabled:opacity-0 disabled:pointer-events-none"
                   :disabled="!canRemove(i)"
                   :aria-label="`Remove answer ${i + 1}`"
                   data-testid="poll-option-remove"
@@ -176,6 +177,7 @@
             <input
               v-if="duration === 'custom'"
               v-model="customEnd"
+              class="orb-input"
               type="datetime-local"
               :min="toLocalInput(minEnd)"
               :max="toLocalInput(maxEnd)"
@@ -193,18 +195,18 @@
         </div>
 
         <footer class="flex items-center gap-3 px-5 py-3 border-t border-theme-border">
-          <p class="flex-1 min-w-0 text-xs text-red-400 truncate" data-testid="poll-error">
+          <p class="flex-1 min-w-0 text-xs text-theme-danger truncate" data-testid="poll-error">
             {{ shownError }}
           </p>
           <button
             type="button"
-            class="px-4 py-2 rounded-lg text-sm text-theme-text-primary bg-theme-bg-tertiary hover:bg-theme-bg-hover"
+            class="orb-button orb-button-secondary px-4 py-2 rounded-lg text-sm text-theme-text-primary bg-theme-bg-tertiary hover:bg-theme-bg-hover"
             @click="close">
             Cancel
           </button>
           <button
             type="submit"
-            class="px-4 py-2 rounded-lg text-sm font-semibold bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed"
+            class="orb-button orb-button-primary px-4 py-2 rounded-lg text-sm font-semibold bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="!!validationError"
             data-testid="poll-submit">
             Create poll

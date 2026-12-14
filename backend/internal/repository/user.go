@@ -284,6 +284,10 @@ var eraseStatements = []string{
 	`DELETE FROM user_aliases WHERE target_id = ?`,
 	`DELETE FROM user_blocks WHERE blocker_id = ?`,
 	`DELETE FROM user_blocks WHERE blocked_id = ?`,
+	// Themes and their images; the S3 objects are removed by the caller
+	// (service.AccountService.Erase) before this runs.
+	`DELETE FROM themes WHERE owner_id = ?`,
+	`DELETE FROM theme_assets WHERE owner_id = ?`,
 	// dm_rooms is kept on purpose: the other member keeps the conversation
 	// (Privacy Policy, direct messages).
 }

@@ -16,7 +16,7 @@
             v-for="sound in group.sounds"
             :key="sound.label"
             type="button"
-            class="flex h-8 w-[6.5rem] items-center sm:w-28 gap-1.5 rounded-md bg-theme-bg-tertiary px-2.5 text-xs font-medium text-theme-text-primary transition-colors hover:bg-theme-bg-hover"
+            class="orb-button orb-button-secondary flex h-8 w-[6.5rem] items-center sm:w-28 gap-1.5 rounded-md bg-theme-bg-tertiary px-2.5 text-xs font-medium text-theme-text-primary transition-colors hover:bg-theme-bg-hover"
             :aria-label="`Play ${group.label.toLowerCase()}: ${sound.label}`"
             @click="sound.play">
             <PhPlay class="h-3 w-3 shrink-0 text-theme-text-muted" weight="fill" />

@@ -19,7 +19,7 @@
       </button>
       <button
         type="button"
-        class="px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent font-semibold rounded-lg transition-colors disabled:opacity-60"
+        class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent font-semibold rounded-lg transition-colors disabled:opacity-60"
         :disabled="store.applying"
         data-testid="ota-reload"
         @click="store.apply()">

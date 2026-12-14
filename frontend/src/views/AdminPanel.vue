@@ -6,7 +6,7 @@
       <div class="flex items-center gap-3 px-4 py-3 md:py-4 md:border-b border-theme-border">
         <button
           type="button"
-          class="flex items-center justify-center w-9 h-9 rounded-md bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary transition-colors flex-shrink-0"
+          class="orb-button orb-button-secondary flex items-center justify-center w-9 h-9 rounded-md bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary transition-colors flex-shrink-0"
           title="Back to app"
           aria-label="Back to app"
           data-testid="admin-back"
@@ -62,17 +62,17 @@
 
         <div
           v-if="activeTab === 'users' && isSuperAdmin"
-          class="bg-gray-800 rounded-lg border border-gray-700">
-          <div class="p-4 border-b border-gray-700 flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-white">Users</h2>
+          class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle">
+          <div class="p-4 border-b border-theme-border-subtle flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-theme-text-primary">Users</h2>
 
             <div class="flex items-center gap-4">
-              <span class="text-sm text-gray-400">{{ users.length }} total</span>
+              <span class="text-sm text-theme-text-muted">{{ users.length }} total</span>
 
               <button
                 v-if="isSuperAdmin"
                 type="button"
-                class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+                class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded transition-colors"
                 :disabled="deletingGuests"
                 @click="deleteAllGuests">
                 <span v-if="deletingGuests">Deleting...</span>
@@ -81,15 +81,15 @@
             </div>
           </div>
 
-          <div class="divide-y divide-gray-700">
+          <div class="divide-y divide-theme-border-subtle">
             <div
               v-for="user in users"
               :key="user.id"
-              class="p-4 flex items-center justify-between hover:bg-gray-700/50 transition-colors">
+              class="p-4 flex items-center justify-between hover:bg-theme-bg-tertiary/50 transition-colors">
               <div class="flex items-center gap-4">
                 <!-- Avatar -->
                 <div
-                  class="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center overflow-hidden flex-shrink-0">
+                  class="w-10 h-10 rounded-full bg-theme-bg-hover flex items-center justify-center overflow-hidden flex-shrink-0">
                   <img
                     v-if="user.avatar_url && !avatarErrors.has(user.id)"
                     :src="user.avatar_url"
@@ -108,25 +108,25 @@
                 <!-- User Info -->
                 <div>
                   <div class="flex items-center gap-2">
-                    <span class="font-medium text-white">{{ user.nickname }}</span>
+                    <span class="font-medium text-theme-text-primary">{{ user.nickname }}</span>
 
                     <span
                       v-if="user.original_nickname && user.original_nickname !== user.nickname"
-                      class="text-sm text-gray-500">
+                      class="text-sm text-theme-text-faint">
                       ({{ user.original_nickname }})
                     </span>
 
                     <span
                       v-if="user.id === currentUserId"
-                      class="text-xs px-2 py-0.5 bg-gray-600 text-gray-300 rounded">
+                      class="text-xs px-2 py-0.5 bg-theme-bg-hover text-theme-text-secondary rounded">
                       You
                     </span>
                   </div>
 
-                  <div class="text-sm text-gray-400 flex items-center gap-2">
+                  <div class="text-sm text-theme-text-muted flex items-center gap-2">
                     <span>{{ user.auth_provider }}</span>
 
-                    <span class="text-gray-600">•</span>
+                    <span class="text-theme-text-faint">•</span>
 
                     <span :class="getRoleColor(user.role)">{{ formatRole(user.role) }}</span>
 
@@ -149,7 +149,7 @@
                 <button
                   v-if="user.role !== 'super_admin'"
                   type="button"
-                  class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+                  class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded transition-colors"
                   :disabled="deletingUserId === user.id"
                   @click="confirmDeleteUser(user)">
                   <span v-if="deletingUserId === user.id">Deleting...</span>
@@ -157,7 +157,7 @@
                   <span v-else>Delete</span>
                 </button>
 
-                <span v-else class="text-xs px-2 py-1 bg-purple-600/20 text-purple-400 rounded">
+                <span v-else class="text-xs px-2 py-1 bg-theme-accent/20 text-theme-text-link rounded">
                   Owner
                 </span>
               </div>
@@ -166,25 +166,25 @@
 
           <!-- Empty State -->
           <div v-if="users.length === 0" class="p-8 text-center">
-            <PhUsers class="w-12 h-12 text-gray-600 mx-auto mb-4" />
+            <PhUsers class="w-12 h-12 text-theme-text-faint mx-auto mb-4" />
 
-            <p class="text-gray-400">No users found</p>
+            <p class="text-theme-text-muted">No users found</p>
           </div>
         </div>
 
         <!-- Logs Section (Super Admin Only) -->
         <div
           v-if="activeTab === 'logs' && isSuperAdmin"
-          class="bg-gray-800 rounded-lg border border-gray-700">
-          <div class="p-4 border-b border-gray-700 flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-white">Debug Logs</h2>
+          class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle">
+          <div class="p-4 border-b border-theme-border-subtle flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-theme-text-primary">Debug Logs</h2>
 
             <div class="flex items-center gap-4">
-              <span class="text-sm text-gray-400">{{ logs.length }} logs</span>
+              <span class="text-sm text-theme-text-muted">{{ logs.length }} logs</span>
 
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
                 :disabled="loadingLogs"
                 @click="loadLogs">
                 <span v-if="loadingLogs">Loading...</span>
@@ -193,27 +193,28 @@
             </div>
           </div>
 
-          <div class="divide-y divide-gray-700">
+          <div class="divide-y divide-theme-border-subtle">
             <div
               v-for="log in logs"
               :key="log.id"
-              class="p-4 flex items-center justify-between hover:bg-gray-700/50 transition-colors">
+              class="p-4 flex items-center justify-between hover:bg-theme-bg-tertiary/50 transition-colors">
               <div>
                 <div class="flex items-center gap-2">
-                  <span class="font-medium text-white">{{ log.username }}</span>
+                  <span class="font-medium text-theme-text-primary">{{ log.username }}</span>
 
-                  <span class="text-xs px-2 py-0.5 bg-gray-600 text-gray-300 rounded">
+                  <span
+                    class="text-xs px-2 py-0.5 bg-theme-bg-hover text-theme-text-secondary rounded">
                     ID: {{ log.user_id.slice(0, 8) }}...
                   </span>
 
                   <span
                     v-if="log.version"
-                    class="text-xs px-2 py-0.5 bg-indigo-600/20 text-indigo-400 rounded">
+                    class="text-xs px-2 py-0.5 bg-theme-accent/20 text-theme-text-link rounded">
                     {{ log.version }}
                   </span>
                 </div>
 
-                <div class="text-sm text-gray-400">
+                <div class="text-sm text-theme-text-muted">
                   {{ formatDate(log.created_at) }} • {{ log.log_filename }}
                 </div>
               </div>
@@ -221,21 +222,21 @@
               <div class="flex items-center gap-2">
                 <button
                   type="button"
-                  class="px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded transition-colors"
+                  class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded transition-colors"
                   @click="viewLog(log.id)">
                   View
                 </button>
 
                 <button
                   type="button"
-                  class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+                  class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
                   @click="downloadLog(log)">
                   Download
                 </button>
 
                 <button
                   type="button"
-                  class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+                  class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded transition-colors"
                   :disabled="deletingLogId === log.id"
                   @click="confirmDeleteLog(log.id)">
                   <span v-if="deletingLogId === log.id">Deleting...</span>
@@ -247,9 +248,9 @@
 
           <!-- Empty State -->
           <div v-if="logs.length === 0 && !loadingLogs" class="p-8 text-center">
-            <PhFileText class="w-12 h-12 text-gray-600 mx-auto mb-4" />
+            <PhFileText class="w-12 h-12 text-theme-text-faint mx-auto mb-4" />
 
-            <p class="text-gray-400">No debug logs found</p>
+            <p class="text-theme-text-muted">No debug logs found</p>
           </div>
         </div>
 
@@ -263,6 +264,11 @@
           <EmojiAdmin />
         </div>
 
+        <!-- Theme review (owner only, docs/specs/THEMES.md) -->
+        <div v-if="activeTab === 'themes' && isSuperAdmin">
+          <ThemeAdmin />
+        </div>
+
         <!-- Badges Section (owner only) -->
         <div v-if="activeTab === 'badges' && isSuperAdmin">
           <BadgeAdmin />
@@ -271,16 +277,16 @@
         <!-- Audio Section -->
         <div
           v-if="activeTab === 'audio' && canManageAudio"
-          class="bg-gray-800 rounded-lg border border-gray-700">
-          <div class="p-4 border-b border-gray-700 flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-white">Audio Files</h2>
+          class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle">
+          <div class="p-4 border-b border-theme-border-subtle flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-theme-text-primary">Audio Files</h2>
 
             <div class="flex items-center gap-4">
-              <span class="text-sm text-gray-400">{{ audioFiles.length }} files</span>
+              <span class="text-sm text-theme-text-muted">{{ audioFiles.length }} files</span>
 
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
                 :disabled="loadingAudio"
                 @click="loadAudio">
                 <span v-if="loadingAudio">Loading...</span>
@@ -289,11 +295,11 @@
             </div>
           </div>
 
-          <div class="divide-y divide-gray-700">
+          <div class="divide-y divide-theme-border-subtle">
             <div
               v-for="file in audioFiles"
               :key="file.id"
-              class="p-4 flex items-center justify-between hover:bg-gray-700/50 transition-colors">
+              class="p-4 flex items-center justify-between hover:bg-theme-bg-tertiary/50 transition-colors">
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2">
                   <!-- Inline rename -->
@@ -301,26 +307,26 @@
                     <input
                       v-model="renameValue"
                       type="text"
-                      class="bg-gray-700 text-white px-2 py-1 rounded text-sm border border-gray-600 focus:border-indigo-500 outline-none w-48"
+                      class="orb-input bg-theme-bg-tertiary text-theme-text-primary px-2 py-1 rounded text-sm border border-theme-border focus:border-theme-accent outline-none w-48"
                       @keyup.enter="doRenameAudio(file.id)"
                       @keyup.escape="renamingAudioId = null"
                       @blur="doRenameAudio(file.id)" />
                   </template>
-                  <span v-else class="font-medium text-white truncate">{{
+                  <span v-else class="font-medium text-theme-text-primary truncate">{{
                     file.display_name
                   }}</span>
 
                   <span
                     v-if="file.is_system"
-                    class="text-xs px-2 py-0.5 bg-indigo-600/20 text-indigo-400 rounded">
+                    class="text-xs px-2 py-0.5 bg-theme-accent/20 text-theme-text-link rounded">
                     System
                   </span>
                 </div>
 
-                <div class="text-sm text-gray-400 flex items-center gap-2 mt-0.5">
+                <div class="text-sm text-theme-text-muted flex items-center gap-2 mt-0.5">
                   <span>{{ formatFileSize(file.file_size) }}</span>
 
-                  <span class="text-gray-600">•</span>
+                  <span class="text-theme-text-faint">•</span>
 
                   <span>{{ formatDate(file.created_at) }}</span>
                 </div>
@@ -330,14 +336,14 @@
                 <button
                   v-if="!file.is_system && !renamingAudioId && deletingAudioId !== file.id"
                   type="button"
-                  class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+                  class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
                   @click="startRename(file)">
                   Rename
                 </button>
 
                 <button
                   type="button"
-                  class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded transition-colors disabled:opacity-50"
+                  class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded transition-colors disabled:opacity-50"
                   :disabled="deletingAudioId === file.id"
                   @click="confirmDeleteAudio(file.id)">
                   <span v-if="deletingAudioId === file.id">Deleting...</span>
@@ -349,9 +355,9 @@
 
           <!-- Empty State -->
           <div v-if="audioFiles.length === 0 && !loadingAudio" class="p-8 text-center">
-            <PhMusicNote class="w-12 h-12 text-gray-600 mx-auto mb-4" />
+            <PhMusicNote class="w-12 h-12 text-theme-text-faint mx-auto mb-4" />
 
-            <p class="text-gray-400">No audio files found</p>
+            <p class="text-theme-text-muted">No audio files found</p>
           </div>
         </div>
 
@@ -383,14 +389,14 @@
         <!-- Stats Section (Super Admin Only) -->
         <div v-if="activeTab === 'stats' && isSuperAdmin" class="space-y-4">
           <!-- Room Selector & Controls -->
-          <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
+          <div class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-4">
             <div class="flex items-center justify-between mb-2">
-              <h2 class="text-lg font-semibold text-white">Stats Map</h2>
-              <span class="text-sm text-gray-400">
+              <h2 class="text-lg font-semibold text-theme-text-primary">Stats Map</h2>
+              <span class="text-sm text-theme-text-muted">
                 {{ enabledRoomsCount }} room{{ enabledRoomsCount !== 1 ? "s" : "" }} collecting
               </span>
             </div>
-            <p class="text-sm text-gray-400 mb-4">
+            <p class="text-sm text-theme-text-muted mb-4">
               Hover over an avatar to see per-pair connection metrics.
             </p>
 
@@ -398,7 +404,7 @@
               <div class="flex-1">
                 <select
                   v-model="statsRoomId"
-                  class="w-full bg-gray-700 text-white px-3 py-2 rounded border border-gray-600 focus:border-indigo-500 outline-none"
+                  class="orb-input w-full bg-theme-bg-tertiary text-theme-text-primary px-3 py-2 rounded border border-theme-border focus:border-theme-accent outline-none"
                   @change="onStatsRoomChange">
                   <option value="" disabled>Select a room...</option>
                   <option v-for="room in adminStats.rooms.value" :key="room.id" :value="room.id">
@@ -414,8 +420,8 @@
                 class="px-4 py-2 rounded text-sm font-medium transition-colors disabled:opacity-50"
                 :class="
                   adminStats.statsEnabled.value
-                    ? 'bg-red-600 hover:bg-red-700 text-white'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    ? 'bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
+                    : 'bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent'
                 "
                 :disabled="!statsRoomId || adminStats.toggling.value"
                 @click="onStatsToggle(statsRoomId)">
@@ -436,9 +442,9 @@
           <!-- Stats disabled state -->
           <div
             v-else-if="statsRoomId && !adminStats.statsEnabled.value"
-            class="bg-gray-800 rounded-lg border border-gray-700 p-8 text-center">
-            <div class="text-gray-400">Stats collection is disabled for this room</div>
-            <div class="text-gray-500 text-sm mt-1">
+            class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-8 text-center">
+            <div class="text-theme-text-muted">Stats collection is disabled for this room</div>
+            <div class="text-theme-text-faint text-sm mt-1">
               Click "Enable Stats" above to start receiving connection metrics from participants.
             </div>
           </div>
@@ -446,8 +452,8 @@
           <!-- No room selected -->
           <div
             v-if="!statsRoomId"
-            class="bg-gray-800 rounded-lg border border-gray-700 p-8 text-center">
-            <div class="text-gray-400">Select a room to get started</div>
+            class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-8 text-center">
+            <div class="text-theme-text-muted">Select a room to get started</div>
           </div>
         </div>
 
@@ -459,18 +465,18 @@
         <!-- Info Section -->
         <div
           v-if="activeTab === 'users'"
-          class="mt-6 bg-gray-800/50 rounded-lg border border-gray-700 p-4">
-          <h3 class="text-sm font-medium text-gray-300 mb-2">Accounts and roles</h3>
+          class="mt-6 bg-theme-bg-secondary/50 rounded-lg border border-theme-border-subtle p-4">
+          <h3 class="text-sm font-medium text-theme-text-secondary mb-2">Accounts and roles</h3>
 
-          <div class="space-y-2 text-sm text-gray-400">
+          <div class="space-y-2 text-sm text-theme-text-muted">
             <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+              <span class="w-2 h-2 rounded-full bg-theme-accent"></span>
 
               <span><strong>Owner:</strong> The single account that can do everything</span>
             </div>
 
             <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+              <span class="w-2 h-2 rounded-full bg-theme-info-fill"></span>
 
               <span>
                 <strong>Everyone else:</strong> Permissions come from <em>@everyone</em>, assigned
@@ -488,10 +494,11 @@
       v-if="showDeleteModal"
       class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       @click.self="showDeleteModal = false">
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-6 max-w-md w-full mx-4">
-        <h3 class="text-lg font-semibold text-white mb-4">Delete User</h3>
+      <div
+        class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-6 max-w-md w-full mx-4">
+        <h3 class="text-lg font-semibold text-theme-text-primary mb-4">Delete User</h3>
 
-        <p class="text-gray-300 mb-6">
+        <p class="text-theme-text-secondary mb-6">
           Are you sure you want to delete <strong>{{ userToDelete?.nickname }}</strong>? This action
           cannot be undone.
         </p>
@@ -499,14 +506,14 @@
         <div class="flex justify-end gap-3">
           <button
             type="button"
-            class="px-4 py-2 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+            class="orb-button orb-button-secondary px-4 py-2 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
             @click="showDeleteModal = false">
             Cancel
           </button>
 
           <button
             type="button"
-            class="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+            class="orb-button orb-button-danger px-4 py-2 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded transition-colors"
             @click="deleteUser">
             Delete
           </button>
@@ -520,11 +527,11 @@
       class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       @click.self="showLogModal = false">
       <div
-        class="bg-gray-800 rounded-lg border border-gray-700 p-6 max-w-4xl w-full mx-4 max-h-[80vh] flex flex-col">
+        class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-6 max-w-4xl w-full mx-4 max-h-[80vh] flex flex-col">
         <div class="flex items-center justify-between mb-4">
           <div>
-            <h3 class="text-lg font-semibold text-white">Debug Log</h3>
-            <p class="text-sm text-gray-400">
+            <h3 class="text-lg font-semibold text-theme-text-primary">Debug Log</h3>
+            <p class="text-sm text-theme-text-muted">
               {{ selectedLog?.username }} ({{ selectedLog?.user_id }}) •
               {{ formatDate(selectedLog?.created_at || "") }}
             </p>
@@ -532,14 +539,16 @@
 
           <button
             type="button"
-            class="text-gray-400 hover:text-white"
+            class="text-theme-text-muted hover:text-theme-text-primary"
             @click="showLogModal = false">
             <PhX class="w-6 h-6" />
           </button>
         </div>
 
-        <div class="flex-1 overflow-auto bg-gray-900 rounded p-4">
-          <pre class="text-sm text-green-400 font-mono whitespace-pre-wrap">{{ logContent }}</pre>
+        <div class="flex-1 overflow-auto bg-theme-bg-primary rounded p-4">
+          <pre class="text-sm text-theme-success font-mono whitespace-pre-wrap">{{
+            logContent
+          }}</pre>
         </div>
       </div>
     </div>
@@ -549,24 +558,25 @@
       v-if="showDeleteLogModal"
       class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       @click.self="showDeleteLogModal = false">
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-6 max-w-md w-full mx-4">
-        <h3 class="text-lg font-semibold text-white mb-4">Delete Log</h3>
+      <div
+        class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-6 max-w-md w-full mx-4">
+        <h3 class="text-lg font-semibold text-theme-text-primary mb-4">Delete Log</h3>
 
-        <p class="text-gray-300 mb-6">
+        <p class="text-theme-text-secondary mb-6">
           Are you sure you want to delete this debug log? This action cannot be undone.
         </p>
 
         <div class="flex justify-end gap-3">
           <button
             type="button"
-            class="px-4 py-2 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+            class="orb-button orb-button-secondary px-4 py-2 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
             @click="showDeleteLogModal = false">
             Cancel
           </button>
 
           <button
             type="button"
-            class="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+            class="orb-button orb-button-danger px-4 py-2 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded transition-colors"
             @click="deleteLog">
             Delete
           </button>
@@ -579,24 +589,25 @@
       v-if="showDeleteAudioModal"
       class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       @click.self="showDeleteAudioModal = false">
-      <div class="bg-gray-800 rounded-lg border border-gray-700 p-6 max-w-md w-full mx-4">
-        <h3 class="text-lg font-semibold text-white mb-4">Delete Audio File</h3>
+      <div
+        class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle p-6 max-w-md w-full mx-4">
+        <h3 class="text-lg font-semibold text-theme-text-primary mb-4">Delete Audio File</h3>
 
-        <p class="text-gray-300 mb-6">
+        <p class="text-theme-text-secondary mb-6">
           Are you sure you want to delete this audio file? This action cannot be undone.
         </p>
 
         <div class="flex justify-end gap-3">
           <button
             type="button"
-            class="px-4 py-2 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+            class="orb-button orb-button-secondary px-4 py-2 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
             @click="showDeleteAudioModal = false">
             Cancel
           </button>
 
           <button
             type="button"
-            class="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+            class="orb-button orb-button-danger px-4 py-2 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded transition-colors"
             @click="deleteAudioFile">
             Delete
           </button>
@@ -618,6 +629,7 @@ import { Permission } from "@/types/permissions"
 import RolesAdmin from "@/components/admin/RolesAdmin.vue"
 import SoundboardAdmin from "@/components/admin/SoundboardAdmin.vue"
 import EmojiAdmin from "@/components/admin/EmojiAdmin.vue"
+import ThemeAdmin from "@/components/admin/ThemeAdmin.vue"
 import BadgeAdmin from "@/components/admin/BadgeAdmin.vue"
 import { apiService } from "@/services/api"
 import { useAdminStats } from "@/composables/useAdminStats"
@@ -649,6 +661,7 @@ import {
   PhSmiley,
   PhMedal,
   PhChartBar,
+  PhPaintBrush,
   PhChartLine,
 } from "@phosphor-icons/vue"
 
@@ -682,6 +695,7 @@ type AdminTab =
   | "soundboard"
   | "emojis"
   | "badges"
+  | "themes"
   | "stats"
   | "analytics"
 
@@ -739,6 +753,13 @@ const tabs = computed<AdminTabDef[]>(() => {
       icon: PhSmiley,
       group: "Content",
       visible: canManageEmojis.value,
+    },
+    {
+      id: "themes",
+      label: "Themes",
+      icon: PhPaintBrush,
+      group: "Content",
+      visible: owner,
     },
     {
       id: "stats",
@@ -904,12 +925,12 @@ onUnmounted(() => {
 const getRoleColor = (role: string): string => {
   switch (role) {
     case "super_admin":
-      return "text-purple-400"
+      return "text-theme-text-link"
     case "user":
-      return "text-blue-400"
+      return "text-theme-info"
     case "guest":
     default:
-      return "text-gray-400"
+      return "text-theme-text-muted"
   }
 }
 

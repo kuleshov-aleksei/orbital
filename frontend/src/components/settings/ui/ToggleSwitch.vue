@@ -6,8 +6,9 @@
     :aria-label="label"
     :aria-labelledby="labelledby"
     :disabled="disabled"
-    class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-2 focus-visible:ring-offset-theme-bg-primary disabled:cursor-not-allowed disabled:opacity-50"
+    class="orb-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-2 focus-visible:ring-offset-theme-bg-primary disabled:cursor-not-allowed disabled:opacity-50"
     :class="modelValue ? 'bg-theme-accent' : 'bg-theme-bg-hover'"
+    :data-checked="modelValue"
     @click="emit('update:modelValue', !modelValue)">
     <span
       class="inline-flex h-5 w-5 transform items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-150 ease-out motion-reduce:transition-none"

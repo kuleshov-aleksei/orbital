@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4"
       @click.self="$emit('close')"
       @keydown.esc="$emit('close')">
       <div
@@ -24,7 +24,7 @@
           </button>
         </div>
 
-        <p v-if="loadError" class="text-red-400">{{ loadError }}</p>
+        <p v-if="loadError" class="text-theme-danger">{{ loadError }}</p>
         <p v-else-if="!info" class="text-theme-text-muted">Loading…</p>
         <p v-else-if="!info.enabled" class="text-theme-text-muted">
           Search by image contents is turned off on this server.
@@ -35,7 +35,7 @@
             <span :class="['inline-block w-2 h-2 rounded-full', statusDot]" />
             <span class="text-theme-text-primary">{{ statusLabel }}</span>
           </div>
-          <p v-if="info.last_error" class="text-xs text-red-400 break-words mb-1">
+          <p v-if="info.last_error" class="text-xs text-theme-danger break-words mb-1">
             {{ info.last_error }}
           </p>
           <p v-if="info.models" class="text-[11px] text-theme-text-muted break-all mb-4">
@@ -92,23 +92,23 @@
                   maxlength="200"
                   placeholder="Try a search phrase, e.g. a cat on the couch"
                   data-testid="attachment-content-phrase"
-                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-theme-bg-tertiary border border-theme-border text-theme-text-primary placeholder:text-theme-text-muted focus:outline-none focus:border-theme-accent" />
+                  class="orb-input flex-1 min-w-0 px-2.5 py-1.5 rounded bg-theme-bg-tertiary border border-theme-border text-theme-text-primary placeholder:text-theme-text-muted focus:outline-none focus:border-theme-accent" />
                 <button
                   type="submit"
                   :disabled="!phrase.trim() || testing"
-                  class="px-3 py-1.5 rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed">
+                  class="orb-button orb-button-primary px-3 py-1.5 rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed">
                   {{ testing ? "Checking…" : "Check" }}
                 </button>
               </form>
 
               <div v-if="match" class="mt-3" data-testid="attachment-content-match">
-                <p v-if="match.error" class="text-red-400 break-words">{{ match.error }}</p>
+                <p v-if="match.error" class="text-theme-danger break-words">{{ match.error }}</p>
                 <template v-else>
                   <div class="relative h-2 rounded bg-theme-bg-tertiary overflow-hidden">
                     <div
                       :class="[
                         'absolute inset-y-0 left-0',
-                        match.matches ? 'bg-green-500' : 'bg-theme-text-muted',
+                        match.matches ? 'bg-theme-success-fill' : 'bg-theme-text-muted',
                       ]"
                       :style="{ width: `${barPercent(match.score)}%` }" />
                     <div
@@ -140,14 +140,14 @@
             v-if="info?.can_retry"
             type="button"
             :disabled="retrying || info.status === 'pending'"
-            class="px-4 py-2 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+            class="orb-button orb-button-secondary px-4 py-2 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="attachment-content-retry"
             @click="retry">
             Read again
           </button>
           <button
             type="button"
-            class="px-4 py-2 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
+            class="orb-button orb-button-secondary px-4 py-2 rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
             @click="$emit('close')">
             Close
           </button>
@@ -204,11 +204,11 @@ const statusLabel = computed(() => {
 const statusDot = computed(() => {
   switch (info.value?.status) {
     case "done":
-      return "bg-green-500"
+      return "bg-theme-success-fill"
     case "failed":
-      return "bg-red-500"
+      return "bg-theme-danger-fill"
     default:
-      return "bg-yellow-500 animate-pulse"
+      return "bg-theme-warning-fill animate-pulse"
   }
 })
 

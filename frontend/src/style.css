@@ -12,121 +12,164 @@
   font-display: block;
 }
 
-@theme {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell",
-    "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+/* Theme tokens (docs/specs/THEMES.md). Themes set the raw --orb-* variables
+   (services/theme/apply.ts); utilities read them directly through
+   `@theme inline`, so a subtree that sets --orb-* (a preview card) renders in
+   its own theme. Defaults below are the Default theme; keep them in sync with
+   services/theme/tokens.ts (tokens.test.ts checks it). */
+@theme inline {
+  --font-sans: var(--orb-font-sans);
+  --font-mono: var(--orb-font-mono);
 
   --color-discord-blurple: #5865f2;
 
-  --color-theme-bg-primary: var(--color-bg-primary);
-  --color-theme-bg-secondary: var(--color-bg-secondary);
-  --color-theme-bg-tertiary: var(--color-bg-tertiary);
-  --color-theme-bg-hover: var(--color-bg-hover);
-  --color-theme-border: var(--color-border);
-  --color-theme-text-primary: var(--color-text-primary);
-  --color-theme-text-secondary: var(--color-text-secondary);
-  --color-theme-text-muted: var(--color-text-muted);
-  --color-theme-text-on-accent: var(--color-text-on-accent);
-  --color-theme-accent: var(--color-accent);
-  --color-theme-accent-hover: var(--color-accent-hover);
-  --color-theme-backdrop: var(--color-backdrop);
+  --color-theme-bg-app: var(--orb-bg-app);
+  --color-theme-bg-primary: var(--orb-bg-primary);
+  --color-theme-bg-secondary: var(--orb-bg-secondary);
+  --color-theme-bg-tertiary: var(--orb-bg-tertiary);
+  --color-theme-bg-hover: var(--orb-bg-hover);
+  --color-theme-bg-strong: var(--orb-bg-strong);
+  --color-theme-bg-elevated: var(--orb-bg-elevated);
+  --color-theme-bg-input: var(--orb-bg-input);
+  --color-theme-bg-selected: var(--orb-bg-selected);
+  --color-theme-border-subtle: var(--orb-border-subtle);
+  --color-theme-border: var(--orb-border);
+  --color-theme-border-strong: var(--orb-border-strong);
+  --color-theme-backdrop: var(--orb-backdrop);
+
+  --color-theme-text-primary: var(--orb-text-primary);
+  --color-theme-text-secondary: var(--orb-text-secondary);
+  --color-theme-text-muted: var(--orb-text-muted);
+  --color-theme-text-faint: var(--orb-text-faint);
+  --color-theme-text-link: var(--orb-text-link);
+  --color-theme-text-on-accent: var(--orb-text-on-accent);
+  --color-theme-text-on-fill: var(--orb-text-on-fill);
+
+  --color-theme-accent: var(--orb-accent);
+  --color-theme-accent-hover: var(--orb-accent-hover);
+  --color-theme-accent-tint: var(--orb-accent-tint);
+  --color-theme-focus: var(--orb-focus);
+  --color-theme-mention-bg: var(--orb-mention-bg);
+  --color-theme-mention-border: var(--orb-mention-border);
+
+  --color-theme-danger: var(--orb-danger);
+  --color-theme-danger-fill: var(--orb-danger-fill);
+  --color-theme-danger-fill-hover: var(--orb-danger-fill-hover);
+  --color-theme-danger-tint: var(--orb-danger-tint);
+  --color-theme-success: var(--orb-success);
+  --color-theme-success-fill: var(--orb-success-fill);
+  --color-theme-success-fill-hover: var(--orb-success-fill-hover);
+  --color-theme-success-tint: var(--orb-success-tint);
+  --color-theme-warning: var(--orb-warning);
+  --color-theme-warning-fill: var(--orb-warning-fill);
+  --color-theme-warning-fill-hover: var(--orb-warning-fill-hover);
+  --color-theme-warning-tint: var(--orb-warning-tint);
+  --color-theme-info: var(--orb-info);
+  --color-theme-info-fill: var(--orb-info-fill);
+  --color-theme-info-fill-hover: var(--orb-info-fill-hover);
+  --color-theme-info-tint: var(--orb-info-tint);
+
+  --color-theme-online: var(--orb-online);
+  --color-theme-idle: var(--orb-idle);
+  --color-theme-dnd: var(--orb-dnd);
+  --color-theme-offline: var(--orb-offline);
+  --color-theme-speaking: var(--orb-speaking);
 }
 
-/* [data-theme="default"] lets a subtree (e.g. a theme preview) opt back into the default palette */
-:root,
-[data-theme="default"] {
-  --ease-out-smooth: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-out-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+/* Default theme values and page basics, in the base layer: a theme's
+   unlayered <style> elements (services/theme/apply.ts) must win however
+   the stylesheets end up ordered (a dev hot reload re-inserts this file). */
+@layer base {
+  :root {
+    --ease-out-smooth: cubic-bezier(0.25, 1, 0.5, 1);
+    --ease-out-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --color-bg-primary: #111827;
-  --color-bg-secondary: #1f2937;
-  --color-bg-tertiary: #374151;
-  --color-bg-hover: #4b5563;
-  --color-border: #4b5563;
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #d1d5db;
-  --color-text-muted: #9ca3af;
-  --color-accent: #4f46e5;
-  --color-accent-hover: #6366f1;
-  --color-text-on-accent: #ffffff;
-  --color-backdrop: rgba(0, 0, 0, 0.7);
-}
+    --orb-font-sans:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell",
+      "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+    --orb-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --orb-font-heading: var(--orb-font-sans);
 
-[data-theme="true-black"] {
-  --color-bg-primary: #000000;
-  --color-bg-secondary: #0a0a0a;
-  --color-bg-tertiary: #171717;
-  --color-bg-hover: #262626;
-  --color-border: #262626;
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #e5e5e5;
-  --color-text-muted: #a3a3a3;
-  --color-accent: #4f46e5;
-  --color-accent-hover: #6366f1;
-  --color-text-on-accent: #ffffff;
-  --color-backdrop: rgba(0, 0, 0, 0.85);
-}
+    --orb-bg-app: #030712;
+    --orb-bg-primary: #111827;
+    --orb-bg-secondary: #1f2937;
+    --orb-bg-tertiary: #374151;
+    --orb-bg-hover: #4b5563;
+    --orb-bg-strong: #6b7280;
+    --orb-bg-elevated: #1f2937;
+    --orb-bg-input: #374151;
+    --orb-bg-selected: #4b5563;
+    --orb-border-subtle: #374151;
+    --orb-border: #4b5563;
+    --orb-border-strong: #6b7280;
+    --orb-backdrop: rgba(0, 0, 0, 0.7);
 
-[data-theme="retrowave"] {
-  --color-bg-primary: #0d0221;
-  --color-bg-secondary: #190a33;
-  --color-bg-tertiary: #291447;
-  --color-bg-hover: #3a1d5e;
-  --color-border: #5a3085;
-  --color-text-primary: #fff4e6;
-  --color-text-secondary: #e8d4c4;
-  --color-text-muted: #b8a090;
-  --color-accent: #ff6b35;
-  --color-accent-hover: #ff8c5a;
-  --color-text-on-accent: #ffffff;
-  --color-backdrop: rgba(0, 0, 0, 0.75);
-}
+    --orb-text-primary: #ffffff;
+    --orb-text-secondary: #d1d5db;
+    --orb-text-muted: #9ca3af;
+    --orb-text-faint: #6b7280;
+    --orb-text-link: #818cf8;
+    --orb-text-on-accent: #ffffff;
+    --orb-text-on-fill: #ffffff;
 
-[data-theme="catppuccin"] {
-  --color-bg-primary: #181926;
-  --color-bg-secondary: #1e2030;
-  --color-bg-tertiary: #313244;
-  --color-bg-hover: #45475a;
-  --color-border: #585b70;
-  --color-text-primary: #cad3f5;
-  --color-text-secondary: #a5adcb;
-  --color-text-muted: #7f849c;
-  --color-accent: #f5bde6;
-  --color-accent-hover: #f0b0dc;
-  --color-text-on-accent: #1e2030;
-  --color-backdrop: rgba(0, 0, 0, 0.7);
-}
+    --orb-accent: #4f46e5;
+    --orb-accent-hover: #6366f1;
+    --orb-accent-tint: #312e81;
+    --orb-focus: #4f46e5;
+    --orb-selection: rgba(79, 70, 229, 0.45);
+    --orb-mention-bg: rgba(240, 178, 50, 0.09);
+    --orb-mention-border: #f0b232;
 
-[data-theme="solarized"] {
-  --color-bg-primary: #001a21;
-  --color-bg-secondary: #002b36;
-  --color-bg-tertiary: #073642;
-  --color-bg-hover: #094050;
-  --color-border: #0b5260;
-  --color-text-primary: #eee8d5;
-  --color-text-secondary: #d3cbb8;
-  --color-text-muted: #93a1a1;
-  --color-accent: #cb4b16;
-  --color-accent-hover: #e85d04;
-  --color-text-on-accent: #ffffff;
-  --color-backdrop: rgba(0, 20, 30, 0.8);
-}
+    --orb-danger: #f87171;
+    --orb-danger-fill: #dc2626;
+    --orb-danger-fill-hover: #b91c1c;
+    --orb-danger-tint: #7f1d1d;
+    --orb-success: #4ade80;
+    --orb-success-fill: #16a34a;
+    --orb-success-fill-hover: #15803d;
+    --orb-success-tint: #14532d;
+    --orb-warning: #fbbf24;
+    --orb-warning-fill: #d97706;
+    --orb-warning-fill-hover: #b45309;
+    --orb-warning-tint: #78350f;
+    --orb-info: #60a5fa;
+    --orb-info-fill: #2563eb;
+    --orb-info-fill-hover: #1d4ed8;
+    --orb-info-tint: #1e3a8a;
 
-* {
-  box-sizing: border-box;
-}
+    --orb-online: #22c55e;
+    --orb-idle: #eab308;
+    --orb-dnd: #ef4444;
+    --orb-offline: #6b7280;
+    --orb-speaking: #22c55e;
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background-color: var(--color-bg-primary);
-  color: var(--color-text-primary);
+    --orb-scrollbar-thumb: #4b5563;
+    --orb-scrollbar-track: #1f2937;
+
+    /* Gradients (services/theme/types.ts GRADIENT_SLOTS); none by default. */
+    --orb-gradient-app: none;
+    --orb-gradient-sidebar: none;
+    --orb-gradient-header: none;
+    --orb-gradient-accent: none;
+
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: var(--orb-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--orb-bg-primary);
+    color: var(--orb-text-primary);
+  }
 }
 
 /* The mount point from index.html. App.vue's root also has id="app" (h-full inside
@@ -185,25 +228,59 @@ html.pwa svg {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-secondary);
+  background: var(--orb-scrollbar-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-bg-hover);
+  background: var(--orb-scrollbar-thumb);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-border);
+  background: var(--orb-border);
 }
 
-*:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+/* In the base layer so an element's own focus style (focus:outline-none on
+   a field that shows focus with its border or its wrapper) wins. */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid var(--orb-focus);
+    outline-offset: 2px;
+  }
+  *:focus:not(:focus-visible) {
+    outline: none;
+  }
 }
 
-*:focus:not(:focus-visible) {
-  outline: none;
+::selection {
+  background: var(--orb-selection);
+}
+
+/* Theme gradients (docs/specs/THEMES.md "Gradients"): painted over the
+   surface color of their hook, so "none" (the default) changes nothing. */
+.orb-app {
+  background-image: var(--orb-gradient-app);
+}
+.orb-room-list,
+.orb-member-list {
+  background-image: var(--orb-gradient-sidebar);
+}
+.orb-header {
+  background-image: var(--orb-gradient-header);
+}
+.orb-button-primary {
+  background-image: var(--orb-gradient-accent);
+}
+h1,
+h2,
+h3 {
+  font-family: var(--orb-font-heading);
+}
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--orb-font-mono);
 }
 
 .control-button {
@@ -283,7 +360,7 @@ video:not([controls])::-webkit-media-controls-enclosure {
 @keyframes settings-flash {
   0%,
   40% {
-    background-color: color-mix(in srgb, var(--color-theme-accent) 22%, transparent);
+    background-color: color-mix(in srgb, var(--orb-accent) 22%, transparent);
   }
   100% {
     background-color: transparent;
@@ -297,7 +374,7 @@ video:not([controls])::-webkit-media-controls-enclosure {
 @media (prefers-reduced-motion: reduce) {
   .settings-flash {
     animation: none;
-    outline: 2px solid var(--color-theme-accent);
+    outline: 2px solid var(--orb-accent);
     outline-offset: 2px;
   }
 }

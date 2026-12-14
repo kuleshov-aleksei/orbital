@@ -3,17 +3,17 @@
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <div class="flex items-center gap-2">
-          <PhScan class="w-5 h-5 text-indigo-400" />
-          <h2 class="text-lg font-semibold text-white">Search indexing</h2>
+          <PhScan class="w-5 h-5 text-theme-text-link" />
+          <h2 class="text-lg font-semibold text-theme-text-primary">Search indexing</h2>
         </div>
-        <p class="text-sm text-gray-400 mt-1">
+        <p class="text-sm text-theme-text-muted mt-1">
           Images in text channels are read by Immich ML (text with OCR, meaning with CLIP) so that
           search finds them. Refreshes every few seconds.
         </p>
       </div>
       <button
         type="button"
-        class="inline-flex items-center justify-center gap-2 px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors disabled:opacity-50"
+        class="orb-button orb-button-secondary inline-flex items-center justify-center gap-2 px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors disabled:opacity-50"
         :disabled="loading"
         @click="load">
         <PhArrowsClockwise class="w-4 h-4" :class="{ 'animate-spin': loading }" />
@@ -23,13 +23,13 @@
 
     <div
       v-if="error"
-      class="rounded-lg border border-red-700 bg-red-900/20 p-4 text-sm text-red-300">
+      class="rounded-lg border border-theme-danger-fill bg-theme-danger-tint/20 p-4 text-sm text-theme-danger">
       {{ error }}
     </div>
 
     <div
       v-if="!status && !error"
-      class="rounded-lg border border-gray-700 bg-gray-800 p-8 text-center text-sm text-gray-400">
+      class="rounded-lg border border-theme-border-subtle bg-theme-bg-secondary p-8 text-center text-sm text-theme-text-muted">
       Loading…
     </div>
 
@@ -39,8 +39,8 @@
         <component :is="overall.icon" class="w-6 h-6 shrink-0 mt-0.5" :class="overall.text" />
         <div class="min-w-0 flex-1">
           <p class="font-semibold" :class="overall.text">{{ overall.title }}</p>
-          <p class="text-sm text-gray-300 mt-1 break-words">{{ overall.detail }}</p>
-          <p v-if="status.models" class="text-xs text-gray-500 mt-2 break-all">
+          <p class="text-sm text-theme-text-secondary mt-1 break-words">{{ overall.detail }}</p>
+          <p v-if="status.models" class="text-xs text-theme-text-faint mt-2 break-all">
             {{ modelsLabel }}
           </p>
         </div>
@@ -51,21 +51,21 @@
         <div
           v-for="tile in tiles"
           :key="tile.label"
-          class="rounded-lg border border-gray-700 bg-gray-800 p-3">
+          class="rounded-lg border border-theme-border-subtle bg-theme-bg-secondary p-3">
           <p class="text-2xl font-semibold tabular-nums" :class="tile.class">{{ tile.value }}</p>
-          <p class="text-xs text-gray-400 mt-0.5">{{ tile.label }}</p>
-          <p v-if="tile.hint" class="text-[11px] text-gray-500 mt-0.5">{{ tile.hint }}</p>
+          <p class="text-xs text-theme-text-muted mt-0.5">{{ tile.label }}</p>
+          <p v-if="tile.hint" class="text-[11px] text-theme-text-faint mt-0.5">{{ tile.hint }}</p>
         </div>
       </div>
 
       <div v-if="total > 0">
-        <div class="flex h-2 rounded overflow-hidden bg-gray-700" aria-hidden="true">
-          <div class="bg-green-500" :style="{ width: pct(status.done) }" />
-          <div class="bg-yellow-500" :style="{ width: pct(left - status.waiting) }" />
+        <div class="flex h-2 rounded overflow-hidden bg-theme-bg-tertiary" aria-hidden="true">
+          <div class="bg-theme-success-fill" :style="{ width: pct(status.done) }" />
+          <div class="bg-theme-warning-fill" :style="{ width: pct(left - status.waiting) }" />
           <div class="bg-orange-500" :style="{ width: pct(status.waiting) }" />
-          <div class="bg-red-500" :style="{ width: pct(status.failed) }" />
+          <div class="bg-theme-danger-fill" :style="{ width: pct(status.failed) }" />
         </div>
-        <p class="text-xs text-gray-500 mt-1.5">
+        <p class="text-xs text-theme-text-faint mt-1.5">
           {{ status.done }} of {{ total }} images indexed · {{ status.with_text }} with text ·
           {{ status.with_vector }} with an embedding
           <template v-if="status.last_done_at">
@@ -75,35 +75,40 @@
       </div>
 
       <!-- Problems -->
-      <div class="rounded-lg border border-gray-700 bg-gray-800">
-        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-700">
-          <h3 class="font-medium text-white">Recent errors</h3>
+      <div class="rounded-lg border border-theme-border-subtle bg-theme-bg-secondary">
+        <div
+          class="flex items-center justify-between gap-3 px-4 py-3 border-b border-theme-border-subtle">
+          <h3 class="font-medium text-theme-text-primary">Recent errors</h3>
           <button
             v-if="status.failed > 0"
             type="button"
-            class="px-3 py-1 text-xs bg-gray-600 hover:bg-gray-500 text-white rounded disabled:opacity-50"
+            class="orb-button orb-button-secondary px-3 py-1 text-xs bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded disabled:opacity-50"
             :disabled="retrying"
             data-testid="search-indexing-retry-failed"
             @click="retryFailed">
             Retry {{ status.failed }} failed
           </button>
         </div>
-        <p v-if="!status.problems.length" class="px-4 py-3 text-sm text-gray-400">No errors.</p>
-        <ul v-else class="divide-y divide-gray-700">
+        <p v-if="!status.problems.length" class="px-4 py-3 text-sm text-theme-text-muted">
+          No errors.
+        </p>
+        <ul v-else class="divide-y divide-theme-border-subtle">
           <li v-for="p in status.problems" :key="p.id" class="px-4 py-3 text-sm">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span
                 class="px-2 py-0.5 text-xs font-medium rounded border"
                 :class="
                   p.status === 'failed'
-                    ? 'border-red-700 text-red-300 bg-red-900/20'
+                    ? 'border-theme-danger-fill text-theme-danger bg-theme-danger-tint/20'
                     : 'border-orange-700 text-orange-300 bg-orange-900/20'
                 ">
                 {{ p.status === "failed" ? "Gave up" : "Will retry" }}
               </span>
-              <span class="text-white truncate max-w-[16rem]">{{ p.filename }}</span>
-              <span class="text-gray-400"> in <EmojiText :text="p.room_name || p.room_id" /> </span>
-              <span class="text-xs text-gray-500">
+              <span class="text-theme-text-primary truncate max-w-[16rem]">{{ p.filename }}</span>
+              <span class="text-theme-text-muted">
+                in <EmojiText :text="p.room_name || p.room_id" />
+              </span>
+              <span class="text-xs text-theme-text-faint">
                 {{ p.attempts }} attempt{{ p.attempts === 1 ? "" : "s" }}
                 <template v-if="p.status === 'pending' && p.next_attempt_at">
                   · next {{ formatTime(p.next_attempt_at) }}
@@ -111,11 +116,13 @@
                 <template v-else> · {{ formatTime(p.updated_at) }}</template>
               </span>
             </div>
-            <p class="mt-1 font-mono text-xs text-gray-300 break-words">{{ p.last_error }}</p>
+            <p class="mt-1 font-mono text-xs text-theme-text-secondary break-words">
+              {{ p.last_error }}
+            </p>
           </li>
         </ul>
       </div>
-      <p v-if="retryNote" class="text-xs text-gray-400">{{ retryNote }}</p>
+      <p v-if="retryNote" class="text-xs text-theme-text-muted">{{ retryNote }}</p>
     </template>
   </div>
 </template>
@@ -175,23 +182,23 @@ const tiles = computed(() => {
   const s = status.value
   if (!s) return []
   return [
-    { label: "Indexed", value: s.done, class: "text-green-400", hint: "" },
+    { label: "Indexed", value: s.done, class: "text-theme-success", hint: "" },
     {
       label: "Left to process",
       value: s.unqueued + s.due,
-      class: s.unqueued + s.due ? "text-yellow-300" : "text-white",
+      class: s.unqueued + s.due ? "text-theme-warning" : "text-theme-text-primary",
       hint: s.outdated ? `${s.outdated} from older models` : "",
     },
     {
       label: "Waiting to retry",
       value: s.waiting,
-      class: s.waiting ? "text-orange-300" : "text-white",
+      class: s.waiting ? "text-orange-300" : "text-theme-text-primary",
       hint: "after an error",
     },
     {
       label: "Failed",
       value: s.failed,
-      class: s.failed ? "text-red-400" : "text-white",
+      class: s.failed ? "text-theme-danger" : "text-theme-text-primary",
       hint: "gave up after 6 attempts",
     },
   ]
@@ -202,16 +209,16 @@ const overall = computed(() => {
   if (!s.enabled)
     return {
       icon: PhProhibit,
-      card: "border-gray-700 bg-gray-800",
-      text: "text-gray-300",
+      card: "border-theme-border-subtle bg-theme-bg-secondary",
+      text: "text-theme-text-secondary",
       title: "Turned off",
       detail: "Set CHAT_ML_URL on the backend to index images (see .env.example).",
     }
   if (s.paused_since)
     return {
       icon: PhPauseCircle,
-      card: "border-red-700 bg-red-900/20",
-      text: "text-red-300",
+      card: "border-theme-danger-fill bg-theme-danger-tint/20",
+      text: "text-theme-danger",
       title: `Paused since ${formatTime(s.paused_since)}: the ML service is unreachable`,
       detail: `${s.pause_error} — the worker tries again every minute; no attempts are used up.`,
     }
@@ -219,8 +226,8 @@ const overall = computed(() => {
   if (busy > 0)
     return {
       icon: PhCircleNotch,
-      card: "border-yellow-700 bg-yellow-900/20",
-      text: "text-yellow-300",
+      card: "border-theme-warning-fill bg-theme-warning-tint/20",
+      text: "text-theme-warning",
       title: `Processing: ${busy} image${busy === 1 ? "" : "s"} left`,
       detail: lastRunText(s),
     }
@@ -234,8 +241,8 @@ const overall = computed(() => {
     }
   return {
     icon: PhCheckCircle,
-    card: "border-green-700 bg-green-900/20",
-    text: "text-green-300",
+    card: "border-theme-success-fill bg-theme-success-tint/20",
+    text: "text-theme-success",
     title: "Up to date",
     detail: lastRunText(s),
   }

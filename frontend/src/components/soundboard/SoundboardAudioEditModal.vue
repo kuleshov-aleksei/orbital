@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
       @click.self="close"
       @keydown.esc="close">
       <div
@@ -29,18 +29,18 @@
         <p class="mt-3 text-[11px] text-theme-text-muted">
           Saving replaces the clip for everyone. Name, emoji and aliases are kept.
         </p>
-        <p v-if="error" class="mt-2 text-sm text-red-400">{{ error }}</p>
+        <p v-if="error" class="mt-2 text-sm text-theme-danger">{{ error }}</p>
 
         <div class="flex justify-end gap-2 pt-4">
           <button
             type="button"
-            class="px-4 py-2 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
+            class="orb-button orb-button-secondary px-4 py-2 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary"
             @click="close">
             Cancel
           </button>
           <button
             type="button"
-            class="px-4 py-2 text-sm rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed"
+            class="orb-button orb-button-primary px-4 py-2 text-sm rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="!canSave"
             @click="save">
             {{ isSaving ? "Saving…" : "Save audio" }}

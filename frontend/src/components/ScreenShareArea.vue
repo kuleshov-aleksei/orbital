@@ -174,7 +174,7 @@
             <span class="text-sm text-theme-text-secondary">You're sharing</span>
             <button
               type="button"
-              class="px-3 py-1 rounded-full bg-theme-bg-hover hover:bg-theme-accent hover:text-white text-theme-text-primary text-sm flex items-center gap-1.5 transition-colors"
+              class="orb-button orb-button-secondary px-3 py-1 rounded-full bg-theme-bg-hover hover:bg-theme-accent hover:text-theme-text-on-accent text-theme-text-primary text-sm flex items-center gap-1.5 transition-colors"
               title="Show your stream"
               @click="ownScreenHidden = false">
               <PhEye class="w-4 h-4" />

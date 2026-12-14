@@ -1,14 +1,16 @@
 <template>
-  <div class="bg-gray-800 rounded-lg border border-gray-700" data-testid="badge-admin">
-    <div class="p-4 border-b border-gray-700 flex items-center justify-between gap-4">
-      <h2 class="text-lg font-semibold text-white">Badges</h2>
+  <div
+    class="bg-theme-bg-secondary rounded-lg border border-theme-border-subtle"
+    data-testid="badge-admin">
+    <div class="p-4 border-b border-theme-border-subtle flex items-center justify-between gap-4">
+      <h2 class="text-lg font-semibold text-theme-text-primary">Badges</h2>
       <div class="flex items-center gap-3">
-        <span class="text-sm text-gray-400 whitespace-nowrap">
+        <span class="text-sm text-theme-text-muted whitespace-nowrap">
           {{ badgesStore.definitions.length }} badges
         </span>
         <button
           type="button"
-          class="px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded transition-colors flex items-center gap-1.5"
+          class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded transition-colors flex items-center gap-1.5"
           data-testid="badge-admin-upload"
           @click="isUploadOpen = true">
           <PhPlus class="w-4 h-4" />
@@ -16,7 +18,7 @@
         </button>
         <button
           type="button"
-          class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded transition-colors"
+          class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
           :disabled="badgesStore.isLoading"
           @click="reload">
           {{ badgesStore.isLoading ? "Loading..." : "Refresh" }}
@@ -24,15 +26,15 @@
       </div>
     </div>
 
-    <p v-if="error" class="px-4 pt-3 text-sm text-red-400" data-testid="badge-admin-error">
+    <p v-if="error" class="px-4 pt-3 text-sm text-theme-danger" data-testid="badge-admin-error">
       {{ error }}
     </p>
 
-    <div class="divide-y divide-gray-700">
+    <div class="divide-y divide-theme-border-subtle">
       <div
         v-for="badge in badgesStore.allBadges"
         :key="badge.id"
-        class="p-4 hover:bg-gray-700/50 transition-colors"
+        class="p-4 hover:bg-theme-bg-tertiary/50 transition-colors"
         :data-testid="`badge-row-${badge.id}`">
         <!-- Edit mode -->
         <div v-if="editingId === badge.id" class="space-y-2">
@@ -43,7 +45,7 @@
               type="text"
               :maxlength="MAX_NAME"
               placeholder="Name"
-              class="bg-gray-700 text-white px-2 py-1 rounded text-sm border border-gray-600 focus:border-indigo-500 outline-none flex-1"
+              class="orb-input bg-theme-bg-tertiary text-theme-text-primary px-2 py-1 rounded text-sm border border-theme-border focus:border-theme-accent outline-none flex-1"
               data-testid="badge-edit-name"
               @keyup.enter="save(badge)"
               @keyup.escape="cancelEdit" />
@@ -53,19 +55,19 @@
             :maxlength="MAX_DESCRIPTION"
             rows="2"
             placeholder="Description"
-            class="w-full bg-gray-700 text-white px-2 py-1 rounded text-sm border border-gray-600 focus:border-indigo-500 outline-none resize-none"
+            class="orb-input w-full bg-theme-bg-tertiary text-theme-text-primary px-2 py-1 rounded text-sm border border-theme-border focus:border-theme-accent outline-none resize-none"
             data-testid="badge-edit-description"
             @keyup.escape="cancelEdit" />
           <div class="flex justify-end gap-2">
             <button
               type="button"
-              class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded"
+              class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
               @click="cancelEdit">
               Cancel
             </button>
             <button
               type="button"
-              class="px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded disabled:opacity-50"
+              class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded disabled:opacity-50"
               :disabled="busyId === badge.id || !draft.name.trim()"
               data-testid="badge-edit-save"
               @click="save(badge)">
@@ -79,11 +81,11 @@
           <div class="flex items-center gap-3 min-w-0">
             <BadgeIcon :badge="badge" :size="40" class="shrink-0" />
             <div class="min-w-0">
-              <div class="font-medium text-white truncate">{{ badge.name }}</div>
-              <div class="text-sm text-gray-400 break-words">
+              <div class="font-medium text-theme-text-primary truncate">{{ badge.name }}</div>
+              <div class="text-sm text-theme-text-muted break-words">
                 {{ badge.description || "No description" }}
               </div>
-              <div class="text-xs text-gray-500">
+              <div class="text-xs text-theme-text-faint">
                 {{ holderCount(badge.id) }}
                 {{ holderCount(badge.id) === 1 ? "holder" : "holders" }} ·
                 {{ formatSize(badgeSize(badge.id)) }}
@@ -93,10 +95,10 @@
 
           <div class="flex items-center gap-2 shrink-0">
             <template v-if="confirmDeleteId === badge.id">
-              <span class="text-sm text-gray-300">Delete for everyone?</span>
+              <span class="text-sm text-theme-text-secondary">Delete for everyone?</span>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded disabled:opacity-50"
+                class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded disabled:opacity-50"
                 :disabled="busyId === badge.id"
                 data-testid="badge-delete-confirm"
                 @click="remove(badge.id)">
@@ -104,7 +106,7 @@
               </button>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
                 @click="confirmDeleteId = null">
                 No
               </button>
@@ -112,27 +114,27 @@
             <template v-else>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
                 data-testid="badge-award"
                 @click="awarding = badge">
                 Award
               </button>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded"
                 @click="startEdit(badge)">
                 Edit
               </button>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-500 text-white rounded disabled:opacity-50"
+                class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded disabled:opacity-50"
                 :disabled="busyId === badge.id"
                 @click="pickImage(badge.id)">
                 {{ busyId === badge.id ? "Uploading..." : "Image" }}
               </button>
               <button
                 type="button"
-                class="px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded"
+                class="orb-button orb-button-danger px-3 py-1.5 text-sm bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill rounded"
                 data-testid="badge-delete"
                 @click="confirmDeleteId = badge.id">
                 Delete
@@ -147,8 +149,8 @@
       v-if="!badgesStore.definitions.length && !badgesStore.isLoading"
       class="p-8 text-center"
       data-testid="badge-admin-empty">
-      <PhMedal class="w-12 h-12 text-gray-600 mx-auto mb-4" />
-      <p class="text-gray-400">No badges yet — upload one and award it to a member.</p>
+      <PhMedal class="w-12 h-12 text-theme-text-faint mx-auto mb-4" />
+      <p class="text-theme-text-muted">No badges yet — upload one and award it to a member.</p>
     </div>
 
     <input

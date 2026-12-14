@@ -82,14 +82,14 @@
             <div
               v-if="userStore.sessionExpired"
               data-testid="session-expired-notice"
-              class="mb-4 p-3 bg-amber-500/20 border border-amber-500 rounded-lg text-amber-200 text-sm">
+              class="mb-4 p-3 bg-theme-warning-fill/20 border border-theme-warning-fill rounded-lg text-theme-warning text-sm">
               Your session expired. Please sign in again.
             </div>
 
             <!-- Error Message -->
             <div
               v-if="errorMessage"
-              class="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-300 text-sm">
+              class="mb-4 p-3 bg-theme-danger-fill/20 border border-theme-danger-fill rounded-lg text-theme-danger text-sm">
               {{ errorMessage }}
             </div>
 
@@ -102,15 +102,19 @@
                 <input
                   id="nickname"
                   v-model="nickname"
+                  class="orb-input"
                   type="text"
                   autocomplete="username"
                   autocapitalize="off"
-                  :class="[inputClass, nicknameError ? 'border-red-500' : 'border-theme-border']"
+                  :class="[
+                    inputClass,
+                    nicknameError ? 'border-theme-danger-fill' : 'border-theme-border',
+                  ]"
                   placeholder="Choose a nickname"
                   required
                   @input="handleNicknameInput"
                   @blur="nicknameTouched = true" />
-                <p v-if="nicknameTouched && !nickname" class="text-red-400 text-xs mt-1">
+                <p v-if="nicknameTouched && !nickname" class="text-theme-danger text-xs mt-1">
                   Nickname is required
                 </p>
               </div>
@@ -121,19 +125,23 @@
                 <input
                   id="email"
                   v-model="email"
+                  class="orb-input"
                   type="email"
                   autocomplete="email"
-                  :class="[inputClass, emailError ? 'border-red-500' : 'border-theme-border']"
+                  :class="[
+                    inputClass,
+                    emailError ? 'border-theme-danger-fill' : 'border-theme-border',
+                  ]"
                   placeholder="your@email.com"
                   required
                   @input="handleEmailInput"
                   @blur="emailTouched = true" />
-                <p v-if="emailTouched && !email" class="text-red-400 text-xs mt-1">
+                <p v-if="emailTouched && !email" class="text-theme-danger text-xs mt-1">
                   Email is required
                 </p>
                 <p
                   v-else-if="emailTouched && email && !isEmailValid"
-                  class="text-red-400 text-xs mt-1">
+                  class="text-theme-danger text-xs mt-1">
                   Please enter a valid email like name@example.com
                 </p>
               </div>
@@ -146,6 +154,7 @@
                 <input
                   id="login"
                   v-model="login"
+                  class="orb-input"
                   type="text"
                   autocomplete="username"
                   autocapitalize="off"
@@ -164,12 +173,13 @@
                   <input
                     id="password"
                     v-model="password"
+                    class="orb-input"
                     :type="showPassword ? 'text' : 'password'"
                     :autocomplete="isRegisterMode ? 'new-password' : 'current-password'"
                     :class="[
                       inputClass,
                       'pr-11',
-                      passwordError ? 'border-red-500' : 'border-theme-border',
+                      passwordError ? 'border-theme-danger-fill' : 'border-theme-border',
                     ]"
                     :placeholder="isRegisterMode ? 'Create a password' : 'Enter your password'"
                     required
@@ -192,20 +202,25 @@
                   class="absolute z-10 left-0 right-0 -top-1 translate-y-[-100%] p-3 bg-theme-bg-tertiary border border-theme-border rounded-lg shadow-lg">
                   <p class="text-theme-text-muted text-xs mb-1">Password must contain:</p>
                   <ul class="text-xs space-y-0.5">
-                    <li :class="passwordLengthValid ? 'text-green-400' : 'text-theme-text-muted'">
+                    <li
+                      :class="passwordLengthValid ? 'text-theme-success' : 'text-theme-text-muted'">
                       {{ passwordLengthValid ? "✓" : "○" }} At least 8 characters
                     </li>
-                    <li :class="passwordNumberValid ? 'text-green-400' : 'text-theme-text-muted'">
+                    <li
+                      :class="passwordNumberValid ? 'text-theme-success' : 'text-theme-text-muted'">
                       {{ passwordNumberValid ? "✓" : "○" }} At least 1 number
                     </li>
-                    <li :class="passwordSpecialValid ? 'text-green-400' : 'text-theme-text-muted'">
+                    <li
+                      :class="
+                        passwordSpecialValid ? 'text-theme-success' : 'text-theme-text-muted'
+                      ">
                       {{ passwordSpecialValid ? "✓" : "○" }} At least 1 special character
                     </li>
                   </ul>
                 </div>
                 <p
                   v-if="isRegisterMode && passwordTouched && !isPasswordValid && password"
-                  class="text-red-400 text-xs mt-1">
+                  class="text-theme-danger text-xs mt-1">
                   Password does not meet requirements
                 </p>
                 <div v-if="!isRegisterMode && configStore.emailEnabled" class="mt-1.5 text-right">
@@ -228,12 +243,13 @@
                   <input
                     id="confirmPassword"
                     v-model="confirmPassword"
+                    class="orb-input"
                     :type="showConfirmPassword ? 'text' : 'password'"
                     autocomplete="new-password"
                     :class="[
                       inputClass,
                       'pr-11',
-                      confirmPasswordError ? 'border-red-500' : 'border-theme-border',
+                      confirmPasswordError ? 'border-theme-danger-fill' : 'border-theme-border',
                     ]"
                     placeholder="Confirm your password"
                     required
@@ -250,7 +266,7 @@
                 </div>
                 <p
                   v-if="confirmPasswordTouched && confirmPassword && password !== confirmPassword"
-                  class="text-red-400 text-xs mt-1">
+                  class="text-theme-danger text-xs mt-1">
                   Passwords do not match
                 </p>
               </div>
@@ -266,7 +282,7 @@
               <!-- Submit Button -->
               <button
                 type="submit"
-                class="mt-2 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="orb-button orb-button-primary mt-2 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 :disabled="isLoading || (isRegisterMode && !canSubmit)">
                 <span v-if="isLoading">Please wait...</span>
                 <span v-else>{{ isRegisterMode ? "Create account" : "Log In" }}</span>
@@ -304,7 +320,7 @@
               <button
                 type="button"
                 data-testid="auth-guest"
-                class="mt-2 w-full flex items-center justify-center gap-2 px-4 py-3 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors duration-200 font-medium"
+                class="orb-button orb-button-secondary mt-2 w-full flex items-center justify-center gap-2 px-4 py-3 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors duration-200 font-medium"
                 @click="handleContinueAsGuest">
                 <PhUser class="w-5 h-5" />
                 Continue as guest

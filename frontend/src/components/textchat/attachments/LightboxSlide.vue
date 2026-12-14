@@ -32,7 +32,7 @@
       @error="onError" />
     <PhSpinner
       v-if="!url && !thumbUrl && !placeholderSrc"
-      class="absolute inset-0 m-auto w-8 h-8 text-white/60 animate-spin" />
+      class="absolute inset-0 m-auto w-8 h-8 text-theme-text-primary/60 animate-spin" />
   </div>
 </template>
 

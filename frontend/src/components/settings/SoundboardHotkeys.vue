@@ -6,7 +6,7 @@
           <div class="relative w-40 shrink-0">
             <button
               type="button"
-              class="w-full flex items-center gap-2 px-2 py-2 rounded-md border border-theme-border bg-theme-bg-secondary hover:border-theme-text-muted text-left text-sm"
+              class="orb-button orb-button-secondary w-full flex items-center gap-2 px-2 py-2 rounded-md border border-theme-border bg-theme-bg-secondary hover:border-theme-text-muted text-left text-sm"
               :title="soundFor(row) ? 'Change sound' : 'This sound was removed'"
               @pointerdown.stop
               @click="togglePicker(row.id)">
@@ -19,7 +19,7 @@
                 <span class="truncate text-theme-text-primary">{{ soundFor(row)!.name }}</span>
               </template>
               <template v-else>
-                <PhWarning class="w-4 h-4 text-yellow-500 shrink-0" />
+                <PhWarning class="w-4 h-4 text-theme-warning shrink-0" />
                 <span class="truncate text-theme-text-muted line-through">{{
                   labelName(row.label)
                 }}</span>
@@ -45,14 +45,14 @@
 
           <button
             type="button"
-            class="p-2 text-theme-text-muted hover:text-red-400 rounded-md hover:bg-theme-bg-hover transition-colors"
+            class="p-2 text-theme-text-muted hover:text-theme-danger rounded-md hover:bg-theme-bg-hover transition-colors"
             title="Remove shortcut"
             data-testid="soundboard-hotkey-remove"
             @click="removeRow(row.id)">
             <PhTrash class="w-4 h-4" />
           </button>
         </div>
-        <p v-if="errors[row.id]" class="text-xs text-red-400 mt-1 ml-[10.5rem]">
+        <p v-if="errors[row.id]" class="text-xs text-theme-danger mt-1 ml-[10.5rem]">
           {{ errors[row.id] }}
         </p>
         <p

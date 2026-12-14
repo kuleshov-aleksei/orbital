@@ -4,7 +4,7 @@
       v-for="u in uploads"
       :key="u.localId"
       class="relative w-28 rounded-md border bg-theme-bg-secondary overflow-hidden"
-      :class="u.status === 'error' ? 'border-red-500/60' : 'border-theme-border'"
+      :class="u.status === 'error' ? 'border-theme-danger-fill/60' : 'border-theme-border'"
       data-testid="composer-upload">
       <!-- Mobile: a tap on a photo opens it full screen (crop from there). -->
       <div
@@ -38,7 +38,7 @@
         </div>
         <div
           v-if="u.status === 'error'"
-          class="text-[10px] text-red-400 leading-tight"
+          class="text-[10px] text-theme-danger leading-tight"
           :title="u.error ?? ''">
           {{ u.error }}
           <button type="button" class="underline ml-0.5" @click="store.retry(u.localId)">
@@ -62,7 +62,9 @@
         type="button"
         class="absolute top-1 left-1 h-5 px-1.5 rounded-full text-[10px] font-semibold leading-none transition-colors"
         :class="
-          u.original ? 'bg-theme-accent text-white' : 'bg-black/60 text-white/70 hover:text-white'
+          u.original
+            ? 'bg-theme-accent text-theme-text-on-accent'
+            : 'bg-black/60 text-white/70 hover:text-white'
         "
         :aria-pressed="u.original"
         :title="hdTitle(u)"
@@ -76,7 +78,9 @@
         class="absolute top-1 w-5 h-5 flex items-center justify-center rounded-full transition-colors"
         :class="[
           canEdit(u) ? 'right-[3.25rem]' : 'right-7',
-          u.spoiler ? 'bg-theme-accent text-white' : 'bg-black/60 text-white/70 hover:text-white',
+          u.spoiler
+            ? 'bg-theme-accent text-theme-text-on-accent'
+            : 'bg-black/60 text-white/70 hover:text-white',
         ]"
         :aria-pressed="u.spoiler"
         :aria-label="u.spoiler ? `Show ${u.file.name} normally` : `Mark ${u.file.name} as spoiler`"

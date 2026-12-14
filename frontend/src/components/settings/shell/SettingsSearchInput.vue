@@ -13,7 +13,7 @@
       autocomplete="off"
       spellcheck="false"
       data-testid="settings-search"
-      class="w-full rounded-md border border-transparent bg-theme-bg-tertiary pl-8 pr-8 text-sm text-theme-text-primary placeholder:text-theme-text-muted focus:border-theme-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+      class="orb-input w-full rounded-md border border-transparent bg-theme-bg-tertiary pl-8 pr-8 text-sm text-theme-text-primary placeholder:text-theme-text-muted focus:border-theme-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       :class="size === 'lg' ? 'h-11' : 'h-8'"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       @keydown.esc="onEscape"

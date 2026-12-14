@@ -1,7 +1,7 @@
 <template>
   <div>
     <div
-      class="flex flex-wrap items-center gap-1 px-2 py-1.5 bg-theme-bg-tertiary border border-theme-border rounded focus-within:border-theme-accent">
+      class="orb-input flex flex-wrap items-center gap-1 px-2 py-1.5 bg-theme-bg-tertiary border border-theme-border rounded focus-within:border-theme-accent">
       <span
         v-for="alias in aliases"
         :key="alias"

@@ -1,33 +1,33 @@
 <template>
   <Teleport to="body">
     <div
-      class="modal-overlay fixed inset-0 bg-theme-backdrop flex z-[10000]"
+      class="orb-modal-backdrop modal-overlay fixed inset-0 bg-theme-backdrop flex z-[10000]"
       :class="isMobile ? 'items-stretch' : 'items-center justify-center p-4'"
       data-testid="permissions-modal"
       @click.self="$emit('close')">
       <div
-        class="modal-content bg-gray-800 w-full flex flex-col"
+        class="modal-content bg-theme-bg-secondary w-full flex flex-col"
         :class="isMobile ? 'h-[100dvh] safe-area-pad' : 'rounded-lg max-w-3xl max-h-[90vh]'">
         <!-- Header -->
         <div
-          class="flex items-start justify-between gap-3 border-b border-gray-700"
+          class="flex items-start justify-between gap-3 border-b border-theme-border-subtle"
           :class="isMobile ? 'p-4' : 'p-5'">
           <div class="min-w-0">
-            <h2 class="text-lg font-semibold text-white truncate">
+            <h2 class="text-lg font-semibold text-theme-text-primary truncate">
               Permissions — <EmojiText :text="targetName" />
             </h2>
-            <p class="text-sm text-gray-400">
+            <p class="text-sm text-theme-text-muted">
               Overrides for this {{ targetType }}.
               <span :class="{ block: isMobile }">
-                <span class="text-red-400">✕</span> denies,
-                <span class="text-gray-300">/</span> inherits,
-                <span class="text-green-400">✓</span> allows.
+                <span class="text-theme-danger">✕</span> denies,
+                <span class="text-theme-text-secondary">/</span> inherits,
+                <span class="text-theme-success">✓</span> allows.
               </span>
             </p>
           </div>
           <button
             type="button"
-            class="text-gray-400 hover:text-white flex-shrink-0"
+            class="text-theme-text-muted hover:text-theme-text-primary flex-shrink-0"
             :class="{ 'p-2 -m-2': isMobile }"
             title="Close"
             data-testid="permissions-close"
@@ -39,13 +39,13 @@
         <!-- Sync with category (rooms only) -->
         <div
           v-if="targetType === 'room'"
-          class="border-b border-gray-700 flex gap-3 bg-gray-900/40"
+          class="border-b border-theme-border-subtle flex gap-3 bg-theme-bg-primary/40"
           :class="isMobile ? 'px-4 py-3 flex-col' : 'px-5 py-3 items-center justify-between gap-4'">
           <div class="text-sm">
-            <div class="text-gray-200">
+            <div class="text-theme-text-secondary">
               {{ synced ? "Synced with category" : "Custom permissions" }}
             </div>
-            <div class="text-gray-500">
+            <div class="text-theme-text-faint">
               {{
                 synced
                   ? "This room uses its category's permissions. Editing below makes a copy for this room."
@@ -57,7 +57,7 @@
             v-if="!synced"
             type="button"
             data-testid="permissions-sync"
-            class="text-sm bg-gray-600 hover:bg-gray-500 text-white rounded disabled:opacity-50 flex-shrink-0"
+            class="orb-button orb-button-secondary text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded disabled:opacity-50 flex-shrink-0"
             :class="isMobile ? 'px-3 py-2 self-start' : 'px-3 py-1.5'"
             :disabled="busy"
             @click="syncWithCategory">
@@ -71,9 +71,10 @@
           :class="isMobile ? 'flex-col overflow-y-auto' : 'flex-row'">
           <!-- Subjects -->
           <div
-            class="border-gray-700"
+            class="border-theme-border-subtle"
             :class="isMobile ? 'border-b p-3' : 'w-60 border-r p-2 overflow-y-auto'">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-400 px-2 py-1">
+            <div
+              class="text-xs font-medium uppercase tracking-wide text-theme-text-muted px-2 py-1">
               Roles / members
             </div>
             <div :class="isMobile ? 'flex gap-2 overflow-x-auto px-1 py-1' : ''">
@@ -88,11 +89,11 @@
                     : 'w-full px-2 py-2 rounded',
                   selectedKey === subject.key
                     ? isMobile
-                      ? 'bg-gray-700 border-gray-500 text-white'
-                      : 'bg-gray-700 text-white'
+                      ? 'bg-theme-bg-tertiary border-theme-border-strong text-theme-text-primary'
+                      : 'bg-theme-bg-tertiary text-theme-text-primary'
                     : isMobile
-                      ? 'border-gray-700 text-gray-300'
-                      : 'text-gray-300 hover:bg-gray-700/50',
+                      ? 'border-theme-border-subtle text-theme-text-secondary'
+                      : 'text-theme-text-secondary hover:bg-theme-bg-tertiary/50',
                 ]"
                 :data-testid="`permissions-subject-${subject.label}`"
                 @click="selectedKey = subject.key">
@@ -111,7 +112,7 @@
               <select
                 v-model="toAdd"
                 data-testid="permissions-add-subject"
-                class="w-full px-2 bg-gray-900 border border-gray-700 rounded text-white text-sm"
+                class="orb-input w-full px-2 bg-theme-bg-primary border border-theme-border-subtle rounded text-theme-text-primary text-sm"
                 :class="isMobile ? 'py-2.5' : 'py-1.5'"
                 :disabled="busy">
                 <option value="">Add role or member…</option>
@@ -131,13 +132,14 @@
 
           <!-- Editor -->
           <div class="flex-1 p-4" :class="{ 'overflow-y-auto': !isMobile }">
-            <div v-if="loading" class="text-sm text-gray-400">Loading…</div>
+            <div v-if="loading" class="text-sm text-theme-text-muted">Loading…</div>
             <template v-else-if="current">
               <div v-for="group in groups" :key="group.id" class="mb-5">
-                <h3 class="text-xs font-medium uppercase tracking-wide text-gray-400 mb-2">
+                <h3 class="text-xs font-medium uppercase tracking-wide text-theme-text-muted mb-2">
                   {{ group.label }}
                 </h3>
-                <div class="divide-y divide-gray-700/60 border border-gray-700 rounded">
+                <div
+                  class="divide-y divide-theme-border-subtle/60 border border-theme-border-subtle rounded">
                   <div
                     v-for="info in group.items"
                     :key="info.key"
@@ -149,8 +151,8 @@
                       { 'opacity-50': !isEditable(Permission[info.key]) },
                     ]">
                     <div class="min-w-0">
-                      <div class="text-sm text-gray-200">{{ info.label }}</div>
-                      <div class="text-xs text-gray-500">{{ info.description }}</div>
+                      <div class="text-sm text-theme-text-secondary">{{ info.label }}</div>
+                      <div class="text-xs text-theme-text-faint">{{ info.description }}</div>
                     </div>
                     <PermissionTriState
                       :model-value="stateOf(Permission[info.key])"
@@ -163,18 +165,19 @@
                 </div>
               </div>
             </template>
-            <p v-else class="text-sm text-gray-400">
+            <p v-else class="text-sm text-theme-text-muted">
               Select a role or member to edit its permissions here.
             </p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-gray-700">
-          <span v-if="error && isMobile" class="w-full text-sm text-red-400">{{ error }}</span>
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-theme-border-subtle">
+          <span v-if="error && isMobile" class="w-full text-sm text-theme-danger">{{ error }}</span>
           <button
             v-if="current && current.persisted && current.key !== everyoneKey"
             type="button"
-            class="text-sm text-red-400 hover:text-red-300 disabled:opacity-40"
+            class="text-sm text-theme-danger hover:text-theme-danger disabled:opacity-40"
             :class="{ 'py-2': isMobile }"
             :disabled="busy"
             @click="removeOverwrite">
@@ -182,11 +185,11 @@
           </button>
           <span v-else></span>
           <div class="flex items-center gap-3">
-            <span v-if="error && !isMobile" class="text-sm text-red-400">{{ error }}</span>
+            <span v-if="error && !isMobile" class="text-sm text-theme-danger">{{ error }}</span>
             <button
               type="button"
               data-testid="permissions-save"
-              class="text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded disabled:opacity-50"
+              class="orb-button orb-button-primary text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded disabled:opacity-50"
               :class="isMobile ? 'px-6 py-2.5' : 'px-4 py-1.5'"
               :disabled="busy || !current || !current.dirty"
               @click="save">

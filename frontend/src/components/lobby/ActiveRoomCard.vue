@@ -2,7 +2,7 @@
   <button
     type="button"
     :data-testid="`room-card-${room.id}`"
-    class="group w-full text-left bg-theme-bg-secondary rounded-xl p-4 border border-theme-border hover:border-theme-accent hover:bg-theme-bg-hover transition-colors duration-150 cursor-pointer"
+    class="orb-button orb-button-secondary group w-full text-left bg-theme-bg-secondary rounded-xl p-4 border border-theme-border hover:border-theme-accent hover:bg-theme-bg-hover transition-colors duration-150 cursor-pointer"
     @click="$emit('select', room.id)">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
@@ -20,7 +20,7 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <span
           v-if="hasScreenShare"
-          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold uppercase tracking-wide"
+          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-theme-danger-fill text-theme-text-on-fill text-[10px] font-bold uppercase tracking-wide"
           title="Someone is sharing their screen">
           <PhMonitor class="w-3 h-3" />
           Live
@@ -53,8 +53,8 @@
             <span
               v-if="user.is_deafened || user.is_muted"
               class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-theme-bg-primary flex items-center justify-center">
-              <PhSpeakerSlash v-if="user.is_deafened" class="w-2.5 h-2.5 text-red-400" />
-              <PhMicrophoneSlash v-else class="w-2.5 h-2.5 text-red-400" />
+              <PhSpeakerSlash v-if="user.is_deafened" class="w-2.5 h-2.5 text-theme-danger" />
+              <PhMicrophoneSlash v-else class="w-2.5 h-2.5 text-theme-danger" />
             </span>
           </div>
           <div

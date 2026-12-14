@@ -1,20 +1,21 @@
 <template>
-  <div class="callback-view fixed inset-0 bg-gray-900 flex items-center justify-center z-50">
+  <div
+    class="callback-view fixed inset-0 bg-theme-bg-primary flex items-center justify-center z-50">
     <div class="text-center">
       <div
-        class="w-20 h-20 bg-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-6 animate-pulse">
-        <PhPlanet class="w-12 h-12 text-white" />
+        class="w-20 h-20 bg-theme-accent rounded-2xl flex items-center justify-center mx-auto mb-6 animate-pulse">
+        <PhPlanet class="w-12 h-12 text-theme-text-primary" />
       </div>
 
-      <h1 class="text-2xl font-bold text-white mb-2">
+      <h1 class="text-2xl font-bold text-theme-text-primary mb-2">
         {{ statusMessage }}
       </h1>
 
-      <p v-if="error" class="text-red-400 mt-2">
+      <p v-if="error" class="text-theme-danger mt-2">
         {{ error }}
       </p>
 
-      <p v-else class="text-gray-400">Please wait while we complete your sign in...</p>
+      <p v-else class="text-theme-text-muted">Please wait while we complete your sign in...</p>
     </div>
   </div>
 </template>

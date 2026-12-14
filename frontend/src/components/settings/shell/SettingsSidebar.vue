@@ -85,7 +85,7 @@
 
     <button
       type="button"
-      class="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10"
+      class="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-theme-danger transition-colors hover:bg-theme-danger-fill/10"
       data-testid="settings-logout"
       @click="logout">
       <PhSignOut class="h-[18px] w-[18px]" />

@@ -1,7 +1,7 @@
 <template>
   <Transition name="settings-overlay" appear>
     <div
-      class="fixed inset-0 z-50 flex bg-theme-bg-primary"
+      class="orb-settings fixed inset-0 z-50 flex bg-theme-bg-primary"
       role="dialog"
       aria-modal="true"
       aria-label="User settings"
@@ -38,14 +38,16 @@
                   @open="nav.openResult"
                   @example="(q) => (nav.query.value = q)" />
               </template>
-              <template v-else-if="nav.currentPage.value">
+              <!-- Hidden, not unmounted, while searching: a page may hold
+                   unsaved work (the theme editor). -->
+              <div v-if="nav.currentPage.value" v-show="!nav.isSearching.value">
                 <h1 class="mb-6 text-xl font-semibold text-theme-text-primary">
                   {{ nav.currentPage.value.label }}
                 </h1>
                 <component
                   :is="PAGE_COMPONENTS[nav.currentPage.value.id]"
                   :key="nav.currentPage.value.id" />
-              </template>
+              </div>
             </main>
 
             <!-- Close, sticky beside the content -->

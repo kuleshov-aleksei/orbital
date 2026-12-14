@@ -11,7 +11,7 @@
 
       <template v-if="done">
         <div class="text-center">
-          <PhCheckCircle class="w-10 h-10 text-green-400 mx-auto mb-2" />
+          <PhCheckCircle class="w-10 h-10 text-theme-success mx-auto mb-2" />
           <h1 class="text-2xl font-bold text-theme-text-primary">{{ text.doneTitle }}</h1>
           <p class="mt-2 text-theme-text-muted">
             {{ text.doneBody }} You're signed in on this device. Every other device was signed out.
@@ -44,7 +44,7 @@
 
         <div
           v-if="errorMessage"
-          class="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-300 text-sm"
+          class="mb-4 p-3 bg-theme-danger-fill/20 border border-theme-danger-fill rounded-lg text-theme-danger text-sm"
           data-testid="reset-password-error">
           {{ errorMessage }}
         </div>
@@ -55,6 +55,7 @@
         <input
           id="new-password"
           v-model="password"
+          class="orb-input"
           type="password"
           autocomplete="new-password"
           required
@@ -64,7 +65,7 @@
           <li
             v-for="rule in rules"
             :key="rule.label"
-            :class="rule.ok ? 'text-green-400' : 'text-theme-text-muted'">
+            :class="rule.ok ? 'text-theme-success' : 'text-theme-text-muted'">
             {{ rule.ok ? "✓" : "○" }} {{ rule.label }}
           </li>
         </ul>
@@ -75,18 +76,19 @@
         <input
           id="confirm-new-password"
           v-model="confirm"
+          class="orb-input"
           type="password"
           autocomplete="new-password"
           required
           :class="inputClass"
           data-testid="reset-password-confirm" />
-        <p v-if="confirm && confirm !== password" class="text-red-400 text-xs mt-1">
+        <p v-if="confirm && confirm !== password" class="text-theme-danger text-xs mt-1">
           Passwords do not match
         </p>
 
         <button
           type="submit"
-          class="mt-5 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="orb-button orb-button-primary mt-5 w-full py-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           :disabled="submitting || !canSubmit"
           data-testid="reset-password-submit">
           {{ submitting ? "Please wait…" : text.submit }}

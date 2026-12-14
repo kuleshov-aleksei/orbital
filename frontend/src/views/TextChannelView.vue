@@ -12,7 +12,7 @@
     @pointercancel="backSwipe.onPointercancel"
     @click.capture="backSwipe.onClickCapture">
     <header
-      class="flex items-center gap-3 px-4 h-16 flex-shrink-0 border-b border-theme-border bg-theme-bg-secondary">
+      class="orb-header flex items-center gap-3 px-4 h-16 flex-shrink-0 border-b border-theme-border bg-theme-bg-secondary">
       <button
         v-if="appStore.isMobile"
         type="button"
@@ -47,7 +47,7 @@
       </template>
       <span
         v-if="!textChatStore.available"
-        class="text-xs px-2 py-0.5 rounded-full bg-amber-900/50 text-amber-200 flex-shrink-0">
+        class="text-xs px-2 py-0.5 rounded-full bg-theme-warning-tint/50 text-theme-warning flex-shrink-0">
         Chat unavailable
       </span>
 
@@ -120,7 +120,7 @@
 
         <div
           v-if="textChatStore.lastError"
-          class="mx-4 mb-1 px-3 py-1.5 rounded-md bg-red-900/50 border border-red-800 text-xs text-red-200 flex items-center gap-2"
+          class="mx-4 mb-1 px-3 py-1.5 rounded-md bg-theme-danger-tint/50 border border-theme-danger-tint text-xs text-theme-danger flex items-center gap-2"
           role="alert">
           <span class="flex-1">{{ textChatStore.lastError }}</span>
           <button type="button" aria-label="Dismiss" @click="textChatStore.clearError()">

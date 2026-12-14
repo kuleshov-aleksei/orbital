@@ -14,6 +14,11 @@ const router = createRouter({
       component: () => import("@/components/AppLayout.vue"),
     },
     {
+      // A shared gallery theme (services/theme/links.ts): open it in settings.
+      path: "/themes/:id",
+      redirect: (to) => ({ path: "/", query: { theme: String(to.params.id) } }),
+    },
+    {
       path: "/download",
       name: "download",
       component: () => import("@/views/DownloadView.vue"),

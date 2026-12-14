@@ -6,7 +6,7 @@
 
     <p
       v-if="successMessage && !open"
-      class="mb-3 text-sm text-green-400"
+      class="mb-3 text-sm text-theme-success"
       data-testid="password-change-success">
       {{ successMessage }}
     </p>
@@ -18,6 +18,7 @@
       <input
         id="current-password"
         v-model="current"
+        class="orb-input"
         type="password"
         autocomplete="current-password"
         required
@@ -30,6 +31,7 @@
       <input
         id="change-new-password"
         v-model="next"
+        class="orb-input"
         type="password"
         autocomplete="new-password"
         required
@@ -39,7 +41,7 @@
         <li
           v-for="rule in rules"
           :key="rule.label"
-          :class="rule.ok ? 'text-green-400' : 'text-theme-text-muted'">
+          :class="rule.ok ? 'text-theme-success' : 'text-theme-text-muted'">
           {{ rule.ok ? "✓" : "○" }} {{ rule.label }}
         </li>
       </ul>
@@ -50,28 +52,31 @@
       <input
         id="change-confirm-password"
         v-model="confirm"
+        class="orb-input"
         type="password"
         autocomplete="new-password"
         required
         :class="inputClass"
         data-testid="confirm-password-input" />
-      <p v-if="confirm && confirm !== next" class="text-xs text-red-400">Passwords do not match</p>
+      <p v-if="confirm && confirm !== next" class="text-xs text-theme-danger">
+        Passwords do not match
+      </p>
 
-      <p v-if="errorMessage" class="text-xs text-red-400" data-testid="password-change-error">
+      <p v-if="errorMessage" class="text-xs text-theme-danger" data-testid="password-change-error">
         {{ errorMessage }}
       </p>
 
       <div class="flex gap-2 pt-1">
         <button
           type="submit"
-          class="flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="orb-button orb-button-primary flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           :disabled="submitting || !canSubmit || !connectionStore.isOnline"
           data-testid="password-change-submit">
           {{ submitting ? "Saving…" : "Change password" }}
         </button>
         <button
           type="button"
-          class="flex-1 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200"
+          class="orb-button orb-button-secondary flex-1 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200"
           :disabled="submitting"
           @click="close">
           Cancel
@@ -82,7 +87,7 @@
     <button
       v-else
       type="button"
-      class="flex items-center gap-2 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+      class="orb-button orb-button-secondary flex items-center gap-2 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
       :disabled="!connectionStore.isOnline"
       data-testid="password-change-open"
       @click="openForm">

@@ -1,9 +1,9 @@
 <template>
   <div>
     <div class="flex items-center justify-between mb-3">
-      <h3 class="text-sm font-medium text-gray-300">{{ title }}</h3>
+      <h3 class="text-sm font-medium text-theme-text-secondary">{{ title }}</h3>
 
-      <span class="text-xs text-gray-500">{{ subtitle }}</span>
+      <span class="text-xs text-theme-text-faint">{{ subtitle }}</span>
     </div>
 
     <div :style="height ? { height: height + 'px' } : undefined">

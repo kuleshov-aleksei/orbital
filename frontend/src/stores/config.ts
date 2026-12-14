@@ -1,6 +1,7 @@
 import { defineStore } from "pinia"
 import { ref, computed } from "vue"
 import { apiService, type AppConfig, type AttachmentsConfig } from "@/services/api"
+import { installStrictCsp } from "@/services/csp"
 
 // Last config the server sent, so the app starts with the right features
 // (text channels, attachments) when the server is unreachable.
@@ -21,6 +22,8 @@ export const useConfigStore = defineStore("config", () => {
   const emailEnabled = ref(false)
   // VAPID public key for browser push notifications; empty when Web Push is off.
   const webPushKey = ref("")
+  // Theme images can be uploaded (S3 on the backend).
+  const themeAssets = ref(false)
   const isLoaded = ref(false)
   const isLoading = ref(false)
 
@@ -40,6 +43,10 @@ export const useConfigStore = defineStore("config", () => {
     gifProvider.value = config.gif_provider ?? ""
     emailEnabled.value = config.email === true
     webPushKey.value = config.web_push_key ?? ""
+    themeAssets.value = config.themes?.assets === true
+    // The cached config narrows the CSP at startup (also offline); a fresh
+    // one with other hosts only applies after a restart (services/csp.ts).
+    installStrictCsp(config.csp)
   }
 
   /** Applies the cached config; true when there was one. */
@@ -98,6 +105,7 @@ export const useConfigStore = defineStore("config", () => {
     gifProvider,
     emailEnabled,
     webPushKey,
+    themeAssets,
     isLoaded,
     isLoading,
     roomConfig,

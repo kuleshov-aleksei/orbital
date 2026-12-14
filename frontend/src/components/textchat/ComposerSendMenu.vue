@@ -4,7 +4,7 @@
        keeps focus and the soft keyboard stays up. -->
   <div
     ref="root"
-    class="send-menu absolute bottom-full right-0 mb-2 z-30 w-64 rounded-lg border border-theme-border bg-theme-bg-secondary p-1 shadow-xl"
+    class="orb-menu send-menu absolute bottom-full right-0 mb-2 z-30 w-64 rounded-lg border border-theme-border bg-theme-bg-secondary p-1 shadow-xl"
     role="menu"
     aria-label="Send options"
     data-testid="composer-send-menu">

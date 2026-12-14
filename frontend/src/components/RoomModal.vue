@@ -1,6 +1,6 @@
 <template>
   <div
-    class="modal-overlay fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50"
+    class="orb-modal-backdrop modal-overlay fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50"
     data-testid="room-modal">
     <div
       class="modal-content bg-theme-bg-secondary rounded-lg p-6 w-full max-w-md border border-theme-border">
@@ -40,7 +40,7 @@
             data-testid="room-name-input"
             input-class="w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent" />
 
-          <p v-if="roomNameError" class="text-red-400 text-sm mt-1">
+          <p v-if="roomNameError" class="text-theme-danger text-sm mt-1">
             {{ roomNameError }}
           </p>
         </div>
@@ -111,7 +111,7 @@
             <select
               id="roomWorld"
               v-model="roomWorld"
-              class="w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent">
+              class="orb-input w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent">
               <option v-for="world in availableWorlds" :key="world.id" :value="world.id">
                 {{ world.label }}
               </option>
@@ -133,13 +133,13 @@
             type="text"
             placeholder="Enter category name (e.g., Gaming, Study)"
             data-testid="room-category-input"
-            class="w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent" />
+            class="orb-input w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent" />
 
           <p class="text-theme-text-muted text-xs mt-1">
             Leave empty for "general" category. Max 32 characters.
           </p>
 
-          <p v-if="categoryError" class="text-red-400 text-sm mt-1">
+          <p v-if="categoryError" class="text-theme-danger text-sm mt-1">
             {{ categoryError }}
           </p>
         </div>
@@ -158,9 +158,9 @@
             :min="configStore.minUsers"
             :max="configStore.maxUsers"
             data-testid="max-users-input"
-            class="w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent" />
+            class="orb-input w-full px-3 py-2 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary focus:outline-none focus:border-theme-accent focus:ring-1 focus:ring-theme-accent" />
 
-          <p v-if="maxUsersError" class="text-red-400 text-sm mt-1">
+          <p v-if="maxUsersError" class="text-theme-danger text-sm mt-1">
             {{ maxUsersError }}
           </p>
         </div>
@@ -170,7 +170,7 @@
           <button
             type="button"
             data-testid="room-cancel"
-            class="flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary rounded-lg transition-colors duration-200"
+            class="orb-button orb-button-secondary flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary rounded-lg transition-colors duration-200"
             @click="$emit('close')">
             Cancel
           </button>
@@ -178,7 +178,7 @@
           <button
             type="submit"
             data-testid="room-create-submit"
-            class="flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors duration-200">
+            class="orb-button orb-button-primary flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors duration-200">
             Create Room
           </button>
         </div>

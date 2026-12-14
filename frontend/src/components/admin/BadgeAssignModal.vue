@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[80] p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[80] p-4"
       @click.self="close">
       <div
         data-testid="badge-award-modal"
@@ -28,7 +28,7 @@
           v-model="query"
           type="text"
           placeholder="Search members"
-          class="mt-3 w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+          class="orb-input mt-3 w-full px-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
           data-testid="badge-award-search" />
 
         <div class="mt-3 flex-1 min-h-0 overflow-y-auto -mx-1 px-1" data-testid="badge-award-list">
@@ -38,7 +38,7 @@
             class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-theme-bg-hover cursor-pointer">
             <input
               type="checkbox"
-              class="accent-indigo-600"
+              class="accent-theme-accent"
               :checked="checked.has(user.id)"
               :data-testid="`badge-award-user-${user.id}`"
               @change="toggle(user.id, ($event.target as HTMLInputElement).checked)" />
@@ -52,21 +52,21 @@
           </p>
         </div>
 
-        <p v-if="error" class="mt-2 text-sm text-red-400" data-testid="badge-award-error">
+        <p v-if="error" class="mt-2 text-sm text-theme-danger" data-testid="badge-award-error">
           {{ error }}
         </p>
 
         <div class="mt-4 flex justify-end gap-2">
           <button
             type="button"
-            class="px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
+            class="orb-button orb-button-secondary px-3 py-1.5 text-sm rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary disabled:opacity-50"
             :disabled="isSaving"
             @click="close">
             Cancel
           </button>
           <button
             type="button"
-            class="px-3 py-1.5 text-sm rounded bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+            class="orb-button orb-button-primary px-3 py-1.5 text-sm rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50"
             :disabled="isSaving || !dirty"
             data-testid="badge-award-save"
             @click="save">

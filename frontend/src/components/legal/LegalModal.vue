@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-[60] p-4"
       data-testid="legal-modal"
       @click.self="emit('close')">
       <div
@@ -49,7 +49,7 @@
         <div class="px-5 py-3 border-t border-theme-border flex justify-end">
           <button
             type="button"
-            class="px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium text-sm transition-colors"
+            class="orb-button orb-button-primary px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium text-sm transition-colors"
             @click="emit('close')">
             Close
           </button>

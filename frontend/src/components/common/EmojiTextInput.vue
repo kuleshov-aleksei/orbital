@@ -6,7 +6,7 @@
         v-bind="$attrs"
         v-model="display"
         type="text"
-        :class="['pr-10', inputClass]"
+        :class="['orb-input', 'pr-10', inputClass]"
         @keydown.escape="onInputEscape" />
       <button
         type="button"

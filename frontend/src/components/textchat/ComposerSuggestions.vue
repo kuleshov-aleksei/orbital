@@ -1,6 +1,6 @@
 <template>
   <div
-    class="absolute bottom-full left-0 right-0 mb-2 z-20 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg py-1 max-h-72 overflow-y-auto"
+    class="orb-menu absolute bottom-full left-0 right-0 mb-2 z-20 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg py-1 max-h-72 overflow-y-auto"
     role="listbox"
     :aria-label="title"
     data-testid="composer-suggestions">

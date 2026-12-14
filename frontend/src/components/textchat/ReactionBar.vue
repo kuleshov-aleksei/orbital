@@ -4,7 +4,7 @@
       v-for="r in reactions"
       :key="r.emoji"
       type="button"
-      class="reaction-chip h-6 px-1.5 flex items-center gap-1 rounded-md border text-xs transition-colors select-none"
+      class="orb-reaction reaction-chip h-6 px-1.5 flex items-center gap-1 rounded-md border text-xs transition-colors select-none"
       :class="[
         mine(r)
           ? 'border-theme-accent bg-theme-accent/15 text-theme-text-primary'
@@ -33,7 +33,7 @@
     <button
       v-if="canReact && reactions.length < MAX_REACTIONS"
       type="button"
-      class="flex items-center justify-center rounded-md bg-theme-bg-tertiary text-theme-text-muted hover:text-theme-text-primary"
+      class="orb-button orb-button-secondary flex items-center justify-center rounded-md bg-theme-bg-tertiary text-theme-text-muted hover:text-theme-text-primary"
       :class="
         appStore.isMobile
           ? 'h-6 w-9'

@@ -8,7 +8,7 @@
     <!-- Error -->
     <div
       v-if="phase === 'error'"
-      class="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-300 text-sm">
+      class="mb-4 p-3 bg-theme-danger-fill/20 border border-theme-danger-fill rounded-lg text-theme-danger text-sm">
       {{ errorMessage }}
     </div>
 
@@ -50,7 +50,7 @@
       </p>
       <button
         type="button"
-        class="px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200"
+        class="orb-button orb-button-primary px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200"
         @click="restart">
         Generate a new code
       </button>

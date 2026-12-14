@@ -68,6 +68,10 @@ const (
 	// polls, independent of SendMessages (read-only announcement channels).
 	// Overwritable per room/category.
 	AddReactions Permission = 1 << 22
+	// SubmitThemes allows sending themes to the gallery for review and
+	// uploading theme images. Publishing still needs a super admin's
+	// approval. Server-wide, role-level only.
+	SubmitThemes Permission = 1 << 23
 )
 
 // All is every defined permission.
@@ -75,11 +79,11 @@ const All = Administrator | ManageRoles | ManageRooms | ManageAudio |
 	UploadSounds | ManageSoundboard | UploadEmojis | ManageEmojis |
 	ViewRoom | Connect | Speak | Video | Screenshare | SendMessages |
 	UseBoombox | KickMembers | MuteMembers | MoveMembers | UseSoundboard |
-	ManageMessages | AttachFiles | SendDirectMessages | AddReactions
+	ManageMessages | AttachFiles | SendDirectMessages | AddReactions | SubmitThemes
 
 // RoleOnly are permissions that cannot be set through overwrites.
 const RoleOnly = Administrator | ManageRoles | ManageAudio | UploadSounds | ManageSoundboard |
-	UploadEmojis | ManageEmojis | SendDirectMessages
+	UploadEmojis | ManageEmojis | SendDirectMessages | SubmitThemes
 
 // Overwritable are permissions that may appear in room/category overwrites.
 const Overwritable = All &^ RoleOnly
@@ -92,10 +96,10 @@ const voiceScoped = Speak | Video | Screenshare | UseBoombox | UseSoundboard
 
 // DefaultEveryone is the seed permission set for the @everyone role.
 const DefaultEveryone = ViewRoom | Connect | Speak | Video | Screenshare | SendMessages | UseBoombox |
-	UseSoundboard | UploadSounds | AttachFiles | SendDirectMessages | AddReactions
+	UseSoundboard | UploadSounds | AttachFiles | SendDirectMessages | AddReactions | SubmitThemes
 
 // DefaultGuestDeny is the seed deny mask for the Guest system role.
-const DefaultGuestDeny = Video | Screenshare | UploadSounds | AttachFiles | SendDirectMessages
+const DefaultGuestDeny = Video | Screenshare | UploadSounds | AttachFiles | SendDirectMessages | SubmitThemes
 
 // DefaultAdmin is the seed permission set for the migrated Admin role. It
 // matches exactly what the legacy "admin" global role could do.
@@ -131,6 +135,7 @@ var Names = map[string]Permission{
 	"attach_files":         AttachFiles,
 	"send_direct_messages": SendDirectMessages,
 	"add_reactions":        AddReactions,
+	"submit_themes":        SubmitThemes,
 }
 
 // Overwrite is an allow/deny pair for one subject on one room or category.

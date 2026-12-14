@@ -5,7 +5,7 @@
     @contextmenu.prevent="$emit('menu', $event)">
     <button
       type="button"
-      class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full bg-theme-accent text-white hover:bg-theme-accent-hover disabled:opacity-50 transition-colors"
+      class="orb-button orb-button-primary w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full bg-theme-accent text-theme-text-on-accent hover:bg-theme-accent-hover disabled:opacity-50 transition-colors"
       :aria-label="playing ? 'Pause' : 'Play'"
       :disabled="gone"
       data-testid="attachment-audio-play"
@@ -31,7 +31,7 @@
         :max="duration || 0"
         step="0.1"
         :value="position"
-        class="w-full mt-1 accent-[var(--color-accent)]"
+        class="w-full mt-1 accent-[var(--orb-accent)]"
         aria-label="Seek"
         @input="seek(Number(($event.target as HTMLInputElement).value))" />
     </div>
@@ -85,8 +85,8 @@ onMounted(() => {
       peaks: [props.attachment.peaks!.map((p) => p / 255)],
       duration: duration.value,
       height: "auto",
-      waveColor: themeColor("--color-theme-text-muted", "#888"),
-      progressColor: themeColor("--color-accent", "#4f46e5"),
+      waveColor: themeColor("--orb-text-muted", "#888"),
+      progressColor: themeColor("--orb-accent", "#4f46e5"),
       cursorWidth: 0,
       barWidth: 2,
       barGap: 1,

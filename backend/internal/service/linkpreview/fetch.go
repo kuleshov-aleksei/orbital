@@ -197,3 +197,21 @@ func (f *Fetcher) get(ctx context.Context, rawURL, accept string) (*response, er
 	out.body = body
 	return out, nil
 }
+
+// FetchImage downloads an image (at most 8 MB) from a public https address,
+// with the same address checks as previews. Theme submissions use it to
+// copy external images into object storage (docs/specs/THEMES.md).
+func (f *Fetcher) FetchImage(ctx context.Context, rawURL string) ([]byte, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || !allowedURL(u) {
+		return nil, errors.New("only https URLs can be copied")
+	}
+	r, err := f.get(ctx, u.String(), "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.8")
+	if err != nil {
+		return nil, err
+	}
+	if !strings.HasPrefix(r.contentType, "image/") {
+		return nil, fmt.Errorf("not an image (%s)", r.contentType)
+	}
+	return r.body, nil
+}

@@ -3,7 +3,7 @@
     <div
       v-if="user && anchor"
       ref="popoverRef"
-      class="fixed z-50 w-86 max-w-[calc(100vw-16px)] rounded-xl overflow-x-hidden overflow-y-auto bg-theme-bg-secondary border border-theme-border shadow-2xl"
+      class="orb-popover fixed z-50 w-86 max-w-[calc(100vw-16px)] rounded-xl overflow-x-hidden overflow-y-auto bg-theme-bg-secondary border border-theme-border shadow-2xl"
       :style="positionStyle"
       role="dialog"
       :aria-label="`${alias ?? user.nickname} profile`"
@@ -36,7 +36,7 @@
               maxlength="32"
               :placeholder="isSelf ? undefined : user.nickname"
               :aria-label="isSelf ? 'Nickname' : 'Private name'"
-              class="w-full px-2 py-1 text-base font-semibold bg-theme-bg-primary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+              class="orb-input w-full px-2 py-1 text-base font-semibold bg-theme-bg-primary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
               data-testid="profile-name-input"
               @blur="saveNickname"
               @keydown.enter="saveNickname"
@@ -74,7 +74,7 @@
                 Reset
               </button>
             </div>
-            <div v-if="aliasError" class="mt-1 text-[11px] text-red-400">{{ aliasError }}</div>
+            <div v-if="aliasError" class="mt-1 text-[11px] text-theme-danger">{{ aliasError }}</div>
             <div class="text-xs text-theme-text-muted">{{ presenceLabel }}</div>
           </div>
 
@@ -99,7 +99,7 @@
                 type="text"
                 :maxlength="MAX_STATUS_LENGTH"
                 placeholder="What's up?"
-                class="w-full pl-8 pr-8 py-1.5 text-sm bg-theme-bg-primary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+                class="orb-input w-full pl-8 pr-8 py-1.5 text-sm bg-theme-bg-primary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
                 data-testid="custom-status-input"
                 @keydown.enter="saveStatus"
                 @keydown.escape.stop="cancelStatus" />
@@ -133,7 +133,9 @@
                 </button>
               </div>
             </div>
-            <div v-if="statusError" class="mt-1 text-[11px] text-red-400">{{ statusError }}</div>
+            <div v-if="statusError" class="mt-1 text-[11px] text-theme-danger">
+              {{ statusError }}
+            </div>
           </div>
           <button
             v-else-if="isSelf"
@@ -193,19 +195,19 @@
                     v-if="canEditRoles && !r.system_key && permissionsStore.canManageRole(r)"
                     type="button"
                     class="relative w-2.5 h-2.5 rounded-full flex-shrink-0 flex items-center justify-center"
-                    :style="{ backgroundColor: r.color || 'var(--color-text-muted, #9ca3af)' }"
+                    :style="{ backgroundColor: r.color || 'var(--orb-text-muted, #9ca3af)' }"
                     :title="`Remove ${r.name}`"
                     :aria-label="`Remove role ${r.name}`"
                     :disabled="savingRoles"
                     :data-testid="`profile-role-remove-${r.id}`"
                     @click="toggleRole(r.id)">
                     <PhX
-                      class="w-2.5 h-2.5 text-white opacity-0 group-hover/role:opacity-100 transition-opacity" />
+                      class="w-2.5 h-2.5 text-theme-text-primary opacity-0 group-hover/role:opacity-100 transition-opacity" />
                   </button>
                   <span
                     v-else
                     class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    :style="{ backgroundColor: r.color || 'var(--color-text-muted, #9ca3af)' }" />
+                    :style="{ backgroundColor: r.color || 'var(--orb-text-muted, #9ca3af)' }" />
                   <span
                     class="truncate"
                     :title="
@@ -248,18 +250,20 @@
                   @click="addRole(r.id)">
                   <span
                     class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    :style="{ backgroundColor: r.color || 'var(--color-text-muted, #9ca3af)' }" />
+                    :style="{ backgroundColor: r.color || 'var(--orb-text-muted, #9ca3af)' }" />
                   <span class="truncate">{{ r.name }}</span>
                 </button>
               </div>
-              <div v-if="rolesError" class="mt-1 text-[11px] text-red-400">{{ rolesError }}</div>
+              <div v-if="rolesError" class="mt-1 text-[11px] text-theme-danger">
+                {{ rolesError }}
+              </div>
             </div>
             <div v-if="voiceRoom">
               <div class="text-[11px] font-semibold uppercase tracking-wide text-theme-text-muted">
                 In voice
               </div>
               <div class="flex items-center gap-1.5 text-sm text-theme-text-secondary">
-                <PhSpeakerHigh class="w-3.5 h-3.5 text-green-400" />
+                <PhSpeakerHigh class="w-3.5 h-3.5 text-theme-success" />
                 <EmojiText :text="voiceRoom.name" class="truncate" />
               </div>
             </div>
@@ -268,7 +272,7 @@
               <button
                 v-if="canMessage"
                 type="button"
-                class="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-theme-accent hover:bg-theme-accent-hover text-sm font-medium text-theme-text-on-accent transition-colors disabled:opacity-60"
+                class="orb-button orb-button-primary flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-theme-accent hover:bg-theme-accent-hover text-sm font-medium text-theme-text-on-accent transition-colors disabled:opacity-60"
                 :disabled="dmBusy"
                 data-testid="profile-message"
                 @click="openDM">
@@ -291,7 +295,9 @@
                 {{ blocked ? "Unblock" : "Block" }}
               </button>
             </div>
-            <div v-if="dmError" class="text-[11px] text-red-400" role="alert">{{ dmError }}</div>
+            <div v-if="dmError" class="text-[11px] text-theme-danger" role="alert">
+              {{ dmError }}
+            </div>
             <!-- Christmas 2026 seasonal update -->
             <button
               v-if="!isSelf && ny2026Store.active"
@@ -299,7 +305,7 @@
               class="w-full mt-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-theme-bg-primary border border-theme-border text-sm text-theme-text-secondary hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"
               data-testid="profile-decorate-tree"
               @click="decorateTree">
-              <PhTreeEvergreen class="w-4 h-4 text-green-400" weight="fill" />
+              <PhTreeEvergreen class="w-4 h-4 text-theme-success" weight="fill" />
               Decorate tree
             </button>
           </div>

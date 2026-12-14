@@ -74,7 +74,7 @@
               :key="room.id"
               type="button"
               :data-testid="`room-card-${room.id}`"
-              class="group flex items-center gap-3 px-3 py-2.5 rounded-lg bg-theme-bg-secondary border border-theme-border hover:border-theme-accent hover:bg-theme-bg-hover transition-colors text-left cursor-pointer"
+              class="orb-button orb-button-secondary group flex items-center gap-3 px-3 py-2.5 rounded-lg bg-theme-bg-secondary border border-theme-border hover:border-theme-accent hover:bg-theme-bg-hover transition-colors text-left cursor-pointer"
               @click="$emit('room-selected', room.id)">
               <component
                 :is="room.type === 'spatial_audio' ? PhGameController : PhWaveform"
@@ -113,7 +113,7 @@
             v-if="canManageAnyRooms"
             type="button"
             data-testid="create-room-empty"
-            class="px-5 py-2.5 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors duration-200 font-medium cursor-pointer"
+            class="orb-button orb-button-primary px-5 py-2.5 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors duration-200 font-medium cursor-pointer"
             @click="$emit('create-room')">
             Create First Room
           </button>

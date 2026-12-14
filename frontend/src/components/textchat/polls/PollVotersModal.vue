@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-50 flex bg-theme-backdrop"
+      class="orb-modal-backdrop fixed inset-0 z-50 flex bg-theme-backdrop"
       :class="isMobile ? 'items-end' : 'items-center justify-center p-4'"
       data-testid="poll-voters-modal"
       @click.self="$emit('close')"

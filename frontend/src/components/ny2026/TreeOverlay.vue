@@ -26,7 +26,7 @@
         <button
           v-if="viewedId !== myId"
           type="button"
-          class="px-2 py-1 rounded-full text-xs font-medium bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent"
+          class="orb-button orb-button-primary px-2 py-1 rounded-full text-xs font-medium bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent"
           data-testid="ny2026-overlay-decorate"
           @click="ny.openDecorate(viewedId)">
           Decorate
@@ -41,7 +41,7 @@
           <PhCalendarStar class="w-4 h-4" />
           <span
             v-if="ny.hasOpenableCell"
-            class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-yellow-300" />
+            class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-theme-warning" />
         </button>
       </template>
       <button
@@ -67,7 +67,7 @@
   <button
     v-else-if="ny.active"
     type="button"
-    class="absolute top-3 right-3 z-20 pointer-events-auto w-10 h-10 rounded-full bg-theme-bg-secondary/85 backdrop-blur-sm border border-theme-border shadow-lg flex items-center justify-center text-green-400"
+    class="orb-button orb-button-secondary absolute top-3 right-3 z-20 pointer-events-auto w-10 h-10 rounded-full bg-theme-bg-secondary/85 backdrop-blur-sm border border-theme-border shadow-lg flex items-center justify-center text-theme-success"
     aria-label="Your Christmas tree"
     data-testid="ny2026-mobile-button"
     @click="ny.openDecorate(myId)">

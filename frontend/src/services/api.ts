@@ -55,6 +55,7 @@ import type {
 import { isElectron, openExternal, oauthAuthenticate } from "./electron"
 import { isCapacitor } from "./platform"
 import { CLIENT_HEADER, clientId, notifyClientOutdated } from "./appVersion"
+import type { ThemeDefinition } from "./theme/types"
 
 const API_BASE = typeof __BACKEND_URL__ !== "undefined" ? `${__BACKEND_URL__}/api` : "/api"
 
@@ -331,6 +332,10 @@ export interface AppConfig {
   email?: boolean
   /** VAPID public key for browser push subscriptions; absent when Web Push is off. */
   web_push_key?: string
+  /** Outside hosts images and media may load from (services/csp.ts); absent on older servers. */
+  csp?: { img: string[]; media: string[] }
+  /** Theme gallery features; assets: theme images can be uploaded (S3). */
+  themes?: { assets: boolean }
 }
 
 export interface AttachmentsConfig {
@@ -1936,6 +1941,105 @@ export const apiService = {
   async getSecuritySelfCheck(): Promise<SecuritySelfCheckReport> {
     return apiRequest<SecuritySelfCheckReport>("/admin/self-check")
   },
+
+  // ===== Themes (docs/specs/THEMES.md "Sharing") =====
+  async getThemeGallery(
+    params: { q?: string; sort?: "popular" | "new"; offset?: number } = {},
+  ): Promise<ServerTheme[]> {
+    const qs = new URLSearchParams()
+    if (params.q) qs.set("q", params.q)
+    if (params.sort) qs.set("sort", params.sort)
+    if (params.offset) qs.set("offset", String(params.offset))
+    const res = await apiRequest<{ themes: ServerTheme[] }>(`/themes?${qs.toString()}`)
+    return res.themes
+  },
+
+  async getTheme(id: string): Promise<ServerTheme> {
+    return apiRequest<ServerTheme>(`/themes/${encodeURIComponent(id)}`)
+  },
+
+  async getMyThemes(): Promise<ServerTheme[]> {
+    return (await apiRequest<{ themes: ServerTheme[] }>("/themes/mine")).themes
+  },
+
+  /** New theme (no id) or a new version of yours; both wait for review. */
+  async submitTheme(definition: ThemeDefinition, id?: string): Promise<ServerTheme> {
+    return apiRequest<ServerTheme>(id ? `/themes/${encodeURIComponent(id)}` : "/themes", {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify({ definition }),
+    })
+  },
+
+  async deleteTheme(id: string): Promise<void> {
+    await apiRequest<void>(`/themes/${encodeURIComponent(id)}`, { method: "DELETE" })
+  },
+
+  async installTheme(id: string): Promise<void> {
+    await apiRequest<void>(`/themes/${encodeURIComponent(id)}/install`, { method: "POST" })
+  },
+
+  async uploadThemeImage(file: File): Promise<ThemeAssetDto> {
+    const form = new FormData()
+    form.append("image", file)
+    return apiRequest<ThemeAssetDto>("/themes/assets", { method: "POST", body: form })
+  },
+
+  /** Copies an image from an https URL into your theme images. */
+  async importThemeImage(url: string): Promise<ThemeAssetDto> {
+    return apiRequest<ThemeAssetDto>("/themes/assets/import", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    })
+  },
+
+  // Review (super_admin only)
+  async getPendingThemes(): Promise<ServerTheme[]> {
+    return (await apiRequest<{ themes: ServerTheme[] }>("/admin/themes")).themes
+  },
+
+  async reviewTheme(
+    id: string,
+    action: "approve" | "deny" | "takedown",
+    note = "",
+  ): Promise<ServerTheme> {
+    return apiRequest<ServerTheme>(`/admin/themes/${encodeURIComponent(id)}/${action}`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    })
+  },
+}
+
+/** A theme from the server (snake_case, as sent by service/themeservice.go). */
+export interface ServerTheme {
+  id: string
+  owner_id: string
+  name: string
+  description: string
+  version: number
+  has_css: boolean
+  base: "dark" | "light"
+  /** "" | "pending" | "denied" */
+  review: string
+  review_note: string
+  reviewed_at?: number
+  installs: number
+  created_at: number
+  updated_at: number
+  submitted_at: number
+  /** The published version (gallery lists leave out its CSS). */
+  definition?: ThemeDefinition
+  /** The version waiting for review (owner and super admin only). */
+  pending_definition?: ThemeDefinition
+  /** Asset id → the external URL it was copied from (review only). */
+  sources?: Record<string, string>
+}
+
+export interface ThemeAssetDto {
+  id: string
+  width: number
+  height: number
+  bytes: number
+  source_url?: string
 }
 
 // Utility functions

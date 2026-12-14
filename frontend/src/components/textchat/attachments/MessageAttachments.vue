@@ -80,10 +80,10 @@
       <span>— removed ({{ removedLabel(att) }})</span>
     </div>
 
-    <p v-if="actionError" class="text-xs text-red-400" role="alert">{{ actionError }}</p>
+    <p v-if="actionError" class="text-xs text-theme-danger" role="alert">{{ actionError }}</p>
     <p
       v-else-if="actionNote"
-      class="text-xs text-green-400"
+      class="text-xs text-theme-success"
       role="status"
       data-testid="attachment-note">
       {{ actionNote }}

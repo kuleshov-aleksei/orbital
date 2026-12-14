@@ -163,7 +163,7 @@
             v-if="!isPreviewActive"
             class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-theme-text-muted">
             <PhVideoCamera class="h-8 w-8 opacity-60" />
-            <p v-if="previewError" class="px-4 text-center text-sm text-red-400">
+            <p v-if="previewError" class="px-4 text-center text-sm text-theme-danger">
               {{ previewError }}
             </p>
             <SettingsButton

@@ -8,10 +8,10 @@
       ref="stage"
       class="flex items-center justify-center select-none"
       :class="fullscreen ? 'flex-1 min-h-0 p-4' : 'min-h-[200px]'">
-      <p v-if="loadError" class="text-red-400">{{ loadError }}</p>
+      <p v-if="loadError" class="text-theme-danger">{{ loadError }}</p>
       <p
         v-else-if="!bitmap || !scale"
-        :class="fullscreen ? 'text-white/60' : 'text-theme-text-muted'">
+        :class="fullscreen ? 'text-theme-text-primary/60' : 'text-theme-text-muted'">
         Loading…
       </p>
       <div
@@ -81,9 +81,9 @@
           :class="[
             fullscreen ? 'h-10' : 'h-8',
             ratio === p.ratio
-              ? 'bg-theme-accent text-white'
+              ? 'bg-theme-accent text-theme-text-on-accent'
               : fullscreen
-                ? 'bg-white/10 text-white/80 active:bg-white/20'
+                ? 'bg-white/10 text-theme-text-primary/80 active:bg-white/20'
                 : 'bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary',
           ]"
           :aria-pressed="ratio === p.ratio"
@@ -136,7 +136,7 @@ const props = defineProps<{
 const fullscreen = computed(() => props.variant === "fullscreen")
 const toolBtn = computed(() =>
   fullscreen.value
-    ? "flex items-center justify-center rounded bg-white/10 text-white active:bg-white/20"
+    ? "flex items-center justify-center rounded bg-white/10 text-theme-text-primary active:bg-white/20"
     : "flex items-center justify-center rounded bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary",
 )
 

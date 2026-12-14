@@ -1,152 +1,332 @@
 <template>
   <div>
-    <SettingsSection
-      id="theme"
-      title="Theme"
-      description="Saved on this device. Every theme is dark, tuned for long evenings in voice.">
-      <div
-        class="grid grid-cols-2 gap-3 py-3 sm:grid-cols-3"
-        role="radiogroup"
-        aria-label="Color theme">
-        <button
-          v-for="theme in themes"
-          :key="theme.id"
-          type="button"
-          role="radio"
-          :aria-checked="currentTheme === theme.id"
-          :data-testid="`theme-option-${theme.id}`"
-          class="group overflow-hidden rounded-xl border-2 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
-          :class="
-            currentTheme === theme.id
-              ? 'border-theme-accent'
-              : 'border-theme-border hover:border-theme-text-muted'
-          "
-          @click="themeStore.setTheme(theme.id)">
-          <!-- Mini app preview in the theme's own colors -->
-          <div class="relative flex h-20" :style="{ background: theme.bg }" aria-hidden="true">
-            <div class="w-1/4" :style="{ background: theme.sidebar }">
-              <div class="m-1.5 h-1.5 rounded-full" :style="{ background: theme.muted }" />
-              <div class="mx-1.5 h-1.5 w-2/3 rounded-full" :style="{ background: theme.muted }" />
+    <ThemeEditor
+      v-if="editingDraftId"
+      :key="editingDraftId"
+      :draft-id="editingDraftId"
+      @close="editingDraftId = null" />
+    <template v-else>
+      <SettingsSection id="theme" title="Theme" description="Saved on this device.">
+        <div
+          class="grid grid-cols-2 gap-3 py-3 sm:grid-cols-3"
+          role="radiogroup"
+          aria-label="Color theme">
+          <button
+            v-for="b in themeStore.builtins"
+            :key="b.id"
+            type="button"
+            role="radio"
+            :aria-checked="themeStore.activeKey === `builtin:${b.id}`"
+            :data-testid="`theme-option-${b.id}`"
+            class="group overflow-hidden rounded-xl border-2 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
+            :class="
+              themeStore.activeKey === `builtin:${b.id}`
+                ? 'border-theme-accent'
+                : 'border-theme-border hover:border-theme-text-muted'
+            "
+            @click="themeStore.setBuiltin(b.id)">
+            <ThemePreviewCard :theme="b.theme">
+              <span
+                v-if="themeStore.activeKey === `builtin:${b.id}`"
+                class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-theme-accent">
+                <PhCheck class="h-3 w-3 text-theme-text-on-accent" weight="bold" />
+              </span>
+            </ThemePreviewCard>
+            <div class="bg-theme-bg-secondary px-3 py-2">
+              <div class="text-sm font-medium text-theme-text-primary">{{ b.theme.name }}</div>
+              <div class="truncate text-xs text-theme-text-muted">{{ b.theme.description }}</div>
             </div>
-            <div class="flex-1 space-y-1.5 p-2">
-              <div class="h-2 w-3/4 rounded-full" :style="{ background: theme.muted }" />
-              <div class="h-2 w-1/2 rounded-full" :style="{ background: theme.muted }" />
-              <div class="h-3 w-10 rounded" :style="{ background: theme.accent }" />
+          </button>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="my-themes"
+        title="My themes"
+        description="Your own colors, gradients, fonts and CSS. Start from the current theme and change what you like.">
+        <div
+          v-if="themeStore.drafts.length"
+          class="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-3"
+          data-testid="my-themes">
+          <div
+            v-for="d in themeStore.drafts"
+            :key="d.id"
+            class="overflow-hidden rounded-xl border-2"
+            :class="
+              themeStore.activeKey === `draft:${d.id}`
+                ? 'border-theme-accent'
+                : 'border-theme-border'
+            "
+            :data-testid="`my-theme-${d.id}`">
+            <ThemePreviewCard :theme="d.theme">
+              <span
+                v-if="themeStore.activeKey === `draft:${d.id}`"
+                class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-theme-accent">
+                <PhCheck class="h-3 w-3 text-theme-text-on-accent" weight="bold" />
+              </span>
+            </ThemePreviewCard>
+            <div class="flex items-center gap-1 bg-theme-bg-secondary px-3 py-2">
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-sm font-medium text-theme-text-primary">
+                  {{ d.theme.name }}
+                </div>
+                <div
+                  v-if="shareStatus(d.serverId)"
+                  class="truncate text-[11px] text-theme-text-muted"
+                  :data-testid="`my-theme-status-${d.id}`">
+                  {{ shareStatus(d.serverId) }}
+                </div>
+              </div>
+              <button
+                v-if="themeStore.activeKey !== `draft:${d.id}`"
+                type="button"
+                class="rounded-md px-2 py-1 text-xs text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary"
+                :data-testid="`my-theme-use-${d.id}`"
+                @click="themeStore.applyDraft(d.id)">
+                Use
+              </button>
+              <button
+                type="button"
+                class="rounded-md p-1 text-theme-text-muted hover:bg-theme-bg-hover hover:text-theme-text-primary"
+                :aria-label="`Edit ${d.theme.name}`"
+                :title="`Edit ${d.theme.name}`"
+                :data-testid="`my-theme-edit-${d.id}`"
+                @click="editingDraftId = d.id">
+                <PhPencilSimple class="h-4 w-4" />
+              </button>
             </div>
-            <span
-              v-if="currentTheme === theme.id"
-              class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-theme-accent">
-              <PhCheck class="h-3 w-3 text-theme-text-on-accent" weight="bold" />
-            </span>
           </div>
-          <div class="bg-theme-bg-secondary px-3 py-2">
-            <div class="text-sm font-medium text-theme-text-primary">{{ theme.name }}</div>
-            <div class="truncate text-xs text-theme-text-muted">{{ theme.description }}</div>
+        </div>
+        <SettingRow
+          label="Create a theme"
+          description="Copies the theme you use now into the editor."
+          setting="create-theme">
+          <SettingsButton data-testid="theme-new" @click="newTheme">
+            <PhPlus class="h-4 w-4" /> New theme
+          </SettingsButton>
+        </SettingRow>
+      </SettingsSection>
+
+      <SettingsSection
+        id="gallery"
+        title="Gallery"
+        description="Themes shared on this server. Every one was checked by the server owner before it appeared here.">
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+          <input
+            v-model="galleryQuery"
+            type="search"
+            placeholder="Search themes"
+            aria-label="Search themes"
+            class="orb-input h-9 min-w-0 flex-1 rounded-lg border border-theme-border bg-theme-bg-input px-3 text-sm text-theme-text-primary focus:border-theme-accent focus:outline-none"
+            data-testid="theme-gallery-search"
+            @keydown.enter="loadGallery" />
+          <SettingSelect
+            class="w-36"
+            :model-value="gallerySort"
+            :options="sortOptions"
+            label="Sort themes"
+            @update:model-value="(v) => ((gallerySort = v as 'popular' | 'new'), loadGallery())" />
+        </div>
+        <p v-if="gallery.galleryError" class="text-sm text-theme-danger">
+          {{ gallery.galleryError }}
+        </p>
+        <p
+          v-else-if="!gallery.galleryLoading && !galleryCards.length"
+          class="py-4 text-sm text-theme-text-muted"
+          data-testid="theme-gallery-empty">
+          No shared themes yet.
+        </p>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="theme-gallery">
+          <div
+            v-for="card in galleryCards"
+            :key="card.server.id"
+            class="overflow-hidden rounded-xl border-2"
+            :class="isActiveGallery(card.server.id) ? 'border-theme-accent' : 'border-theme-border'"
+            :data-testid="`gallery-theme-${card.server.id}`">
+            <ThemePreviewCard :theme="card.theme" :css="card.server.has_css" />
+            <div class="bg-theme-bg-secondary px-3 py-2">
+              <div class="flex items-center gap-1">
+                <div class="min-w-0 flex-1 truncate text-sm font-medium text-theme-text-primary">
+                  {{ card.theme.name }}
+                </div>
+                <button
+                  v-if="!isActiveGallery(card.server.id) || hasUpdate(card.server)"
+                  type="button"
+                  class="rounded-md px-2 py-1 text-xs text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary disabled:opacity-50"
+                  :disabled="applying === card.server.id"
+                  :data-testid="`gallery-theme-use-${card.server.id}`"
+                  @click="useGallery(card.server.id)">
+                  {{ hasUpdate(card.server) ? "Update" : "Use" }}
+                </button>
+                <PhCheck
+                  v-else
+                  class="h-4 w-4 text-theme-accent"
+                  weight="bold"
+                  aria-label="In use" />
+                <button
+                  type="button"
+                  class="rounded-md p-1 text-theme-text-muted hover:bg-theme-bg-hover hover:text-theme-text-primary"
+                  :aria-label="
+                    copied === card.server.id ? 'Link copied' : `Copy link to ${card.theme.name}`
+                  "
+                  :title="
+                    copied === card.server.id ? 'Link copied' : 'Copy link (paste it in chat)'
+                  "
+                  :data-testid="`gallery-theme-link-${card.server.id}`"
+                  @click="copyLink(card.server.id)">
+                  <PhCheck v-if="copied === card.server.id" class="h-4 w-4" />
+                  <PhLink v-else class="h-4 w-4" />
+                </button>
+              </div>
+              <div class="truncate text-[11px] text-theme-text-muted">
+                by {{ usersStore.knownName(card.server.owner_id) ?? "someone" }} ·
+                {{ card.server.installs }} {{ card.server.installs === 1 ? "install" : "installs" }}
+              </div>
+            </div>
           </div>
-        </button>
-      </div>
-    </SettingsSection>
+        </div>
+        <p v-if="galleryApplyError" class="mt-2 text-sm text-theme-danger">
+          {{ galleryApplyError }}
+        </p>
+      </SettingsSection>
 
-    <SettingsSection id="motion" title="Motion">
-      <SettingRow
-        id="reduce-emoji-motion-label"
-        label="Reduce emoji motion"
-        description="Pause animated emojis in room names and user statuses until you hover over them, and show GIFs as stills until you press play."
-        setting="reduce-emoji-motion">
-        <ToggleSwitch
-          :model-value="appSettingsStore.reduceEmojiMotion"
-          labelledby="reduce-emoji-motion-label"
-          data-testid="reduce-emoji-motion-toggle"
-          @update:model-value="appSettingsStore.setReduceEmojiMotion" />
-      </SettingRow>
-    </SettingsSection>
+      <SettingsSection id="motion" title="Motion">
+        <SettingRow
+          id="reduce-emoji-motion-label"
+          label="Reduce emoji motion"
+          description="Pause animated emojis in room names and user statuses until you hover over them, and show GIFs as stills until you press play."
+          setting="reduce-emoji-motion">
+          <ToggleSwitch
+            :model-value="appSettingsStore.reduceEmojiMotion"
+            labelledby="reduce-emoji-motion-label"
+            data-testid="reduce-emoji-motion-toggle"
+            @update:model-value="appSettingsStore.setReduceEmojiMotion" />
+        </SettingRow>
+      </SettingsSection>
 
-    <!-- Winter 2026 seasonal overlay (components/ny2026/SnowOverlay.vue); never shown on mobile -->
-    <SettingsSection v-if="!appStore.isMobile" id="seasonal" title="Seasonal">
-      <SettingRow
-        id="seasonal-snow-label"
-        label="Falling snow"
-        description="Winter seasonal effect: snowflakes drifting over the app."
-        setting="snow">
-        <ToggleSwitch
-          :model-value="appSettingsStore.seasonalSnow"
-          labelledby="seasonal-snow-label"
-          data-testid="seasonal-snow-toggle"
-          @update:model-value="appSettingsStore.setSeasonalSnow" />
-      </SettingRow>
-    </SettingsSection>
+      <!-- Winter 2026 seasonal overlay (components/ny2026/SnowOverlay.vue); never shown on mobile -->
+      <SettingsSection v-if="!appStore.isMobile" id="seasonal" title="Seasonal">
+        <SettingRow
+          id="seasonal-snow-label"
+          label="Falling snow"
+          description="Winter seasonal effect: snowflakes drifting over the app."
+          setting="snow">
+          <ToggleSwitch
+            :model-value="appSettingsStore.seasonalSnow"
+            labelledby="seasonal-snow-label"
+            data-testid="seasonal-snow-toggle"
+            @update:model-value="appSettingsStore.setSeasonalSnow" />
+        </SettingRow>
+      </SettingsSection>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue"
-import { PhCheck } from "@phosphor-icons/vue"
-import { useThemeStore, type Theme } from "@/stores/theme"
+import { computed, onMounted, ref } from "vue"
+import { PhCheck, PhLink, PhPencilSimple, PhPlus } from "@phosphor-icons/vue"
+import { themeLink } from "@/services/theme/links"
+import { useThemeStore } from "@/stores/theme"
+import { useThemeGalleryStore, themeErrorMessage } from "@/stores/themeGallery"
 import { useAppSettingsStore } from "@/stores/appSettings"
 import { useAppStore } from "@/stores/app"
+import { useUsersStore } from "@/stores"
+import type { ServerTheme } from "@/services/api"
+import { parseTheme } from "@/services/theme/parse"
+import type { ThemeDefinition } from "@/services/theme/types"
 import SettingsSection from "./ui/SettingsSection.vue"
 import SettingRow from "./ui/SettingRow.vue"
+import SettingSelect from "./ui/SettingSelect.vue"
+import SettingsButton from "./ui/SettingsButton.vue"
 import ToggleSwitch from "./ui/ToggleSwitch.vue"
+import ThemePreviewCard from "@/components/themes/ThemePreviewCard.vue"
+import ThemeEditor from "@/components/themes/ThemeEditor.vue"
 
 const themeStore = useThemeStore()
-const currentTheme = computed(() => themeStore.currentTheme)
+const gallery = useThemeGalleryStore()
+const usersStore = useUsersStore()
 const appSettingsStore = useAppSettingsStore()
 const appStore = useAppStore()
 
-/** Preview swatches mirror the theme blocks in style.css. */
-const themes: {
-  id: Theme
-  name: string
-  description: string
-  bg: string
-  sidebar: string
-  muted: string
-  accent: string
-}[] = [
-  {
-    id: "default",
-    name: "Default",
-    description: "Classic dark gray",
-    bg: "#111827",
-    sidebar: "#1f2937",
-    muted: "#4b5563",
-    accent: "#4f46e5",
-  },
-  {
-    id: "true-black",
-    name: "True Black",
-    description: "Pure black for OLED",
-    bg: "#000000",
-    sidebar: "#0a0a0a",
-    muted: "#262626",
-    accent: "#4f46e5",
-  },
-  {
-    id: "retrowave",
-    name: "Retrowave",
-    description: "Sunset orange",
-    bg: "#0d0221",
-    sidebar: "#190a33",
-    muted: "#3a1d5e",
-    accent: "#ff6b35",
-  },
-  {
-    id: "catppuccin",
-    name: "Catppuccin",
-    description: "Soft pastel pink",
-    bg: "#181926",
-    sidebar: "#1e2030",
-    muted: "#45475a",
-    accent: "#f5bde6",
-  },
-  {
-    id: "solarized",
-    name: "Solarized",
-    description: "Warm earth tones",
-    bg: "#001a21",
-    sidebar: "#002b36",
-    muted: "#094050",
-    accent: "#cb4b16",
-  },
+/** The draft open in the editor (replaces the page while open). */
+const editingDraftId = ref<string | null>(null)
+
+function newTheme() {
+  editingDraftId.value = themeStore.createDraft()
+}
+
+function shareStatus(serverId: string | undefined): string {
+  const t = serverId ? gallery.mineById.get(serverId) : undefined
+  if (!t) return ""
+  if (t.review === "pending") return "In review"
+  if (t.review === "denied") return t.definition ? "Published · update denied" : "Denied"
+  return t.definition ? `Published · ${t.installs} installs` : ""
+}
+
+// Gallery
+
+const galleryQuery = ref("")
+const gallerySort = ref<"popular" | "new">("popular")
+const sortOptions = [
+  { value: "popular", label: "Popular" },
+  { value: "new", label: "Newest" },
 ]
+const applying = ref<string | null>(null)
+const galleryApplyError = ref("")
+
+/** Server themes with a definition this client can read. */
+const galleryCards = computed(() => {
+  const out: { server: ServerTheme; theme: ThemeDefinition }[] = []
+  for (const server of gallery.gallery) {
+    try {
+      if (server.definition) out.push({ server, theme: parseTheme(server.definition) })
+    } catch {
+      // A theme from a newer app version: skip it.
+    }
+  }
+  return out
+})
+
+function isActiveGallery(id: string) {
+  return themeStore.activeKey === `gallery:${id}`
+}
+
+function hasUpdate(t: ServerTheme) {
+  const a = themeStore.active
+  return a.kind === "gallery" && a.id === t.id && a.version < t.version
+}
+
+function loadGallery() {
+  void gallery.loadGallery({ q: galleryQuery.value, sort: gallerySort.value })
+}
+
+const copied = ref<string | null>(null)
+async function copyLink(id: string) {
+  try {
+    await navigator.clipboard.writeText(themeLink(id))
+    copied.value = id
+    setTimeout(() => {
+      if (copied.value === id) copied.value = null
+    }, 1500)
+  } catch {
+    galleryApplyError.value = "Could not copy the link"
+  }
+}
+
+async function useGallery(id: string) {
+  applying.value = id
+  galleryApplyError.value = ""
+  try {
+    await gallery.apply(id)
+  } catch (e) {
+    galleryApplyError.value = themeErrorMessage(e)
+  } finally {
+    applying.value = null
+  }
+}
+
+onMounted(() => {
+  loadGallery()
+  void gallery.loadMine()
+})
 </script>

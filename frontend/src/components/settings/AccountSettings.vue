@@ -33,7 +33,7 @@
               <span
                 v-else-if="userStore.authProvider === 'discord'"
                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[#5865F2] text-white">
-                <DiscordIcon class="w-3 h-3 text-white" />
+                <DiscordIcon class="w-3 h-3 text-theme-text-primary" />
                 Discord
               </span>
               <span
@@ -50,7 +50,7 @@
               </span>
               <span
                 v-if="userStore.isLoggedIn"
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-400">
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-theme-success-fill/15 text-theme-success">
                 <PhCheckCircle class="w-3 h-3" />
                 Connected
               </span>
@@ -71,7 +71,7 @@
           type="button"
           class="flex h-10 items-center justify-center gap-2 rounded-lg bg-[#5865F2] px-4 text-sm font-medium text-white transition-colors hover:bg-[#4752C4]"
           @click="handleLoginWithDiscord">
-          <DiscordIcon class="w-4 h-4 text-white" />
+          <DiscordIcon class="w-4 h-4 text-theme-text-primary" />
           Login with Discord
         </button>
 

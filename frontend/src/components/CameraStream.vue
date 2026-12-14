@@ -61,7 +61,7 @@
           <button
             v-if="showFullscreenButton"
             type="button"
-            class="p-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
+            class="orb-button orb-button-secondary p-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
             :title="isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'"
             @click="toggleFullscreen">
             <PhArrowsOut v-if="!isFullscreen" class="w-3.5 h-3.5" />
@@ -72,7 +72,7 @@
           <button
             v-if="showPipButton"
             type="button"
-            class="p-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
+            class="orb-button orb-button-secondary p-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
             title="Picture in Picture"
             @click="togglePiP">
             <PhPictureInPicture class="w-3.5 h-3.5" />

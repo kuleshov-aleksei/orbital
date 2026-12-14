@@ -21,7 +21,7 @@
             aria-label="Change avatar"
             data-testid="profile-avatar-button"
             @click="triggerAvatarUpload">
-            <PhCamera class="w-6 h-6 text-white" />
+            <PhCamera class="w-6 h-6 text-theme-text-primary" />
           </button>
           <!-- Always-visible hint: touch screens have no hover to reveal the overlay -->
           <span
@@ -34,7 +34,7 @@
           <div
             v-if="isUploadingAvatar"
             class="absolute inset-0 flex items-center justify-center rounded-full bg-black/50">
-            <PhSpinner class="w-6 h-6 text-white animate-spin" />
+            <PhSpinner class="w-6 h-6 text-theme-text-primary animate-spin" />
           </div>
           <!-- Hidden file input -->
           <input
@@ -73,7 +73,7 @@
               maxlength="32"
               placeholder="Enter nickname"
               aria-label="Nickname"
-              class="h-10 w-full rounded-lg border border-theme-border bg-theme-bg-tertiary px-3 text-sm text-theme-text-primary focus:border-theme-accent focus:outline-none"
+              class="orb-input h-10 w-full rounded-lg border border-theme-border bg-theme-bg-tertiary px-3 text-sm text-theme-text-primary focus:border-theme-accent focus:outline-none"
               @keydown.enter="saveNickname"
               @keydown.esc.prevent="cancelEditingNickname" />
 
@@ -89,7 +89,7 @@
               </SettingsButton>
             </div>
 
-            <div v-if="errorMessage" class="text-xs text-red-400">
+            <div v-if="errorMessage" class="text-xs text-theme-danger">
               {{ errorMessage }}
             </div>
           </div>
@@ -101,7 +101,7 @@
           </p>
 
           <!-- Avatar upload error -->
-          <div v-if="avatarError" class="text-xs text-red-400 mt-1">
+          <div v-if="avatarError" class="text-xs text-theme-danger mt-1">
             {{ avatarError }}
           </div>
         </div>
@@ -147,7 +147,7 @@
           </template>
         </RadioCardGroup>
 
-        <div v-if="colorError" class="mt-2 text-xs text-red-400">{{ colorError }}</div>
+        <div v-if="colorError" class="mt-2 text-xs text-theme-danger">{{ colorError }}</div>
       </div>
     </SettingsSection>
 
@@ -186,7 +186,7 @@
 
         <div
           v-if="badgeError"
-          class="mt-2 text-xs text-red-400"
+          class="mt-2 text-xs text-theme-danger"
           data-testid="displayed-badge-error">
           {{ badgeError }}
         </div>

@@ -337,6 +337,11 @@ func main() {
 
 	// Initialize handlers with config
 	roomHandler := handlers.NewRoomHandler(roomService, categoryService, livekitService, permissionService, wsHub)
+	if cfg.ChatMedia.Enabled() {
+		// Presigned URLs (path-style) point at the public endpoint: clients
+		// must be allowed to load images and media from it (CSP).
+		roomHandler.SetMediaOrigins(cfg.ChatMedia.PublicEndpoint())
+	}
 	if textChat != nil {
 		roomHandler.SetTextChat(textChat)
 	}
@@ -349,11 +354,26 @@ func main() {
 	}
 	adminHandler := handlers.NewAdminHandlerWithHub(roleService, userRepo, debugLogService, analyticsService, wsHub)
 	adminHandler.SetPermissionService(permissionService)
+	// Themes (docs/specs/THEMES.md "Sharing"): submissions reviewed by the
+	// super admin; images live in S3 (none without CHAT_MEDIA_S3_*).
+	var themeService *service.ThemeService
+	if appDB != nil {
+		themeService = service.NewThemeService(repository.NewThemeRepository(appDB), newThemeMedia(cfg),
+			linkpreview.NewFetcher(false, outboundProxy))
+		themeService.OnReview(func(ownerID string, view *service.ThemeView) {
+			wsHub.SendToUserEverywhere(ownerID, models.WebSocketMessage{Type: "theme_review_updated", Data: view})
+		})
+		roomHandler.SetThemeAssets(themeService.AssetsEnabled())
+	}
+
 	// Account deletion: one erase path for "Delete my account" and the admin panel.
 	if userRepo != nil {
 		accountService := service.NewAccountService(userRepo, debugLogService, avatarService)
 		if textChat != nil && textChat.Media != nil {
 			accountService.SetMedia(textChat.Media)
+		}
+		if themeService != nil {
+			accountService.SetThemes(themeService)
 		}
 		accountService.SetLive(wsHub)
 		accountService.SetPermissionForget(func(userID string) {
@@ -734,6 +754,25 @@ func main() {
 		r.Handle("/api/admin/audio/{id}", requirePerm(permissions.ManageAudio, audioHandler.RenameAudio)).Methods("PATCH")
 	}
 
+	// Themes: gallery and submissions need auth; asset images are public
+	// like emoji images (CSS url() sends no Authorization header; ids are
+	// random). submit_themes is checked in the handler.
+	var themeHandler *handlers.ThemeHandler
+	if themeService != nil {
+		themeHandler = handlers.NewThemeHandler(themeService, permissionService)
+		themeID := "{id:[0-9a-f-]{36}}"
+		r.Handle("/api/themes", auth(http.HandlerFunc(themeHandler.Gallery))).Methods("GET")
+		r.Handle("/api/themes", auth(withRateLimit("theme-submit", 10, 24*time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.Submit)))).Methods("POST")
+		r.Handle("/api/themes/mine", auth(http.HandlerFunc(themeHandler.Mine))).Methods("GET")
+		r.Handle("/api/themes/assets", auth(withRateLimit("theme-asset", 30, time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.UploadAsset)))).Methods("POST")
+		r.Handle("/api/themes/assets/import", auth(withRateLimit("theme-asset", 30, time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.ImportAsset)))).Methods("POST")
+		r.HandleFunc("/api/themes/assets/"+themeID, themeHandler.AssetImage).Methods("GET")
+		r.Handle("/api/themes/"+themeID, auth(http.HandlerFunc(themeHandler.Get))).Methods("GET")
+		r.Handle("/api/themes/"+themeID, auth(withRateLimit("theme-submit", 10, 24*time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.Submit)))).Methods("PUT")
+		r.Handle("/api/themes/"+themeID, auth(http.HandlerFunc(themeHandler.Delete))).Methods("DELETE")
+		r.Handle("/api/themes/"+themeID+"/install", auth(withRateLimit("theme-install", 60, time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.Install)))).Methods("POST")
+	}
+
 	// Admin management routes (super_admin only)
 	superAdminRouter := r.PathPrefix("/api/admin").Subrouter()
 	superAdminRouter.Use(authHandler.AuthMiddleware)
@@ -753,6 +792,12 @@ func main() {
 	superAdminRouter.HandleFunc("/outbound-proxy/test", outboundProxyHandler.Test).Methods("POST")
 	superAdminRouter.HandleFunc("/emails", authHandler.ListEmailLog).Methods("GET")
 	superAdminRouter.HandleFunc("/emails/test", authHandler.SendTestEmail).Methods("POST")
+	if themeHandler != nil {
+		superAdminRouter.HandleFunc("/themes", themeHandler.Pending).Methods("GET")
+		for _, action := range []string{"approve", "deny", "takedown"} {
+			superAdminRouter.HandleFunc("/themes/{id:[0-9a-f-]{36}}/"+action, themeHandler.Review(action)).Methods("POST")
+		}
+	}
 	superAdminRouter.HandleFunc("/logs/{id}", adminHandler.DeleteDebugLog).Methods("DELETE")
 	if badgeHandler != nil {
 		badgeUploadHandler := limiter.Middleware("badge-upload", emojiUploadLimit, userOrIPKey, http.HandlerFunc(badgeHandler.UploadBadge))
@@ -911,6 +956,24 @@ func newChatMedia(cfg *config.Config, db *storage.DB) *chatmedia.Service {
 	})
 	log.Printf("Text channel attachments enabled (S3 %s, bucket %s, quota %d MB)", mc.S3Endpoint, mc.Bucket, mc.QuotaMB)
 	return svc
+}
+
+// newThemeMedia returns the object store for theme images, or nil (theme
+// images disabled) without S3 config.
+func newThemeMedia(cfg *config.Config) chatmedia.MediaStore {
+	mc := cfg.ChatMedia
+	if !mc.Enabled() {
+		return nil
+	}
+	store, err := chatmedia.NewS3Store(chatmedia.S3Config{
+		Endpoint: mc.S3Endpoint, PublicEndpoint: mc.PublicEndpoint(), Bucket: mc.Bucket, Region: mc.Region,
+		AccessKey: mc.AccessKey, SecretKey: mc.SecretKey,
+	})
+	if err != nil {
+		log.Printf("Theme images are disabled: %v", err)
+		return nil
+	}
+	return store
 }
 
 // newChatML returns the Immich ML client for image content search, or nil

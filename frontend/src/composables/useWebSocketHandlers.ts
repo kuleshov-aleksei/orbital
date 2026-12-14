@@ -24,7 +24,8 @@ import type {
   DisconnectionCallback,
   MessageCallback,
 } from "@/services/websocket"
-import { apiService } from "@/services/api"
+import { apiService, type ServerTheme } from "@/services/api"
+import { useThemeGalleryStore } from "@/stores/themeGallery"
 import { buildLogReport } from "@/services/systemInfo"
 import { debugLog, debugError } from "@/utils/debug"
 import type {
@@ -265,6 +266,13 @@ export function useWebSocketHandlers() {
     }
     wsService.onGlobal("custom_emojis_updated", onCustomEmojisUpdated)
     onCleanup(() => wsService.offGlobal("custom_emojis_updated", onCustomEmojisUpdated))
+
+    // A super admin reviewed one of my theme submissions (stores/themeGallery.ts).
+    const onThemeReviewUpdated: MessageCallback = (message) => {
+      useThemeGalleryStore().onReviewUpdated(message.data as ServerTheme)
+    }
+    wsService.onGlobal("theme_review_updated", onThemeReviewUpdated)
+    onCleanup(() => wsService.offGlobal("theme_review_updated", onThemeReviewUpdated))
 
     // Badge library changed (created/edited/deleted): definitions and the
     // assignments can both have changed (a delete drops its holders).

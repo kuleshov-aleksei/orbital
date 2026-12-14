@@ -53,7 +53,7 @@
         <template v-else>
           <button
             type="button"
-            class="mb-5 flex w-full items-center gap-3 rounded-xl border border-theme-border bg-theme-bg-secondary p-3 text-left"
+            class="orb-button orb-button-secondary mb-5 flex w-full items-center gap-3 rounded-xl border border-theme-border bg-theme-bg-secondary p-3 text-left"
             data-testid="settings-profile-card"
             @click="nav.goTo('profile')">
             <UserAvatar
@@ -101,7 +101,7 @@
 
           <button
             type="button"
-            class="mb-4 flex min-h-12 w-full items-center gap-3 rounded-xl border border-theme-border bg-theme-bg-secondary px-3 text-left text-[15px] font-medium text-red-400 active:bg-red-500/10"
+            class="orb-button orb-button-secondary mb-4 flex min-h-12 w-full items-center gap-3 rounded-xl border border-theme-border bg-theme-bg-secondary px-3 text-left text-[15px] font-medium text-theme-danger active:bg-theme-danger-fill/10"
             data-testid="settings-logout"
             @click="logout">
             <PhSignOut class="h-5 w-5" />
@@ -124,7 +124,7 @@ import { useLogout } from "@/composables/useLogout"
 import UserAvatar from "@/components/UserAvatar.vue"
 import SettingsSearchInput from "./SettingsSearchInput.vue"
 import SettingsSearchResults from "./SettingsSearchResults.vue"
-import { useSettingsNav } from "./useSettingsNav"
+import { settingsMayLeave, useSettingsNav } from "./useSettingsNav"
 import { PAGE_COMPONENTS, PAGE_ICONS, PAGE_TEST_IDS } from "../pages"
 
 declare const __APP_VERSION__: string
@@ -150,6 +150,7 @@ nav.goTo = async (...args: Parameters<typeof originalGoTo>) => {
 }
 
 async function back() {
+  if (!(await settingsMayLeave())) return
   nav.currentPageId.value = null
   await nextTick()
   scroller.value?.scrollTo({ top: listScrollTop })

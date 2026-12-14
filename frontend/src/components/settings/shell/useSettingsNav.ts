@@ -29,6 +29,26 @@ export interface RenderedSection {
 
 const FLASH_CLASS = "settings-flash"
 
+/**
+ * A page with unsaved work (the theme editor) registers this while it is
+ * open. Closing settings or switching page waits for it; false stays put.
+ */
+export type SettingsLeaveGuard = () => Promise<boolean>
+
+let leaveGuard: SettingsLeaveGuard | null = null
+
+/** Registers the guard; the returned function removes it (if still current). */
+export function setSettingsLeaveGuard(guard: SettingsLeaveGuard): () => void {
+  leaveGuard = guard
+  return () => {
+    if (leaveGuard === guard) leaveGuard = null
+  }
+}
+
+export function settingsMayLeave(): Promise<boolean> {
+  return leaveGuard ? leaveGuard() : Promise.resolve(true)
+}
+
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
 }
@@ -192,6 +212,7 @@ export function useSettingsNav(options: {
   async function goTo(pageId: SettingsPageId, sectionId?: string, highlightLabel?: string) {
     if (!canShow(pageId)) return
     const changed = currentPageId.value !== pageId
+    if (changed && !(await settingsMayLeave())) return
     currentPageId.value = pageId
     query.value = ""
     await nextTick()
@@ -223,8 +244,8 @@ export function useSettingsNav(options: {
     onMounted(() => void goTo(initialPage, section))
   }
 
-  function close() {
-    modalStore.closeModal()
+  async function close() {
+    if (await settingsMayLeave()) modalStore.closeModal()
   }
 
   return {

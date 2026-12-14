@@ -13,7 +13,7 @@
           v-model="query"
           type="text"
           placeholder="Search sounds"
-          class="w-full pl-7 pr-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+          class="orb-input w-full pl-7 pr-2 py-1.5 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
           @keydown.enter.prevent="pickFirst" />
       </div>
     </div>
@@ -23,7 +23,7 @@
         class="py-4 text-center text-sm text-theme-text-muted">
         Loading…
       </div>
-      <div v-else-if="soundboardStore.error" class="py-4 text-center text-sm text-red-400">
+      <div v-else-if="soundboardStore.error" class="py-4 text-center text-sm text-theme-danger">
         {{ soundboardStore.error }}
       </div>
       <div v-else-if="results.length === 0" class="py-4 text-center text-sm text-theme-text-muted">

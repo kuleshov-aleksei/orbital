@@ -22,7 +22,7 @@
     <!-- Status Indicator -->
     <div
       v-if="showStatus"
-      class="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-gray-800"
+      class="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-theme-border-subtle"
       :class="statusClasses"
       :style="statusStyle"></div>
   </div>
@@ -52,7 +52,7 @@ const props = withDefaults(defineProps<Props>(), {
   status: "online",
   size: 32,
   showStatus: true,
-  bgColor: "bg-indigo-500",
+  bgColor: "bg-theme-accent-hover",
   avatarUrl: undefined,
   grayscale: false,
   userId: undefined,
@@ -122,10 +122,10 @@ const containerStyle = computed(() => {
 })
 
 const statusColors: Record<UserStatus, string> = {
-  online: "bg-green-400",
-  away: "bg-yellow-400",
-  dnd: "bg-red-400",
-  offline: "bg-gray-400",
+  online: "bg-theme-success",
+  away: "bg-theme-warning",
+  dnd: "bg-theme-danger",
+  offline: "bg-theme-offline",
 }
 
 const statusClasses = computed(() => {

@@ -10,7 +10,7 @@
       aria-haspopup="menu"
       data-testid="channel-notify-button"
       @click="open = !open">
-      <PhBellSlash v-if="mode === 'muted'" class="w-5 h-5 text-red-400" />
+      <PhBellSlash v-if="mode === 'muted'" class="w-5 h-5 text-theme-danger" />
       <PhBellSimpleSlash v-else-if="mode === 'no_mentions'" class="w-5 h-5" />
       <PhBell v-else class="w-5 h-5" />
     </button>

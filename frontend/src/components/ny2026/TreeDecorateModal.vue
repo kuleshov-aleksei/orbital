@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4 safe-area-pad"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4 safe-area-pad"
       role="dialog"
       aria-modal="true"
       :aria-label="title"
@@ -57,7 +57,7 @@
                 v-for="toy in ny.unlocked"
                 :key="toy"
                 type="button"
-                class="aspect-square rounded-md bg-theme-bg-tertiary hover:bg-theme-bg-hover p-1 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                class="orb-button orb-button-secondary aspect-square rounded-md bg-theme-bg-tertiary hover:bg-theme-bg-hover p-1 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 :disabled="drafts.length >= ny.maxPerTree"
                 :title="
                   drafts.length >= ny.maxPerTree ? 'Remove a toy to add another' : 'Add to the tree'
@@ -71,7 +71,7 @@
               <button
                 v-if="ny.state?.calendar_active"
                 type="button"
-                class="px-3 py-1.5 rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent text-sm"
+                class="orb-button orb-button-primary px-3 py-1.5 rounded bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent text-sm"
                 @click="ny.openCalendar()">
                 Open the advent calendar
               </button>
@@ -107,7 +107,7 @@
                 @input="setScale(($event.target as HTMLInputElement).valueAsNumber)" />
               <button
                 type="button"
-                class="w-full flex items-center justify-center gap-1.5 px-2 py-1 rounded text-sm text-red-400 hover:bg-theme-bg-hover"
+                class="w-full flex items-center justify-center gap-1.5 px-2 py-1 rounded text-sm text-theme-danger hover:bg-theme-bg-hover"
                 @click="removeSelected">
                 <PhTrash class="w-4 h-4" />
                 Remove
@@ -117,7 +117,7 @@
               Drag a toy to move it. Pick it to rotate, resize or remove it.
             </p>
 
-            <p v-if="error" class="text-sm text-red-400" role="alert">{{ error }}</p>
+            <p v-if="error" class="text-sm text-theme-danger" role="alert">{{ error }}</p>
 
             <div class="mt-auto flex gap-2 pt-2">
               <button
@@ -128,7 +128,7 @@
               </button>
               <button
                 type="button"
-                class="flex-1 px-3 py-2 rounded text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50"
+                class="orb-button orb-button-primary flex-1 px-3 py-2 rounded text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent disabled:opacity-50"
                 :disabled="saving || !dirty || !connection.isOnline"
                 data-testid="ny2026-save"
                 @click="save">

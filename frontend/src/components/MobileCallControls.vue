@@ -1,5 +1,5 @@
 <template>
-  <div data-testid="audio-controls" class="mobile-call-controls relative w-full">
+  <div data-testid="audio-controls" class="orb-control-bar mobile-call-controls relative w-full">
     <!-- Backdrop: dims the call while the sheet is (partly) open; tap to close -->
     <div
       v-if="bodyHeight > 0"
@@ -48,7 +48,7 @@
           <button
             v-if="callStore.watchingUserIds.size > 0"
             type="button"
-            class="control-button rounded-lg bg-amber-600 hover:bg-amber-700"
+            class="control-button rounded-lg bg-theme-warning-fill hover:bg-theme-warning-fill-hover"
             title="Stop watching"
             @click="callStore.triggerStopWatching()">
             <PhImageBroken class="w-5 h-5" />
@@ -56,7 +56,7 @@
           <button
             v-else
             type="button"
-            class="control-button rounded-lg bg-red-600 hover:bg-red-700"
+            class="orb-button orb-button-danger control-button rounded-lg bg-theme-danger-fill hover:bg-theme-danger-fill-hover"
             title="Leave Room"
             @click="$emit('leave-room')">
             <PhSignOut class="w-5 h-5" />
@@ -124,7 +124,7 @@
             <!-- Full settings -->
             <button
               type="button"
-              class="sheet-row rounded-xl bg-theme-bg-tertiary"
+              class="orb-button orb-button-secondary sheet-row rounded-xl bg-theme-bg-tertiary"
               @click="openSettings">
               <span class="sheet-row-icon">
                 <PhGearSix class="w-5 h-5" />
@@ -408,12 +408,12 @@ defineExpose({
   gap: 0.75rem;
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
-  color: var(--color-theme-text-primary);
+  color: var(--orb-text-primary);
   transition: background-color 150ms ease-out;
 }
 
 .sheet-row:active:not(:disabled) {
-  background-color: var(--color-theme-bg-hover);
+  background-color: var(--orb-bg-hover);
 }
 
 .sheet-row:disabled {
@@ -428,8 +428,8 @@ defineExpose({
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background-color: var(--color-theme-bg-secondary);
-  color: var(--color-theme-text-secondary);
+  background-color: var(--orb-bg-secondary);
+  color: var(--orb-text-secondary);
 }
 
 @media (prefers-reduced-motion: reduce) {

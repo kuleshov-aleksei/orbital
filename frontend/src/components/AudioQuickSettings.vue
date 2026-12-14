@@ -11,7 +11,7 @@
       <select
         :id="selectId"
         v-model="selectedInputDevice"
-        class="w-full bg-theme-bg-tertiary border border-theme-border rounded text-theme-text-primary focus:outline-none focus:ring-1 focus:ring-theme-accent"
+        class="orb-input w-full bg-theme-bg-tertiary border border-theme-border rounded text-theme-text-primary focus:outline-none focus:ring-1 focus:ring-theme-accent"
         :class="
           sheet ? 'h-11 px-3 text-sm rounded-lg bg-theme-bg-secondary' : 'px-2 py-1.5 text-xs'
         "

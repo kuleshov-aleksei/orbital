@@ -35,7 +35,7 @@
 
         <button
           type="button"
-          class="flex items-center justify-center rounded-lg bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary transition-all duration-200 active:scale-95"
+          class="orb-button orb-button-secondary flex items-center justify-center rounded-lg bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary transition-all duration-200 active:scale-95"
           :title="isMobile ? 'Close' : 'Close Chat'"
           :class="isMobile ? 'w-10 h-10' : 'w-7 h-7'"
           @click="chatStore.closeChat">
@@ -122,7 +122,7 @@
           <textarea
             ref="inputRef"
             v-model="messageInput"
-            class="chat-input w-full bg-theme-bg-secondary text-theme-text-primary text-sm px-4 py-3 pr-12 rounded-xl border border-theme-border focus:border-theme-accent focus:outline-none placeholder-theme-text-muted resize-none"
+            class="orb-input chat-input w-full bg-theme-bg-secondary text-theme-text-primary text-sm px-4 py-3 pr-12 rounded-xl border border-theme-border focus:border-theme-accent focus:outline-none placeholder-theme-text-muted resize-none"
             :placeholder="inputPlaceholder"
             :disabled="!canChat"
             :maxlength="2000"
@@ -431,15 +431,15 @@ watch(
   width: 28px;
   height: 28px;
   border-radius: 4px;
-  color: #a1a1aa;
+  color: var(--orb-text-muted);
   transition:
     background 0.15s ease,
     color 0.15s ease;
 }
 
 .toolbar-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: var(--orb-bg-hover);
+  color: var(--orb-text-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {

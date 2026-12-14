@@ -57,7 +57,7 @@
         <SettingsButton :disabled="testing" @click="sendTestPush">
           {{ testing ? "Sending…" : "Send test notification" }}
         </SettingsButton>
-        <p v-if="testError" class="text-xs text-red-400">{{ testError }}</p>
+        <p v-if="testError" class="text-xs text-theme-danger">{{ testError }}</p>
         <ul v-if="testResults" class="space-y-1 text-xs">
           <li v-if="testResults.length === 0" class="text-theme-text-muted">
             No browser subscriptions are registered for your account.
@@ -66,7 +66,7 @@
             v-for="r in testResults"
             :key="r.endpoint"
             class="break-words"
-            :class="r.error ? 'text-red-400' : 'text-emerald-400'">
+            :class="r.error ? 'text-theme-danger' : 'text-theme-success'">
             {{ r.host }}{{ r.endpoint === ownEndpoint ? " (this device)" : "" }}:
             {{ r.error || "accepted" }}
           </li>

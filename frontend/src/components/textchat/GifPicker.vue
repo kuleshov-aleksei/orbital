@@ -14,7 +14,7 @@
         v-model="query"
         type="text"
         :placeholder="provider.searchPlaceholder"
-        class="w-full px-2 py-1 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
+        class="orb-input w-full px-2 py-1 text-sm bg-theme-bg-tertiary border border-theme-border rounded focus:outline-none focus:border-theme-accent text-theme-text-primary"
         data-testid="gif-search"
         aria-label="Search GIFs" />
     </div>
@@ -52,7 +52,7 @@
           v-for="gif in items"
           :key="`${gif.provider}:${gif.id}`"
           type="button"
-          class="relative overflow-hidden rounded-md bg-theme-bg-tertiary hover:ring-2 hover:ring-theme-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
+          class="orb-button orb-button-secondary relative overflow-hidden rounded-md bg-theme-bg-tertiary hover:ring-2 hover:ring-theme-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
           :title="gif.title || 'GIF'"
           :aria-label="gif.title || 'Send GIF'"
           data-testid="gif-result"

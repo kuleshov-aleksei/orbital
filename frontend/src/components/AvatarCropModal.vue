@@ -5,7 +5,7 @@
       roomy (wide and tall): a centered dialog with the preview column on the right.
     -->
     <div
-      class="fixed inset-0 z-[60] flex justify-center bg-theme-backdrop safe-area-pad roomy:items-center roomy:p-4"
+      class="orb-modal-backdrop fixed inset-0 z-[60] flex justify-center bg-theme-backdrop safe-area-pad roomy:items-center roomy:p-4"
       @pointerdown="backdropDown = $event.target === $event.currentTarget"
       @click.self="onBackdropClick"
       @keydown.esc.prevent="$emit('close')">
@@ -127,7 +127,7 @@
         <!-- Error Message -->
         <div
           v-if="error"
-          class="flex-shrink-0 px-4 pt-3 text-center text-sm text-red-400 roomy:px-6">
+          class="flex-shrink-0 px-4 pt-3 text-center text-sm text-theme-danger roomy:px-6">
           {{ error }}
         </div>
 
@@ -137,7 +137,7 @@
           <button
             type="button"
             data-testid="avatar-crop-cancel"
-            class="h-11 flex-1 rounded-lg bg-theme-bg-tertiary px-4 text-theme-text-primary transition-colors duration-200 hover:bg-theme-bg-hover roomy:h-10 roomy:flex-none"
+            class="orb-button orb-button-secondary h-11 flex-1 rounded-lg bg-theme-bg-tertiary px-4 text-theme-text-primary transition-colors duration-200 hover:bg-theme-bg-hover roomy:h-10 roomy:flex-none"
             @click="$emit('close')">
             Cancel
           </button>
@@ -146,7 +146,7 @@
             type="button"
             data-testid="avatar-crop-save"
             :disabled="isUploading || !isReady"
-            class="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-theme-accent px-4 font-medium text-theme-text-on-accent transition-colors duration-200 hover:bg-theme-accent/80 disabled:cursor-not-allowed disabled:opacity-50 roomy:h-10 roomy:flex-none"
+            class="orb-button orb-button-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-theme-accent px-4 font-medium text-theme-text-on-accent transition-colors duration-200 hover:bg-theme-accent/80 disabled:cursor-not-allowed disabled:opacity-50 roomy:h-10 roomy:flex-none"
             @click="handleUpload">
             <PhSpinner v-if="isUploading" class="h-4 w-4 animate-spin" />
             <PhCheck v-else class="h-4 w-4" />
@@ -287,7 +287,7 @@ async function handleUpload() {
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 9999px;
-  background: var(--color-bg-tertiary, rgb(55 65 81));
+  background: var(--orb-bg-tertiary, rgb(55 65 81));
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.15);
 }
 
@@ -304,15 +304,15 @@ async function handleUpload() {
   align-items: center;
   justify-content: center;
   border-radius: 0.5rem;
-  color: var(--color-text-secondary, rgb(156 163 175));
+  color: var(--orb-text-secondary, rgb(156 163 175));
   transition:
     background-color 150ms,
     color 150ms;
 }
 
 .tool-button:hover:not(:disabled) {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary, #fff);
+  background: var(--orb-bg-hover);
+  color: var(--orb-text-primary, #fff);
 }
 
 .tool-button:disabled {
@@ -333,7 +333,7 @@ async function handleUpload() {
 }
 
 :deep(.vue-handler-wrapper) {
-  background: var(--color-accent);
+  background: var(--orb-accent);
   border: 2px solid white;
   width: 12px !important;
   height: 12px !important;

@@ -20,7 +20,7 @@
       </p>
       <button
         type="button"
-        class="w-full px-4 py-3 mb-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent font-semibold rounded-lg transition-colors disabled:opacity-60"
+        class="orb-button orb-button-primary w-full px-4 py-3 mb-3 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent font-semibold rounded-lg transition-colors disabled:opacity-60"
         :disabled="!store.downloadUrl"
         data-testid="app-outdated-download"
         @click="download">
@@ -28,7 +28,7 @@
       </button>
       <button
         type="button"
-        class="w-full px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors disabled:opacity-60"
+        class="orb-button orb-button-secondary w-full px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors disabled:opacity-60"
         :disabled="store.checking"
         data-testid="app-outdated-check"
         @click="store.check()">

@@ -37,6 +37,7 @@ type AccountService struct {
 	debugLogs  *DebugLogService
 	avatars    *AvatarService
 	media      AccountMedia
+	themes     *ThemeService
 	live       AccountLive
 	forgetPerm func(userID string)
 	now        func() time.Time
@@ -50,6 +51,9 @@ func NewAccountService(users *repository.UserRepository, debugLogs *DebugLogServ
 
 // SetMedia sets where attachments are removed (nil when attachments are off).
 func (s *AccountService) SetMedia(media AccountMedia) { s.media = media }
+
+// SetThemes deletes the user's theme images on erase.
+func (s *AccountService) SetThemes(themes *ThemeService) { s.themes = themes }
 
 // SetLive sets the live-state hook (websocket.Hub).
 func (s *AccountService) SetLive(live AccountLive) { s.live = live }
@@ -96,6 +100,11 @@ func (s *AccountService) Erase(userID string) error {
 	if s.media != nil {
 		if err := s.media.RemoveForUploader(userID); err != nil {
 			return fmt.Errorf("failed to remove attachments: %w", err)
+		}
+	}
+	if s.themes != nil {
+		if err := s.themes.RemoveForUser(userID); err != nil {
+			return fmt.Errorf("failed to remove theme images: %w", err)
 		}
 	}
 	if err := s.users.Erase(userID, s.now().UTC()); err != nil {

@@ -9,7 +9,7 @@
         <div class="absolute inset-0 bg-black/50" @click="close" />
         <div
           ref="panel"
-          class="sheet-panel relative rounded-t-2xl border-t border-theme-border bg-theme-bg-secondary shadow-2xl"
+          class="orb-menu sheet-panel relative rounded-t-2xl border-t border-theme-border bg-theme-bg-secondary shadow-2xl"
           role="menu"
           aria-label="Message actions"
           tabindex="-1"
@@ -109,7 +109,7 @@
               v-if="isOwn || canManage || isMyReminder"
               type="button"
               role="menuitem"
-              :class="[row, '!text-red-400']"
+              :class="[row, '!text-theme-danger']"
               data-testid="sheet-delete"
               @click="act('delete')">
               <PhTrash class="w-5 h-5" /> Delete

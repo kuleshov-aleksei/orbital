@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
+      class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"
       data-testid="mute-channel-modal"
       @click.self="$emit('close')"
       @keydown.escape="$emit('close')">
@@ -32,18 +32,18 @@
             {{ opt.label }}
           </label>
         </fieldset>
-        <p v-if="error" class="text-xs text-red-400 mb-3">{{ error }}</p>
+        <p v-if="error" class="text-xs text-theme-danger mb-3">{{ error }}</p>
         <div class="flex gap-3">
           <button
             type="button"
-            class="flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors"
+            class="orb-button orb-button-secondary flex-1 px-4 py-2 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary rounded-lg transition-colors"
             @click="$emit('close')">
             Cancel
           </button>
           <button
             ref="confirmButton"
             type="submit"
-            class="flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors disabled:opacity-60"
+            class="orb-button orb-button-primary flex-1 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg transition-colors disabled:opacity-60"
             :disabled="saving"
             data-testid="confirm-mute">
             Mute

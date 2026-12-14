@@ -3,7 +3,7 @@
   <Teleport to="body">
     <div
       v-if="visible"
-      class="fixed bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg z-50 py-2 min-w-48"
+      class="orb-menu fixed bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg z-50 py-2 min-w-48"
       :style="menuStyle"
       @click.stop>
       <div class="px-3 py-2 text-sm text-theme-text-secondary border-b border-theme-border">
@@ -41,7 +41,7 @@
         <!-- High volume warning -->
         <div
           v-if="showHighVolumeWarning"
-          class="mt-2 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 rounded px-2 py-1.5 flex items-start gap-1.5 max-w-40">
+          class="mt-2 text-xs text-theme-warning bg-theme-warning/10 border border-theme-warning/30 rounded px-2 py-1.5 flex items-start gap-1.5 max-w-40">
           <PhWarning class="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
           <span>Boosting volume above 100% may amplify background noise and distort audio.</span>
         </div>
@@ -56,7 +56,7 @@
           class="w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2"
           data-testid="context-decorate-tree"
           @click="handleDecorateTree">
-          <PhTreeEvergreen class="w-4 h-4 text-green-400" weight="fill" />
+          <PhTreeEvergreen class="w-4 h-4 text-theme-success" weight="fill" />
           <span>Decorate tree</span>
         </button>
       </template>
@@ -69,7 +69,7 @@
         <!-- Only the owner may edit the owner's roles (e.g. to pick a name colour) -->
         <div
           v-if="!permissionsStore.canEditRolesOf(targetUserIsOwner)"
-          class="px-3 py-2 text-sm text-purple-400 flex items-center gap-2 cursor-not-allowed opacity-60"
+          class="px-3 py-2 text-sm text-theme-text-link flex items-center gap-2 cursor-not-allowed opacity-60"
           title="The owner has every permission">
           <PhCrown class="w-4 h-4" />
           <span>Owner</span>
@@ -96,7 +96,7 @@
               @change="toggleRole(role.id)" />
             <span
               class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-              :style="{ backgroundColor: role.color || 'var(--color-text-muted, #888)' }"></span>
+              :style="{ backgroundColor: role.color || 'var(--orb-text-muted, #888)' }"></span>
             <span class="truncate">{{ role.name }}</span>
           </label>
         </template>
@@ -121,7 +121,7 @@
 
         <button
           type="button"
-          class="w-full px-3 py-2 text-left text-sm text-red-400 hover:bg-theme-bg-hover hover:text-red-300 transition-colors flex items-center gap-2"
+          class="w-full px-3 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors flex items-center gap-2"
           :disabled="kicking"
           @click="handleKick">
           <PhSignOut class="w-4 h-4" />
@@ -358,7 +358,7 @@ input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
-  background: #10b981;
+  background: var(--orb-success-fill);
   cursor: pointer;
   border-radius: 50%;
 }
@@ -367,7 +367,7 @@ input[type="range"]::-moz-range-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
-  background: #10b981;
+  background: var(--orb-success-fill);
   cursor: pointer;
   border-radius: 50%;
   border: none;

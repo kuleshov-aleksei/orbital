@@ -1,6 +1,6 @@
 <template>
   <div
-    class="user-control-panel transition-all duration-200 bg-theme-bg-secondary border-t border-theme-border">
+    class="orb-user-panel user-control-panel transition-all duration-200 bg-theme-bg-secondary border-t border-theme-border">
     <!-- Expanded Panel - Only Visible When In Call (appears above base panel) -->
     <div v-if="isInCall" class="border-b border-theme-border p-3">
       <div class="flex items-center justify-between">
@@ -33,7 +33,7 @@
           <button
             v-if="callStore.watchingUserIds.size > 0"
             type="button"
-            class="control-button h-9 w-12 rounded-lg bg-amber-600 hover:bg-amber-700 text-white"
+            class="control-button h-9 w-12 rounded-lg bg-theme-warning-fill hover:bg-theme-warning-fill-hover text-theme-text-on-fill"
             title="Stop watching"
             @click="callStore.triggerStopWatching()">
             <PhImageBroken class="w-5 h-5" />
@@ -43,7 +43,7 @@
           <button
             v-else
             type="button"
-            class="control-button h-9 w-12 rounded-lg bg-red-600 hover:bg-red-700 text-white"
+            class="orb-button orb-button-danger control-button h-9 w-12 rounded-lg bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill"
             title="Leave Room"
             @click="leaveRoom">
             <PhSignOut class="w-5 h-5" />
@@ -83,7 +83,7 @@
           <!-- Settings Button -->
           <button
             type="button"
-            class="control-button h-8 w-10 rounded-lg bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary"
+            class="orb-button orb-button-secondary control-button h-8 w-10 rounded-lg bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary"
             title="Settings"
             @click="openSettings">
             <PhGearSix class="w-4 h-4" />
@@ -195,20 +195,20 @@ const connectionStatusText = computed(() => {
 })
 
 const connectionStatusColor = computed(() => {
-  if (props.isReconnecting) return "bg-amber-400 animate-pulse"
+  if (props.isReconnecting) return "bg-theme-warning animate-pulse"
   switch (props.connectionQuality) {
     case "excellent":
-      return "bg-green-400"
+      return "bg-theme-success"
     case "good":
-      return "bg-green-500"
+      return "bg-theme-success-fill"
     case "fair":
-      return "bg-yellow-400"
+      return "bg-theme-warning"
     case "poor":
-      return "bg-red-400"
+      return "bg-theme-danger"
     case "sub-wave":
-      return "bg-purple-400"
+      return "bg-theme-accent"
     default:
-      return "bg-green-400"
+      return "bg-theme-success"
   }
 })
 
