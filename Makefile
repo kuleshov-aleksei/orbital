@@ -148,6 +148,8 @@ dev-public: certs
 lint:
 	@echo "Checking shell-api.json bumps..."
 	./scripts/check-shell-api.sh
+	@echo "Checking for hard-coded colours..."
+	./scripts/check-theme-colors.sh
 	@echo "Running frontend linter..."
 	cd frontend && pnpm run lint
 	@echo "Running backend linter..."
