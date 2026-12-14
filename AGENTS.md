@@ -26,6 +26,7 @@ Project skills live in `.claude/skills/<name>/SKILL.md`, the one copy both tools
 | `orbital-livekit-connection` | Join/reconnect, audio, mute/deafen, screen share, presence |
 | `orbital-release-ops` | Electron build/publish, updater, S3/Garage, release/download endpoints |
 | `orbital-verify` | Choosing and running lint/test/build checks |
+| `orbital-visual-check` | Seeing a UI/CSS change in the real app (seeded demo server + screenshots) |
 | `orbital-retro` | Reviewing the session after verification passes |
 
 For implementation tasks, after verification passes and before the final response, load and run `orbital-retro`. It should suggest documentation, skill, or infrastructure improvements; it must not edit files unless the user asks.

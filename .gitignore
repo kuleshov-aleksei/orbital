@@ -273,3 +273,5 @@ TODO.md
 
 # Windows audio helper: cargo build output (Cargo.lock is committed)
 native/win-audiocap/target/
+
+scratchdir/

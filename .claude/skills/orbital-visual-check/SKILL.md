@@ -1,0 +1,82 @@
+---
+name: orbital-visual-check
+description: Use to see a UI or CSS change in the real app — seeded demo server, a small Playwright script, screenshots you read back. For theme, layout and styling bugs, and anything the user reports with a screenshot.
+---
+
+# Orbital Visual Check
+
+## When to use
+
+- Styling, layout, theme or CSS changes; a bug report with a screenshot; "it looks wrong / does nothing" reports.
+- Not for logic that unit or e2e tests already cover. This complements `orbital-verify`, it does not replace it.
+
+## Start the demo server
+
+- `make screenshots-seed` with `run_in_background: true` (log to a file). It needs Meilisearch (`make meili-up` runs automatically) and reads `.env`, so S3/Garage works when `make garage-up` is running.
+- It runs next to the user's `make dev` (own Vite cache). Ports: frontend **:3090**, backend **:8090**.
+- Wait without a foreground sleep: `curl -s -o /dev/null -w "%{http_code}" --retry 90 --retry-connrefused --retry-all-errors --retry-delay 2 http://127.0.0.1:3090/`. The script exits 1 and prints the frontend log if the frontend can't start.
+- Accounts: `AdminUser` (owner) or `user1..7@test.com`, password `P@ssword123`. Seeded: categories, voice rooms, text rooms `general-chat` and `hill-valley-1955`, messages, avatars, roles.
+
+## Script template
+
+Keep scripts in a scratch folder inside the repo (`./scratchdir/orb-visual-<topic>/`), and require Playwright by absolute path (Node resolves modules from the script's folder):
+
+```js
+// /tmp/orb-visual-<topic>/shot.cjs — run: node /tmp/orb-visual-<topic>/shot.cjs
+const { chromium } = require("/home/encamy/github/orbital/frontend/node_modules/@playwright/test")
+const OUT = __dirname
+;(async () => {
+  const browser = await chromium.launch()
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } })
+  page.on("console", (m) => { if (m.type() === "error" && !/unload/.test(m.text())) console.log("console:", m.text()) })
+  await page.goto("http://127.0.0.1:3090/")
+  await page.locator("#login").fill("user1@test.com")
+  await page.locator("#password").fill("P@ssword123")
+  await page.locator('form button[type="submit"]').click()
+  await page.getByTestId("welcome-view").waitFor()
+  await page.getByText("general-chat").first().click()
+  await page.getByTestId("text-composer").waitFor()
+  await page.screenshot({ path: `${OUT}/chat.png` })                                  // full window
+  await page.screenshot({ path: `${OUT}/header.png`, clip: { x: 500, y: 0, width: 900, height: 260 } })
+  await browser.close()
+})().catch((e) => { console.error(e); process.exit(1) })
+```
+
+Then read the PNGs with the Read tool and say what you see. Take the same shot before and after a fix when you can.
+
+## Recipes
+
+- **Switch theme**: `localStorage.setItem("orbital_theme_v2", JSON.stringify({ v: 2, active: { kind: "builtin", id }, drafts: [] }))`, then `page.reload()`. Ids are in `frontend/src/services/theme/builtins.ts` (`default`, `classic-95` (light), `vgui-olive`, …). Check at least Default and one light theme for colour work.
+- **Settings / theme editor**: `getByTitle("Settings").first()` → `getByRole("button", { name: "Appearance" }).first()` → `theme-new`; upload with `getByTestId("theme-background-file").setInputFiles(path)`; `theme-editor-apply`; close with `getByLabel("Close settings")`.
+- **Useful test ids**: `channel-notify-button`, `text-search-input`, `text-composer`, `settings-close`, `welcome-view`. Voice room: click its name (e.g. `ARC Gaiders`); the mic fails in headless Chromium, which is fine for screenshots.
+- **Why does it look like that**: `getComputedStyle(el)` values and CSS variables (`getPropertyValue("--orb-accent")`), and the rules that match an element:
+
+  ```js
+  await page.evaluate(() => {
+    const e = document.activeElement, out = []
+    const walk = (rules, ctx) => { for (const r of rules) {
+      if (r.cssRules && !r.selectorText) walk(r.cssRules, ctx + "@" + (r.name ?? "?"))
+      else if (r.selectorText) { try { if (e.matches(r.selectorText)) out.push(ctx + " " + r.cssText.slice(0, 160)) } catch {} } } }
+    for (const s of document.styleSheets) { try { walk(s.cssRules, "") } catch {} }
+    return out.join("\n")
+  })
+  ```
+  Layer names in the output (`@base`, `@utilities`) show who wins: unlayered theme CSS beats any layer.
+- **Simulate failures**: `page.route(urlOrRegex, (r) => r.abort())`. Simulate stylesheet reordering: move `document.head` `<style>` elements to the end.
+
+## Pitfalls
+
+- `page.route` does not see the request after a redirect: block the first URL (e.g. `/api/themes/assets/<id>`, not the S3 URL it redirects to).
+- `transition-colors` also animates `outline-color`: wait (or disable transitions) before reading computed colours.
+- Escape can leave the current channel; close menus by clicking elsewhere (`page.mouse.click(x, y)`).
+- Never stop or restart the user's `make dev` (port 3000) — only your own background tasks.
+
+## Cleanup
+
+- Stop the demo server's background task (TaskStop); its trap deletes the work folder, database and Meilisearch index.
+- Delete the scratch folder: `find "./scratchdir/orb-visual-<topic>" -mindepth 1 -delete && rmdir "./scratchdir/orb-visual-<topic>"` (never `rm $VAR/*`).
+- Confirm `ss -ltnp | grep -E ':(3090|8090)\b'` prints nothing.
+
+## Report
+
+Say which views, themes and window sizes you checked and which you did not (mobile layout, Electron, Firefox are not covered by this workflow).

@@ -7,6 +7,8 @@
 #
 # Needs: Meilisearch up (make meili-up), node >= 22, go, pnpm, curl.
 # Voice calls also need LiveKit running (LIVEKIT_* from .env).
+# Runs next to `make dev` (own Vite cache). Logs: server.log and frontend.log
+# in the work folder (SEED_KEEP=1 keeps them).
 # Env: SEED_PORT (backend, default 8090), SEED_FRONTEND_PORT (default 3090),
 #      MEILI_URL, MEILI_KEY, SEED_KEEP=1 (keep the work folder for a later look).
 set -euo pipefail
@@ -112,19 +114,41 @@ if ! (cd "$ROOT/frontend" && SEED_BACKEND_URL="$BACKEND_URL" \
   exit 1
 fi
 
+# Vite allows one dev server per project unless told otherwise, and `make dev`
+# may be running: this one gets its own config with its own dependency cache
+# (so the two never rewrite each other's) and skips the lock.
+cat >"$WORK/vite.config.mjs" <<VITECONFIG
+import base from "$ROOT/frontend/vite.config.ts"
+export default async (env) => ({
+  ...(typeof base === "function" ? await base(env) : base),
+  cacheDir: "$WORK/vite-cache",
+})
+VITECONFIG
+
 echo "Starting the frontend on :$SEED_FRONT_PORT..."
 (
   cd "$ROOT/frontend"
   exec setsid env VITE_BACKEND_URL="$BACKEND_URL" \
-    pnpm exec vite --host 127.0.0.1 --port "$SEED_FRONT_PORT" --strictPort \
+    pnpm exec vite --config "$WORK/vite.config.mjs" --bypass-lock \
+    --host 127.0.0.1 --port "$SEED_FRONT_PORT" --strictPort \
     >"$WORK/frontend.log" 2>&1
 ) &
 FRONTEND_PID=$!
 
-for _ in $(seq 1 60); do
-  curl -fsS -o /dev/null "http://127.0.0.1:$SEED_FRONT_PORT" 2>/dev/null && break
+frontend_up=""
+for _ in $(seq 1 120); do
+  if curl -fsS -o /dev/null "http://127.0.0.1:$SEED_FRONT_PORT" 2>/dev/null; then
+    frontend_up=1
+    break
+  fi
+  kill -0 "$FRONTEND_PID" 2>/dev/null || break
   sleep 0.5
 done
+if [ -z "$frontend_up" ]; then
+  echo "screenshots-seed: the frontend did not start:" >&2
+  tail -20 "$WORK/frontend.log" >&2
+  exit 1
+fi
 
 cat <<EOF
 
