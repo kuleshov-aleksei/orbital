@@ -11,7 +11,13 @@ if (process.platform === "win32") {
 
   // https://github.com/electron/electron/issues/2237#issuecomment-126542840
   app.commandLine.appendSwitch("enable-usermedia-screen-capturing")
+
+  // Lets WebRTC encode AV1 on the GPU (NVENC/AMF/QSV). H.264 Media Foundation
+  // encoding is on by default. See frontend services/videoEncoding.ts.
+  app.commandLine.appendSwitch("enable-features", "WebRtcAV1HWEncode")
 } else if (process.platform === "linux") {
+  // No VA-API video encode (AcceleratedVideoEncoder): it is broken in
+  // Chromium 140, see docs/gpu-screensharing/NOTES.md.
   app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal,PipeWireCapturer")
 }
 

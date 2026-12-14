@@ -1,7 +1,12 @@
 import { computed } from "vue"
-import { createLocalVideoTrack, VideoPresets } from "livekit-client"
-import type { LocalVideoTrack, RemoteVideoTrack } from "livekit-client"
+import { createLocalVideoTrack, Track } from "livekit-client"
+import type { LocalVideoTrack, RemoteVideoTrack, VideoResolution } from "livekit-client"
 import { debugLog } from "@/utils/debug"
+import {
+  buildCameraOptions,
+  pickCameraCodec,
+  verifyHardwareEncoder,
+} from "@/services/videoEncoding"
 import { useUsersStore } from "@/stores/users"
 import { useVideoSettingsStore } from "@/stores"
 import type { LiveKitState } from "./useLiveKitState"
@@ -95,9 +100,12 @@ export function useLiveKitCamera(state: LiveKitState) {
     state.isStartingCamera.value = true
 
     try {
-      const videoOptions: { resolution: typeof VideoPresets.h1080; deviceId?: string } = {
-        resolution: VideoPresets.h1080,
-      }
+      // Hardware H.264 when available (1080p, 360/720/1080 layers), else VP8
+      // at 720p (360/720 layers). See services/videoEncoding.ts.
+      const codec = await pickCameraCodec({ width: 1920, height: 1080, frameRate: 30 })
+      const { resolution, publishOptions } = buildCameraOptions(codec)
+
+      const videoOptions: { resolution: VideoResolution; deviceId?: string } = { resolution }
 
       if (videoSettingsStore.selectedDeviceId) {
         videoOptions.deviceId = videoSettingsStore.selectedDeviceId
@@ -112,9 +120,19 @@ export function useLiveKitCamera(state: LiveKitState) {
 
       const trackToPublish = videoTrack
 
-      const publication = await state.room.value.localParticipant.publishTrack(trackToPublish)
+      const settings = trackToPublish.mediaStreamTrack.getSettings()
+      debugLog(
+        `[Camera] Publishing ${codec} ${settings.width ?? "?"}x${settings.height ?? "?"}@${settings.frameRate ?? "?"}`,
+      )
+
+      const publication = await state.room.value.localParticipant.publishTrack(trackToPublish, {
+        source: Track.Source.Camera,
+        ...publishOptions,
+      })
 
       if (publication) {
+        void verifyHardwareEncoder(trackToPublish, codec, { label: "Camera" })
+
         state.localCameraPublication.value = publication
         state.localCameraTrack.value = trackToPublish
         state.isCameraEnabled.value = true

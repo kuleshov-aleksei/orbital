@@ -20,6 +20,12 @@ import {
   WIN_AUDIO_EXIT_TARGET_GONE,
   type WinAudioCapture,
 } from "@/services/winAudio"
+import {
+  buildScreenSharePublishOptions,
+  pickScreenShareCodec,
+  resolveScreenShareTarget,
+  verifyHardwareEncoder,
+} from "@/services/videoEncoding"
 import type { ScreenShareQuality, VenmicSource, WinAudioTarget } from "@/types"
 import type { LiveKitState } from "./useLiveKitState"
 
@@ -47,7 +53,7 @@ export function useLiveKitScreenShare(state: LiveKitState) {
 
   /** Publishes a screen share audio track and records it in state. */
   const publishScreenShareAudio = async (
-    track: MediaStreamTrack,
+    track: MediaStreamTrack | LocalAudioTrack,
     onEnded: () => void,
   ): Promise<void> => {
     if (!state.room.value) throw new Error("Not connected to room")
@@ -58,7 +64,8 @@ export function useLiveKitScreenShare(state: LiveKitState) {
     })
     state.localScreenAudioPublication.value = audioPublication
     state.localScreenAudioTrack.value = audioPublication.track as LocalAudioTrack
-    track.onended = () => {
+    const mediaTrack = "mediaStreamTrack" in track ? track.mediaStreamTrack : track
+    mediaTrack.onended = () => {
       if (!state.isStoppingScreenShare.value) onEnded()
     }
   }
@@ -194,6 +201,59 @@ export function useLiveKitScreenShare(state: LiveKitState) {
     ])
   }
 
+  /**
+   * Publishes the captured screen as one high-quality layer on the best
+   * hardware codec (see services/videoEncoding.ts), with a bitrate cap
+   * scaled to the capture size and fps.
+   */
+  const publishScreenVideo = async (
+    track: MediaStreamTrack | LocalVideoTrack,
+    quality: ScreenShareQuality,
+    maxFrameRate: number,
+  ): Promise<void> => {
+    if (!state.room.value) throw new Error("Not connected to room")
+    const mediaTrack = "mediaStreamTrack" in track ? track.mediaStreamTrack : track
+
+    const target = resolveScreenShareTarget(mediaTrack, maxFrameRate)
+    const codec = await pickScreenShareCodec(target)
+    const encodingOptions = buildScreenSharePublishOptions(target, quality, codec, maxFrameRate)
+    const maxBitrate = encodingOptions.screenShareEncoding?.maxBitrate ?? 0
+    debugLog(
+      `[ScreenShare] Publishing ${quality}: ${codec} ${target.width}x${target.height}@${target.frameRate}, max ${(maxBitrate / 1_000_000).toFixed(1)} Mbps`,
+    )
+
+    const publication = await state.room.value.localParticipant.publishTrack(track, {
+      name: "screen-share",
+      source: Track.Source.ScreenShare,
+      ...encodingOptions,
+    })
+
+    state.localScreenVideoPublication.value = publication
+    const lkVideoTrack = publication.track as LocalVideoTrack
+    state.localScreenVideoTrack.value = lkVideoTrack
+    state.isScreenSharing.value = true
+    state.screenShareVersion.value++
+
+    if (lkVideoTrack) {
+      lkVideoTrack.on("ended", () => {
+        if (!state.isStoppingScreenShare.value) {
+          debugLog(`[LiveKit][INFO]: Screen share track ended (browser UI)`)
+          void stopScreenShare()
+        }
+      })
+      // Logs the encoder in use; a codec found running in software is skipped
+      // on the next share (no mid-share switch).
+      void verifyHardwareEncoder(lkVideoTrack, codec)
+    }
+
+    mediaTrack.onended = () => {
+      if (!state.isStoppingScreenShare.value) {
+        debugLog(`[LiveKit][INFO]: Display media track ended`)
+        void stopScreenShare()
+      }
+    }
+  }
+
   const startElectronScreenShare = async (
     quality: ScreenShareQuality,
     audio: boolean,
@@ -229,15 +289,6 @@ export function useLiveKitScreenShare(state: LiveKitState) {
       } else if (quality === "fullhd60") {
         maxFrameRate = 60
       }
-
-      // Degradation strategy per quality: adaptive holds fps (stable motion),
-      // text holds resolution (crisp documents/code), fullhd60 keeps SDK default.
-      const degradationPreference =
-        quality === "text"
-          ? ("maintain-resolution" as const)
-          : quality === "adaptive"
-            ? ("maintain-framerate" as const)
-            : undefined
 
       const platform = await getPlatform()
       const isLinux = platform === "linux"
@@ -349,45 +400,7 @@ export function useLiveKitScreenShare(state: LiveKitState) {
         `[LiveKit][INFO]: Electron screen share track settings: ${JSON.stringify(trackSettings)}, frameRate: ${trackSettings.frameRate}`,
       )
 
-      const publication = await state.room.value.localParticipant.publishTrack(
-        videoTrackFromStream,
-        {
-          name: "screen-share",
-          source: Track.Source.ScreenShare,
-          videoCodec: "vp8",
-          backupCodec: { codec: "h264" },
-          simulcast: false,
-          screenShareEncoding: {
-            maxBitrate: quality === "text" ? 3 * 1000 * 1000 : 20 * 1000 * 1000,
-            maxFramerate: maxFrameRate,
-          },
-          // Only set for adaptive/text — fullhd60 keeps previous behavior.
-          ...(degradationPreference ? { degradationPreference } : {}),
-        },
-      )
-
-      state.localScreenVideoPublication.value = publication
-
-      const lkVideoTrack = publication.track as LocalVideoTrack
-      state.localScreenVideoTrack.value = lkVideoTrack
-      state.isScreenSharing.value = true
-      state.screenShareVersion.value++
-
-      if (lkVideoTrack) {
-        lkVideoTrack.on("ended", () => {
-          if (!state.isStoppingScreenShare.value) {
-            debugLog(`[LiveKit][INFO]: Screen share track ended (browser UI)`)
-            void stopScreenShare()
-          }
-        })
-      }
-
-      videoTrackFromStream.onended = () => {
-        if (!state.isStoppingScreenShare.value) {
-          debugLog(`[LiveKit][INFO]: Display media track ended`)
-          void stopScreenShare()
-        }
-      }
+      await publishScreenVideo(videoTrackFromStream, quality, maxFrameRate)
 
       console.log("[ScreenShare] audio check:", {
         audio,
@@ -540,44 +553,7 @@ export function useLiveKitScreenShare(state: LiveKitState) {
           `[LiveKit][INFO]: Screen share track settings: ${JSON.stringify(trackSettings)}, frameRate: ${trackSettings.frameRate}`,
         )
 
-        const publication = await state.room.value.localParticipant.publishTrack(
-          videoTrackFromStream,
-          {
-            name: "screen-share",
-            source: Track.Source.ScreenShare,
-            videoCodec: "vp8",
-            backupCodec: { codec: "h264" },
-            simulcast: false,
-            screenShareEncoding: {
-              maxBitrate: 20 * 1000 * 1000,
-              maxFramerate: 60,
-            },
-            degradationPreference: "balanced",
-          },
-        )
-
-        state.localScreenVideoPublication.value = publication
-
-        const lkVideoTrack = publication.track as LocalVideoTrack
-        state.localScreenVideoTrack.value = lkVideoTrack
-        state.isScreenSharing.value = true
-        state.screenShareVersion.value++
-
-        if (lkVideoTrack) {
-          lkVideoTrack.on("ended", () => {
-            if (!state.isStoppingScreenShare.value) {
-              debugLog(`[LiveKit][INFO]: Screen share track ended (browser UI)`)
-              void stopScreenShare()
-            }
-          })
-        }
-
-        videoTrackFromStream.onended = () => {
-          if (!state.isStoppingScreenShare.value) {
-            debugLog(`[LiveKit][INFO]: Display media track ended`)
-            void stopScreenShare()
-          }
-        }
+        await publishScreenVideo(videoTrackFromStream, quality, 60)
 
         const audioTracks = displayStream.getAudioTracks()
         debugLog(`[LiveKit][INFO]: Audio tracks in stream: ${audioTracks.length}`)
@@ -619,29 +595,38 @@ export function useLiveKitScreenShare(state: LiveKitState) {
         state.screenShareQuality.value = quality
 
         debugLog(`[LiveKit][INFO]: 'Screen sharing started (fullhd60 raw mode)'`)
-      } else if (quality === "adaptive") {
-        await state.room.value.localParticipant.setScreenShareEnabled(
-          true,
-          {
-            audio: {
-              sampleRate: { ideal: 48000 },
-              echoCancellation: false,
-              noiseSuppression: false,
-            },
-            resolution: ScreenSharePresets.h1080fps30.resolution,
-            contentHint: "motion",
-            selfBrowserSurface: "exclude",
-            systemAudio: "include",
+      } else {
+        // adaptive (1080p30, motion) or text (1080p5, sharp text). Capture via
+        // LiveKit, then publish ourselves so the codec and bitrate come from
+        // the captured size, and the share is a single layer (no simulcast).
+        const frameRate = quality === "text" ? 5 : 30
+        const tracks = await state.room.value.localParticipant.createScreenTracks({
+          audio: {
+            sampleRate: { ideal: 48000 },
+            echoCancellation: false,
+            noiseSuppression: false,
           },
-          {
-            screenShareEncoding: {
-              maxBitrate: 20 * 1000 * 1000,
-              maxFramerate: 30,
-            },
-            degradationPreference: "maintain-framerate",
-            audioPreset: AudioPresets.musicHighQualityStereo,
-          },
-        )
+          resolution: { ...ScreenSharePresets.h1080fps30.resolution, frameRate },
+          contentHint: quality === "text" ? "text" : "motion",
+          selfBrowserSurface: "exclude",
+          systemAudio: "include",
+        })
+        const videoTrack = tracks.find((t) => t.kind === Track.Kind.Video) as
+          LocalVideoTrack | undefined
+        const audioTrack = tracks.find((t) => t.kind === Track.Kind.Audio) as
+          LocalAudioTrack | undefined
+
+        try {
+          if (!videoTrack) throw new Error("No video track obtained from display media")
+          await publishScreenVideo(videoTrack, quality, frameRate)
+        } catch (publishError) {
+          tracks.forEach((t) => t.stop())
+          throw publishError
+        }
+
+        if (audioTrack) {
+          await publishScreenShareAudio(audioTrack, () => void stopScreenShare())
+        }
 
         state.userScreenShareStates.value.set(state.getCurrentUserId(), {
           isSharing: true,
@@ -650,38 +635,7 @@ export function useLiveKitScreenShare(state: LiveKitState) {
 
         state.screenShareQuality.value = quality
 
-        debugLog(`[LiveKit][INFO]: 'Screen sharing started (adaptive mode)'`)
-      } else if (quality === "text") {
-        await state.room.value.localParticipant.setScreenShareEnabled(
-          true,
-          {
-            audio: {
-              sampleRate: { ideal: 48000 },
-              echoCancellation: false,
-              noiseSuppression: false,
-            },
-            resolution: {
-              width: 1920,
-              height: 1080,
-              frameRate: 5,
-            },
-            contentHint: "text",
-            selfBrowserSurface: "exclude",
-            systemAudio: "include",
-          },
-          {
-            degradationPreference: "maintain-resolution",
-          },
-        )
-
-        state.userScreenShareStates.value.set(state.getCurrentUserId(), {
-          isSharing: true,
-          quality: quality,
-        })
-
-        state.screenShareQuality.value = quality
-
-        debugLog(`[LiveKit][INFO]: 'Screen sharing started (text mode)'`)
+        debugLog(`[LiveKit][INFO]: 'Screen sharing started (${quality} mode)'`)
       }
 
       debugLog(`[LiveKit][INFO]: 'Screen sharing started successfully'`)

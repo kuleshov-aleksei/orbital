@@ -1,4 +1,4 @@
-import { RoomEvent, Track } from "livekit-client"
+import { RoomEvent, Track, VideoQuality } from "livekit-client"
 import { DisconnectReason } from "livekit-client"
 import type {
   Room,
@@ -86,6 +86,10 @@ export function useLiveKitEvents(state: LiveKitState, deps?: UseLiveKitEventsDep
     } else if (track.kind === Track.Kind.Video) {
       const videoTrack = track
       if (videoTrack.source === Track.Source.ScreenShare) {
+        // Screen shares are published as one full-quality layer; ask the SFU
+        // for it rather than letting adaptive stream pick by element size.
+        publication?.setVideoQuality(VideoQuality.HIGH)
+
         const currentTracks = state.remoteScreenTracks.value.get(participantId) || {}
         state.remoteScreenTracks.value.set(participantId, {
           ...currentTracks,

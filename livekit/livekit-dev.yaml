@@ -16,6 +16,11 @@ room:
   empty_timeout: 300
   # Max participants per room (matching Orbital config)
   max_participants: 10
+  enabled_codecs:
+  - mime: audio/opus
+  - mime: video/vp8
+  - mime: video/h264
+  - mime: video/av1
 
 # WebRTC settings
 rtc:

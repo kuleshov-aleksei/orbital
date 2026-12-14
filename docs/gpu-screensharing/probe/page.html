@@ -1,0 +1,182 @@
+<!doctype html>
+<html>
+<body>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function outbound(pc) {
+  const stats = await pc.getStats()
+  let out = null
+  const codecs = {}
+  stats.forEach((s) => {
+    if (s.type === "codec") codecs[s.id] = s.mimeType + (s.sdpFmtpLine ? " " + s.sdpFmtpLine : "")
+    if (s.type === "outbound-rtp" && s.kind === "video") out = s
+  })
+  if (!out) return null
+  return {
+    codec: codecs[out.codecId],
+    impl: out.encoderImplementation,
+    powerEfficient: out.powerEfficientEncoder,
+    framesEncoded: out.framesEncoded,
+    fps: out.framesPerSecond,
+    size: out.frameWidth + "x" + out.frameHeight,
+    limitedBy: out.qualityLimitationReason,
+    svc: out.scalabilityMode,
+    targetBitrate: out.targetBitrate,
+    bytesSent: out.bytesSent,
+    encodeMsPerFrame: out.framesEncoded ? Math.round((out.totalEncodeTime / out.framesEncoded) * 1000 * 10) / 10 : null,
+  }
+}
+
+// Chromium hides encoderImplementation/powerEfficientEncoder unless the page
+// has an active capture; a fake camera stream unlocks them.
+async function unlockStats() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } })
+    window.__keep = s
+    return true
+  } catch (e) {
+    return String(e)
+  }
+}
+
+// Loopback BWE starts at ~300 kbps; pin start/min bitrate so the encoder runs
+// at the target resolution from the first second.
+function mungeBitrate(sdp, kbps) {
+  return sdp.replace(/^(a=fmtp:\d+ .*)$/gm, `$1;x-google-start-bitrate=${kbps};x-google-min-bitrate=${Math.round(kbps * 0.75)};x-google-max-bitrate=${kbps}`)
+}
+
+async function runTest(cfg) {
+  const statsUnlocked = await unlockStats()
+  let { width: w, height: h } = cfg
+  const canvas = document.createElement("canvas")
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext("2d")
+  let frame = 0
+  const draw = () => {
+    frame++
+    ctx.fillStyle = `hsl(${(frame * 3) % 360},50%,30%)`
+    ctx.fillRect(0, 0, w, h)
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = `hsl(${(i * 37 + frame * 5) % 360},80%,60%)`
+      ctx.fillRect((i * 97 + frame * 13) % w, (i * 53 + frame * 7) % h, 160, 120)
+    }
+    ctx.fillStyle = "#fff"
+    ctx.font = "64px sans-serif"
+    ctx.fillText("frame " + frame, 50, 100)
+  }
+  draw()
+  const timer = setInterval(draw, 1000 / cfg.fps)
+
+  const encodingInfo = await navigator.mediaCapabilities
+    .encodingInfo({
+      type: "webrtc",
+      video: {
+        contentType: cfg.codec === "h264" ? "video/h264" : "video/" + cfg.codec,
+        width: w, height: h, bitrate: cfg.bitrate, framerate: cfg.fps,
+      },
+    })
+    .then((r) => ({ supported: r.supported, smooth: r.smooth, powerEfficient: r.powerEfficient }))
+    .catch((e) => ({ error: String(e) }))
+
+  const mcTypes = ["video/AV1", "video/h264", ...["640028", "4d0028", "42e028", "42e01f", "42001f"].map((id) => `video/H264;level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=${id}`)]
+  const mcAll = {}
+  for (const contentType of mcTypes) {
+    const r = await navigator.mediaCapabilities.encodingInfo({ type: "webrtc", video: { contentType, width: w, height: h, bitrate: cfg.bitrate, framerate: cfg.fps } }).catch((e) => ({ error: String(e) }))
+    mcAll[contentType.replace(/.*profile-level-id=/, "h264:")] = r.error ? r.error : `supported=${r.supported} pe=${r.powerEfficient}`
+  }
+  const track = canvas.captureStream(cfg.fps).getVideoTracks()[0]
+  if (cfg.hint) track.contentHint = cfg.hint
+
+  const pc1 = new RTCPeerConnection(cfg.inspect ? { encodedInsertableStreams: true } : {})
+  const pc2 = new RTCPeerConnection()
+  pc1.onicecandidate = (e) => e.candidate && pc2.addIceCandidate(e.candidate)
+  pc2.onicecandidate = (e) => e.candidate && pc1.addIceCandidate(e.candidate)
+  pc2.ontrack = (e) => {
+    const v = document.createElement("video")
+    v.muted = true
+    v.srcObject = new MediaStream([e.track])
+    v.play().catch(() => {})
+  }
+
+  const enc = { maxBitrate: cfg.bitrate, maxFramerate: cfg.fps }
+  if (cfg.svc) enc.scalabilityMode = cfg.svc
+  const tx = pc1.addTransceiver(track, { direction: "sendonly", sendEncodings: [enc] })
+
+  // INSPECT=1: list the H.264 NAL unit types of each keyframe (7=SPS, 8=PPS,
+  // 5=IDR, 1=non-IDR slice, 9=AUD, 6=SEI).
+  const keyframes = []
+  if (cfg.inspect) {
+    const { readable, writable } = tx.sender.createEncodedStreams()
+    const t0 = performance.now()
+    readable
+      .pipeThrough(new TransformStream({
+        transform(frame, ctl) {
+          if (frame.type === "key" && keyframes.length < 12) {
+            const b = new Uint8Array(frame.data)
+            const nals = []
+            for (let i = 0; i + 3 < b.length; i++) {
+              if (b[i] === 0 && b[i + 1] === 0 && b[i + 2] === 1) {
+                nals.push(b[i + 3] & 0x1f)
+                i += 3
+              }
+            }
+            const md = frame.getMetadata()
+            keyframes.push(`${((performance.now() - t0) / 1000).toFixed(1)}s ${md.width}x${md.height} ${b.length}B nals=[${nals.join(",")}]`)
+          }
+          ctl.enqueue(frame)
+        },
+      }))
+      .pipeTo(writable)
+  }
+  const caps = RTCRtpSender.getCapabilities("video").codecs
+  let prefs = caps.filter((c) => c.mimeType.toLowerCase() === "video/" + cfg.codec)
+  if (cfg.h264Profile) prefs = prefs.filter((c) => (c.sdpFmtpLine || "").includes("profile-level-id=" + cfg.h264Profile))
+  if (!prefs.length) {
+    clearInterval(timer)
+    return { error: "codec not offered", encodingInfo, codecs: caps.map((c) => c.mimeType + " " + (c.sdpFmtpLine || "")) }
+  }
+  tx.setCodecPreferences(prefs)
+  if (cfg.degrade) {
+    const p = tx.sender.getParameters()
+    p.degradationPreference = cfg.degrade
+    await tx.sender.setParameters(p).catch(() => {})
+  }
+
+  const kbps = Math.round(cfg.bitrate / 1000)
+  const m = (sdp) => (cfg.munge ? mungeBitrate(sdp, kbps) : sdp)
+  const offer = await pc1.createOffer()
+  await pc1.setLocalDescription(offer)
+  await pc2.setRemoteDescription({ type: "offer", sdp: m(offer.sdp) })
+  const answer = await pc2.createAnswer()
+  await pc2.setLocalDescription(answer)
+  await pc1.setRemoteDescription({ type: "answer", sdp: m(answer.sdp) })
+
+  // RESIZES="8:1280x720,16:1920x1080" changes the source size mid-stream
+  // (like resizing a shared window).
+  const resizes = new Map((cfg.resizes || "").split(",").filter(Boolean).map((r) => {
+    const [t, size] = r.split(":")
+    return [Number(t), size.split("x").map(Number)]
+  }))
+  const timeline = []
+  for (let s = 1; s <= cfg.duration; s++) {
+    await sleep(1000)
+    if (resizes.has(s)) {
+      ;[w, h] = resizes.get(s)
+      canvas.width = w
+      canvas.height = h
+      timeline.push(`-- resize to ${w}x${h}`)
+    }
+    const o = await outbound(pc1)
+    timeline.push(o ? `${s}s ${o.impl} pe=${o.powerEfficient} fps=${o.fps} ${o.size} lim=${o.limitedBy} enc=${o.encodeMsPerFrame}ms` : `${s}s no stats`)
+  }
+  const final = await outbound(pc1)
+  clearInterval(timer)
+  pc1.close()
+  pc2.close()
+  return { statsUnlocked, encodingInfo, mcAll, final, timeline, keyframes }
+}
+</script>
+</body>
+</html>
