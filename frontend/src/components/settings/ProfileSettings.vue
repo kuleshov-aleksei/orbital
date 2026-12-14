@@ -1,20 +1,15 @@
 <template>
-  <div class="space-y-4">
-    <h3
-      v-if="!hideHeader"
-      class="text-lg font-medium text-theme-text-primary flex items-center gap-2">
-      <PhUserCircle class="w-5 h-5 text-theme-accent" />
-      Profile
-    </h3>
-
-    <!-- Avatar + nickname -->
-    <div class="bg-theme-bg-tertiary rounded-lg p-4">
-      <div class="flex items-center gap-3">
+  <div>
+    <SettingsSection
+      id="avatar"
+      title="Avatar & name"
+      description="How you appear to everyone on this server.">
+      <div class="flex items-center gap-4 py-3">
         <div class="relative flex-shrink-0">
           <UserAvatar
             :nickname="userStore.nickname"
             :avatar-url="userStore.avatarUrl"
-            :size="64"
+            :size="80"
             status="online"
             :class="{ 'opacity-50': isUploadingAvatar }" />
           <!-- Avatar upload overlay for logged-in users -->
@@ -26,20 +21,20 @@
             aria-label="Change avatar"
             data-testid="profile-avatar-button"
             @click="triggerAvatarUpload">
-            <PhCamera class="w-5 h-5 text-white" />
+            <PhCamera class="w-6 h-6 text-white" />
           </button>
           <!-- Always-visible hint: touch screens have no hover to reveal the overlay -->
           <span
             v-if="userStore.isLoggedIn && !isUploadingAvatar"
-            class="pointer-events-none absolute -right-0.5 -top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-theme-accent text-theme-text-on-accent ring-2 ring-theme-bg-tertiary"
+            class="pointer-events-none absolute right-0 top-0 flex h-7 w-7 items-center justify-center rounded-full bg-theme-accent text-theme-text-on-accent ring-4 ring-theme-bg-primary"
             aria-hidden="true">
-            <PhCamera class="h-3.5 w-3.5" />
+            <PhCamera class="h-4 w-4" />
           </span>
           <!-- Loading spinner during upload -->
           <div
             v-if="isUploadingAvatar"
             class="absolute inset-0 flex items-center justify-center rounded-full bg-black/50">
-            <PhSpinner class="w-5 h-5 text-white animate-spin" />
+            <PhSpinner class="w-6 h-6 text-white animate-spin" />
           </div>
           <!-- Hidden file input -->
           <input
@@ -50,11 +45,11 @@
             @change="handleAvatarChange" />
         </div>
 
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0" data-setting="nickname">
           <!-- Nickname Display / Edit Mode -->
           <div v-if="!isEditingNickname" class="flex items-center gap-2">
             <div
-              class="font-medium text-theme-text-primary truncate"
+              class="text-lg font-semibold text-theme-text-primary truncate"
               data-testid="profile-nickname"
               :style="permissionsStore.nameStyleOf(userStore.userId)">
               {{ userStore.nickname }}
@@ -62,7 +57,7 @@
 
             <button
               type="button"
-              class="p-1 text-theme-text-muted hover:text-theme-text-primary transition-colors"
+              class="rounded-md p-1.5 text-theme-text-muted transition-colors hover:bg-theme-bg-hover hover:text-theme-text-primary"
               title="Edit nickname"
               aria-label="Edit nickname"
               @click="startEditingNickname">
@@ -77,28 +72,21 @@
               type="text"
               maxlength="32"
               placeholder="Enter nickname"
-              class="w-full px-3 py-1.5 bg-theme-bg-primary border border-theme-border rounded text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
-              @keyup.enter="saveNickname"
-              @keyup.esc="cancelEditingNickname" />
+              aria-label="Nickname"
+              class="h-10 w-full rounded-lg border border-theme-border bg-theme-bg-tertiary px-3 text-sm text-theme-text-primary focus:border-theme-accent focus:outline-none"
+              @keydown.enter="saveNickname"
+              @keydown.esc.prevent="cancelEditingNickname" />
 
             <div class="flex items-center gap-2">
-              <button
-                type="button"
+              <SettingsButton
+                variant="primary"
                 :disabled="isSaving || !editedNickname.trim()"
-                class="px-3 py-1 bg-theme-accent hover:bg-theme-accent/80 disabled:bg-theme-bg-tertiary disabled:cursor-not-allowed text-theme-text-on-accent text-xs rounded transition-colors"
                 @click="saveNickname">
-                <span v-if="isSaving">Saving...</span>
-
-                <span v-else>Save</span>
-              </button>
-
-              <button
-                type="button"
-                :disabled="isSaving"
-                class="px-3 py-1 bg-theme-bg-tertiary hover:bg-theme-bg-secondary disabled:cursor-not-allowed text-theme-text-primary text-xs rounded transition-colors"
-                @click="cancelEditingNickname">
+                {{ isSaving ? "Saving…" : "Save" }}
+              </SettingsButton>
+              <SettingsButton variant="ghost" :disabled="isSaving" @click="cancelEditingNickname">
                 Cancel
-              </button>
+              </SettingsButton>
             </div>
 
             <div v-if="errorMessage" class="text-xs text-red-400">
@@ -108,8 +96,8 @@
 
           <p
             v-if="userStore.isLoggedIn && !isEditingNickname"
-            class="text-xs text-theme-text-muted mt-1">
-            Click the avatar to change it (PNG or JPG, up to 5MB).
+            class="text-[13px] text-theme-text-muted mt-1">
+            Click your avatar to change it (PNG or JPG, up to 5 MB).
           </p>
 
           <!-- Avatar upload error -->
@@ -118,128 +106,96 @@
           </div>
         </div>
       </div>
-    </div>
+    </SettingsSection>
 
     <!-- Name colour: which held role colours the nickname -->
-    <div v-if="!userStore.isGuest" class="space-y-3 pt-2">
-      <div>
-        <span class="text-sm font-medium text-theme-text-primary block">Name color</span>
-        <p class="text-xs text-theme-text-muted mt-0.5">
-          Choose which of your roles colors your name.
+    <SettingsSection
+      v-if="!userStore.isGuest"
+      id="name-color"
+      title="Name color"
+      description="Choose which of your roles colors your name.">
+      <div class="py-3">
+        <p
+          v-if="colorableRoles.length < 2"
+          class="text-[13px] text-theme-text-muted"
+          data-testid="name-color-hint">
+          {{
+            colorableRoles.length === 0
+              ? "None of your roles has a color."
+              : `Your name uses the color of your only colored role, ${colorableRoles[0]!.name}.`
+          }}
         </p>
-      </div>
 
-      <p
-        v-if="colorableRoles.length < 2"
-        class="text-xs text-theme-text-muted bg-theme-bg-tertiary rounded-lg p-3"
-        data-testid="name-color-hint">
-        {{
-          colorableRoles.length === 0
-            ? "None of your roles has a color."
-            : `Your name uses the color of your only colored role, ${colorableRoles[0]!.name}.`
-        }}
-      </p>
-
-      <div v-else class="space-y-2" role="radiogroup" aria-label="Name color">
-        <button
-          v-for="option in colorOptions"
-          :key="option.id"
-          type="button"
-          role="radio"
-          :aria-checked="selectedColorRole === option.id"
+        <RadioCardGroup
+          v-else
+          :model-value="selectedColorRole"
+          :options="colorCards"
+          label="Name color"
           :disabled="isSavingColor"
-          class="w-full flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 disabled:cursor-wait"
-          :class="
-            selectedColorRole === option.id
-              ? 'border-theme-accent bg-theme-accent/10'
-              : 'border-theme-border hover:border-theme-bg-hover hover:bg-theme-bg-hover'
-          "
-          :data-testid="`name-color-option-${option.id || 'auto'}`"
-          @click="pickColorRole(option.id)">
-          <span
-            class="w-5 h-5 rounded-full flex-shrink-0 border border-theme-border"
-            :style="{ backgroundColor: option.color }"></span>
-
-          <div class="flex-1 min-w-0 text-left">
+          :columns="2"
+          test-id-prefix="name-color-option-"
+          @update:model-value="pickColorRole">
+          <template #leading="{ option }">
+            <span
+              class="w-5 h-5 rounded-full flex-shrink-0 border border-theme-border"
+              :style="{ backgroundColor: option.color }"></span>
+          </template>
+          <template #label="{ option }">
             <div class="text-sm font-medium truncate" :style="{ color: option.color }">
-              {{ userStore.nickname }}
-            </div>
-            <div class="text-xs text-theme-text-muted mt-0.5 truncate">{{ option.label }}</div>
-          </div>
-
-          <div
-            v-if="selectedColorRole === option.id"
-            class="w-5 h-5 rounded-full bg-theme-accent flex items-center justify-center flex-shrink-0">
-            <PhCheck class="w-3 h-3 text-white" />
-          </div>
-        </button>
-      </div>
-
-      <div v-if="colorError" class="text-xs text-red-400">{{ colorError }}</div>
-    </div>
-
-    <!-- Displayed badge: the one achievement shown next to the nickname -->
-    <div v-if="userStore.isLoggedIn" class="space-y-3 pt-2" data-testid="displayed-badge-settings">
-      <div>
-        <span class="text-sm font-medium text-theme-text-primary block">Displayed badge</span>
-        <p class="text-xs text-theme-text-muted mt-0.5">
-          The achievement shown next to your name in the member list.
-        </p>
-      </div>
-
-      <p
-        v-if="!myBadges.length"
-        class="text-xs text-theme-text-muted bg-theme-bg-tertiary rounded-lg p-3"
-        data-testid="displayed-badge-hint">
-        You don't have any badges yet.
-      </p>
-
-      <div v-else class="space-y-2" role="radiogroup" aria-label="Displayed badge">
-        <button
-          v-for="option in badgeOptions"
-          :key="option.id || 'auto'"
-          type="button"
-          role="radio"
-          :aria-checked="selectedBadge === option.id"
-          :disabled="isSavingBadge"
-          class="w-full flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 disabled:cursor-wait"
-          :class="
-            selectedBadge === option.id
-              ? 'border-theme-accent bg-theme-accent/10'
-              : 'border-theme-border hover:border-theme-bg-hover hover:bg-theme-bg-hover'
-          "
-          :data-testid="`displayed-badge-option-${option.id || 'auto'}`"
-          @click="pickBadge(option.id)">
-          <BadgeIcon v-if="option.badge" :badge="option.badge" :size="28" class="flex-shrink-0" />
-          <span
-            v-else
-            class="w-7 h-7 rounded-full bg-theme-bg-tertiary border border-theme-border flex items-center justify-center flex-shrink-0">
-            <PhMedal class="w-4 h-4 text-theme-text-muted" />
-          </span>
-
-          <div class="flex-1 min-w-0 text-left">
-            <div class="text-sm font-medium text-theme-text-primary truncate">
               {{ option.label }}
             </div>
-            <div class="text-xs text-theme-text-muted mt-0.5 break-words">
-              {{ option.detail }}
-            </div>
-          </div>
+          </template>
+        </RadioCardGroup>
 
-          <div
-            v-if="selectedBadge === option.id"
-            class="w-5 h-5 rounded-full bg-theme-accent flex items-center justify-center flex-shrink-0">
-            <PhCheck class="w-3 h-3 text-white" />
-          </div>
-        </button>
+        <div v-if="colorError" class="mt-2 text-xs text-red-400">{{ colorError }}</div>
       </div>
+    </SettingsSection>
 
-      <div v-if="badgeError" class="text-xs text-red-400" data-testid="displayed-badge-error">
-        {{ badgeError }}
+    <!-- Displayed badge: the one achievement shown next to the nickname -->
+    <SettingsSection
+      v-if="userStore.isLoggedIn"
+      id="badge"
+      title="Displayed badge"
+      description="The achievement shown next to your name in the member list."
+      data-testid="displayed-badge-settings">
+      <div class="py-3">
+        <p
+          v-if="!myBadges.length"
+          class="text-[13px] text-theme-text-muted"
+          data-testid="displayed-badge-hint">
+          You don't have any badges yet.
+        </p>
+
+        <RadioCardGroup
+          v-else
+          :model-value="selectedBadge"
+          :options="badgeOptions"
+          label="Displayed badge"
+          :disabled="isSavingBadge"
+          test-id-prefix="displayed-badge-option-"
+          @update:model-value="pickBadge">
+          <template #leading="{ option }">
+            <BadgeIcon v-if="option.badge" :badge="option.badge" :size="28" class="flex-shrink-0" />
+            <span
+              v-else
+              class="w-7 h-7 rounded-full bg-theme-bg-tertiary border border-theme-border flex items-center justify-center flex-shrink-0">
+              <PhMedal class="w-4 h-4 text-theme-text-muted" />
+            </span>
+          </template>
+        </RadioCardGroup>
+
+        <div
+          v-if="badgeError"
+          class="mt-2 text-xs text-red-400"
+          data-testid="displayed-badge-error">
+          {{ badgeError }}
+        </div>
       </div>
-    </div>
+    </SettingsSection>
 
-    <TypingPhraseSettings v-if="userStore.isLoggedIn" />
+    <SettingsSection v-if="userStore.isLoggedIn" id="typing-phrases" title="Typing phrases">
+      <TypingPhraseSettings />
+    </SettingsSection>
 
     <!-- Avatar Crop Modal -->
     <AvatarCropModal
@@ -257,11 +213,10 @@ import UserAvatar from "@/components/UserAvatar.vue"
 import BadgeIcon from "@/components/badges/BadgeIcon.vue"
 import AvatarCropModal from "@/components/AvatarCropModal.vue"
 import TypingPhraseSettings from "./TypingPhraseSettings.vue"
-import { PhUserCircle, PhPencil, PhCamera, PhSpinner, PhCheck, PhMedal } from "@phosphor-icons/vue"
-
-defineProps<{
-  hideHeader?: boolean
-}>()
+import SettingsSection from "./ui/SettingsSection.vue"
+import SettingsButton from "./ui/SettingsButton.vue"
+import RadioCardGroup from "./ui/RadioCardGroup.vue"
+import { PhPencil, PhCamera, PhSpinner, PhMedal } from "@phosphor-icons/vue"
 
 const userStore = useUserStore()
 const permissionsStore = usePermissionsStore()
@@ -288,6 +243,16 @@ const colorOptions = computed(() => {
     ...colorableRoles.value.map((r) => ({ id: r.id, label: r.name, color: r.color })),
   ]
 })
+
+/** Cards preview the nickname in each color; the role name goes underneath. */
+const colorCards = computed(() =>
+  colorOptions.value.map((o) => ({
+    value: o.id,
+    label: userStore.nickname,
+    description: o.label,
+    color: o.color,
+  })),
+)
 
 const isSavingColor = ref(false)
 const colorError = ref("")
@@ -319,15 +284,15 @@ const badgeOptions = computed(() => {
   const newest = myBadges.value[0]
   return [
     {
-      id: "",
+      value: "",
       label: "Automatic",
-      detail: newest ? `Newest badge: ${newest.name}` : "Your newest badge",
+      description: newest ? `Newest badge: ${newest.name}` : "Your newest badge",
       badge: null,
     },
     ...myBadges.value.map((b) => ({
-      id: b.id,
+      value: b.id,
       label: b.name,
-      detail: b.description || awardedLabel(b.assignedAt),
+      description: b.description || awardedLabel(b.assignedAt),
       badge: b,
     })),
   ]

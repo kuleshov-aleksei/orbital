@@ -1,6 +1,5 @@
 <template>
-  <div class="bg-theme-bg-tertiary rounded-lg p-4" data-testid="email-change-section">
-    <div class="font-medium text-theme-text-primary mb-1">Email</div>
+  <div class="py-3" data-testid="email-change-section">
     <div class="flex items-center gap-2 min-w-0 mb-3">
       <span class="text-sm text-theme-text-secondary truncate" data-testid="current-email">
         {{ userStore.email || "No email" }}
@@ -93,7 +92,7 @@ const configStore = useConfigStore()
 const connectionStore = useConnectionStore()
 
 const inputClass =
-  "w-full px-3 py-2 bg-theme-bg-secondary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
+  "h-10 w-full px-3 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
 
 const open = ref(false)
 const newEmail = ref("")

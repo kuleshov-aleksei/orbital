@@ -1,94 +1,93 @@
 <template>
-  <div class="space-y-4">
-    <h3
-      v-if="!hideHeader"
-      class="text-lg font-medium text-theme-text-primary flex items-center gap-2">
-      <PhInfo class="w-5 h-5 text-theme-accent" />
-      About
-    </h3>
-
-    <!-- Application Version & GitHub -->
-    <div class="pt-2 border-t border-theme-border">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <PhInfo class="w-4 h-4 text-theme-text-muted" />
-
-          <span class="text-sm font-medium text-theme-text-secondary">Version</span>
-        </div>
-
-        <button
-          type="button"
-          class="flex items-center gap-1.5 text-sm text-theme-text-primary hover:text-theme-accent transition-colors"
-          @click="handleOpenExternal('https://github.com/kuleshov-aleksei/orbital')">
+  <div>
+    <SettingsSection id="version" title="Version">
+      <SettingRow
+        :label="`Orbital ${appVersion}`"
+        description="Open source, made for small friend groups.">
+        <SettingsButton
+          variant="ghost"
+          @click="openExternal('https://github.com/kuleshov-aleksei/orbital')">
           <PhGithubLogo class="w-4 h-4" />
-          <span>GitHub</span>
-        </button>
-      </div>
+          GitHub
+        </SettingsButton>
+      </SettingRow>
+    </SettingsSection>
 
-      <p class="text-sm text-theme-text-muted mt-1 font-mono">
-        {{ appVersion }}
-      </p>
-    </div>
-
-    <p class="text-sm text-theme-text-muted">
-      This application uses the following open source libraries.
-    </p>
-
-    <div v-if="loading" class="py-4 text-center text-theme-text-muted">Loading licenses...</div>
-
-    <div v-else-if="error" class="py-4 text-center text-red-400">
-      {{ error }}
-    </div>
-
-    <div v-else class="space-y-2 max-h-96 overflow-y-auto pr-2">
-      <div
-        v-for="lib in licenses"
-        :key="lib.name"
-        class="p-3 bg-theme-bg-tertiary rounded-lg"
-        :class="{ 'border-l-2 border-theme-accent': lib.custom }">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-theme-text-primary truncate">{{ lib.name }}</span>
-            </div>
-            <p v-if="lib.custom" class="text-sm text-theme-text-secondary mt-1">
-              {{ lib.custom }}
-            </p>
-            <p
-              v-else-if="lib.description"
-              class="text-sm text-theme-text-muted mt-0.5 line-clamp-2">
-              {{ lib.description }}
-            </p>
-          </div>
-          <div class="flex-shrink-0 text-right">
-            <span
-              class="inline-block px-2 py-0.5 text-xs font-medium rounded"
-              :class="getLicenseClass(lib.license)">
-              {{ lib.license }}
-            </span>
-            <button
-              v-if="lib.url"
-              type="button"
-              class="block mt-1 text-xs text-theme-accent hover:text-theme-accent/80"
-              @click="handleOpenExternal(lib.url)">
-              View Repo
-            </button>
-          </div>
+    <SettingsSection
+      id="licenses"
+      title="Open source licenses"
+      description="Orbital is built on these libraries.">
+      <div class="py-3">
+        <div v-if="loading" class="py-4 text-center text-sm text-theme-text-muted">
+          Loading licenses…
         </div>
+
+        <div v-else-if="error" class="py-4 text-center text-sm text-red-400">
+          {{ error }}
+        </div>
+
+        <template v-else>
+          <input
+            v-model="filter"
+            type="search"
+            placeholder="Filter libraries"
+            aria-label="Filter libraries"
+            class="mb-3 h-9 w-full rounded-lg border border-theme-border bg-theme-bg-tertiary px-3 text-sm text-theme-text-primary focus:border-theme-accent focus:outline-none" />
+          <ul
+            class="divide-y divide-theme-border/60 rounded-lg border border-theme-border bg-theme-bg-secondary/60">
+            <li
+              v-for="lib in filteredLicenses"
+              :key="lib.name"
+              class="flex items-start justify-between gap-3 px-3 py-2.5"
+              :class="{ 'border-l-2 border-l-theme-accent': lib.custom }">
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-sm font-medium text-theme-text-primary">
+                  {{ lib.name }}
+                </div>
+                <p v-if="lib.custom" class="mt-0.5 text-[13px] text-theme-text-secondary">
+                  {{ lib.custom }}
+                </p>
+                <p
+                  v-else-if="lib.description"
+                  class="mt-0.5 line-clamp-2 text-[13px] text-theme-text-muted">
+                  {{ lib.description }}
+                </p>
+              </div>
+              <div class="flex shrink-0 flex-col items-end gap-1">
+                <span
+                  class="rounded-full bg-theme-bg-tertiary px-2 py-0.5 text-[11px] font-medium text-theme-text-secondary">
+                  {{ lib.license }}
+                </span>
+                <button
+                  v-if="lib.url"
+                  type="button"
+                  class="text-xs text-theme-accent hover:underline"
+                  @click="openExternal(lib.url)">
+                  Source
+                </button>
+              </div>
+            </li>
+            <li
+              v-if="!filteredLicenses.length"
+              class="px-3 py-4 text-center text-sm text-theme-text-muted">
+              No library matches "{{ filter }}".
+            </li>
+          </ul>
+        </template>
       </div>
-    </div>
+    </SettingsSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue"
-import { PhInfo, PhGithubLogo } from "@phosphor-icons/vue"
-import { isElectron, getLicenses, openExternal } from "@/services/electron"
+import { computed, ref, onMounted } from "vue"
+import { PhGithubLogo } from "@phosphor-icons/vue"
+import { isElectron, getLicenses } from "@/services/electron"
+import { openExternal } from "@/services/platform"
 import type { License } from "@/types"
-
-defineProps<{
-  hideHeader?: boolean
-}>()
+import SettingsSection from "./ui/SettingsSection.vue"
+import SettingRow from "./ui/SettingRow.vue"
+import SettingsButton from "./ui/SettingsButton.vue"
 
 declare const __APP_VERSION__: string
 
@@ -98,13 +97,14 @@ const error = ref("")
 
 const appVersion = __APP_VERSION__
 
-function handleOpenExternal(url: string) {
-  if (isElectron()) {
-    openExternal(url)
-  } else {
-    window.open(url, "_blank", "noopener")
-  }
-}
+const filter = ref("")
+const filteredLicenses = computed(() => {
+  const q = filter.value.trim().toLowerCase()
+  if (!q) return licenses.value
+  return licenses.value.filter(
+    (l) => l.name.toLowerCase().includes(q) || l.license.toLowerCase().includes(q),
+  )
+})
 
 onMounted(async () => {
   try {
@@ -126,30 +126,4 @@ onMounted(async () => {
     loading.value = false
   }
 })
-
-function getLicenseClass(license: string) {
-  const mit = ["MIT"]
-  const apache = ["Apache-2.0", "Apache 2.0"]
-  const bsd = ["BSD-2-Clause", "BSD-3-Clause", "BSD", "ISC"]
-  const gpl = ["GPL", "GPL-3.0", "GPL-2.0", "AGPL-3.0"]
-  const mpl = ["MPL-2.0", "Mozilla"]
-
-  const upper = license.toUpperCase()
-  if (mit.some((l) => upper.includes(l.toUpperCase()))) {
-    return "bg-green-900 text-green-300"
-  }
-  if (apache.some((l) => upper.includes(l.toUpperCase()))) {
-    return "bg-blue-900 text-blue-300"
-  }
-  if (bsd.some((l) => upper.includes(l.toUpperCase()))) {
-    return "bg-purple-900 text-purple-300"
-  }
-  if (gpl.some((l) => upper.includes(l.toUpperCase()))) {
-    return "bg-orange-900 text-orange-300"
-  }
-  if (mpl.some((l) => upper.includes(l.toUpperCase()))) {
-    return "bg-red-900 text-red-300"
-  }
-  return "bg-gray-600 text-gray-300"
-}
 </script>

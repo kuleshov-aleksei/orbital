@@ -1,13 +1,5 @@
 <template>
-  <div class="pt-3" data-testid="soundboard-hotkeys">
-    <div class="flex items-center justify-between mb-2">
-      <span class="text-sm font-medium text-theme-text-primary">Soundboard shortcuts</span>
-    </div>
-    <p class="text-xs text-theme-text-muted mb-3">
-      Play a sound in your current call from anywhere. F-keys and numpad keys work without a
-      modifier.
-    </p>
-
+  <div class="py-3" data-testid="soundboard-hotkeys">
     <div class="space-y-2">
       <div v-for="row in rows" :key="row.id" data-testid="soundboard-hotkey-row">
         <div class="flex items-center gap-2">

@@ -57,7 +57,9 @@ export const useVideoSettingsStore = defineStore("videoSettings", () => {
 
   async function requestPermissionsAndEnumerate(): Promise<VideoDevice[]> {
     try {
-      await navigator.mediaDevices.getUserMedia({ video: true })
+      // Labels are only exposed after a grant; release the camera right away.
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true })
+      stream.getTracks().forEach((t) => t.stop())
       return await enumerateDevices()
     } catch (e) {
       console.warn("Failed to request camera permissions:", e)

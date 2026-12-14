@@ -51,29 +51,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { PhMicrophone } from "@phosphor-icons/vue"
 import { useAudioSettingsStore } from "@/stores"
-import { useVoiceActivity } from "@/composables/useVoiceActivity"
+import { useMicTest } from "@/composables/useMicTest"
 
 const audioStore = useAudioSettingsStore()
 
-const stream = shallowRef<MediaStream | null>(null)
-const isStarting = ref(false)
-const error = ref<string | null>(null)
 const selectedDevice = ref<string>(audioStore.inputDeviceId ?? "")
 
-const isActive = computed(() => stream.value !== null)
-
-const { audioLevel, cleanup: cleanupAnalysis } = useVoiceActivity({
-  stream,
-  isMuted: ref(false),
-  updateInterval: 50,
-})
-
-// RMS of normal speech sits around 0.02–0.2; scale so talking fills most of the bar.
-const levelPercent = computed(() => Math.min(100, Math.round(audioLevel.value * 500)))
-const isHearing = computed(() => levelPercent.value > 4)
+// The lobby unmounts as soon as a room is joined; useMicTest frees the mic before LiveKit takes it.
+const { isActive, isStarting, error, levelPercent, isHearing, start, stop, restartIfActive } =
+  useMicTest(selectedDevice)
 
 const statusText = computed(() => {
   if (error.value) return error.value
@@ -81,62 +70,10 @@ const statusText = computed(() => {
   return isHearing.value ? "Sounding good!" : "Say something…"
 })
 
-function buildConstraints(): MediaTrackConstraints {
-  const base = audioStore.audioConstraints
-  const constraints: MediaTrackConstraints = typeof base === "object" ? { ...base } : {}
-  if (selectedDevice.value) constraints.deviceId = { exact: selectedDevice.value }
-  return constraints
-}
-
-function releaseStream() {
-  stream.value?.getTracks().forEach((t) => t.stop())
-  stream.value = null
-  cleanupAnalysis()
-}
-
-async function start() {
-  if (isStarting.value) return
-  isStarting.value = true
-  error.value = null
-  try {
-    const media = await navigator.mediaDevices.getUserMedia({ audio: buildConstraints() })
-    releaseStream()
-    stream.value = media
-    // Labels are only available after permission is granted.
-    await audioStore.enumerateInputDevices()
-  } catch (e) {
-    const name = e instanceof DOMException ? e.name : ""
-    error.value =
-      name === "NotAllowedError"
-        ? "Microphone access was blocked. Allow it in your browser settings."
-        : name === "NotFoundError" || name === "OverconstrainedError"
-          ? "No microphone found."
-          : "Couldn't start the microphone."
-  } finally {
-    isStarting.value = false
-  }
-}
-
-function stop() {
-  releaseStream()
-}
-
 watch(selectedDevice, (deviceId) => {
   if ((audioStore.inputDeviceId ?? "") !== deviceId) {
     audioStore.setInputDeviceId(deviceId || null)
   }
-  if (isActive.value) void start()
-})
-
-function handleVisibility() {
-  if (document.hidden) stop()
-}
-
-onMounted(() => document.addEventListener("visibilitychange", handleVisibility))
-
-// The lobby unmounts as soon as a room is joined; free the mic before LiveKit takes it.
-onBeforeUnmount(() => {
-  document.removeEventListener("visibilitychange", handleVisibility)
-  releaseStream()
+  restartIfActive()
 })
 </script>

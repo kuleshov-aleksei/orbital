@@ -67,12 +67,29 @@
         </button>
       </div>
     </div>
+
+    <!-- Everything else (output device, mic test, camera) lives in Settings -->
+    <button
+      type="button"
+      class="flex w-full items-center justify-between text-theme-text-secondary transition-colors hover:text-theme-text-primary"
+      :class="
+        sheet
+          ? 'min-h-12 px-4 border-t border-theme-border/60 text-sm'
+          : 'pt-2 border-t border-theme-border text-xs'
+      "
+      data-testid="open-voice-settings"
+      @click="openVoiceSettings">
+      Voice & video settings
+      <PhCaretRight :class="sheet ? 'w-4 h-4' : 'w-3.5 h-3.5'" />
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from "vue"
-import { useAudioSettingsStore } from "@/stores"
+import { PhCaretRight } from "@phosphor-icons/vue"
+import { useAudioSettingsStore, useModalStore } from "@/stores"
+import { isMonitorDevice } from "@/stores/audioSettings"
 
 interface Props {
   /** "compact": desktop dropdown sizing. "sheet": 44px+ touch rows for the mobile call sheet. */
@@ -83,7 +100,15 @@ const props = withDefaults(defineProps<Props>(), {
   variant: "compact",
 })
 
+const emit = defineEmits<{ "open-settings": [] }>()
+
 const sheet = computed(() => props.variant === "sheet")
+const modalStore = useModalStore()
+
+function openVoiceSettings() {
+  emit("open-settings")
+  modalStore.openUserSettingsModal("voice")
+}
 const selectId = useId()
 
 const audioStore = useAudioSettingsStore()
@@ -92,7 +117,7 @@ const selectedInputDevice = ref<string>("")
 const availableInputDevices = ref<{ deviceId: string; label: string }[]>([])
 
 const filteredInputDevices = computed(() =>
-  availableInputDevices.value.filter((d) => !d.label.toLowerCase().startsWith("monitor")),
+  availableInputDevices.value.filter((d) => !isMonitorDevice(d.label)),
 )
 
 const toggles = computed(() => [

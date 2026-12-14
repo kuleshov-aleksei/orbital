@@ -1,84 +1,62 @@
 <template>
-  <div class="space-y-4" data-testid="web-app-settings">
-    <h3
-      v-if="!hideHeader"
-      class="text-lg font-medium text-theme-text-primary flex items-center gap-2">
-      <PhDeviceMobile class="w-5 h-5 text-theme-accent" />
-      App & notifications
-    </h3>
+  <div data-testid="web-app-settings">
+    <SettingsSection id="install" title="Install">
+      <div class="space-y-3 py-3">
+        <p v-if="standalone" class="text-sm text-theme-text-secondary" data-testid="pwa-installed">
+          Orbital Lite is running as an installed app.
+        </p>
+        <template v-else-if="ios">
+          <p class="text-sm text-theme-text-secondary">
+            Add Orbital Lite to your Home Screen to open it like an app and get message
+            notifications: tap
+            <PhExport class="inline w-4 h-4 align-text-bottom" aria-label="Share" />
+            <span class="font-medium text-theme-text-primary">Share</span>, then
+            <span class="font-medium text-theme-text-primary">Add to Home Screen</span>.
+          </p>
+          <p class="text-[13px] text-theme-text-muted">
+            Voice calls only continue while the app is open on screen.
+          </p>
+        </template>
+        <SettingRow
+          v-else
+          label="Install Orbital Lite"
+          description="Its own window, a home screen or dock icon, and an icon badge for unread channels."
+          setting="install">
+          <SettingsButton
+            v-if="canInstall"
+            variant="primary"
+            data-testid="pwa-install"
+            @click="install">
+            <PhDownloadSimple class="w-4 h-4" />
+            Install app
+          </SettingsButton>
+          <span v-else class="block max-w-48 text-right text-xs text-theme-text-muted">
+            Use your browser's menu ("Install app" or "Add to Home screen").
+          </span>
+        </SettingRow>
+      </div>
+    </SettingsSection>
 
-    <!-- Install -->
-    <div class="bg-theme-bg-tertiary rounded-lg p-4 space-y-2">
-      <h4 class="text-sm font-medium text-theme-text-primary">Install</h4>
-      <p v-if="standalone" class="text-sm text-theme-text-muted" data-testid="pwa-installed">
-        Orbital Lite is running as an installed app.
-      </p>
-      <template v-else-if="ios">
-        <p class="text-sm text-theme-text-muted">
-          Add Orbital Lite to your Home Screen to open it like an app and get message notifications:
-          tap
-          <PhExport class="inline w-4 h-4 align-text-bottom" aria-label="Share" />
-          <span class="font-medium text-theme-text-secondary">Share</span>, then
-          <span class="font-medium text-theme-text-secondary">Add to Home Screen</span>.
-        </p>
-        <p class="text-xs text-theme-text-muted">
-          Voice calls only continue while the app is open on screen.
-        </p>
-      </template>
-      <template v-else>
-        <p class="text-sm text-theme-text-muted">
-          Install Orbital Lite as an app: its own window, a home screen or dock icon, and an icon
-          badge for unread channels.
-        </p>
-        <button
-          v-if="canInstall"
-          type="button"
-          class="px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors"
-          data-testid="pwa-install"
-          @click="install">
-          Install app
-        </button>
-        <p v-else class="text-xs text-theme-text-muted">
-          Use your browser's menu ("Install app" or "Add to Home screen").
-        </p>
-      </template>
-    </div>
-
-    <!-- Notifications -->
-    <div class="bg-theme-bg-tertiary rounded-lg p-4 space-y-2">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <h4 id="web-push-label" class="text-sm font-medium text-theme-text-primary">
-            Message notifications on this device
-          </h4>
-          <p class="text-xs text-theme-text-muted mt-0.5">{{ statusText }}</p>
-        </div>
-        <button
+    <SettingsSection id="push" title="Notifications">
+      <SettingRow
+        id="web-push-label"
+        label="Message notifications on this device"
+        :description="statusText"
+        setting="push">
+        <ToggleSwitch
           v-if="status === 'on' || status === 'off'"
-          type="button"
-          role="switch"
-          :aria-checked="status === 'on'"
-          aria-labelledby="web-push-label"
+          :model-value="status === 'on'"
+          labelledby="web-push-label"
           :disabled="busy"
           data-testid="web-push-toggle"
-          class="relative inline-flex h-6 w-12 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-theme-accent focus:ring-offset-2 focus:ring-offset-theme-bg-primary disabled:opacity-50"
-          :class="status === 'on' ? 'bg-theme-accent' : 'bg-theme-bg-hover'"
-          @click="toggle">
-          <span
-            class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-            :class="status === 'on' ? 'translate-x-7' : 'translate-x-1'" />
-        </button>
-      </div>
+          @update:model-value="toggle" />
+      </SettingRow>
 
       <!-- Dev builds only: the backend route exists only in development mode -->
-      <div v-if="isDev && status === 'on'" class="pt-2 space-y-2" data-testid="web-push-test">
-        <button
-          type="button"
-          class="px-3 py-1.5 bg-theme-bg-hover hover:bg-theme-bg-secondary text-theme-text-primary rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
-          :disabled="testing"
-          @click="sendTestPush">
+      <div v-if="isDev && status === 'on'" class="py-3 space-y-2" data-testid="web-push-test">
+        <SettingsButton :disabled="testing" @click="sendTestPush">
           {{ testing ? "Sending…" : "Send test notification" }}
-        </button>
+        </SettingsButton>
         <p v-if="testError" class="text-xs text-red-400">{{ testError }}</p>
         <ul v-if="testResults" class="space-y-1 text-xs">
           <li v-if="testResults.length === 0" class="text-theme-text-muted">
@@ -88,37 +66,27 @@
             v-for="r in testResults"
             :key="r.endpoint"
             class="break-words"
-            :class="r.error ? 'text-red-400' : 'text-green-400'">
+            :class="r.error ? 'text-red-400' : 'text-emerald-400'">
             {{ r.host }}{{ r.endpoint === ownEndpoint ? " (this device)" : "" }}:
             {{ r.error || "accepted" }}
           </li>
         </ul>
       </div>
-    </div>
+    </SettingsSection>
 
-    <!-- Update -->
-    <div
-      v-if="updateAvailable"
-      class="bg-theme-bg-tertiary rounded-lg p-4 flex items-center justify-between gap-4">
-      <div>
-        <h4 class="text-sm font-medium text-theme-text-primary">Update available</h4>
-        <p class="text-xs text-theme-text-muted mt-0.5">
-          Reload to use the new version. A voice call in progress will end.
-        </p>
-      </div>
-      <button
-        type="button"
-        class="px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg text-sm font-medium transition-colors flex-shrink-0"
-        @click="applyUpdate">
-        Reload
-      </button>
-    </div>
+    <SettingsSection v-if="updateAvailable" id="updates" title="Updates">
+      <SettingRow
+        label="Update available"
+        description="Reload to use the new version. A voice call in progress will end.">
+        <SettingsButton variant="primary" @click="applyUpdate">Reload</SettingsButton>
+      </SettingRow>
+    </SettingsSection>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
-import { PhDeviceMobile, PhExport } from "@phosphor-icons/vue"
+import { PhDownloadSimple, PhExport } from "@phosphor-icons/vue"
 import {
   applyUpdate,
   canInstall,
@@ -136,8 +104,10 @@ import {
   webPushStatus as status,
 } from "@/services/webPush"
 import { useConfigStore } from "@/stores/config"
-
-withDefaults(defineProps<{ hideHeader?: boolean }>(), { hideHeader: false })
+import SettingsSection from "./ui/SettingsSection.vue"
+import SettingRow from "./ui/SettingRow.vue"
+import SettingsButton from "./ui/SettingsButton.vue"
+import ToggleSwitch from "./ui/ToggleSwitch.vue"
 
 const configStore = useConfigStore()
 const ios = isIOS()

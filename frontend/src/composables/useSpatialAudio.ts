@@ -1,6 +1,8 @@
 import { ref, onUnmounted, watch, type Ref } from "vue"
 import type { RemoteAudioTrack } from "livekit-client"
 import { EARSHOT_RADIUS, MAX_BOOMBOX_VOLUME } from "@/world/WorldConfig"
+import { useAudioSettingsStore } from "@/stores/audioSettings"
+import { applySinkId } from "@/services/audioOutput"
 
 export interface Vector2 {
   x: number
@@ -21,6 +23,9 @@ export function useSpatialAudio(options: {
   isDeafened?: Ref<boolean>
 }) {
   const audioContextRef = ref<AudioContext | null>(null)
+  const audioSettingsStore = useAudioSettingsStore()
+  // Every voice/boombox path ends here: master output volume (Settings › Voice & Video).
+  let masterGain: GainNode | null = null
   const pannerNodes = new Map<string, PannerNode>()
   const muteNodes = new Map<string, GainNode>()
   const gainNodes = new Map<string, GainNode>()
@@ -34,8 +39,27 @@ export function useSpatialAudio(options: {
     if (audioContextRef.value) return audioContextRef.value
     const ctx = new AudioContext()
     audioContextRef.value = ctx
+    masterGain = ctx.createGain()
+    masterGain.gain.value = audioSettingsStore.outputVolume / 100
+    masterGain.connect(ctx.destination)
+    void applySinkId(ctx, audioSettingsStore.outputDeviceId)
     return ctx
   }
+
+  const output = (): AudioNode => {
+    const ctx = initializeAudio()
+    return masterGain ?? ctx.destination
+  }
+
+  watch(
+    () => audioSettingsStore.outputVolume,
+    (volume) => masterGain?.gain.setTargetAtTime(volume / 100, 0, 0.05),
+  )
+
+  watch(
+    () => audioSettingsStore.outputDeviceId,
+    (deviceId) => void applySinkId(audioContextRef.value, deviceId),
+  )
 
   const resumeAudio = async (): Promise<void> => {
     const ctx = initializeAudio()
@@ -67,7 +91,7 @@ export function useSpatialAudio(options: {
     if (isMobile) {
       const gain = ctx.createGain()
       gain.gain.value = 0
-      source.connect(gain).connect(ctx.destination)
+      source.connect(gain).connect(output())
       gainNodes.set(userId, gain)
     } else {
       const panner = ctx.createPanner()
@@ -83,7 +107,7 @@ export function useSpatialAudio(options: {
       panner.positionZ.value = 1000
       const mute = ctx.createGain()
       mute.gain.value = 0
-      source.connect(panner).connect(mute).connect(ctx.destination)
+      source.connect(panner).connect(mute).connect(output())
       pannerNodes.set(userId, panner)
       muteNodes.set(userId, mute)
     }
@@ -141,7 +165,7 @@ export function useSpatialAudio(options: {
     if (isMobile) {
       const gain = ctx.createGain()
       gain.gain.value = 0
-      source.connect(gain).connect(ctx.destination)
+      source.connect(gain).connect(output())
       gainNodes.set(BOOMBOX_KEY, gain)
     } else {
       const panner = ctx.createPanner()
@@ -157,7 +181,7 @@ export function useSpatialAudio(options: {
       panner.positionZ.value = 1000
       const mute = ctx.createGain()
       mute.gain.value = 0
-      source.connect(panner).connect(mute).connect(ctx.destination)
+      source.connect(panner).connect(mute).connect(output())
       pannerNodes.set(BOOMBOX_KEY, panner)
       muteNodes.set(BOOMBOX_KEY, mute)
     }
@@ -299,6 +323,7 @@ export function useSpatialAudio(options: {
       void audioContextRef.value.close()
       audioContextRef.value = null
     }
+    masterGain = null
   }
 
   onUnmounted(() => {

@@ -1,5 +1,5 @@
 import { defineStore } from "pinia"
-import { ref, computed } from "vue"
+import { ref, computed, watch } from "vue"
 import type { AudioSettings, NoiseSuppressionAlgorithm, AudioAlgorithmInfo } from "@/types/audio"
 import {
   defaultAudioSettings,
@@ -7,17 +7,47 @@ import {
   availableAlgorithms,
 } from "@/types/audio"
 import { getAudioProcessor } from "@/services/audio"
+import { isCapacitor } from "@/services/platform"
+import { selectedOutputDeviceId } from "@/services/audioOutput"
 
 export interface AudioInputDevice {
   deviceId: string
   label: string
 }
 
+export type AudioOutputDevice = AudioInputDevice
+
+/** PulseAudio/PipeWire "Monitor of …" sources are loopbacks, not microphones. */
+export function isMonitorDevice(label: string): boolean {
+  return label.toLowerCase().startsWith("monitor")
+}
+
+/** A fresh copy: the nested noiseSuppression object must never be shared with the defaults. */
+function freshDefaults(): AudioSettings {
+  return {
+    ...defaultAudioSettings,
+    noiseSuppression: { ...defaultAudioSettings.noiseSuppression },
+  }
+}
+
 export const useAudioSettingsStore = defineStore("audioSettings", () => {
   // State
-  const settings = ref<AudioSettings>({ ...defaultAudioSettings })
+  const settings = ref<AudioSettings>(freshDefaults())
   const isLoaded = ref(false)
   const availableInputDevices = ref<AudioInputDevice[]>([])
+  const availableOutputDevices = ref<AudioOutputDevice[]>([])
+
+  /**
+   * Output selection needs HTMLMediaElement.setSinkId. The Android WebView routes
+   * audio through the OS (speaker/Bluetooth), so the picker is hidden there.
+   */
+  const supportsOutputSelection =
+    typeof HTMLMediaElement !== "undefined" &&
+    "setSinkId" in HTMLMediaElement.prototype &&
+    !isCapacitor()
+
+  const outputDeviceId = computed(() => settings.value.outputDeviceId)
+  const outputVolume = computed(() => settings.value.outputVolume)
 
   // Getters
   const noiseSuppressionEnabled = computed(() => settings.value.noiseSuppression.enabled)
@@ -65,6 +95,13 @@ export const useAudioSettingsStore = defineStore("audioSettings", () => {
           label: d.label || `Microphone ${d.deviceId.slice(0, 8)}`,
         }))
       availableInputDevices.value = audioInputDevices
+      // Chromium's "default" entry duplicates the "System default" option.
+      availableOutputDevices.value = devices
+        .filter((d) => d.kind === "audiooutput" && d.deviceId && d.deviceId !== "default")
+        .map((d) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Speaker ${d.deviceId.slice(0, 8)}`,
+        }))
       return audioInputDevices
     } catch (e) {
       console.warn("Failed to enumerate audio input devices:", e)
@@ -77,7 +114,9 @@ export const useAudioSettingsStore = defineStore("audioSettings", () => {
    */
   async function requestPermissionsAndEnumerate(): Promise<AudioInputDevice[]> {
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true })
+      // Labels are only exposed after a grant; release the mic right away.
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream.getTracks().forEach((t) => t.stop())
       return await enumerateInputDevices()
     } catch (e) {
       console.warn("Failed to request audio permissions:", e)
@@ -90,6 +129,16 @@ export const useAudioSettingsStore = defineStore("audioSettings", () => {
    */
   function setInputDeviceId(deviceId: string | null) {
     settings.value.inputDeviceId = deviceId
+    saveSettings()
+  }
+
+  function setOutputDeviceId(deviceId: string | null) {
+    settings.value.outputDeviceId = deviceId
+    saveSettings()
+  }
+
+  function setOutputVolume(volume: number) {
+    settings.value.outputVolume = Math.min(100, Math.max(0, Math.round(volume)))
     saveSettings()
   }
 
@@ -227,15 +276,39 @@ export const useAudioSettingsStore = defineStore("audioSettings", () => {
    * Reset settings to defaults
    */
   function resetSettings() {
-    settings.value = { ...defaultAudioSettings }
+    settings.value = freshDefaults()
     saveSettings()
   }
+
+  /** Resets noise suppression, echo cancellation and AGC; keeps devices and volume. */
+  function resetProcessing() {
+    settings.value = {
+      ...settings.value,
+      noiseSuppression: { ...defaultAudioSettings.noiseSuppression },
+      echoCancellation: defaultAudioSettings.echoCancellation,
+      autoGainControl: defaultAudioSettings.autoGainControl,
+    }
+    saveSettings()
+  }
+
+  // AudioManager reads the output device/volume as soon as a call starts.
+  loadSettings()
+
+  watch(
+    () => settings.value.outputDeviceId,
+    (id) => (selectedOutputDeviceId.value = id),
+    { immediate: true },
+  )
 
   return {
     // State
     settings,
     isLoaded,
     availableInputDevices,
+    availableOutputDevices,
+    supportsOutputSelection,
+    outputDeviceId,
+    outputVolume,
 
     // Getters
     noiseSuppressionEnabled,
@@ -255,8 +328,11 @@ export const useAudioSettingsStore = defineStore("audioSettings", () => {
     enumerateInputDevices,
     requestPermissionsAndEnumerate,
     setInputDeviceId,
+    setOutputDeviceId,
+    setOutputVolume,
     loadSettings,
     saveSettings,
     resetSettings,
+    resetProcessing,
   }
 })

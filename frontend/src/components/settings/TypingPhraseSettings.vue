@@ -1,14 +1,11 @@
 <template>
   <!-- Typing indicator: "{name} is smashing the keyboard" instead of "is typing…" -->
-  <div class="space-y-3 pt-2" data-testid="typing-phrase-settings">
-    <div>
-      <span class="text-sm font-medium text-theme-text-primary block">Typing indicator</span>
-      <p class="text-xs text-theme-text-muted mt-0.5">
-        What others see while you type in a text channel. Put
-        <code class="px-1 rounded bg-theme-bg-tertiary">{name}</code> where your name goes. With
-        several phrases, a random one is shown each time you start typing.
-      </p>
-    </div>
+  <div class="space-y-3 py-3" data-testid="typing-phrase-settings">
+    <p class="text-[13px] text-theme-text-muted">
+      Shown in text channels instead of "is typing…". Put
+      <code class="px-1 rounded bg-theme-bg-tertiary">{name}</code> where your name goes. With
+      several phrases, a random one is shown each time you start typing.
+    </p>
 
     <div class="space-y-2">
       <div v-for="(_, i) in draft" :key="i" class="space-y-1">
@@ -19,12 +16,12 @@
             :maxlength="MAX_TYPING_PHRASE_LENGTH * 2"
             placeholder="{name} is smashing the keyboard"
             :aria-label="`Typing phrase ${i + 1}`"
-            class="flex-1 min-w-0 px-3 py-1.5 bg-theme-bg-primary border rounded text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
+            class="h-10 flex-1 min-w-0 px-3 bg-theme-bg-tertiary border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
             :class="errors[i] ? 'border-red-400' : 'border-theme-border'"
             :data-testid="`typing-phrase-input-${i}`" />
           <button
             type="button"
-            class="p-1 text-theme-text-muted hover:text-theme-text-primary transition-colors"
+            class="rounded-md p-2 text-theme-text-muted hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
             :aria-label="`Remove typing phrase ${i + 1}`"
             title="Remove"
             @click="removePhrase(i)">
@@ -49,7 +46,7 @@
     <div v-if="draft.length < MAX_TYPING_PHRASES" class="flex flex-wrap gap-1.5">
       <button
         type="button"
-        class="px-2 py-1 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary text-xs rounded transition-colors inline-flex items-center gap-1"
+        class="h-8 px-3 bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary text-xs font-medium rounded-full transition-colors inline-flex items-center gap-1"
         data-testid="typing-phrase-add"
         @click="addPhrase('')">
         <PhPlus class="w-3 h-3" />
@@ -59,28 +56,21 @@
         v-for="preset in unusedPresets"
         :key="preset"
         type="button"
-        class="px-2 py-1 border border-theme-border hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary text-xs rounded transition-colors"
+        class="h-8 px-3 border border-theme-border hover:bg-theme-bg-hover text-theme-text-muted hover:text-theme-text-primary text-xs rounded-full transition-colors"
         @click="addPhrase(preset)">
         {{ preset }}
       </button>
     </div>
 
     <div v-if="isDirty" class="flex items-center gap-2">
-      <button
-        type="button"
+      <SettingsButton
+        variant="primary"
         :disabled="isSaving || hasErrors || !connectionStore.isOnline"
-        class="px-3 py-1 bg-theme-accent hover:bg-theme-accent/80 disabled:bg-theme-bg-tertiary disabled:cursor-not-allowed text-theme-text-on-accent text-xs rounded transition-colors"
         data-testid="typing-phrase-save"
         @click="save">
-        {{ isSaving ? "Saving..." : "Save" }}
-      </button>
-      <button
-        type="button"
-        :disabled="isSaving"
-        class="px-3 py-1 bg-theme-bg-tertiary hover:bg-theme-bg-secondary disabled:cursor-not-allowed text-theme-text-primary text-xs rounded transition-colors"
-        @click="reset">
-        Cancel
-      </button>
+        {{ isSaving ? "Saving…" : "Save" }}
+      </SettingsButton>
+      <SettingsButton variant="ghost" :disabled="isSaving" @click="reset">Cancel</SettingsButton>
       <span v-if="!connectionStore.isOnline" class="text-xs text-theme-text-muted">
         Offline: you can save once you're back online.
       </span>
@@ -95,6 +85,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
 import { PhPlus, PhX } from "@phosphor-icons/vue"
+import SettingsButton from "./ui/SettingsButton.vue"
 import { useConnectionStore, useUserStore, useUsersStore } from "@/stores"
 import {
   MAX_TYPING_PHRASES,

@@ -18,6 +18,10 @@ export interface AudioSettings {
   sampleRate: number
   channelCount: number
   inputDeviceId: string | null
+  /** Speaker/headphones for voice and app sounds; null = system default. */
+  outputDeviceId: string | null
+  /** Master volume for everything you hear in calls, 0–100. */
+  outputVolume: number
 }
 
 export interface AudioAlgorithmInfo {
@@ -114,6 +118,8 @@ export const defaultAudioSettings: AudioSettings = {
   sampleRate: 48000,
   channelCount: 1,
   inputDeviceId: null,
+  outputDeviceId: null,
+  outputVolume: 100,
 }
 
 /** Local storage key for audio settings */

@@ -131,10 +131,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue"
 import { PhCheckCircle, PhQrCode, PhX } from "@phosphor-icons/vue"
 import { useUserStore } from "@/stores"
 import { apiService, type QRChallengeView } from "@/services/api"
+import { pushBackHandler } from "@/services/backButton"
 import { startLoginScanSession, type QRLoginPayload, type QRScanSession } from "@/services/qr"
 
 type Phase = "starting" | "scanning" | "confirm" | "approving" | "done" | "error"
@@ -290,11 +291,35 @@ function close() {
   emit("close")
 }
 
+// Escape and Android/browser back close only this dialog, not Settings behind
+// it: the document listener runs before the settings overlay's window listener.
+let stopBack: (() => void) | null = null
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== "Escape" || event.defaultPrevented) return
+  event.preventDefault()
+  close()
+}
+
+function detachDismiss() {
+  document.removeEventListener("keydown", onKeydown)
+  stopBack?.()
+  stopBack = null
+}
+
 watch(
   () => props.isOpen,
   (open) => {
-    if (open) void startScanning()
-    else stopSession()
+    if (open) {
+      void startScanning()
+      document.addEventListener("keydown", onKeydown)
+      stopBack ??= pushBackHandler(close)
+    } else {
+      stopSession()
+      detachDismiss()
+    }
   },
 )
+
+onBeforeUnmount(detachDismiss)
 </script>

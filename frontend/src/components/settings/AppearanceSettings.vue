@@ -1,232 +1,152 @@
 <template>
-  <div class="space-y-4">
-    <h3
-      v-if="!hideHeader"
-      class="text-lg font-medium text-theme-text-primary flex items-center gap-2">
-      <PhPalette class="w-5 h-5 text-theme-accent" />
-      Appearance
-    </h3>
-
-    <p class="text-sm text-theme-text-muted">Customize the look and feel of the application.</p>
-
-    <div class="space-y-3 pt-2">
-      <label class="text-sm font-medium text-theme-text-primary block"> Color Theme </label>
-
-      <div class="space-y-2">
+  <div>
+    <SettingsSection
+      id="theme"
+      title="Theme"
+      description="Saved on this device. Every theme is dark, tuned for long evenings in voice.">
+      <div
+        class="grid grid-cols-2 gap-3 py-3 sm:grid-cols-3"
+        role="radiogroup"
+        aria-label="Color theme">
         <button
           v-for="theme in themes"
           :key="theme.id"
           type="button"
-          class="w-full flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200"
+          role="radio"
+          :aria-checked="currentTheme === theme.id"
+          :data-testid="`theme-option-${theme.id}`"
+          class="group overflow-hidden rounded-xl border-2 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
           :class="
             currentTheme === theme.id
-              ? 'border-theme-accent bg-theme-accent/10'
-              : 'border-theme-border hover:border-theme-bg-hover hover:bg-theme-bg-hover'
+              ? 'border-theme-accent'
+              : 'border-theme-border hover:border-theme-text-muted'
           "
-          @click="selectTheme(theme.id)">
-          <div
-            class="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center"
-            :style="{ background: theme.previewGradient }">
-            <component :is="theme.icon" class="w-5 h-5 text-white drop-shadow-lg" />
+          @click="themeStore.setTheme(theme.id)">
+          <!-- Mini app preview in the theme's own colors -->
+          <div class="relative flex h-20" :style="{ background: theme.bg }" aria-hidden="true">
+            <div class="w-1/4" :style="{ background: theme.sidebar }">
+              <div class="m-1.5 h-1.5 rounded-full" :style="{ background: theme.muted }" />
+              <div class="mx-1.5 h-1.5 w-2/3 rounded-full" :style="{ background: theme.muted }" />
+            </div>
+            <div class="flex-1 space-y-1.5 p-2">
+              <div class="h-2 w-3/4 rounded-full" :style="{ background: theme.muted }" />
+              <div class="h-2 w-1/2 rounded-full" :style="{ background: theme.muted }" />
+              <div class="h-3 w-10 rounded" :style="{ background: theme.accent }" />
+            </div>
+            <span
+              v-if="currentTheme === theme.id"
+              class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-theme-accent">
+              <PhCheck class="h-3 w-3 text-theme-text-on-accent" weight="bold" />
+            </span>
           </div>
-
-          <div class="flex-1 text-left">
+          <div class="bg-theme-bg-secondary px-3 py-2">
             <div class="text-sm font-medium text-theme-text-primary">{{ theme.name }}</div>
-            <div class="text-xs text-theme-text-muted mt-0.5">{{ theme.description }}</div>
-          </div>
-
-          <div
-            v-if="currentTheme === theme.id"
-            class="w-5 h-5 rounded-full bg-theme-accent flex items-center justify-center">
-            <PhCheck class="w-3 h-3 text-white" />
+            <div class="truncate text-xs text-theme-text-muted">{{ theme.description }}</div>
           </div>
         </button>
       </div>
-    </div>
+    </SettingsSection>
 
-    <div class="flex items-center justify-between gap-4 pt-4 border-t border-theme-border">
-      <div>
-        <label
-          id="reduce-emoji-motion-label"
-          class="text-sm font-medium text-theme-text-primary block">
-          Reduce emoji motion
-        </label>
-        <p class="text-xs text-theme-text-muted mt-0.5">
-          Pause animated emojis in room names and user statuses until you hover over them, and show
-          GIFs as stills until you press play.
-        </p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        :aria-checked="reduceEmojiMotion"
-        aria-labelledby="reduce-emoji-motion-label"
-        data-testid="reduce-emoji-motion-toggle"
-        class="relative inline-flex h-6 w-12 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-theme-accent focus:ring-offset-2 focus:ring-offset-theme-bg-primary"
-        :class="reduceEmojiMotion ? 'bg-theme-accent' : 'bg-theme-bg-hover'"
-        @click="appSettingsStore.setReduceEmojiMotion(!reduceEmojiMotion)">
-        <span
-          class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-          :class="reduceEmojiMotion ? 'translate-x-7' : 'translate-x-1'" />
-      </button>
-    </div>
+    <SettingsSection id="motion" title="Motion">
+      <SettingRow
+        id="reduce-emoji-motion-label"
+        label="Reduce emoji motion"
+        description="Pause animated emojis in room names and user statuses until you hover over them, and show GIFs as stills until you press play."
+        setting="reduce-emoji-motion">
+        <ToggleSwitch
+          :model-value="appSettingsStore.reduceEmojiMotion"
+          labelledby="reduce-emoji-motion-label"
+          data-testid="reduce-emoji-motion-toggle"
+          @update:model-value="appSettingsStore.setReduceEmojiMotion" />
+      </SettingRow>
+    </SettingsSection>
 
     <!-- Winter 2026 seasonal overlay (components/ny2026/SnowOverlay.vue); never shown on mobile -->
-    <div
-      v-if="!appStore.isMobile"
-      class="flex items-center justify-between gap-4 pt-4 border-t border-theme-border">
-      <div>
-        <label id="seasonal-snow-label" class="text-sm font-medium text-theme-text-primary block">
-          Falling snow
-        </label>
-        <p class="text-xs text-theme-text-muted mt-0.5">
-          Winter seasonal effect: snowflakes drifting over the app.
-        </p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        :aria-checked="seasonalSnow"
-        aria-labelledby="seasonal-snow-label"
-        data-testid="seasonal-snow-toggle"
-        class="relative inline-flex h-6 w-12 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-theme-accent focus:ring-offset-2 focus:ring-offset-theme-bg-primary"
-        :class="seasonalSnow ? 'bg-theme-accent' : 'bg-theme-bg-hover'"
-        @click="appSettingsStore.setSeasonalSnow(!seasonalSnow)">
-        <span
-          class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-          :class="seasonalSnow ? 'translate-x-7' : 'translate-x-1'" />
-      </button>
-    </div>
-
-    <div class="pt-4 border-t border-theme-border">
-      <p class="text-xs text-theme-text-muted">
-        Appearance preferences are saved locally and will persist across sessions.
-      </p>
-    </div>
+    <SettingsSection v-if="!appStore.isMobile" id="seasonal" title="Seasonal">
+      <SettingRow
+        id="seasonal-snow-label"
+        label="Falling snow"
+        description="Winter seasonal effect: snowflakes drifting over the app."
+        setting="snow">
+        <ToggleSwitch
+          :model-value="appSettingsStore.seasonalSnow"
+          labelledby="seasonal-snow-label"
+          data-testid="seasonal-snow-toggle"
+          @update:model-value="appSettingsStore.setSeasonalSnow" />
+      </SettingRow>
+    </SettingsSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, h } from "vue"
+import { computed } from "vue"
+import { PhCheck } from "@phosphor-icons/vue"
 import { useThemeStore, type Theme } from "@/stores/theme"
 import { useAppSettingsStore } from "@/stores/appSettings"
 import { useAppStore } from "@/stores/app"
-import { PhPalette, PhCheck } from "@phosphor-icons/vue"
-
-defineProps<{
-  hideHeader?: boolean
-}>()
+import SettingsSection from "./ui/SettingsSection.vue"
+import SettingRow from "./ui/SettingRow.vue"
+import ToggleSwitch from "./ui/ToggleSwitch.vue"
 
 const themeStore = useThemeStore()
 const currentTheme = computed(() => themeStore.currentTheme)
-
 const appSettingsStore = useAppSettingsStore()
 const appStore = useAppStore()
-const reduceEmojiMotion = computed(() => appSettingsStore.reduceEmojiMotion)
-const seasonalSnow = computed(() => appSettingsStore.seasonalSnow)
 
-function selectTheme(theme: Theme) {
-  themeStore.setTheme(theme)
-}
-
-const SunIcon = {
-  render: () =>
-    h(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        fill: "none",
-        viewBox: "0 0 24 24",
-        stroke: "currentColor",
-      },
-      [
-        h("path", {
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-          "stroke-width": 2,
-          d: "M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z",
-        }),
-      ],
-    ),
-}
-
-const MoonIcon = {
-  render: () =>
-    h(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        fill: "none",
-        viewBox: "0 0 24 24",
-        stroke: "currentColor",
-      },
-      [
-        h("path", {
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-          "stroke-width": 2,
-          d: "M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z",
-        }),
-      ],
-    ),
-}
-
-const SparkleIcon = {
-  render: () =>
-    h(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        fill: "none",
-        viewBox: "0 0 24 24",
-        stroke: "currentColor",
-      },
-      [
-        h("path", {
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-          "stroke-width": "2",
-          d: "M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z",
-        }),
-      ],
-    ),
-}
-
-const themes = [
+/** Preview swatches mirror the theme blocks in style.css. */
+const themes: {
+  id: Theme
+  name: string
+  description: string
+  bg: string
+  sidebar: string
+  muted: string
+  accent: string
+}[] = [
   {
-    id: "default" as Theme,
+    id: "default",
     name: "Default",
-    description: "Classic dark theme with gray tones",
-    previewGradient: "linear-gradient(135deg, #111827 0%, #374151 100%)",
-    icon: SunIcon,
+    description: "Classic dark gray",
+    bg: "#111827",
+    sidebar: "#1f2937",
+    muted: "#4b5563",
+    accent: "#4f46e5",
   },
   {
-    id: "true-black" as Theme,
+    id: "true-black",
     name: "True Black",
-    description: "Pure black for OLED displays",
-    previewGradient: "linear-gradient(135deg, #000000 0%, #171717 100%)",
-    icon: MoonIcon,
+    description: "Pure black for OLED",
+    bg: "#000000",
+    sidebar: "#0a0a0a",
+    muted: "#262626",
+    accent: "#4f46e5",
   },
   {
-    id: "retrowave" as Theme,
+    id: "retrowave",
     name: "Retrowave",
-    description: "Sunset vibes with warm orange accents",
-    previewGradient: "linear-gradient(135deg, #0d0221 0%, #ff6b35 100%)",
-    icon: SparkleIcon,
+    description: "Sunset orange",
+    bg: "#0d0221",
+    sidebar: "#190a33",
+    muted: "#3a1d5e",
+    accent: "#ff6b35",
   },
   {
-    id: "catppuccin" as Theme,
+    id: "catppuccin",
     name: "Catppuccin",
-    description: "Soft pastel with pink accents",
-    previewGradient: "linear-gradient(135deg, #24273a 0%, #ea76cb 100%)",
-    icon: SparkleIcon,
+    description: "Soft pastel pink",
+    bg: "#181926",
+    sidebar: "#1e2030",
+    muted: "#45475a",
+    accent: "#f5bde6",
   },
   {
-    id: "solarized" as Theme,
+    id: "solarized",
     name: "Solarized",
-    description: "Warm earth tones with orange accents",
-    previewGradient: "linear-gradient(135deg, #001a21 0%, #cb4b16 100%)",
-    icon: SunIcon,
+    description: "Warm earth tones",
+    bg: "#001a21",
+    sidebar: "#002b36",
+    muted: "#094050",
+    accent: "#cb4b16",
   },
 ]
 </script>

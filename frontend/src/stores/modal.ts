@@ -1,5 +1,6 @@
 import { defineStore } from "pinia"
 import { ref, computed } from "vue"
+import type { SettingsPageId } from "@/components/settings/settingsIndex"
 
 export type ModalType =
   | "createRoom"
@@ -25,11 +26,20 @@ export interface ModalData {
   initialName?: string
 }
 
+/** Where user settings should open; consumed by the settings shell on mount. */
+export interface SettingsTarget {
+  page: SettingsPageId
+  section?: string
+}
+
 export const useModalStore = defineStore("modal", () => {
   // State
   const activeModal = ref<ModalType>(null)
   const modalData = ref<ModalData>({})
   const createRoomCategoryName = ref("")
+  const settingsTarget = ref<SettingsTarget | null>(null)
+  // Remembered for this session only, so settings reopen where you left them.
+  const lastSettingsPage = ref<SettingsPageId | null>(null)
 
   // Getters
   const isModalOpen = computed(() => activeModal.value !== null)
@@ -130,14 +140,23 @@ export const useModalStore = defineStore("modal", () => {
     })
   }
 
-  function openUserSettingsModal() {
+  /** Opens user settings, optionally on a page and section (deep link). */
+  function openUserSettingsModal(page?: SettingsPageId, section?: string) {
+    settingsTarget.value = page ? { page, section } : null
     openModal("userSettings")
+  }
+
+  function setLastSettingsPage(page: SettingsPageId | null) {
+    lastSettingsPage.value = page
   }
 
   return {
     activeModal,
     modalData,
     createRoomCategoryName,
+    settingsTarget,
+    lastSettingsPage,
+    setLastSettingsPage,
     isModalOpen,
     isCreateRoomModal,
     isEditRoomModal,

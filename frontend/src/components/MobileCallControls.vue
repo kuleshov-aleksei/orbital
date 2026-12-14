@@ -117,7 +117,7 @@
                 Voice
               </h3>
               <div class="rounded-xl bg-theme-bg-tertiary overflow-hidden">
-                <AudioQuickSettings variant="sheet" />
+                <AudioQuickSettings variant="sheet" @open-settings="close" />
               </div>
             </section>
 

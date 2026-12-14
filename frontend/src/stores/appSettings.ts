@@ -29,16 +29,28 @@ export interface AppSettings {
   seasonalSnow: boolean
 }
 
-const DEFAULT_HOTKEYS: HotkeysConfig = {
-  mute: { enabled: true, accelerator: "CommandOrControl+Shift+M" },
-  deafen: { enabled: true, accelerator: "CommandOrControl+Shift+D" },
-  ptt: { enabled: true, accelerator: "CommandOrControl+Shift+Space" },
+/**
+ * Must match DEFAULT_HOTKEYS in electron/main/features/config.ts: the main
+ * process owns hotkeys and "Reset" there restores these values.
+ */
+export const DEFAULT_HOTKEYS: Readonly<HotkeysConfig> = Object.freeze({
+  mute: Object.freeze({ enabled: false, accelerator: "CommandOrControl+M" }),
+  deafen: Object.freeze({ enabled: false, accelerator: "CommandOrControl+D" }),
+  ptt: Object.freeze({ enabled: false, accelerator: "CommandOrControl+Space" }),
+})
+
+export function defaultHotkeys(): HotkeysConfig {
+  return {
+    mute: { ...DEFAULT_HOTKEYS.mute },
+    deafen: { ...DEFAULT_HOTKEYS.deafen },
+    ptt: { ...DEFAULT_HOTKEYS.ptt },
+  }
 }
 
 const defaultSettings: AppSettings = {
   closeToTray: true,
   hasSelectedCloseBehavior: false,
-  hotkeys: DEFAULT_HOTKEYS,
+  hotkeys: defaultHotkeys(),
   reduceEmojiMotion: false,
   mentionSound: true,
   mentionSoundVolume: 0.6,
@@ -47,7 +59,7 @@ const defaultSettings: AppSettings = {
 }
 
 export const useAppSettingsStore = defineStore("appSettings", () => {
-  const settings = ref<AppSettings>({ ...defaultSettings })
+  const settings = ref<AppSettings>({ ...defaultSettings, hotkeys: defaultHotkeys() })
   const isLoaded = ref(false)
 
   const closeToTray = computed(() => settings.value.closeToTray)
@@ -59,7 +71,7 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
     try {
       const stored = localStorage.getItem(APP_SETTINGS_STORAGE_KEY)
       if (stored !== null) {
-        settings.value = { ...defaultSettings, ...JSON.parse(stored) }
+        settings.value = { ...defaultSettings, hotkeys: defaultHotkeys(), ...JSON.parse(stored) }
       }
       isLoaded.value = true
     } catch (e) {
@@ -130,7 +142,7 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
   }
 
   const resetHotkeys = (): void => {
-    settings.value.hotkeys = { ...DEFAULT_HOTKEYS }
+    settings.value.hotkeys = defaultHotkeys()
     saveSettings()
   }
 

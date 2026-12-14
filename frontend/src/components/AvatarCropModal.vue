@@ -8,7 +8,7 @@
       class="fixed inset-0 z-[60] flex justify-center bg-theme-backdrop safe-area-pad roomy:items-center roomy:p-4"
       @pointerdown="backdropDown = $event.target === $event.currentTarget"
       @click.self="onBackdropClick"
-      @keydown.esc="$emit('close')">
+      @keydown.esc.prevent="$emit('close')">
       <div
         ref="dialog"
         role="dialog"

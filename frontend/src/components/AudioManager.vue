@@ -8,6 +8,8 @@
 import { ref, watch, onUnmounted, onMounted, useTemplateRef } from "vue"
 import type { RemoteAudioTrack } from "livekit-client"
 import { useAudioTracksStore } from "@/stores/audioTracks"
+import { useAudioSettingsStore } from "@/stores/audioSettings"
+import { applySinkId, outputElementVolume } from "@/services/audioOutput"
 import { debugLog, debugWarn } from "@/utils/debug"
 
 interface Props {
@@ -20,6 +22,11 @@ const props = defineProps<Props>()
 
 // Use shared store for audio tracks
 const audioTracksStore = useAudioTracksStore()
+const audioSettingsStore = useAudioSettingsStore()
+
+/** Per-user volume (0..200) scaled by the master output volume (Settings › Voice & Video). */
+const elementVolume = (userId: string, volume = props.volumes.get(userId) ?? 80) =>
+  outputElementVolume(volume, audioSettingsStore.outputVolume)
 
 const audioContainer = useTemplateRef<HTMLElement>("audioContainer")
 
@@ -48,8 +55,8 @@ const createAudioElement = (userId: string, track: RemoteAudioTrack): HTMLAudioE
   }
 
   // Apply initial settings
-  const volume = props.volumes.get(userId) ?? 80
-  element.volume = volume / 200
+  element.volume = elementVolume(userId)
+  void applySinkId(element, audioSettingsStore.outputDeviceId)
 
   const isMuted = props.mutedUsers.has(userId)
   element.muted = props.isDeafened || isMuted
@@ -171,11 +178,28 @@ watch(
     newVolumes.forEach((volume, userId) => {
       const element = audioElements.value.get(userId)
       if (element) {
-        element.volume = volume / 200
+        element.volume = elementVolume(userId, volume)
       }
     })
   },
   { deep: true },
+)
+
+// Master output volume and device apply to every playing element
+watch(
+  () => audioSettingsStore.outputVolume,
+  () => {
+    audioElements.value.forEach((element, userId) => {
+      element.volume = elementVolume(userId)
+    })
+  },
+)
+
+watch(
+  () => audioSettingsStore.outputDeviceId,
+  (deviceId) => {
+    audioElements.value.forEach((element) => void applySinkId(element, deviceId))
+  },
 )
 
 // Watch for deafen state changes
@@ -245,7 +269,7 @@ const muteUser = (userId: string, muted: boolean) => {
 const setUserVolume = (userId: string, volume: number) => {
   const element = audioElements.value.get(userId)
   if (element) {
-    element.volume = volume / 200
+    element.volume = elementVolume(userId, volume)
   }
 }
 

@@ -1,4 +1,4 @@
-import { Howl } from "howler"
+import { Howl, Howler } from "howler"
 import type { SoundEvent, SoundPack, SoundPackSprite } from "@/types/audio"
 import { minecraftSprites } from "@/services/sprites/minecraft"
 import { whooshSprites } from "@/services/sprites/whoosh"
@@ -9,6 +9,7 @@ import { dotaSprites } from "@/services/sprites/dota"
 import { destinySprites } from "@/services/sprites/destiny"
 import { isElectron } from "@/services/electron"
 import { useCallStore } from "@/stores/call"
+import { applySinkId, selectedOutputDeviceId } from "@/services/audioOutput"
 
 const version = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : ""
 
@@ -181,6 +182,24 @@ function loadSound(packId: string): Howl {
   return sound
 }
 
+// Output device last applied to each context, so a device change in
+// Settings › Voice & Video reaches UI sounds on their next play.
+const appliedSinks = new WeakMap<AudioContext, string>()
+
+function syncOutputDevice(ctx: AudioContext | null | undefined): void {
+  if (!ctx) return
+  const deviceId = selectedOutputDeviceId.value ?? ""
+  if (appliedSinks.get(ctx) === deviceId) return
+  appliedSinks.set(ctx, deviceId)
+  void applySinkId(ctx, deviceId)
+}
+
+/** Moves UI sounds, the soundboard (shared Howler context) and the mention chime to the chosen output now. */
+export function syncSoundsOutputDevice(): void {
+  syncOutputDevice(Howler.ctx)
+  syncOutputDevice(mentionContext)
+}
+
 function playSoundById(packId: string, soundId: string): void {
   // Events without a sprite entry in the pack stay silent by default
   // (e.g. "reconnecting"/"reconnected" until a pack author adds them). Check
@@ -192,6 +211,7 @@ function playSoundById(packId: string, soundId: string): void {
   const resolved = soundId
   const sound = loadSound(packId)
   const key = `${packId}:${soundId}`
+  syncOutputDevice(Howler.ctx)
 
   if (sound.state() === "loaded") {
     let voices = activeVoices.get(packId)
@@ -392,6 +412,7 @@ export function playMention(volume: number): void {
   try {
     mentionContext ??= new AudioContext()
     const ctx = mentionContext
+    syncOutputDevice(ctx)
     if (ctx.state === "suspended") void ctx.resume()
     const peak = 0.25 * volume * globalVolume
     const start = ctx.currentTime + 0.01

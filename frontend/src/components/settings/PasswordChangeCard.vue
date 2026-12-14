@@ -1,6 +1,5 @@
 <template>
-  <div class="bg-theme-bg-tertiary rounded-lg p-4" data-testid="password-change-section">
-    <div class="font-medium text-theme-text-primary mb-1">Password</div>
+  <div class="py-3" data-testid="password-change-section">
     <p class="text-theme-text-muted text-sm mb-3">
       Changing it signs you out on every other device. This one stays signed in.
     </p>
@@ -105,7 +104,7 @@ const emit = defineEmits<{ changed: [] }>()
 const connectionStore = useConnectionStore()
 
 const inputClass =
-  "w-full px-3 py-2 bg-theme-bg-secondary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
+  "h-10 w-full px-3 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-theme-accent"
 
 const open = ref(false)
 const current = ref("")

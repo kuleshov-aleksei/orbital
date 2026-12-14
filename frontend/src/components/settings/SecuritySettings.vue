@@ -1,193 +1,194 @@
 <template>
-  <div class="space-y-4">
-    <h3
-      v-if="!hideHeader"
-      class="text-lg font-medium text-theme-text-primary flex items-center gap-2">
-      <PhShieldCheck class="w-5 h-5 text-theme-accent" />
-      Security
-    </h3>
-
+  <div>
     <!-- Link a new device -->
-    <div class="bg-theme-bg-tertiary rounded-lg p-4">
-      <div class="font-medium text-theme-text-primary mb-1">Link a new device</div>
-      <p class="text-theme-text-muted text-sm mb-3">
-        Show a QR code on the new device, then scan it here to sign it in — no password needed. Only
-        approve codes from devices you recognize.
-      </p>
-      <button
-        v-if="userStore.isLoggedIn && !userStore.isGuest"
-        type="button"
-        class="flex items-center gap-2 px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded-lg font-medium transition-colors duration-200"
-        @click="showScanner = true">
-        <PhQrCode class="w-5 h-5" />
-        Scan QR code
-      </button>
-      <p v-else class="text-theme-text-muted text-sm">
-        Sign in with a full account to link new devices. Guest sessions cannot approve sign-ins.
-      </p>
-    </div>
+    <SettingsSection
+      id="link-device"
+      title="Sign in another device"
+      description="Show a QR code on the new device, then scan it here to sign it in, no password needed. Only approve codes from devices you recognize.">
+      <div class="py-3">
+        <SettingsButton
+          v-if="userStore.isLoggedIn && !userStore.isGuest"
+          variant="primary"
+          @click="showScanner = true">
+          <PhQrCode class="w-5 h-5" />
+          Scan QR code
+        </SettingsButton>
+        <p v-else class="text-[13px] text-theme-text-muted">
+          Sign in with a full account to link new devices. Guest sessions cannot approve sign-ins.
+        </p>
+      </div>
+    </SettingsSection>
 
     <template v-if="userStore.isAuthenticated && userStore.authProvider === 'password'">
-      <PasswordChangeCard @changed="load" />
-      <EmailChangeCard />
+      <SettingsSection id="password" title="Password">
+        <PasswordChangeCard @changed="load" />
+      </SettingsSection>
+      <SettingsSection id="email" title="Email">
+        <EmailChangeCard />
+      </SettingsSection>
     </template>
 
     <!-- Active sessions -->
-    <div v-if="userStore.isLoggedIn" class="bg-theme-bg-tertiary rounded-lg p-4">
-      <div class="font-medium text-theme-text-primary mb-1">Active sessions</div>
-      <p class="text-theme-text-muted text-sm mb-3">
-        Devices signed in to your account. Sign out any you don't recognize.
-      </p>
-
-      <div v-if="loading && sessions.length === 0" class="py-3 text-sm text-theme-text-muted">
-        Loading sessions…
-      </div>
-      <div v-else-if="loadError" class="py-3 text-sm text-red-400">
-        {{ loadError }}
-        <button
-          type="button"
-          class="ml-2 underline text-theme-text-secondary hover:text-theme-text-primary"
-          @click="load">
-          Retry
-        </button>
-      </div>
-
-      <ul v-else class="divide-y divide-theme-border" data-testid="session-list">
-        <li v-for="session in sessions" :key="session.id" class="flex items-center gap-3 py-2.5">
-          <component
-            :is="platformIcon(session.platform)"
-            class="w-6 h-6 flex-shrink-0 text-theme-text-secondary" />
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-sm font-medium text-theme-text-primary truncate">
-                {{ session.device_name }}
-              </span>
-              <span
-                v-if="session.current"
-                class="flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium bg-theme-accent text-theme-text-on-accent">
-                This device
-              </span>
-            </div>
-            <div class="text-xs text-theme-text-muted truncate">
-              <span :title="formatDate(session.last_active_at)">
-                {{ session.current ? "Active now" : lastActiveLabel(session.last_active_at) }}
-              </span>
-              <template v-if="session.ip"> · {{ session.ip }}</template>
-              · signed in {{ formatDay(session.created_at) }}
-            </div>
-          </div>
+    <SettingsSection
+      v-if="userStore.isLoggedIn"
+      id="sessions"
+      title="Active sessions"
+      description="Devices signed in to your account. Sign out any you don't recognize.">
+      <div class="py-2">
+        <div v-if="loading && sessions.length === 0" class="py-3 text-sm text-theme-text-muted">
+          Loading sessions…
+        </div>
+        <div v-else-if="loadError" class="py-3 text-sm text-red-400">
+          {{ loadError }}
           <button
-            v-if="!session.current"
             type="button"
-            class="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md text-theme-text-secondary hover:text-white hover:bg-red-600 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="busy || !connectionStore.isOnline"
-            :aria-label="`Sign out ${session.device_name}`"
-            @click="revoke(session)">
-            <PhSignOut class="w-4 h-4" />
-            Sign out
+            class="ml-2 underline text-theme-text-secondary hover:text-theme-text-primary"
+            @click="load">
+            Retry
           </button>
-        </li>
-      </ul>
+        </div>
 
-      <p v-if="actionError" class="mt-2 text-xs text-red-400">{{ actionError }}</p>
-
-      <div v-if="otherSessionCount > 0" class="pt-3 mt-2 border-t border-theme-border">
-        <div v-if="confirmingRevokeAll" class="space-y-2">
-          <p class="text-sm text-theme-text-secondary">
-            Sign out {{ otherSessionCount }} other
-            {{ otherSessionCount === 1 ? "session" : "sessions" }}? This device stays signed in.
-          </p>
-          <div class="flex gap-2">
+        <ul
+          v-else
+          class="divide-y divide-theme-border/60 rounded-lg border border-theme-border bg-theme-bg-secondary/60"
+          data-testid="session-list">
+          <li
+            v-for="session in sessions"
+            :key="session.id"
+            class="flex items-center gap-3 px-3 py-3">
+            <span
+              class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-theme-bg-tertiary">
+              <component
+                :is="platformIcon(session.platform)"
+                class="w-5 h-5 text-theme-text-secondary" />
+            </span>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm font-medium text-theme-text-primary truncate">
+                  {{ session.device_name }}
+                </span>
+                <span
+                  v-if="session.current"
+                  class="flex-shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium bg-theme-accent text-theme-text-on-accent">
+                  This device
+                </span>
+              </div>
+              <div class="text-xs text-theme-text-muted truncate">
+                <span :title="formatDate(session.last_active_at)">
+                  {{ session.current ? "Active now" : lastActiveLabel(session.last_active_at) }}
+                </span>
+                <template v-if="session.ip"> · {{ session.ip }}</template>
+                · signed in {{ formatDay(session.created_at) }}
+              </div>
+            </div>
             <button
+              v-if="!session.current"
               type="button"
-              class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50"
+              class="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md text-theme-text-secondary hover:text-white hover:bg-red-600 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               :disabled="busy || !connectionStore.isOnline"
-              data-testid="confirm-revoke-others"
-              @click="revokeOthers">
+              :aria-label="`Sign out ${session.device_name}`"
+              @click="revoke(session)">
+              <PhSignOut class="w-4 h-4" />
               Sign out
             </button>
-            <button
-              type="button"
-              class="flex-1 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200"
-              @click="confirmingRevokeAll = false">
-              Cancel
-            </button>
+          </li>
+        </ul>
+
+        <p v-if="actionError" class="mt-2 text-xs text-red-400">{{ actionError }}</p>
+
+        <div v-if="otherSessionCount > 0" class="pt-3">
+          <div v-if="confirmingRevokeAll" class="space-y-2">
+            <p class="text-sm text-theme-text-secondary">
+              Sign out {{ otherSessionCount }} other
+              {{ otherSessionCount === 1 ? "session" : "sessions" }}? This device stays signed in.
+            </p>
+            <div class="flex gap-2">
+              <SettingsButton
+                variant="danger"
+                :disabled="busy || !connectionStore.isOnline"
+                data-testid="confirm-revoke-others"
+                @click="revokeOthers">
+                Sign out
+              </SettingsButton>
+              <SettingsButton variant="ghost" @click="confirmingRevokeAll = false">
+                Cancel
+              </SettingsButton>
+            </div>
           </div>
+          <SettingsButton
+            v-else
+            variant="danger-outline"
+            :disabled="busy || !connectionStore.isOnline"
+            data-testid="revoke-others"
+            @click="confirmingRevokeAll = true">
+            <PhSignOut class="w-4 h-4" />
+            Sign out of all other sessions
+          </SettingsButton>
         </div>
-        <button
-          v-else
-          type="button"
-          class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-red-400 rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-          :disabled="busy || !connectionStore.isOnline"
-          data-testid="revoke-others"
-          @click="confirmingRevokeAll = true">
-          <PhSignOut class="w-4 h-4" />
-          Sign out of all other sessions
-        </button>
       </div>
-    </div>
+    </SettingsSection>
 
     <!-- Delete account -->
-    <div
+    <SettingsSection
       v-if="userStore.isAuthenticated"
-      class="bg-theme-bg-tertiary rounded-lg p-4 border border-red-500/30"
+      id="delete-account"
+      title="Delete account"
+      danger
       data-testid="delete-account-section">
-      <div class="font-medium text-theme-text-primary mb-1">Delete account</div>
-      <p class="text-theme-text-muted text-sm mb-3">
-        Your profile, sign-in sessions, settings and uploaded files are deleted for good. Messages
-        you posted stay visible as written by "Deleted user". This can't be undone.
-      </p>
+      <div class="py-3">
+        <SettingsCard danger>
+          <p class="text-[13px] leading-snug text-theme-text-secondary mb-3">
+            Your profile, sign-in sessions, settings and uploaded files are deleted for good.
+            Messages you posted stay visible as written by "Deleted user". This can't be undone.
+          </p>
 
-      <p v-if="userStore.isSuperAdmin" class="text-theme-text-muted text-sm">
-        You own this server, so this account can't be deleted.
-      </p>
+          <p v-if="userStore.isSuperAdmin" class="text-theme-text-muted text-sm">
+            You own this server, so this account can't be deleted.
+          </p>
 
-      <form v-else-if="confirmingDelete" class="space-y-2" @submit.prevent="deleteAccount">
-        <label class="block text-sm text-theme-text-secondary" for="delete-account-confirm">
-          <template v-if="usesPassword">Enter your password to confirm.</template>
-          <template v-else>
-            Type your nickname
-            <strong class="text-theme-text-primary">{{ userStore.nickname }}</strong>
-            to confirm.
-          </template>
-        </label>
-        <input
-          id="delete-account-confirm"
-          v-model="deleteConfirm"
-          :type="usesPassword ? 'password' : 'text'"
-          :autocomplete="usesPassword ? 'current-password' : 'off'"
-          class="w-full px-3 py-2 bg-theme-bg-secondary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-red-500"
-          data-testid="delete-account-input" />
-        <p v-if="deleteError" class="text-xs text-red-400">{{ deleteError }}</p>
-        <div class="flex gap-2">
-          <button
-            type="submit"
-            class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="deleting || !deleteConfirm || !connectionStore.isOnline"
-            data-testid="confirm-delete-account">
-            {{ deleting ? "Deleting…" : "Delete my account" }}
-          </button>
-          <button
-            type="button"
-            class="flex-1 px-4 py-2 bg-theme-bg-secondary hover:bg-theme-bg-hover border border-theme-border text-theme-text-primary rounded-lg text-sm font-medium transition-colors duration-200"
-            :disabled="deleting"
-            @click="cancelDelete">
-            Cancel
-          </button>
-        </div>
-      </form>
+          <form v-else-if="confirmingDelete" class="space-y-2" @submit.prevent="deleteAccount">
+            <label class="block text-sm text-theme-text-secondary" for="delete-account-confirm">
+              <template v-if="usesPassword">Enter your password to confirm.</template>
+              <template v-else>
+                Type your nickname
+                <strong class="text-theme-text-primary">{{ userStore.nickname }}</strong>
+                to confirm.
+              </template>
+            </label>
+            <input
+              id="delete-account-confirm"
+              v-model="deleteConfirm"
+              :type="usesPassword ? 'password' : 'text'"
+              :autocomplete="usesPassword ? 'current-password' : 'off'"
+              class="h-10 w-full px-3 bg-theme-bg-tertiary border border-theme-border rounded-lg text-theme-text-primary text-sm focus:outline-none focus:border-red-500"
+              data-testid="delete-account-input" />
+            <p v-if="deleteError" class="text-xs text-red-400">{{ deleteError }}</p>
+            <div class="flex gap-2">
+              <SettingsButton
+                type="submit"
+                variant="danger"
+                :disabled="deleting || !deleteConfirm || !connectionStore.isOnline"
+                data-testid="confirm-delete-account">
+                {{ deleting ? "Deleting…" : "Delete my account" }}
+              </SettingsButton>
+              <SettingsButton variant="ghost" :disabled="deleting" @click="cancelDelete">
+                Cancel
+              </SettingsButton>
+            </div>
+          </form>
 
-      <button
-        v-else
-        type="button"
-        class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-theme-bg-secondary hover:bg-red-600 hover:text-white border border-theme-border text-red-400 rounded-lg text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-        :disabled="!connectionStore.isOnline"
-        data-testid="delete-account"
-        @click="confirmingDelete = true">
-        <PhTrash class="w-4 h-4" />
-        Delete account
-      </button>
-    </div>
+          <SettingsButton
+            v-else
+            variant="danger-outline"
+            :disabled="!connectionStore.isOnline"
+            data-testid="delete-account"
+            @click="confirmingDelete = true">
+            <PhTrash class="w-4 h-4" />
+            Delete account
+          </SettingsButton>
+        </SettingsCard>
+      </div>
+    </SettingsSection>
 
     <QRScanModal :is-open="showScanner" @close="showScanner = false" />
   </div>
@@ -200,18 +201,19 @@ import {
   PhDeviceMobile,
   PhGlobe,
   PhQrCode,
-  PhShieldCheck,
   PhSignOut,
   PhTrash,
 } from "@phosphor-icons/vue"
-import { useConnectionStore, useUserStore } from "@/stores"
+import { useConnectionStore, useModalStore, useUserStore } from "@/stores"
 import { apiService, type AuthSessionInfo } from "@/services/api"
 import QRScanModal from "@/components/auth/QRScanModal.vue"
 import PasswordChangeCard from "./PasswordChangeCard.vue"
 import EmailChangeCard from "./EmailChangeCard.vue"
+import SettingsSection from "./ui/SettingsSection.vue"
+import SettingsButton from "./ui/SettingsButton.vue"
+import SettingsCard from "./ui/SettingsCard.vue"
 
-defineProps<{ hideHeader?: boolean }>()
-const emit = defineEmits<{ logout: [] }>()
+const modalStore = useModalStore()
 
 const userStore = useUserStore()
 const connectionStore = useConnectionStore()
@@ -323,7 +325,7 @@ async function deleteAccount() {
     await userStore.deleteAccount(
       usesPassword.value ? { password: deleteConfirm.value } : { nickname: deleteConfirm.value },
     )
-    emit("logout")
+    modalStore.closeModal()
   } catch (error) {
     console.warn("[Security] Failed to delete account:", error)
     const status = (error as { status?: number }).status

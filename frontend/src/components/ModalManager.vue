@@ -47,8 +47,8 @@
     @confirm="handleDeleteCategory" />
 
   <!-- Settings Modal -->
-  <MobileSettingsModal v-if="modalStore.isUserSettingsModal && appStore.isMobile" />
-  <SettingsModal v-else-if="modalStore.isUserSettingsModal" />
+  <MobileSettings v-if="modalStore.isUserSettingsModal && appStore.isMobile" />
+  <UserSettingsOverlay v-else-if="modalStore.isUserSettingsModal" />
 </template>
 
 <script setup lang="ts">
@@ -59,8 +59,8 @@ import EditRoomModal from "@/components/EditRoomModal.vue"
 import ConfirmDeleteRoomModal from "@/components/ConfirmDeleteRoomModal.vue"
 import CategoryModal from "@/components/CategoryModal.vue"
 import ConfirmDeleteCategoryModal from "@/components/ConfirmDeleteCategoryModal.vue"
-import SettingsModal from "@/components/settings/SettingsModal.vue"
-import MobileSettingsModal from "@/components/settings/MobileSettingsModal.vue"
+import UserSettingsOverlay from "@/components/settings/shell/UserSettingsOverlay.vue"
+import MobileSettings from "@/components/settings/shell/MobileSettings.vue"
 
 const modalStore = useModalStore()
 const categoryStore = useCategoryStore()

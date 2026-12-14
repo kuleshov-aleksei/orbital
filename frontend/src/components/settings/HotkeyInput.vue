@@ -1,20 +1,15 @@
 <template>
   <div class="flex items-center gap-3">
-    <button
-      type="button"
-      class="relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-theme-accent focus:ring-offset-2 focus:ring-offset-theme-bg-primary"
-      :class="enabled ? 'bg-theme-accent' : 'bg-theme-bg-hover'"
+    <ToggleSwitch
+      :model-value="enabled"
+      :label="label ? `Enable ${label}` : 'Enable shortcut'"
       :disabled="!canCapture"
-      @click="toggleEnabled">
-      <span
-        class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-        :class="enabled ? 'translate-x-6' : 'translate-x-1'" />
-    </button>
+      @update:model-value="toggleEnabled" />
 
     <button
       ref="captureButton"
       type="button"
-      class="flex-1 min-w-[120px] px-3 py-2 rounded-md border transition-colors text-left text-sm"
+      class="h-9 flex-1 min-w-[120px] px-3 rounded-lg border transition-colors text-left text-sm font-mono"
       :class="[
         isCapturing
           ? 'border-theme-accent bg-theme-accent/10 text-theme-accent'
@@ -32,7 +27,7 @@
       <span v-else class="text-theme-text-muted">Click to set</span>
     </button>
 
-    <div v-if="!hideReset" class="w-4">
+    <div v-if="!hideReset" class="w-8">
       <button
         v-if="showReset"
         type="button"
@@ -48,6 +43,7 @@
 <script setup lang="ts">
 import { ref, useTemplateRef, watch, onUnmounted } from "vue"
 import { PhArrowCounterClockwise } from "@phosphor-icons/vue"
+import ToggleSwitch from "./ui/ToggleSwitch.vue"
 
 const props = defineProps<{
   enabled: boolean
@@ -60,6 +56,8 @@ const props = defineProps<{
   allowBareKeys?: boolean
   /** Highlights the field, e.g. when the combo clashes with another hotkey. */
   invalid?: boolean
+  /** Names the shortcut for screen readers ("Mute / Unmute"). */
+  label?: string
 }>()
 
 const emit = defineEmits<{
