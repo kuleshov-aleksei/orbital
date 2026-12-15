@@ -4,8 +4,9 @@
 // hide a url() or an @import.
 //
 // Rules: no @import, @font-face or @namespace; no image(), image-set(),
-// cross-fade(), element(), src(), paint() or expression(); no behavior or
-// -moz-binding. A url() must point at a theme asset
+// cross-fade(), element(), src(), paint() or expression(); no attr() (it
+// reads attribute values such as an input's value into styles); no behavior
+// or -moz-binding. A url() must point at a theme asset
 // (/api/themes/assets/<uuid>) or be an https URL, which the caller re-hosts
 // (Rewrite) before the theme is stored. Anything else is an Issue.
 package themecss
@@ -58,6 +59,10 @@ var forbiddenFunctions = map[string]bool{
 	"-webkit-cross-fade": true, "element": true, "-moz-element": true, "src": true,
 	"paint": true, "expression": true,
 }
+
+// forbiddenDataFunctions read the page's own content (attribute values) into
+// styles, a building block for leaking it.
+var forbiddenDataFunctions = map[string]bool{"attr": true}
 
 var forbiddenIdents = map[string]bool{"behavior": true, "-moz-binding": true}
 
@@ -154,6 +159,9 @@ func walk(source string, depth int, onURL func(string) string, issue func(string
 			}
 			if forbiddenFunctions[name] {
 				issue("%s() is not allowed; use url()", name)
+			}
+			if forbiddenDataFunctions[name] {
+				issue("%s() is not allowed", name)
 			}
 		case css.IdentToken:
 			if forbiddenIdents[strings.ToLower(Unescape(text))] {

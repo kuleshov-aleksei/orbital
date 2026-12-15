@@ -156,6 +156,10 @@ describe("custom CSS", () => {
       "a { -moz-binding: url(x) }",
       "body { background: url(/api/avatars/x) }",
       "</style><script>",
+      "input[name=password]::after { content: attr(value) }",
+      "input::after { content: \\61ttr(value) }",
+      "input::after { content: ATTR(value) }",
+      ":root input { --v: attr(value type(<length>)) }",
     ]
     for (const css of bad) expect(checkCss(css).length, css).toBeGreaterThan(0)
   })

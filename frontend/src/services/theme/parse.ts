@@ -148,6 +148,8 @@ const FORBIDDEN: { re: RegExp; message: string }[] = [
   { re: /javascript:/, message: "javascript: URLs are not allowed" },
   { re: /<\/?style/, message: "</style> is not allowed" },
   { re: /\bsrc\s*\(/, message: "src() is not allowed" },
+  // Reads attribute values (an input's value) into styles.
+  { re: /(?<![\w-])attr\s*\(/, message: "attr() is not allowed" },
 ]
 
 const URL_FN_RE = /\burl\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/g

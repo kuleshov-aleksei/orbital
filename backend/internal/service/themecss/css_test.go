@@ -34,6 +34,12 @@ func TestScanRejectsForbiddenConstructs(t *testing.T) {
 		"bad url":           "body { background: url(a b) }",
 		// Browsers read this as url(); the lexer does not, so it is refused.
 		"escaped unquoted": `body { background: u\72l(https://cdn.example.org/a.png) }`,
+		"attr":             `input[name=password]::after { content: attr(value) }`,
+		"escaped attr":     `input::after { content: \61ttr(value) }`,
+		"upper attr":       `input::after { content: ATTR(value) }`,
+		"typed attr":       `input { width: attr(value type(<length>), 0px) }`,
+		"custom prop attr": `:root input { --v: attr(value) }`,
+		"nested attr":      `input { width: calc(attr(data-x type(<number>)) * 1px) }`,
 	}
 	for name, src := range cases {
 		if r := Scan(src); len(r.Issues) == 0 {

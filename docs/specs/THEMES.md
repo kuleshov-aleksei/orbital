@@ -81,7 +81,7 @@ Every button with a filled or bordered look gets `orb-button` plus the variant t
 
 Checked on the client (`parse.ts`, instant feedback) and on the server (`service/themecss`, token-based, the authority):
 
-- No `@import`, `@font-face`, `@namespace`; no `image()`, `image-set()`, `cross-fade()`, `element()`, `src()`, `paint()`, `expression()`; no `behavior`, `-moz-binding`; no `</style`. Escapes and comments are decoded first, and custom property values (`--x: url(...)`) are checked too. An escaped unquoted url (`u\72l(...)`) is refused.
+- No `@import`, `@font-face`, `@namespace`; no `image()`, `image-set()`, `cross-fade()`, `element()`, `src()`, `paint()`, `expression()`; no `attr()` (it reads attribute values, such as an input's `value`, into styles); no `behavior`, `-moz-binding`; no `</style`. Escapes and comments are decoded first, and custom property values (`--x: url(...)`) are checked too. An escaped unquoted url (`u\72l(...)`) is refused.
 - `url()` must be a theme asset (`/api/themes/assets/<uuid>`) or an `https://` URL. Drafts may keep https URLs (the browser won't load them, see CSP); **submitting copies them into theme images and rewrites the CSS**, so a published theme never references another host. The editor's "Copy images now" does the same early.
 
 ## CSP
