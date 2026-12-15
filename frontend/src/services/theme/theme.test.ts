@@ -16,7 +16,8 @@ import {
 } from "./parse"
 import { resolveTokens, themeVariables } from "./resolve"
 import { CONTRAST_PAIRS, contrastRatio, parseRgba } from "./contrast"
-import { backgroundCss, variablesCss } from "./apply"
+import { backgroundCss, backgroundImageUrl, variablesCss } from "./apply"
+import { BUILTIN_BACKGROUNDS } from "./backgrounds"
 
 const SRC = join(__dirname, "..", "..")
 const ASSET = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -283,6 +284,54 @@ describe("apply", () => {
     expect(css).toContain(".orb-app::before{")
     expect(css).toContain(".orb-settings::before{")
     expect(css.match(/url\(/g)).toHaveLength(2)
+    expect(css).not.toContain("orientation")
+  })
+
+  it("draws a built-in background from the bundle, tall variant in portrait", () => {
+    const bg = { fit: "cover", position: "center", blur: 0, dim: 0, surface_opacity: 0.75 } as const
+    const theme = parseTheme({
+      schema: 1,
+      name: "x",
+      tokens: {},
+      background: { ...bg, asset: "builtin:android-archive" },
+    })
+    expect(theme.background?.asset).toBe("builtin:android-archive")
+    expect(() =>
+      parseTheme({
+        schema: 1,
+        name: "x",
+        tokens: {},
+        background: { ...bg, asset: "builtin:nope" },
+      }),
+    ).toThrow(/background/)
+    expect(() =>
+      parseTheme({
+        schema: 1,
+        name: "x",
+        tokens: {},
+        background: { ...bg, asset: "builtin:constructor" },
+      }),
+    ).toThrow(/background/)
+
+    const css = backgroundCss(theme.background!)
+    const { landscape, portrait } = BUILTIN_BACKGROUNDS["android-archive"]
+    expect(css).not.toContain("/api/themes/assets/")
+    expect(css).toContain(`.orb-app::before{content:"";`)
+    expect(css.match(new RegExp(`url\\("${landscape}"\\)`, "g"))).toHaveLength(2)
+    const media = css.slice(css.indexOf("@media (orientation:portrait){"))
+    expect(media).toContain(`.orb-app::before{background-image:`)
+    expect(media).toContain(`.orb-settings::before{background-image:`)
+    expect(media.match(new RegExp(`url\\("${portrait}"\\)`, "g"))).toHaveLength(2)
+    expect(backgroundImageUrl(ASSET)).toBe(`/api/themes/assets/${ASSET}`)
+  })
+
+  it("bundles every built-in background image", () => {
+    for (const [name, b] of Object.entries(BUILTIN_BACKGROUNDS)) {
+      for (const path of [b.landscape, b.portrait].filter(Boolean) as string[]) {
+        expect(path, name).toMatch(/^\/assets\/themes\//)
+        expect(statSync(join(SRC, "..", "public", path)).isFile(), path).toBe(true)
+      }
+    }
   })
 })
 

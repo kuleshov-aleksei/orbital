@@ -3,6 +3,7 @@
 // the editor instant feedback and guards local drafts and imports. The CSP
 // (services/csp.ts) is the last line: even a url() that slipped through
 // cannot reach another host.
+import { builtinBackground } from "./backgrounds"
 import { isTokenName, type TokenName } from "./tokens"
 import {
   BACKGROUND_FITS,
@@ -255,8 +256,10 @@ function parseBackground(v: unknown): ThemeBackground | undefined {
   if (v === undefined || v === null) return undefined
   if (typeof v !== "object") throw new ThemeParseError("background must be an object")
   const b = v as Record<string, unknown>
-  if (typeof b.asset !== "string" || !ASSET_ID_RE.test(b.asset)) {
-    throw new ThemeParseError("background.asset must be an uploaded theme image")
+  if (typeof b.asset !== "string" || !(ASSET_ID_RE.test(b.asset) || builtinBackground(b.asset))) {
+    throw new ThemeParseError(
+      "background.asset must be an uploaded theme image or a built-in image",
+    )
   }
   return {
     asset: b.asset,

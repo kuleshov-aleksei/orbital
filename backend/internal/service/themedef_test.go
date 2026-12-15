@@ -26,6 +26,42 @@ func TestThemeTokensMatchFrontend(t *testing.T) {
 	}
 }
 
+// The bundled background list is duplicated in
+// frontend/src/services/theme/backgrounds.ts.
+func TestThemeBuiltinBackgroundsMatchFrontend(t *testing.T) {
+	src, err := os.ReadFile("../../../frontend/src/services/theme/backgrounds.ts")
+	if err != nil {
+		t.Skipf("frontend sources not available: %v", err)
+	}
+	var front []string
+	for _, m := range regexp.MustCompile(`(?m)^\s*"([a-z0-9-]+)": \{`).FindAllStringSubmatch(string(src), -1) {
+		front = append(front, m[1])
+	}
+	back := slices.Clone(ThemeBuiltinBackgrounds)
+	slices.Sort(front)
+	slices.Sort(back)
+	if len(front) == 0 || !slices.Equal(front, back) {
+		t.Fatalf("built-in background lists differ:\nfrontend %v\nbackend  %v", front, back)
+	}
+}
+
+func TestThemeBuiltinBackground(t *testing.T) {
+	const uploaded = "3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c"
+	def, _, err := ParseThemeDefinition([]byte(`{"schema":1,"name":"x","tokens":{},
+		"background":{"asset":"builtin:android-archive","dim":0.1},
+		"css":".orb-chat{background:url(/api/themes/assets/` + uploaded + `)}"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.Background == nil || def.Background.Asset != "builtin:android-archive" || def.Background.Fit != "cover" {
+		t.Fatalf("background: %+v", def.Background)
+	}
+	// A bundled image is never looked up in (or kept alive in) theme_assets.
+	if ids := def.AssetIDs(); !slices.Equal(ids, []string{uploaded}) {
+		t.Fatalf("AssetIDs = %v, want only the CSS asset", ids)
+	}
+}
+
 func TestThemeColorsAndGradients(t *testing.T) {
 	for _, c := range []string{"#fff", "#11223344", "rgb(1 2 3)", "rgba(1, 2, 3, 0.5)", "hsl(120deg 50% 50%)", "oklch(0.7 0.1 200)", "transparent"} {
 		if !IsThemeColor(c) {
@@ -66,6 +102,8 @@ func TestParseThemeDefinition(t *testing.T) {
 		`{"schema":1,"tokens":{}}`,
 		`{"schema":1,"name":"x","tokens":{"accent":"url(x)"}}`,
 		`{"schema":1,"name":"x","tokens":{},"background":{"asset":"../x"}}`,
+		`{"schema":1,"name":"x","tokens":{},"background":{"asset":"builtin:nope"}}`,
+		`{"schema":1,"name":"x","tokens":{},"background":{"asset":"builtin:"}}`,
 		`{"schema":1,"name":"x","tokens":{},"fonts":{"sans":"Comic Sans"}}`,
 		`{"schema":1,"name":"x","tokens":{},"css":"@import 'x';"}`,
 		`{"schema":1,"name":"x\u0007","tokens":{}}`,

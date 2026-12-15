@@ -2,6 +2,7 @@
 // changed against the published version, the CSS diff and every outside
 // reference, as one Markdown text an admin can read or paste into an LLM.
 // Deterministic: the same input always gives the same text.
+import { builtinBackground } from "./backgrounds"
 import { cssAssetIds, cssExternalUrls } from "./parse"
 import type { ThemeDefinition } from "./types"
 
@@ -193,7 +194,9 @@ function themeAssets(t: ThemeDefinition | null): Map<string, string[]> {
   const uses = new Map<string, string[]>()
   if (!t) return uses
   const add = (id: string, where: string) => uses.set(id, [...(uses.get(id) ?? []), where])
-  if (t.background?.asset) add(t.background.asset, "background")
+  // A built-in image ships with the app; only uploaded ones need a look.
+  if (t.background?.asset && !builtinBackground(t.background.asset))
+    add(t.background.asset, "background")
   for (const id of cssAssetIds(t.css ?? "")) add(id, "css")
   return uses
 }

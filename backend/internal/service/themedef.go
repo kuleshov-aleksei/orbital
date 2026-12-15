@@ -39,6 +39,19 @@ var ThemeTokenNames = []string{
 	"online", "idle", "dnd", "offline", "speaking", "scrollbar-thumb", "scrollbar-track",
 }
 
+// ThemeBuiltinBackgrounds are the images bundled with the app that
+// background.asset may name as "builtin:<name>" instead of an uploaded asset.
+// The list is duplicated in frontend/src/services/theme/backgrounds.ts.
+var ThemeBuiltinBackgrounds = []string{"android-archive"}
+
+const themeBuiltinBgPrefix = "builtin:"
+
+// isBuiltinBackground reports whether asset names a bundled image.
+func isBuiltinBackground(asset string) bool {
+	name, ok := strings.CutPrefix(asset, themeBuiltinBgPrefix)
+	return ok && themeBuiltinBgSet[name]
+}
+
 var (
 	themeGradientSlots = []string{"app", "sidebar", "header", "accent"}
 	themeFontIDs       = []string{"system", "classic", "verdana", "serif", "mono", "pixel", "rounded"}
@@ -46,6 +59,7 @@ var (
 	themeFits          = []string{"cover", "contain", "tile"}
 	themePositions     = []string{"center", "top", "bottom", "left", "right"}
 	themeTokenSet      = toSet(ThemeTokenNames)
+	themeBuiltinBgSet  = toSet(ThemeBuiltinBackgrounds)
 
 	themeAssetIDRe  = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	themeHexRe      = regexp.MustCompile(`(?i)^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$`)
@@ -275,8 +289,8 @@ func ParseThemeDefinition(raw []byte) (*ThemeDefinition, themecss.Result, error)
 		out.Gradients[k] = strings.TrimSpace(v)
 	}
 	if b := in.Background; b != nil {
-		if !themeAssetIDRe.MatchString(b.Asset) {
-			return nil, scan, themeErr("background.asset must be an uploaded theme image")
+		if !themeAssetIDRe.MatchString(b.Asset) && !isBuiltinBackground(b.Asset) {
+			return nil, scan, themeErr("background.asset must be an uploaded theme image or a built-in image")
 		}
 		bg := &ThemeBackground{Asset: b.Asset, Fit: "cover", Position: "center", SurfaceOpacity: 0.85}
 		if b.Fit != "" {
@@ -336,11 +350,12 @@ func ParseThemeDefinition(raw []byte) (*ThemeDefinition, themecss.Result, error)
 	return out, scan, nil
 }
 
-// AssetIDs lists the theme assets a definition references (background and CSS).
+// AssetIDs lists the theme assets a definition references (background and
+// CSS). A built-in background ships with the app and is not an asset.
 func (d *ThemeDefinition) AssetIDs() []string {
 	var ids []string
 	seen := map[string]bool{}
-	if d.Background != nil {
+	if d.Background != nil && !isBuiltinBackground(d.Background.Asset) {
 		ids = append(ids, d.Background.Asset)
 		seen[d.Background.Asset] = true
 	}

@@ -5,7 +5,7 @@
     description="Stored on the server. Panels turn see-through so the image shows.">
     <div v-if="modelValue" class="mb-3 flex items-center gap-3">
       <img
-        :src="themeAssetUrl(modelValue.asset)"
+        :src="backgroundImageUrl(modelValue.asset)"
         alt="Background image"
         class="h-20 w-32 rounded-lg border border-theme-border object-cover"
         data-testid="theme-background-preview"
@@ -97,7 +97,7 @@
 import { ref } from "vue"
 import { PhUploadSimple } from "@phosphor-icons/vue"
 import { apiService } from "@/services/api"
-import { themeAssetUrl } from "@/services/theme/apply"
+import { backgroundImageUrl } from "@/services/theme/apply"
 import type { BackgroundFit, BackgroundPosition, ThemeBackground } from "@/services/theme/types"
 import { themeErrorMessage } from "@/stores/themeGallery"
 import SettingsSection from "@/components/settings/ui/SettingsSection.vue"

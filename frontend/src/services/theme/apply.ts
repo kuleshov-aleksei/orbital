@@ -11,6 +11,7 @@
 // any host.
 import { BACKEND_BASE } from "../api"
 import { cspInstalled, whenCspInstalled } from "../csp"
+import { builtinBackground } from "./backgrounds"
 import { ASSET_PATH_PREFIX } from "./parse"
 import { themeVariables } from "./resolve"
 import type { ThemeBackground, ThemeDefinition } from "./types"
@@ -46,31 +47,60 @@ export function rewriteAssetUrls(css: string): string {
   )
 }
 
+/**
+ * URL of a background image: a bundled one for `builtin:<name>`
+ * (backgrounds.ts, its portrait variant when asked and present), otherwise
+ * the uploaded theme asset.
+ */
+export function backgroundImageUrl(
+  asset: string,
+  orientation: "landscape" | "portrait" = "landscape",
+): string {
+  const builtin = builtinBackground(asset)
+  if (!builtin) return themeAssetUrl(asset)
+  return (orientation === "portrait" && builtin.portrait) || builtin.landscape
+}
+
 export function backgroundCss(bg: ThemeBackground): string {
   const tile = bg.fit === "tile"
   const pad = bg.blur * 2
   const dim = Math.min(Math.max(bg.dim, 0), 0.9)
-  const layer = (tint: string) =>
+  const image = (tint: string, url: string) =>
+    `background-image:${tint}linear-gradient(rgba(0,0,0,${dim}),rgba(0,0,0,${dim})),url("${url}");`
+  const layer = (tint: string, url: string) =>
     [
       `content:"";position:fixed;inset:-${pad}px;z-index:-1;pointer-events:none;`,
-      `background-image:${tint}linear-gradient(rgba(0,0,0,${dim}),rgba(0,0,0,${dim})),url("${themeAssetUrl(bg.asset)}");`,
+      image(tint, url),
       `background-size:${tile ? "auto" : bg.fit};background-repeat:${tile ? "repeat" : "no-repeat"};`,
       `background-position:${bg.position};${bg.blur > 0 ? `filter:blur(${bg.blur}px);` : ""}`,
     ].join("")
+  const settingsTint = "linear-gradient(var(--orb-bg-primary),var(--orb-bg-primary)),"
+  const url = backgroundImageUrl(bg.asset)
   // The image sits inside the app's own stacking context, above the app's
   // background and below its content, so no html/body background (another
   // stylesheet, a browser extension) can paint over it.
-  return [
+  const rules = [
     `.orb-app{isolation:isolate}`,
     `.orb-layout{background-color:transparent}`,
-    `.orb-app::before{${layer("")}}`,
+    `.orb-app::before{${layer("", url)}}`,
     // Settings cover the app: they get their own copy of the image (with
     // the see-through primary surface on top, as the chat has), so the
     // editor previews the background as it will look instead of showing
     // the app through the settings.
     `.orb-settings{isolation:isolate}`,
-    `.orb-settings::before{${layer("linear-gradient(var(--orb-bg-primary),var(--orb-bg-primary)),")}}`,
-  ].join("")
+    `.orb-settings::before{${layer(settingsTint, url)}}`,
+  ]
+  // A bundled image with a tall variant uses it in portrait windows (phones).
+  const portrait = backgroundImageUrl(bg.asset, "portrait")
+  if (portrait !== url) {
+    rules.push(
+      `@media (orientation:portrait){`,
+      `.orb-app::before{${image("", portrait)}}`,
+      `.orb-settings::before{${image(settingsTint, portrait)}}`,
+      `}`,
+    )
+  }
+  return rules.join("")
 }
 
 /** The :root rule with every token (and see-through surfaces over an image). */
