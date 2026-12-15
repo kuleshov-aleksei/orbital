@@ -18,7 +18,7 @@ Opening:
 
 Closing: Escape, the X, or Android/browser back (`pushBackHandler`). On phones, back from a page returns to the list first.
 
-Unsaved work: a page that holds edits (the theme editor) registers `setSettingsLeaveGuard` (`shell/useSettingsNav.ts`). Closing settings, switching page and the phone's back-to-list wait for it and stay put when it answers false (the editor asks Save / Close without saving / Keep editing). On desktop, search hides the current page instead of unmounting it, so typing in search never throws edits away. Code that calls `modalStore.closeModal()` directly bypasses the guard.
+Unsaved work: a page that holds edits (the theme editor on phones; on desktop it floats over the app, outside settings, see docs/specs/THEMES.md) registers `setSettingsLeaveGuard` (`shell/useSettingsNav.ts`). Closing settings, switching page and the phone's back-to-list wait for it and stay put when it answers false (the editor asks Save / Close without saving / Keep editing). On desktop, search hides the current page instead of unmounting it, so typing in search never throws edits away. Code that calls `modalStore.closeModal()` directly bypasses the guard.
 
 ## Adding a setting
 

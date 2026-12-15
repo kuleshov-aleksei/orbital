@@ -91,7 +91,7 @@
                 :aria-label="`Edit ${d.theme.name}`"
                 :title="`Edit ${d.theme.name}`"
                 :data-testid="`my-theme-edit-${d.id}`"
-                @click="editingDraftId = d.id">
+                @click="edit(d.id)">
                 <PhPencilSimple class="h-4 w-4" />
               </button>
             </div>
@@ -230,7 +230,7 @@ import { useThemeStore } from "@/stores/theme"
 import { useThemeGalleryStore, themeErrorMessage } from "@/stores/themeGallery"
 import { useAppSettingsStore } from "@/stores/appSettings"
 import { useAppStore } from "@/stores/app"
-import { useUsersStore } from "@/stores"
+import { useModalStore, useThemeEditorStore, useUsersStore } from "@/stores"
 import type { ServerTheme } from "@/services/api"
 import { parseTheme } from "@/services/theme/parse"
 import type { ThemeDefinition } from "@/services/theme/types"
@@ -248,11 +248,31 @@ const usersStore = useUsersStore()
 const appSettingsStore = useAppSettingsStore()
 const appStore = useAppStore()
 
-/** The draft open in the editor (replaces the page while open). */
+const modalStore = useModalStore()
+const themeEditorStore = useThemeEditorStore()
+
+/** Mobile: the draft open in the editor (replaces the page while open). */
 const editingDraftId = ref<string | null>(null)
 
+/**
+ * Desktop edits in the floating panel over the app, so the preview shows on
+ * the real app: settings closes first (stores/themeEditor.ts).
+ */
+function openEditor(target: string | (() => string)) {
+  if (appStore.isMobile) {
+    editingDraftId.value = typeof target === "function" ? target() : target
+    return
+  }
+  modalStore.closeModal()
+  void themeEditorStore.open(target)
+}
+
+function edit(id: string) {
+  openEditor(id)
+}
+
 function newTheme() {
-  editingDraftId.value = themeStore.createDraft()
+  openEditor(() => themeStore.createDraft())
 }
 
 function shareStatus(serverId: string | undefined): string {

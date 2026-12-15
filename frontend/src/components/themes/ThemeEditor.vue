@@ -1,11 +1,26 @@
 <template>
   <div data-testid="theme-editor" @keydown.esc="onEscape">
-    <div class="mb-4 flex flex-wrap items-center gap-2">
-      <SettingsButton variant="ghost" data-testid="theme-editor-back" @click="close">
+    <!-- In the floating panel the actions stay in view while scrolling. -->
+    <div
+      class="mb-4 flex flex-wrap items-center gap-2"
+      :class="
+        floating
+          ? 'sticky top-0 z-10 -mx-4 border-b border-theme-border-subtle bg-theme-bg-secondary px-4 py-2'
+          : ''
+      ">
+      <SettingsButton variant="ghost" data-testid="theme-editor-back" @click="back">
         <PhArrowLeft class="h-4 w-4" /> Themes
       </SettingsButton>
       <span class="flex-1" />
-      <span v-if="dirty" class="text-xs text-theme-text-muted">Unsaved changes</span>
+      <!-- The narrow panel has no room for the words next to both buttons. -->
+      <span
+        v-if="dirty && floating"
+        class="h-2 w-2 flex-shrink-0 rounded-full bg-theme-warning"
+        role="status"
+        aria-label="Unsaved changes"
+        title="Unsaved changes"
+        data-testid="theme-editor-unsaved" />
+      <span v-else-if="dirty" class="text-xs text-theme-text-muted">Unsaved changes</span>
       <!-- In use: saving applies it, so one button. Otherwise "Save draft"
            keeps the changes and "Save and use" switches to the theme. -->
       <SettingsButton
@@ -292,13 +307,25 @@ import ThemeUnsavedDialog from "./ThemeUnsavedDialog.vue"
 import { setSettingsLeaveGuard } from "@/components/settings/shell/useSettingsNav"
 import { apiService } from "@/services/api"
 import { Permission } from "@/types/permissions"
-import { useConfigStore, usePermissionsStore, useUserStore } from "@/stores"
+import {
+  useConfigStore,
+  useModalStore,
+  usePermissionsStore,
+  useThemeEditorStore,
+  useUserStore,
+} from "@/stores"
 import { themeErrorMessage } from "@/stores/themeGallery"
 
-const props = defineProps<{ draftId: string }>()
+const props = defineProps<{
+  draftId: string
+  /** In the floating panel over the app (desktop), not in settings. */
+  floating?: boolean
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const themeStore = useThemeStore()
+const themeEditorStore = useThemeEditorStore()
+const modalStore = useModalStore()
 const configStore = useConfigStore()
 const permissionsStore = usePermissionsStore()
 const userStore = useUserStore()
@@ -470,7 +497,8 @@ function saveAndApply() {
 }
 
 // Leaving with unsaved changes asks first: the editor's back button and
-// Escape, and closing settings or switching page (the settings leave guard).
+// Escape, and closing settings or switching page (the settings leave guard);
+// in the floating panel, its close button and opening another draft.
 const leaveResolve = shallowRef<((mayLeave: boolean) => void) | null>(null)
 
 function confirmLeave(): Promise<boolean> {
@@ -491,15 +519,26 @@ function onLeaveChoice(choice: "save" | "discard" | "cancel") {
   resolve?.(choice !== "cancel")
 }
 
-const stopLeaveGuard = setSettingsLeaveGuard(confirmLeave)
+const stopLeaveGuard = props.floating
+  ? themeEditorStore.setGuard(confirmLeave)
+  : setSettingsLeaveGuard(confirmLeave)
 
 async function close() {
   if (await confirmLeave()) emit("close")
 }
 
+/** Back to the theme list: in settings, or reopened from the floating panel. */
+async function back() {
+  if (!(await confirmLeave())) return
+  emit("close")
+  if (props.floating) modalStore.openUserSettingsModal("appearance")
+}
+
 function onEscape(e: KeyboardEvent) {
-  // Escape leaves the editor, not settings (docs/specs/SETTINGS.md).
+  // Escape leaves the editor, not settings (docs/specs/SETTINGS.md), and
+  // over the app it must not reach the app's own Escape handlers.
   e.preventDefault()
+  if (props.floating) e.stopPropagation()
   close()
 }
 

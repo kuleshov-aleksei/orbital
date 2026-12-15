@@ -88,6 +88,8 @@ Checked on the client (`parse.ts`, instant feedback) and on the server (`service
 
 `stores/theme.ts` keeps the active theme and local drafts in `orbital_theme_v2` (a snapshot, so drafts and gallery themes render before login and offline) and is created in `main.ts` before mount. `apply.ts` writes three `<style>` elements after the app CSS: `#orb-theme-vars` (tokens, fonts, gradients, radii), `#orb-theme-background`, `#orb-theme-css`. They are unlayered, and the defaults in `style.css` (`:root` tokens, `html`/`body`) sit in `@layer base`, so a theme wins whatever order the stylesheets load in. Keep new global defaults that a theme should override in a layer too.
 
+Editor (`components/themes/ThemeEditor.vue`): every valid edit is previewed on the whole app (`themeStore.preview`) until saved or closed. On desktop it opens as a floating, draggable panel over the app (`FloatingThemeEditor.vue`, mounted in `App.vue`, state in `stores/themeEditor.ts`): settings closes so the preview shows on the real app. The panel sits below settings and dialogs (z-40), and its close button, Escape and opening another draft ask about unsaved changes (`themeEditorStore.setGuard`). On phones it stays inside settings, guarded by the settings leave guard (docs/specs/SETTINGS.md).
+
 Safety net: a non-built-in theme with CSS must be confirmed in 15 s (`ThemeKeepDialog`, drawn in Default colors; hiding it only undoes the theme), and is saved only when kept. `Ctrl+Shift+Alt+X` or `?safe-theme=1` resets to Default and turns custom CSS off until restart.
 
 ## Sharing

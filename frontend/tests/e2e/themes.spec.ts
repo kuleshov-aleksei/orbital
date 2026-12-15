@@ -22,9 +22,14 @@ test.describe("themes", () => {
     await loginViaUi(page, user.email, TEST_PASSWORD)
     await openAppearance(page)
 
+    // On desktop the editor floats over the app: settings closes and the
+    // preview shows on the app itself, before anything is saved.
     await page.getByTestId("theme-new").click()
+    await expect(page.getByTestId("user-settings")).toHaveCount(0)
+    await expect(page.getByTestId("theme-editor-panel")).toBeVisible()
     await page.getByTestId("theme-editor-name").fill("E2E Rose")
     await page.getByTestId("theme-token-accent").locator('input[type="text"]').fill("#e11d48")
+    await expect.poll(() => accentOf(page)).toBe("#e11d48")
     await page.getByTestId("theme-editor-css").fill(".orb-header { letter-spacing: 0.02em; }")
     await page.getByTestId("theme-editor-apply").click()
 
@@ -63,11 +68,11 @@ test.describe("themes", () => {
     await expect(dialog).toHaveCount(0)
     await expect(page.getByTestId("theme-editor")).toBeVisible()
 
-    // Closing settings: asked too; Save keeps the change and closes.
-    await page.getByTestId("settings-close").click()
+    // Closing the panel: asked too; Save keeps the change and closes.
+    await page.getByTestId("theme-editor-panel-close").click()
     await expect(dialog).toBeVisible()
     await page.getByTestId("theme-unsaved-save").click()
-    await expect(page.getByTestId("user-settings")).toHaveCount(0)
+    await expect(page.getByTestId("theme-editor-panel")).toHaveCount(0)
     const names = await page.evaluate(() =>
       (JSON.parse(localStorage.getItem("orbital_theme_v2")!).drafts as { theme: { name: string } }[]).map((d) => d.theme.name),
     )
@@ -82,6 +87,48 @@ test.describe("themes", () => {
     await expect(page.getByTestId("theme-editor")).toHaveCount(0)
     const after = await page.evaluate(() => localStorage.getItem("orbital_theme_v2")!)
     expect(after).not.toContain("Never saved")
+  })
+
+  test("the floating editor can be dragged and collapsed, and stays on screen", async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const user = await ensureUser(request, { email: `drag-${suffix}@orbital-e2e.test`, nickname: `Drag${suffix}` })
+    await loginViaUi(page, user.email, TEST_PASSWORD)
+    await openAppearance(page)
+    await page.getByTestId("theme-new").click()
+    const panel = page.getByTestId("theme-editor-panel")
+    const handle = page.getByTestId("theme-editor-panel-handle")
+    await expect(panel).toBeVisible()
+
+    const dragBy = async (dx: number, dy: number) => {
+      const box = (await handle.boundingBox())!
+      await page.mouse.move(box.x + 40, box.y + box.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 40 + dx / 2, box.y + box.height / 2 + dy / 2)
+      await page.mouse.move(box.x + 40 + dx, box.y + box.height / 2 + dy)
+      await page.mouse.up()
+    }
+
+    const start = (await panel.boundingBox())!
+    await dragBy(-300, -40)
+    const moved = (await panel.boundingBox())!
+    expect(Math.round(moved.x - start.x)).toBe(-300)
+    expect(Math.round(moved.y - start.y)).toBe(-40)
+
+    // Far past the edge: clamped inside the window.
+    await dragBy(5000, 5000)
+    const viewport = page.viewportSize()!
+    const clamped = (await panel.boundingBox())!
+    expect(clamped.x + clamped.width).toBeLessThanOrEqual(viewport.width + 1)
+    expect(clamped.y + clamped.height).toBeLessThanOrEqual(viewport.height + 1)
+
+    // Collapsing keeps the edit; expanding brings it back.
+    await page.getByTestId("theme-editor-name").fill("Still here")
+    await page.getByTestId("theme-editor-panel-collapse").click()
+    await expect(page.getByTestId("theme-editor-name")).toBeHidden()
+    await page.getByTestId("theme-editor-panel-collapse").click()
+    await expect(page.getByTestId("theme-editor-name")).toHaveValue("Still here")
+    const expanded = (await panel.boundingBox())!
+    expect(expanded.y + expanded.height).toBeLessThanOrEqual(viewport.height + 1)
   })
 
   test("submitted themes appear in the gallery after the owner approves them", async ({ page, request, browser }) => {

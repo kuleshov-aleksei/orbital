@@ -42,6 +42,8 @@
       v-model:dismissed="installDismissed" />
     <!-- A theme with custom CSS undoes itself unless kept (stores/theme.ts). -->
     <ThemeKeepDialog v-if="themeStore.pendingKeep" />
+    <!-- Desktop theme editor, floating over the app so the preview shows (stores/themeEditor.ts). -->
+    <FloatingThemeEditor v-if="themeEditorStore.draftId && userStore.isAuthenticated" />
   </div>
 </template>
 
@@ -56,6 +58,7 @@ import {
   useRoomStore,
   useTextChatStore,
   useTextNotifyStore,
+  useThemeEditorStore,
   useThemeStore,
   useUserStore,
   useUserProfileStore,
@@ -69,6 +72,7 @@ import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"
 import OtaReadyToast from "@/components/appupdate/OtaReadyToast.vue"
 import ThemeKeepDialog from "@/components/themes/ThemeKeepDialog.vue"
+import FloatingThemeEditor from "@/components/themes/FloatingThemeEditor.vue"
 import WebUpdateToast from "@/components/appupdate/WebUpdateToast.vue"
 import InstallAppBanner from "@/components/appupdate/InstallAppBanner.vue"
 import { updateAvailable as pwaUpdateAvailable, shouldSuggestInstall } from "@/services/pwa"
@@ -96,6 +100,7 @@ const router = useRouter()
 const appStore = useAppStore()
 const roomStore = useRoomStore()
 const themeStore = useThemeStore()
+const themeEditorStore = useThemeEditorStore()
 const userStore = useUserStore()
 const textNotifyStore = useTextNotifyStore()
 const customEmojisStore = useCustomEmojisStore()
@@ -103,6 +108,14 @@ const textChatStore = useTextChatStore()
 const appUpdateStore = useAppUpdateStore()
 const otaStore = useOtaStore()
 const userProfileStore = useUserProfileStore()
+
+// Signing out closes the floating theme editor (unsaved edits go with it).
+watch(
+  () => userStore.isAuthenticated,
+  (signedIn) => {
+    if (!signedIn) themeEditorStore.close()
+  },
+)
 
 // The profile card points at an avatar in the view being left.
 watch(
