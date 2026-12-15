@@ -218,18 +218,19 @@ describe("parseTheme", () => {
     for (const b of BUILTIN_THEMES) expect(() => parseTheme(b.theme), b.id).not.toThrow()
   })
 
-  it.each(["classic-xp", "android-archive"])(
-    "%s sets every token and passes the editor's contrast checks",
-    (id) => {
-      const theme = BUILTIN_THEMES.find((b) => b.id === id)!.theme
-      expect(Object.keys(theme.tokens).sort()).toEqual(TOKENS.map((t) => t.name).sort())
-      const t = resolveTokens(theme)
-      for (const p of CONTRAST_PAIRS) {
-        const ratio = contrastRatio(parseRgba(t[p.fg])!, parseRgba(t[p.bg])!)
-        expect(ratio, `${p.fg} on ${p.bg}`).toBeGreaterThanOrEqual(p.min)
-      }
-    },
-  )
+  it.each([
+    "classic-xp",
+    "android-archive",
+    ...BUILTIN_THEMES.filter((b) => b.family === "terminal").map((b) => b.id),
+  ])("%s sets every token and passes the editor's contrast checks", (id) => {
+    const theme = BUILTIN_THEMES.find((b) => b.id === id)!.theme
+    expect(Object.keys(theme.tokens).sort()).toEqual(TOKENS.map((t) => t.name).sort())
+    const t = resolveTokens(theme)
+    for (const p of CONTRAST_PAIRS) {
+      const ratio = contrastRatio(parseRgba(t[p.fg])!, parseRgba(t[p.bg])!)
+      expect(ratio, `${p.fg} on ${p.bg}`).toBeGreaterThanOrEqual(p.min)
+    }
+  })
 })
 
 // Problems in a family list (empty when consistent); run on the real list

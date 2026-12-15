@@ -913,6 +913,560 @@ const ANDROID_ARCHIVE_CSS = `/* Sand paper and ink. The bundled wallpaper (backg
 }
 `
 
+// Terminal: a family (one card, a swatch per colour set). Every member
+// shares TERMINAL_CSS, which only reads tokens, so a variant is just a
+// palette; terminalTokens() turns one into the full token set.
+
+const TERMINAL_CSS = `/* A terminal UI: every pane is a box of 2px rules on one shared
+   background, its name cut into the top edge. The box under the pointer or
+   holding focus lights up in the accent. Colours come from the tokens only,
+   so all variants share this sheet. */
+:root {
+  --tm-rule: 2px;
+  --tm-gap: 8px;
+}
+
+/* Desktop: boxes with gaps between them. */
+@media (min-width: 1024px) {
+  /* No top padding: the panes' wrapper clips, so the top gap is the boxes'
+     own margin, which leaves room for their labels inside it. */
+  .orb-layout {
+    padding: 0 var(--tm-gap) var(--tm-gap);
+    background-color: var(--orb-bg-app);
+  }
+  .orb-room-list,
+  .orb-member-list,
+  .orb-header {
+    margin-top: calc(var(--tm-gap) + 2px);
+  }
+  .orb-room-list,
+  .orb-user-panel,
+  .orb-member-list,
+  .orb-header,
+  .orb-chat,
+  .orb-voice-grid {
+    border: var(--tm-rule) solid var(--orb-border);
+  }
+  .orb-room-list,
+  .orb-user-panel {
+    margin-right: var(--tm-gap);
+  }
+  .orb-room-list {
+    margin-bottom: var(--tm-gap);
+  }
+  .orb-member-list {
+    margin-left: var(--tm-gap);
+  }
+  .orb-chat,
+  .orb-voice-grid {
+    margin-top: var(--tm-gap);
+  }
+  :is(.orb-room-list, .orb-user-panel, .orb-member-list, .orb-header, .orb-chat, .orb-voice-grid):is(
+      :hover,
+      :focus-within
+    ) {
+    border-color: var(--orb-accent);
+  }
+
+  /* Labels in the top rule (only on boxes that don't scroll themselves). */
+  .orb-user-panel,
+  .orb-chat {
+    position: relative;
+  }
+  :is(.orb-room-list, .orb-user-panel, .orb-member-list, .orb-chat)::before {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--tm-rule) / -2 - 0.5rem - 1px);
+    left: 0.75rem;
+    padding: 0 0.4rem;
+    background-color: var(--orb-bg-primary);
+    color: var(--orb-text-muted);
+    font: 500 0.75rem/1rem var(--orb-font-mono);
+    pointer-events: none;
+  }
+  .orb-room-list::before {
+    content: "rooms";
+  }
+  .orb-user-panel::before {
+    content: "you";
+  }
+  .orb-member-list::before {
+    content: "members";
+  }
+  .orb-chat::before {
+    content: "messages";
+  }
+  :is(.orb-room-list, .orb-user-panel, .orb-member-list, .orb-chat):is(:hover, :focus-within)::before {
+    color: var(--orb-accent);
+  }
+}
+
+/* Bars inside the boxes: a thin rule instead of a filled strip. */
+.orb-pane-header {
+  border-bottom-color: var(--orb-border-subtle);
+}
+.orb-header,
+.orb-pane-header {
+  background-color: var(--orb-bg-primary);
+}
+@media (max-width: 1023.98px) {
+  .orb-header {
+    border-bottom: var(--tm-rule) solid var(--orb-border);
+  }
+}
+
+/* Categories read as comments. */
+.orb-category {
+  text-transform: lowercase;
+}
+.orb-category > span:first-child::before {
+  content: "// ";
+  color: var(--orb-text-faint);
+}
+
+/* The chosen row: a prompt marker in the left gutter. */
+:is(.orb-room-item, .orb-dm-item)[data-selected] {
+  position: relative;
+  background-color: var(--orb-bg-selected);
+}
+:is(.orb-room-item, .orb-dm-item)[data-selected]::before {
+  content: ">";
+  position: absolute;
+  top: 50%;
+  left: -0.05rem;
+  transform: translateY(-50%);
+  color: var(--orb-accent);
+  font: 700 0.75rem/1 var(--orb-font-mono);
+}
+.orb-room-item[data-unread] {
+  font-weight: 700;
+}
+
+/* Highlighted menu rows invert to the accent. */
+.orb-menu-item:is(:hover, [data-active]):not(:disabled) {
+  --orb-text-primary: var(--orb-text-on-accent);
+  --orb-text-secondary: var(--orb-text-on-accent);
+  --orb-text-muted: var(--orb-text-on-accent);
+  --orb-text-faint: var(--orb-text-on-accent);
+  background-color: var(--orb-accent);
+  color: var(--orb-text-on-accent);
+}
+.orb-menu-item:is(:hover, [data-active]):not(:disabled) [style*="color"] {
+  color: var(--orb-text-on-accent) !important;
+}
+
+/* Buttons: outlined boxes; hover fills with the accent. */
+.orb-button-secondary {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--orb-border-strong);
+  color: var(--orb-text-secondary);
+}
+.orb-button-secondary:hover:not(:disabled) {
+  --orb-text-primary: var(--orb-text-on-accent);
+  --orb-text-secondary: var(--orb-text-on-accent);
+  --orb-text-muted: var(--orb-text-on-accent);
+  background-color: var(--orb-accent);
+  box-shadow: inset 0 0 0 1px var(--orb-accent);
+  color: var(--orb-text-on-accent);
+}
+.orb-button-secondary:disabled {
+  box-shadow: inset 0 0 0 1px var(--orb-border);
+  color: var(--orb-text-faint);
+}
+.orb-button-danger-outline {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--orb-danger);
+  color: var(--orb-danger);
+}
+.orb-button-danger-outline:hover:not(:disabled) {
+  background-color: var(--orb-danger-fill);
+  color: var(--orb-text-on-fill);
+}
+
+.orb-reaction {
+  box-shadow: inset 0 0 0 1px var(--orb-border);
+}
+.orb-reaction:hover {
+  box-shadow: inset 0 0 0 1px var(--orb-accent);
+}
+
+/* Fields: a rule that lights up when focused. */
+.orb-input {
+  border-color: var(--orb-border);
+}
+.orb-input:is(:focus, :focus-within),
+.orb-composer:focus-within {
+  border-color: var(--orb-accent);
+}
+.orb-composer {
+  border: var(--tm-rule) solid var(--orb-border);
+  background-color: var(--orb-bg-primary);
+}
+
+.orb-switch,
+.orb-switch > * {
+  border-radius: 0;
+}
+
+/* Floating boxes: a strong rule, no soft shadow. */
+.orb-menu,
+.orb-popover {
+  border: var(--tm-rule) solid var(--orb-border-strong);
+  box-shadow: none;
+}
+.orb-tooltip {
+  border-color: var(--orb-border-strong);
+  box-shadow: none;
+}
+.orb-modal-backdrop > * {
+  box-shadow: 0 0 0 var(--tm-rule) var(--orb-border-strong);
+}
+
+/* Voice: tiles are boxes; a speaker's box turns the speaking colour. */
+.orb-voice-tile {
+  box-shadow: 0 0 0 1px var(--orb-border);
+}
+.orb-voice-tile[data-speaking] {
+  box-shadow: 0 0 0 var(--tm-rule) var(--orb-speaking);
+}
+/* Desktop call controls: a box of square tiles sharing their edges. */
+.orb-control-bar:has(> .orb-control-group) {
+  gap: 6px;
+  padding: 6px;
+  border: var(--tm-rule) solid var(--orb-border);
+  background-color: var(--orb-bg-primary);
+}
+.orb-control-group {
+  gap: 0;
+  padding: 0 0 0 1px;
+  background-color: transparent;
+}
+.orb-control-bar:has(> .orb-control-group) .orb-button:not(:is(.orb-popover, .orb-menu) *) {
+  position: relative;
+  height: 2.5rem;
+}
+.orb-control-group .orb-button:not(:is(.orb-popover, .orb-menu) *) {
+  margin-left: -1px;
+}
+.orb-control-group .orb-button:not(:is(.orb-popover, .orb-menu) *):is(:hover, :focus-visible) {
+  z-index: 1;
+}
+.orb-control-bar > .orb-button {
+  width: 3.5rem;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--orb-border);
+  border-radius: 0;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--orb-accent);
+}
+`
+
+/** The colours a Terminal variant is made of (from each palette's public spec). */
+interface TerminalPalette {
+  base: "dark" | "light"
+  /** Every pane: the app, the boxes, menus. */
+  bg: string
+  /** Fields, hovered rows, chips. */
+  raised: string
+  /** Box rules, and the strong rule of floating boxes. */
+  line: string
+  strong: string
+  text: string
+  text2: string
+  muted: string
+  faint: string
+  accent: string
+  link: string
+  red: string
+  green: string
+  yellow: string
+  blue: string
+  /** Text on the accent and on status fills. */
+  onAccent: string
+  onFill: string
+}
+
+function rgbOf(hex: string): number[] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+}
+
+/** `a` mixed with `b`, `t` of the way towards `b` (#rrggbb). */
+function mixHex(a: string, b: string, t: number): string {
+  const [x, y] = [rgbOf(a), rgbOf(b)]
+  return `#${x
+    .map((v, i) =>
+      Math.round(v + (y[i] - v) * t)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`
+}
+
+function alphaHex(hex: string, alpha: number): string {
+  return `rgba(${rgbOf(hex).join(", ")}, ${alpha})`
+}
+
+function terminalTokens(p: TerminalPalette): Record<string, string> {
+  const dark = p.base === "dark"
+  // Hover: lighter on dark themes, darker on light ones.
+  const hover = (c: string) => (dark ? mixHex(c, p.text, 0.2) : mixHex(c, "#000000", 0.15))
+  const tint = (c: string) => mixHex(p.bg, c, 0.2)
+  const status = (name: string, c: string) => ({
+    [name]: c,
+    [`${name}-fill`]: c,
+    [`${name}-fill-hover`]: hover(c),
+    [`${name}-tint`]: tint(c),
+  })
+  return {
+    "bg-app": p.bg,
+    "bg-primary": p.bg,
+    "bg-secondary": p.bg,
+    "bg-tertiary": p.raised,
+    "bg-hover": p.raised,
+    "bg-strong": p.line,
+    "bg-elevated": p.bg,
+    "bg-input": mixHex(p.bg, p.raised, 0.5),
+    "bg-selected": mixHex(p.bg, p.accent, 0.18),
+    "border-subtle": mixHex(p.bg, p.line, 0.5),
+    border: p.line,
+    "border-strong": p.strong,
+    backdrop: dark ? "rgba(0, 0, 0, 0.6)" : "rgba(0, 0, 0, 0.35)",
+    "text-primary": p.text,
+    "text-secondary": p.text2,
+    "text-muted": p.muted,
+    "text-faint": p.faint,
+    "text-link": p.link,
+    "text-on-accent": p.onAccent,
+    "text-on-fill": p.onFill,
+    accent: p.accent,
+    "accent-hover": hover(p.accent),
+    "accent-tint": alphaHex(p.accent, 0.16),
+    focus: p.accent,
+    selection: alphaHex(p.accent, 0.3),
+    "mention-bg": alphaHex(p.yellow, 0.12),
+    "mention-border": p.yellow,
+    ...status("danger", p.red),
+    ...status("success", p.green),
+    ...status("warning", p.yellow),
+    ...status("info", p.blue),
+    online: p.green,
+    idle: p.yellow,
+    dnd: p.red,
+    offline: p.faint,
+    speaking: p.green,
+    "scrollbar-thumb": p.line,
+    "scrollbar-track": p.bg,
+  }
+}
+
+const TERMINAL_FAMILY = "terminal"
+
+function terminal(id: string, variant: string, palette: TerminalPalette): BuiltinTheme {
+  return {
+    id,
+    family: TERMINAL_FAMILY,
+    variant,
+    theme: {
+      schema: 1,
+      name: `Terminal ${variant}`,
+      description: "Monospace panes in labelled boxes, like a terminal UI",
+      author: "Inspired by refact0r's system24",
+      base: palette.base,
+      radius: "square",
+      fonts: { sans: "mono", heading: "mono", mono: "mono" },
+      tokens: terminalTokens(palette),
+      css: TERMINAL_CSS,
+    },
+  }
+}
+
+// Dark and Light are Orbital's own greys; the rest follow the published
+// palettes (Catppuccin, Rosé Pine, Everforest, Tokyo Night, Nord), with
+// Nord's red lightened so dark text on a danger button stays readable.
+const TERMINAL_THEMES: BuiltinTheme[] = [
+  terminal("terminal", "Dark", {
+    base: "dark",
+    bg: "#161616",
+    raised: "#242424",
+    line: "#3a3a3a",
+    strong: "#5c5c5c",
+    text: "#e8e8e8",
+    text2: "#c8c8c8",
+    muted: "#8e8e8e",
+    faint: "#6b6b6b",
+    accent: "#c4a7e7",
+    link: "#9fc4ec",
+    red: "#f0a0a0",
+    green: "#9fd8bf",
+    yellow: "#e8d08f",
+    blue: "#9fc4ec",
+    onAccent: "#161616",
+    onFill: "#161616",
+  }),
+  terminal("terminal-light", "Light", {
+    base: "light",
+    bg: "#f3f3f1",
+    raised: "#e6e6e3",
+    line: "#c9c9c5",
+    strong: "#7c7c77",
+    text: "#1c1c1c",
+    text2: "#383838",
+    muted: "#5f5f5b",
+    faint: "#85857f",
+    accent: "#5d3f94",
+    link: "#2a5a99",
+    red: "#a8302f",
+    green: "#25704f",
+    yellow: "#7d5a0c",
+    blue: "#2a5a99",
+    onAccent: "#ffffff",
+    onFill: "#ffffff",
+  }),
+  terminal("terminal-mocha", "Catppuccin Mocha", {
+    base: "dark",
+    bg: "#1e1e2e",
+    raised: "#313244",
+    line: "#45475a",
+    strong: "#6c7086",
+    text: "#cdd6f4",
+    text2: "#bac2de",
+    muted: "#a6adc8",
+    faint: "#7f849c",
+    accent: "#cba6f7",
+    link: "#89b4fa",
+    red: "#f38ba8",
+    green: "#a6e3a1",
+    yellow: "#f9e2af",
+    blue: "#89b4fa",
+    onAccent: "#1e1e2e",
+    onFill: "#1e1e2e",
+  }),
+  terminal("terminal-macchiato", "Catppuccin Macchiato", {
+    base: "dark",
+    bg: "#24273a",
+    raised: "#363a4f",
+    line: "#494d64",
+    strong: "#6e738d",
+    text: "#cad3f5",
+    text2: "#b8c0e0",
+    muted: "#a5adcb",
+    faint: "#8087a2",
+    accent: "#c6a0f6",
+    link: "#8aadf4",
+    red: "#ed8796",
+    green: "#a6da95",
+    yellow: "#eed49f",
+    blue: "#8aadf4",
+    onAccent: "#24273a",
+    onFill: "#24273a",
+  }),
+  terminal("terminal-rose-pine", "Rosé Pine", {
+    base: "dark",
+    bg: "#191724",
+    raised: "#26233a",
+    line: "#403d52",
+    strong: "#6e6a86",
+    text: "#e0def4",
+    text2: "#c9c6e0",
+    muted: "#908caa",
+    faint: "#6e6a86",
+    accent: "#c4a7e7",
+    link: "#9ccfd8",
+    red: "#eb6f92",
+    green: "#9ccfd8",
+    yellow: "#f6c177",
+    blue: "#ebbcba",
+    onAccent: "#191724",
+    onFill: "#191724",
+  }),
+  terminal("terminal-rose-pine-moon", "Rosé Pine Moon", {
+    base: "dark",
+    bg: "#232136",
+    raised: "#393552",
+    line: "#44415a",
+    strong: "#6e6a86",
+    text: "#e0def4",
+    text2: "#c9c6e0",
+    muted: "#908caa",
+    faint: "#6e6a86",
+    accent: "#c4a7e7",
+    link: "#9ccfd8",
+    red: "#eb6f92",
+    green: "#9ccfd8",
+    yellow: "#f6c177",
+    blue: "#ea9a97",
+    onAccent: "#232136",
+    onFill: "#232136",
+  }),
+  terminal("terminal-everforest", "Everforest", {
+    base: "dark",
+    bg: "#2d353b",
+    raised: "#3d484d",
+    line: "#475258",
+    strong: "#7a8478",
+    text: "#d3c6aa",
+    text2: "#c5b99d",
+    muted: "#9da9a0",
+    faint: "#859289",
+    accent: "#a7c080",
+    link: "#7fbbb3",
+    red: "#e67e80",
+    green: "#a7c080",
+    yellow: "#dbbc7f",
+    blue: "#7fbbb3",
+    onAccent: "#2d353b",
+    onFill: "#2d353b",
+  }),
+  terminal("terminal-tokyo-night", "Tokyo Night", {
+    base: "dark",
+    bg: "#1a1b26",
+    raised: "#292e42",
+    line: "#3b4261",
+    strong: "#565f89",
+    text: "#c0caf5",
+    text2: "#a9b1d6",
+    muted: "#8e95b8",
+    faint: "#737aa2",
+    accent: "#7aa2f7",
+    link: "#7dcfff",
+    red: "#f7768e",
+    green: "#9ece6a",
+    yellow: "#e0af68",
+    blue: "#7dcfff",
+    onAccent: "#1a1b26",
+    onFill: "#1a1b26",
+  }),
+  terminal("terminal-nord", "Nord", {
+    base: "dark",
+    bg: "#2e3440",
+    raised: "#3b4252",
+    line: "#434c5e",
+    strong: "#4c566a",
+    text: "#eceff4",
+    text2: "#e5e9f0",
+    muted: "#a3abba",
+    faint: "#7b8496",
+    accent: "#88c0d0",
+    link: "#88c0d0",
+    red: "#d98890",
+    green: "#a3be8c",
+    yellow: "#ebcb8b",
+    blue: "#81a1c1",
+    onAccent: "#2e3440",
+    onFill: "#2e3440",
+  }),
+]
+
 export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
   {
     id: "default",
@@ -1300,12 +1854,21 @@ export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
       css: ANDROID_ARCHIVE_CSS,
     },
   },
+  ...TERMINAL_THEMES,
 ]
 
 export const DEFAULT_BUILTIN = BUILTIN_THEMES[0]
 
 /** Theme families; their members carry `family`/`variant` in BUILTIN_THEMES. */
-export const BUILTIN_FAMILIES: readonly BuiltinFamily[] = []
+export const BUILTIN_FAMILIES: readonly BuiltinFamily[] = [
+  {
+    id: TERMINAL_FAMILY,
+    name: "Terminal",
+    description: "Monospace panes in labelled boxes, like a terminal UI",
+    variants: TERMINAL_THEMES.map((t) => t.id),
+    auto: { light: "terminal-light", dark: "terminal" },
+  },
+]
 
 export function builtinById(id: string): BuiltinTheme | undefined {
   return BUILTIN_THEMES.find((b) => b.id === id)

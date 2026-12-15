@@ -108,6 +108,17 @@ Safety net: a non-built-in theme with CSS must be confirmed in 15 s (`ThemeKeepD
 
 `services/theme/builtins.ts`: Default, True Black, Retrowave, Catppuccin, Solarized, **VGUI Olive** (dark, bevels, mustard selection), **Classic 95** (light, grey 3D, navy title bars) **Classic XP** (light, glossy blue title bars, beige controls, task-pane sidebars) and **Android Archive** (light, sand and ink, line-art wallpaper, inverted selection, square frames, hard offset shadows). The last four are the reference examples of tokens + fonts + hook CSS. Android Archive is the example of a built-in with a bundled background (`builtin:android-archive`, landscape and portrait wallpapers) under very see-through panes (`surface_opacity` 0.3, fine because the panes are the wallpaper's own colour). Classic XP also shows how to re-scope `--orb-*` tokens on a hook (dark text on the blue panes, white on the title bar) and give the normal values back to rows, menus and fields nested inside.
 
+**Terminal** is the example family (see Variants below). It has nine variants:
+- Dark and Light;
+- Catppuccin Mocha and Macchiato;
+- Rosé Pine and Rosé Pine Moon;
+- Everforest, Tokyo Night and Nord;
+- plus Auto (Light/Dark).
+
+How it is built:
+- **One stylesheet:** every member shares `TERMINAL_CSS`, which reads only `var(--orb-*)` tokens. A variant is a small palette that `terminalTokens()` expands into every token.
+- **Look:** mono fonts and square corners. All panes share one background colour, and boxes come from 2px rules with gaps between them. The pane's name is cut into the top rule with `::before` (only on panes that don't scroll themselves), and the hovered or focused box turns the accent colour.
+
 ### Variants
 
 A built-in can come in several colour sets (dark, light, Nord…) without one card each:

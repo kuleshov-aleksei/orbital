@@ -314,9 +314,8 @@ watch(
 </script>
 
 <style scoped>
+/* The theme's body font (style.css defaults it to the system stack). */
 .app-layout {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell",
-    "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  font-family: var(--orb-font-sans);
 }
 </style>
