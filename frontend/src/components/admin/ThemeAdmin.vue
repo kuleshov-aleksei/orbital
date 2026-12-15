@@ -39,6 +39,13 @@
           <p v-if="item.theme?.description" class="mt-1 text-sm text-theme-text-secondary">
             {{ item.theme.description }}
           </p>
+          <p
+            v-if="item.summary"
+            class="mt-1 text-sm"
+            :class="item.outside ? 'text-theme-warning' : 'text-theme-text-secondary'"
+            :data-testid="`theme-review-summary-${item.server.id}`">
+            {{ item.summary }}
+          </p>
           <p v-if="item.error" class="mt-1 text-sm text-theme-danger">{{ item.error }}</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <SettingsButton
@@ -51,20 +58,29 @@
         </div>
       </div>
 
-      <details v-if="item.theme?.css" class="mt-3" open>
-        <summary class="cursor-pointer text-sm text-theme-text-secondary">Custom CSS</summary>
-        <pre
-          class="mt-2 max-h-80 overflow-auto rounded-lg bg-theme-bg-primary p-3 font-mono text-xs text-theme-text-secondary whitespace-pre-wrap break-all"
-          >{{ item.theme.css }}</pre>
+      <!-- One text with every change, the CSS diff and outside references,
+           to read here or paste into an LLM (services/theme/review.ts). -->
+      <details class="mt-3" open>
+        <summary class="cursor-pointer text-sm text-theme-text-secondary">Review report</summary>
+        <textarea
+          :value="item.report"
+          readonly
+          rows="16"
+          spellcheck="false"
+          aria-label="Review report"
+          class="orb-input mt-2 block w-full resize-y rounded-lg border border-theme-border bg-theme-bg-primary p-3 font-mono text-xs text-theme-text-secondary focus:border-theme-accent focus:outline-none"
+          :data-testid="`theme-review-report-${item.server.id}`" />
+        <div class="mt-2 flex items-center gap-2">
+          <SettingsButton
+            :data-testid="`theme-review-copy-${item.server.id}`"
+            @click="copyReport(item.server.id, item.report)">
+            {{ copied === item.server.id ? "Copied" : "Copy report" }}
+          </SettingsButton>
+          <span class="text-xs text-theme-text-muted">
+            Markdown with a review prompt, ready to paste into an AI assistant.
+          </span>
+        </div>
       </details>
-      <div v-if="item.sources.length" class="mt-3 text-xs text-theme-text-muted">
-        <div class="font-medium text-theme-text-secondary">Copied images</div>
-        <ul class="mt-1 space-y-0.5">
-          <li v-for="src in item.sources" :key="src.id" class="break-all">
-            <span class="font-mono">{{ src.id.slice(0, 8) }}</span> ← {{ src.url }}
-          </li>
-        </ul>
-      </div>
 
       <div class="mt-4 flex flex-wrap items-end gap-2">
         <textarea
@@ -125,6 +141,7 @@ import { useThemeGalleryStore, themeErrorMessage } from "@/stores/themeGallery"
 import { useThemeStore } from "@/stores/theme"
 import { useUsersStore } from "@/stores"
 import { parseTheme } from "@/services/theme/parse"
+import { reviewSummaryText, themeReview } from "@/services/theme/review"
 import type { ThemeDefinition } from "@/services/theme/types"
 import ThemePreviewCard from "@/components/themes/ThemePreviewCard.vue"
 import SettingsButton from "@/components/settings/ui/SettingsButton.vue"
@@ -138,6 +155,9 @@ const busy = ref<string | null>(null)
 const previewing = ref<string | null>(null)
 const notes = reactive<Record<string, string>>({})
 
+const copied = ref<string | null>(null)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+
 const pendingItems = computed(() =>
   gallery.pending.map((server) => {
     let theme: ThemeDefinition | null = null
@@ -147,10 +167,57 @@ const pendingItems = computed(() =>
     } catch (e) {
       itemError = `This theme does not pass this app's checks: ${themeErrorMessage(e)}`
     }
-    const sources = Object.entries(server.sources ?? {}).map(([id, url]) => ({ id, url }))
-    return { server, theme, error: itemError, sources }
+    let published: ThemeDefinition | null = null
+    let publishedUnreadable = false
+    try {
+      if (server.definition) published = parseTheme(server.definition)
+    } catch {
+      publishedUnreadable = true
+    }
+    if (!theme) {
+      // Still reviewable: the raw submission as the server sent it.
+      return {
+        server,
+        theme,
+        error: itemError,
+        summary: "",
+        outside: 0,
+        report: JSON.stringify(server.pending_definition ?? null, null, 2),
+      }
+    }
+    const { report, summary } = themeReview({
+      id: server.id,
+      ownerId: server.owner_id,
+      ownerName: usersStore.knownName(server.owner_id) ?? null,
+      submittedAt: server.submitted_at,
+      version: server.version,
+      published,
+      publishedUnreadable,
+      pending: theme,
+      sources: server.sources ?? {},
+    })
+    return {
+      server,
+      theme,
+      error: itemError,
+      summary: reviewSummaryText(summary, server.version),
+      outside: summary.outside,
+      report,
+    }
   }),
 )
+
+async function copyReport(id: string, report: string) {
+  try {
+    await navigator.clipboard.writeText(report)
+  } catch {
+    error.value = "Could not copy. Select the report text and copy it by hand."
+    return
+  }
+  copied.value = id
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => (copied.value = null), 2000)
+}
 
 function togglePreview(id: string, theme: ThemeDefinition) {
   if (previewing.value === id) {
@@ -201,6 +268,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  clearTimeout(copiedTimer)
   if (previewing.value) themeStore.preview(null)
 })
 </script>

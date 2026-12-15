@@ -139,7 +139,15 @@ test.describe("themes", () => {
 
     const submitted = await request.post(`${BACKEND_URL}/api/themes`, {
       headers: { Authorization: `Bearer ${author.token}` },
-      data: { definition: { schema: 1, name, base: "dark", tokens: { accent: "#16a34a" } } },
+      data: {
+        definition: {
+          schema: 1,
+          name,
+          base: "dark",
+          tokens: { accent: "#16a34a" },
+          css: ".orb-header { outline: 1px solid var(--orb-accent); }",
+        },
+      },
     })
     expect(submitted.status()).toBe(200)
     const theme = (await submitted.json()) as { id: string }
@@ -154,6 +162,14 @@ test.describe("themes", () => {
     await loginViaUi(page, ADMIN_EMAIL, TEST_PASSWORD)
     await page.goto("/admin")
     await page.getByRole("button", { name: "Themes" }).click()
+    // The review report lists the whole new theme in one text.
+    await expect(page.getByTestId(`theme-review-summary-${theme.id}`)).toHaveText(
+      "New theme: 1 color, custom CSS 1 line",
+    )
+    const report = page.getByTestId(`theme-review-report-${theme.id}`)
+    await expect(report).toHaveValue(/- Kind: new theme/)
+    await expect(report).toHaveValue(/\+ accent: #16a34a/)
+    await expect(report).toHaveValue(/\+\.orb-header \{ outline: 1px solid var\(--orb-accent\); \}/)
     await page.getByTestId(`theme-review-approve-${theme.id}`).click()
     await expect(page.getByTestId(`theme-review-${theme.id}`)).toHaveCount(0)
 
