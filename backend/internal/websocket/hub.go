@@ -429,6 +429,18 @@ func (h *Hub) BroadcastSoundPackChange(userID string, soundPack string) {
 	h.BroadcastToAll(message)
 }
 
+// BroadcastAvatarChange tells every client a user's avatar changed, so call
+// tiles and user lists show it at once instead of on the next online_users.
+func (h *Hub) BroadcastAvatarChange(userID string, avatarURL string) {
+	h.BroadcastToAll(models.WebSocketMessage{
+		Type: "avatar_change",
+		Data: map[string]string{
+			"user_id":    userID,
+			"avatar_url": avatarURL,
+		},
+	})
+}
+
 // BroadcastToRoomExcluding sends a message to all clients in a room except the specified client
 func (h *Hub) BroadcastToRoomExcluding(roomID string, excludeClient *Client, message interface{}) {
 	h.mu.RLock()

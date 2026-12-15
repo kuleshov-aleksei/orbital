@@ -509,6 +509,10 @@ export function useWebSocketHandlers() {
       const existingUser = usersStore.allUsers.find((u) => u.id === data.id)
       if (existingUser) {
         usersStore.updateOnlineStatus(data.id, true)
+        // A sign-in can bring a new provider picture.
+        if ((existingUser.avatar_url || "") !== (data.avatar_url || "")) {
+          usersStore.updateUserAvatar(data.id, data.avatar_url || "")
+        }
       } else {
         usersStore.addUser({
           id: data.id,
@@ -651,6 +655,17 @@ export function useWebSocketHandlers() {
     }
     wsService.onGlobal("custom_status_change", onCustomStatusChange)
     onCleanup(() => wsService.offGlobal("custom_status_change", onCustomStatusChange))
+
+    const onAvatarChange: MessageCallback = (message) => {
+      const data = message.data as { user_id: string; avatar_url?: string }
+      usersStore.updateUserAvatar(data.user_id, data.avatar_url ?? "")
+      // Our own upload on another device.
+      if (data.user_id === userStore.userId) {
+        userStore.applyAvatarUrl(data.avatar_url ?? "")
+      }
+    }
+    wsService.onGlobal("avatar_change", onAvatarChange)
+    onCleanup(() => wsService.offGlobal("avatar_change", onAvatarChange))
 
     const onTypingPhrases: MessageCallback = (message) => {
       const data = message.data as { user_id: string; typing_phrases?: string[] | null }

@@ -64,14 +64,6 @@ const handleImageError = () => {
   imageError.value = true
 }
 
-// Reset image error when avatar URL changes
-watch(
-  () => props.avatarUrl,
-  () => {
-    imageError.value = false
-  },
-)
-
 // Stores for fetching user data by ID
 const userStore = useUserStore()
 const usersStore = useUsersStore()
@@ -109,6 +101,13 @@ const displayNickname = computed(() =>
 const displayAvatarUrl = computed(() => {
   const url = props.avatarUrl ?? storeUser.value?.avatarUrl ?? undefined
   return url ? resolveUrl(url) : undefined
+})
+
+// Reset image error when the shown URL changes, including one that comes
+// from the store (userId only): an old, deleted avatar 404s, and the error
+// must not hide the new one.
+watch(displayAvatarUrl, () => {
+  imageError.value = false
 })
 
 // Pleasant color palette for generated avatars

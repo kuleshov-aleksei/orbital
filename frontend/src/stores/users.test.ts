@@ -187,3 +187,24 @@ describe("users store private names", () => {
     expect(store.aliasOf(novaId)).toBe("Fresh")
   })
 })
+
+describe("users store avatar", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it("applies a broadcast avatar change to that user only", () => {
+    const store = useUsersStore()
+    const alice = "qkUrdzLDoqslx8EEy2cM7Q=="
+    const bob = "dGVzdHVzZXJ2aWV3ZXIxMg=="
+    store.setUsers([
+      publicUser({ id: alice, avatar_url: "/api/avatars/old" }),
+      publicUser({ id: bob, nickname: "Bolt", avatar_url: "/api/avatars/bob" }),
+    ])
+
+    store.updateUserAvatar(alice, "/api/avatars/new")
+    expect(store.allUsers.find((u) => u.id === alice)?.avatar_url).toBe("/api/avatars/new")
+    expect(store.allUsers.find((u) => u.id === alice)?.is_online).toBe(true)
+    expect(store.allUsers.find((u) => u.id === bob)?.avatar_url).toBe("/api/avatars/bob")
+  })
+})

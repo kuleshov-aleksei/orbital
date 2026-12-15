@@ -9,17 +9,21 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
 type AvatarHandler struct {
 	avatarService *service.AvatarService
 	userRepo      *repository.UserRepository
+	hub           *websocket.Hub
 }
 
-func NewAvatarHandler(avatarService *service.AvatarService, userRepo *repository.UserRepository) *AvatarHandler {
+// NewAvatarHandler returns the avatar handler. hub may be nil (no broadcast).
+func NewAvatarHandler(avatarService *service.AvatarService, userRepo *repository.UserRepository, hub *websocket.Hub) *AvatarHandler {
 	return &AvatarHandler{
 		avatarService: avatarService,
 		userRepo:      userRepo,
+		hub:           hub,
 	}
 }
 
@@ -87,6 +91,12 @@ func (h *AvatarHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 	if err := h.userRepo.UpdateAvatarURL(claims.UserID, result.AvatarURL); err != nil {
 		http.Error(w, "Failed to update avatar URL", http.StatusInternalServerError)
 		return
+	}
+
+	// Other clients draw avatars from their user list; without this they
+	// keep the old (now deleted) picture until the next online_users.
+	if h.hub != nil {
+		h.hub.BroadcastAvatarChange(claims.UserID, result.AvatarURL)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

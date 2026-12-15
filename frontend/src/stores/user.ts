@@ -175,6 +175,14 @@ export const useUserStore = defineStore("user", () => {
     }
   }
 
+  /** Sets our avatar URL (an upload here or an avatar_change from another device). */
+  function applyAvatarUrl(url: string) {
+    if (!currentUser.value) return
+    currentUser.value.avatarUrl = url || undefined
+    if (url) localStorage.setItem("orbital_user_avatar", url)
+    else localStorage.removeItem("orbital_user_avatar")
+  }
+
   async function updateAvatar(file: File): Promise<void> {
     if (!currentUser.value || !currentUser.value.id) {
       console.error("Cannot update avatar: no current user or user ID missing")
@@ -186,8 +194,7 @@ export const useUserStore = defineStore("user", () => {
 
     try {
       const response = await apiService.uploadAvatar(file)
-      currentUser.value.avatarUrl = response.avatar_url
-      localStorage.setItem("orbital_user_avatar", response.avatar_url)
+      applyAvatarUrl(response.avatar_url)
       avatarUpdateStatus.value = "success"
     } catch (error) {
       console.error("Failed to update avatar:", error)
@@ -531,6 +538,7 @@ export const useUserStore = defineStore("user", () => {
     updateNicknameLocally,
     updateUserNickname,
     updateAvatar,
+    applyAvatarUrl,
     loadUserFromStorage,
     clearUser,
     handleSessionExpired,

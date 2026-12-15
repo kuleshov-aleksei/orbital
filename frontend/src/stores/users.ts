@@ -336,6 +336,16 @@ export const useUsersStore = defineStore("users", () => {
     }
   }
 
+  function updateUserAvatar(userId: string, avatarUrl: string) {
+    const index = allUsers.value.findIndex((u) => u.id === userId)
+    if (index !== -1) {
+      allUsers.value.splice(index, 1, {
+        ...allUsers.value[index],
+        avatar_url: avatarUrl,
+      })
+    }
+  }
+
   function updateUserTypingPhrases(userId: string, phrases: string[]) {
     const index = allUsers.value.findIndex((u) => u.id === userId)
     if (index !== -1) {
@@ -384,6 +394,7 @@ export const useUsersStore = defineStore("users", () => {
     setUsers,
     updateUserNickname,
     updateUserCustomStatus,
+    updateUserAvatar,
     setMyCustomStatus,
     updateUserTypingPhrases,
     setMyTypingPhrases,

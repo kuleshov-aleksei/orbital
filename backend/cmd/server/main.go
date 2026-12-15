@@ -413,7 +413,7 @@ func main() {
 	livekitHandler := handlers.NewLiveKitHandler(livekitService, roomService, permissionService)
 	rbacHandler := handlers.NewRBACHandler(permissionService)
 	rbacHandler.SetBroadcaster(wsHub.BroadcastToAll)
-	avatarHandler := handlers.NewAvatarHandler(avatarService, userRepo)
+	avatarHandler := handlers.NewAvatarHandler(avatarService, userRepo, wsHub)
 	releaseHandler := handlers.NewReleaseHandler(cfg.GetReleasesURL())
 	releaseHandler.SetClientVersionService(clientVersions)
 	clientVersionHandler := handlers.NewClientVersionHandler(clientVersions, releaseHandler.Latest)

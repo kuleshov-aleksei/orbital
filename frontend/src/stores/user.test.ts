@@ -137,3 +137,18 @@ describe("handleSessionExpired", () => {
     expect(localStorage.getItem("orbital_user_id")).toBeNull()
   })
 })
+
+describe("applyAvatarUrl", () => {
+  it("updates the session avatar and its stored copy", () => {
+    const user = useUserStore()
+    user.setUser(session({ avatarUrl: "/api/avatars/old" }), "token-1")
+
+    user.applyAvatarUrl("/api/avatars/new")
+    expect(user.avatarUrl).toBe("/api/avatars/new")
+    expect(localStorage.getItem("orbital_user_avatar")).toBe("/api/avatars/new")
+
+    user.applyAvatarUrl("")
+    expect(user.avatarUrl).toBeUndefined()
+    expect(localStorage.getItem("orbital_user_avatar")).toBeNull()
+  })
+})
