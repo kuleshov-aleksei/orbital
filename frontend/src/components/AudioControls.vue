@@ -66,7 +66,7 @@
     <button
       v-if="callStore.watchingUserIds.size > 0"
       type="button"
-      class="control-button h-12 w-16 rounded-lg bg-theme-warning-fill hover:bg-theme-warning-fill-hover"
+      class="orb-button orb-button-warning control-button h-12 w-16 rounded-lg bg-theme-warning-fill hover:bg-theme-warning-fill-hover text-theme-text-on-fill"
       title="Stop watching"
       @click="callStore.triggerStopWatching()">
       <PhImageBroken class="w-5 h-5" />
@@ -128,7 +128,8 @@ const emit = defineEmits<{
   "leave-room": []
 }>()
 
-const groupClass = "flex items-center gap-1.5 p-1.5 rounded-xl bg-theme-bg-secondary"
+const groupClass =
+  "orb-control-group flex items-center gap-1.5 p-1.5 rounded-xl bg-theme-bg-secondary"
 
 // Template refs
 const screenShareButtonRef =

@@ -3,11 +3,11 @@
     <!-- Trigger Button (inline segment) -->
     <button
       type="button"
-      class="audio-caret h-10 w-6 rounded-r-lg flex items-center justify-center transition-colors cursor-pointer"
+      class="orb-button audio-caret h-10 w-6 rounded-r-lg flex items-center justify-center transition-colors cursor-pointer"
       :class="[
         props.muted
-          ? 'bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
-          : 'bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary',
+          ? 'orb-button-danger bg-theme-danger-fill hover:bg-theme-danger-fill-hover text-theme-text-on-fill'
+          : 'orb-button-secondary bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-secondary hover:text-theme-text-primary',
         { 'text-theme-accent': isOpen && !props.muted },
       ]"
       title="Audio Settings"

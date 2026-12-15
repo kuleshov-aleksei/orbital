@@ -141,7 +141,8 @@
                 :aria-checked="settings[s.key]"
                 :aria-label="s.label"
                 :data-testid="`poll-${s.key}`"
-                class="relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
+                :data-checked="settings[s.key] || undefined"
+                class="orb-switch relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
                 :class="settings[s.key] ? 'bg-theme-accent' : 'bg-theme-bg-hover'"
                 @click.prevent="settings[s.key] = !settings[s.key]">
                 <span

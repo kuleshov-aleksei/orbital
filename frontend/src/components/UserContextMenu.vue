@@ -166,6 +166,7 @@ import { Permission } from "@/types/permissions"
 import { apiService } from "@/services/api"
 import { wsService } from "@/services/websocket"
 import { useUserContextMenu } from "@/composables/useUserContextMenu"
+import { useEscapeToClose } from "@/composables/useEscapeToClose"
 
 interface Props {
   userId?: string
@@ -327,11 +328,7 @@ const handleRequestLogs = () => {
   hideMenu()
 }
 
-const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === "Escape") {
-    hideMenu()
-  }
-}
+useEscapeToClose(() => visible.value, hideMenu)
 
 const handleDocumentClick = () => {
   if (visible.value) {
@@ -340,12 +337,10 @@ const handleDocumentClick = () => {
 }
 
 onMounted(() => {
-  document.addEventListener("keydown", handleKeydown)
   document.addEventListener("click", handleDocumentClick)
 })
 
 onUnmounted(() => {
-  document.removeEventListener("keydown", handleKeydown)
   document.removeEventListener("click", handleDocumentClick)
 })
 

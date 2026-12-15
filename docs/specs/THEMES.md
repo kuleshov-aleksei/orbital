@@ -62,16 +62,20 @@ Theme CSS targets stable `orb-*` classes (`services/theme/hooks.ts`, the canonic
 | `orb-dm-list`, `orb-dm-item` | Direct messages | `data-selected` |
 | `orb-user-panel` | Your name and controls under the room list | |
 | `orb-header` | Top bar of a room/channel | |
+| `orb-pane-header` | Top bar of the other panes: room list (server/DM tabs or the brand), member list, in-call chat, search and pinned-message panels, settings on phones. Unpainted by default; paint `var(--orb-gradient-header)` to match `orb-header` | |
 | `orb-member-list`, `orb-member` | Right sidebar and its rows | |
 | `orb-chat`, `orb-message`, `orb-reaction`, `orb-composer` | Message list, a message, a reaction chip, the input bar | `orb-message[data-mention]` |
 | `orb-voice-grid`, `orb-voice-tile`, `orb-control-bar` | Call grid, participant tile, call controls | `data-speaking`, `data-muted` |
-| `orb-settings`, `orb-menu`, `orb-popover`, `orb-modal-backdrop` | Settings window, context or dropdown menu (also suggestion lists and mobile action sheets), popover, dialog backdrop (the dialog is `.orb-modal-backdrop > *`) | |
-| `orb-button` + `orb-button-primary/-secondary/-danger/-danger-outline/-ghost` | Filled buttons | |
+| `orb-control-group` | A group of buttons in the desktop control bar (mute + audio settings + deafen, camera + share, soundboard); leave sits directly in the bar. The phone sheet is an `orb-control-bar` without groups, so `.orb-control-bar:has(> .orb-control-group)` is the desktop bar | |
+| `orb-settings`, `orb-menu`, `orb-popover`, `orb-modal-backdrop` | Settings window, context or dropdown menu (also suggestion lists and mobile action sheets), floating panel (profile card, emoji/GIF pickers, audio and soundboard panels, date picker, formatting bar), dialog backdrop (the dialog is `.orb-modal-backdrop > *`) | |
+| `orb-menu-item` | A row in an `orb-menu`. Its highlight is `:hover` plus `[data-active]` (keyboard-highlighted suggestion); menu rows otherwise share `bg-hover` with list rows, so restyle the highlight here | `data-active`, `data-checked`, `data-danger` |
+| `orb-tooltip` | A hover card that can't be clicked (emoji preview, participant stats, password rules). Plain `title` tooltips are drawn by the browser and can't be styled | |
+| `orb-button` + `orb-button-primary/-secondary/-danger/-danger-outline/-warning/-ghost` | Filled buttons | |
 | `orb-input`, `orb-switch` | Text fields/selects (on fields with chips or icons, the visible frame; the message composer has its own hook), on/off switch | `orb-switch[data-checked]` |
 
-New components: put the matching hook on new rows, panels and buttons. `scripts`-free: hooks are plain classes in templates.
+New components: put the matching hook on new rows, panels and buttons. `scripts`-free: hooks are plain classes in templates. A unit test (`theme.test.ts`) fails when a `role="menu"`/`"listbox"` has no `orb-menu`, or its items no `orb-menu-item`; set `data-active` / `data-checked` / `data-danger` on items where they apply.
 
-Every button with a filled or bordered look gets `orb-button` plus the variant that matches its current colour, toggles included: idle `orb-button-secondary`, on `orb-button-primary`, muted/deafened `orb-button-danger` (`MicMuteButton.vue`). A button without the hook stays flat while its neighbours get the theme's bevel or shape. Icon-only buttons with no background of their own (close ×, toolbar icons) need no hook.
+Every button with a filled or bordered look gets `orb-button` plus the variant that matches its current colour, toggles included: idle `orb-button-secondary`, on `orb-button-primary`, muted/deafened `orb-button-danger` (`MicMuteButton.vue`), amber "stop watching" `orb-button-warning`. A button without the hook stays flat while its neighbours get the theme's bevel or shape. Icon-only buttons with no background of their own (close ×, toolbar icons) need no hook.
 
 ## Rules (custom CSS)
 
@@ -102,7 +106,7 @@ Safety net: a non-built-in theme with CSS must be confirmed in 15 s (`ThemeKeepD
 
 ## Presets
 
-`services/theme/builtins.ts`: Default, True Black, Retrowave, Catppuccin, Solarized, **VGUI Olive** (dark, bevels, mustard selection) and **Classic 95** (light, grey 3D, navy title bars). The last two are the reference examples of tokens + fonts + hook CSS.
+`services/theme/builtins.ts`: Default, True Black, Retrowave, Catppuccin, Solarized, **VGUI Olive** (dark, bevels, mustard selection), **Classic 95** (light, grey 3D, navy title bars) and **Classic XP** (light, glossy blue title bars, beige controls, task-pane sidebars;). The last three are the reference examples of tokens + fonts + hook CSS. Classic XP also shows how to re-scope `--orb-*` tokens on a hook (dark text on the blue panes, white on the title bar) and give the normal values back to rows, menus and fields nested inside.
 
 ## Translating a Fluxer / BetterDiscord theme
 
@@ -126,4 +130,6 @@ Map variables, then rewrite selectors against the hooks above. Drop rules that o
 | `GuildHeader…`, `ChannelHeader…` | `.orb-header` |
 | `Button.module__…` | `.orb-button` (+ variant) |
 | `ContextMenu…`, `PopoverPopout…`, `Modal.module__root` | `.orb-menu`, `.orb-popover`, `.orb-modal-backdrop > *` |
+| `ContextMenu…item`, `…focused` / `…selected` | `.orb-menu-item`, `.orb-menu-item:hover, .orb-menu-item[data-active]` |
+| `Tooltip…` | `.orb-tooltip` |
 | `VoiceCallView…lkParticipantTile`, `[data-speaking]` | `.orb-voice-tile[data-speaking]` |

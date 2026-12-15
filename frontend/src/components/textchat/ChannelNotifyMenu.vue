@@ -26,6 +26,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue"
 import { PhBell, PhBellSimpleSlash, PhBellSlash } from "@phosphor-icons/vue"
 import ChannelNotifyOptions from "./ChannelNotifyOptions.vue"
+import { useEscapeToClose } from "@/composables/useEscapeToClose"
 import { describeMute, useTextNotifyStore } from "@/stores/textNotify"
 
 const props = defineProps<{ roomId: string }>()
@@ -44,6 +45,11 @@ const buttonTitle = computed(() => {
 function onPointerDown(event: PointerEvent) {
   if (open.value && root.value && !root.value.contains(event.target as Node)) open.value = false
 }
+
+useEscapeToClose(
+  () => open.value,
+  () => (open.value = false),
+)
 
 onMounted(() => document.addEventListener("pointerdown", onPointerDown))
 onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointerDown))

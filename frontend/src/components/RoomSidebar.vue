@@ -12,7 +12,7 @@
          around when there are no direct messages to switch to -->
     <div
       v-if="showHomeSwitch"
-      class="flex items-stretch border-b border-theme-border flex-shrink-0"
+      class="orb-pane-header flex items-stretch border-b border-theme-border flex-shrink-0"
       :class="isMobileView ? 'h-16 pl-2 pr-16' : 'h-16 px-2'"
       role="tablist">
       <button
@@ -46,7 +46,7 @@
     </div>
     <div
       v-else
-      class="flex items-center gap-3"
+      class="orb-pane-header flex items-center gap-3"
       :class="isMobileView ? 'p-4 pr-16' : 'hidden lg:flex h-16 px-4 border-b border-theme-border'">
       <img
         src="/orbital-icon.png"
@@ -665,6 +665,7 @@ import ActionSheet, { actionSheetRow } from "@/components/common/ActionSheet.vue
 import EmojiText from "@/components/common/EmojiText.vue"
 import DirectMessageList from "@/components/DirectMessageList.vue"
 import { createLongPress } from "@/composables/useLongPress"
+import { useEscapeToClose } from "@/composables/useEscapeToClose"
 import {
   PhCaretDown,
   PhPlus,
@@ -1027,6 +1028,12 @@ const closeAllContextMenus = () => {
   closeContextMenu()
   closeRoomContextMenu()
 }
+
+// The desktop menus; the mobile action sheets handle Escape themselves.
+useEscapeToClose(
+  () => !props.isMobileView && (contextMenu.value.visible || roomContextMenu.value.visible),
+  closeAllContextMenus,
+)
 
 // Smart submenu hover handlers with delay
 const SUBMENU_HIDE_DELAY = 400 // Longer delay for better UX

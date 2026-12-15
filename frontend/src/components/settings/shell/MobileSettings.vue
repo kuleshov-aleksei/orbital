@@ -6,7 +6,8 @@
     aria-label="User settings"
     data-testid="user-settings">
     <!-- Header -->
-    <header class="flex h-14 shrink-0 items-center gap-1 border-b border-theme-border px-2">
+    <header
+      class="orb-pane-header flex h-14 shrink-0 items-center gap-1 border-b border-theme-border px-2">
       <button
         v-if="showingPage"
         type="button"

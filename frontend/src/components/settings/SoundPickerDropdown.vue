@@ -49,6 +49,7 @@
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from "vue"
 import { PhMagnifyingGlass, PhSpeakerHigh } from "@phosphor-icons/vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
+import { useEscapeToClose } from "@/composables/useEscapeToClose"
 import { useSoundboardStore } from "@/stores"
 import type { SoundboardSound } from "@/types"
 
@@ -71,6 +72,12 @@ function pickFirst(): void {
 function onPointerDown(e: PointerEvent): void {
   if (root.value && !root.value.contains(e.target as Node)) emit("close")
 }
+
+// Mounted only while open. Without this, Escape would close settings.
+useEscapeToClose(
+  () => true,
+  () => emit("close"),
+)
 
 onMounted(() => {
   void soundboardStore.ensureLoaded()

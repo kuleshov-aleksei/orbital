@@ -25,7 +25,7 @@
       :data-testid="isMobile ? 'chat-modal' : 'chat-sidebar'">
       <!-- Header -->
       <div
-        class="flex items-center justify-between h-16 px-4 border-b border-theme-border shrink-0">
+        class="orb-pane-header flex items-center justify-between h-16 px-4 border-b border-theme-border shrink-0">
         <div class="flex items-center gap-2">
           <PhChatDots class="w-4 h-4 text-theme-text-muted" weight="fill" />
           <h2 class="text-sm font-semibold text-theme-text-secondary uppercase tracking-wider">

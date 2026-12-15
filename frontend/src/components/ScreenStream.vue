@@ -128,7 +128,7 @@
             <!-- Stop Watching Button -->
             <button
               type="button"
-              class="p-2 bg-theme-warning-fill hover:bg-theme-warning-fill-hover rounded-lg text-theme-text-primary text-xs flex items-center gap-1.5 transition-colors"
+              class="orb-button orb-button-warning p-2 bg-theme-warning-fill hover:bg-theme-warning-fill-hover rounded-lg text-theme-text-on-fill text-xs flex items-center gap-1.5 transition-colors"
               :title="isSelfView ? 'Stop sharing' : 'Stop watching'"
               @click="isSelfView ? $emit('stop-own-screen-share') : $emit('unsubscribe')">
               <PhImageBroken class="w-4 h-4" />

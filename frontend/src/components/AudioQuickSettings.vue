@@ -47,7 +47,8 @@
           role="switch"
           :aria-checked="toggle.enabled"
           :aria-label="toggle.label"
-          class="relative inline-flex shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-1 focus:ring-theme-accent"
+          :data-checked="toggle.enabled || undefined"
+          class="orb-switch relative inline-flex shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-1 focus:ring-theme-accent"
           :class="[
             sheet ? 'h-7 w-12' : 'h-5 w-8',
             toggle.enabled

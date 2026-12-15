@@ -34,6 +34,11 @@ export const HOOKS: readonly HookInfo[] = [
     name: "orb-header",
     description: "Top bar of a voice room or text channel. Gradient slot `header`.",
   },
+  {
+    name: "orb-pane-header",
+    description:
+      "Top bar of a pane other than the room's own (`orb-header`): the room list (server/DM tabs or the brand), the member list, the in-call chat, the search and pinned-message panels, settings on phones. No gradient by default; theme CSS can paint `var(--orb-gradient-header)`.",
+  },
   { name: "orb-member-list", description: "Right sidebar with members. Gradient slot `sidebar`." },
   { name: "orb-member", description: "A member row." },
   { name: "orb-chat", description: "The scrolling message list of a text channel or DM." },
@@ -47,6 +52,11 @@ export const HOOKS: readonly HookInfo[] = [
     attributes: ["data-speaking", "data-muted"],
   },
   { name: "orb-control-bar", description: "Call controls (mute, deafen, camera, share, leave)." },
+  {
+    name: "orb-control-group",
+    description:
+      "A group of buttons in the desktop `orb-control-bar`: mute + audio settings + deafen, camera + screen share, soundboard. Leave and stop-watching sit directly in the bar.",
+  },
   { name: "orb-settings", description: "The user settings window." },
   {
     name: "orb-menu",
@@ -80,6 +90,7 @@ export const HOOKS: readonly HookInfo[] = [
   { name: "orb-button-primary", description: "Accent button. Gradient slot `accent`." },
   { name: "orb-button-secondary", description: "Neutral button." },
   { name: "orb-button-danger", description: "Destructive button." },
+  { name: "orb-button-warning", description: "Warning-coloured button (stop watching a stream)." },
   { name: "orb-button-danger-outline", description: "Outlined destructive button (settings)." },
   { name: "orb-button-ghost", description: "Borderless button (settings)." },
   {

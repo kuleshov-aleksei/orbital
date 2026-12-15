@@ -15,7 +15,7 @@ import {
   ThemeParseError,
 } from "./parse"
 import { resolveTokens, themeVariables } from "./resolve"
-import { contrastRatio, parseRgba } from "./contrast"
+import { CONTRAST_PAIRS, contrastRatio, parseRgba } from "./contrast"
 import { backgroundCss, variablesCss } from "./apply"
 
 const SRC = join(__dirname, "..", "..")
@@ -67,6 +67,19 @@ describe("hooks", () => {
           /["'\s]orb-menu-item[\s"']|actionSheetRow/,
         )
       }
+    }
+  })
+
+  // On/off state as a hook attribute: present when on, absent when off.
+  // `:data-checked="x"` would render data-checked="false" and match both.
+  it("switches carry orb-switch and a data-checked that is absent when off", () => {
+    for (const [file, src] of vueFiles) {
+      const template = /<template>[\s\S]*<\/template>/.exec(src)?.[0] ?? ""
+      if (!/role="switch"/.test(template)) continue
+      expect(template, `${file}: role=switch without orb-switch`).toMatch(/["'\s]orb-switch[\s"']/)
+      expect(template, `${file}: switch without data-checked`).toMatch(
+        /:data-checked="[^"]*\|\| undefined"/,
+      )
     }
   })
 })
@@ -193,6 +206,16 @@ describe("parseTheme", () => {
 
   it("every built-in theme is valid", () => {
     for (const b of BUILTIN_THEMES) expect(() => parseTheme(b.theme), b.id).not.toThrow()
+  })
+
+  it("Classic XP sets every token and passes the editor's contrast checks", () => {
+    const xp = BUILTIN_THEMES.find((b) => b.id === "classic-xp")!.theme
+    expect(Object.keys(xp.tokens).sort()).toEqual(TOKENS.map((t) => t.name).sort())
+    const t = resolveTokens(xp)
+    for (const p of CONTRAST_PAIRS) {
+      const ratio = contrastRatio(parseRgba(t[p.fg])!, parseRgba(t[p.bg])!)
+      expect(ratio, `${p.fg} on ${p.bg}`).toBeGreaterThanOrEqual(p.min)
+    }
   })
 })
 

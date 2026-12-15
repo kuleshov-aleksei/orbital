@@ -4,7 +4,7 @@
     aria-label="Search results"
     data-testid="search-panel">
     <header
-      class="flex items-center gap-2 px-4 h-12 flex-shrink-0 border-b border-theme-border text-sm">
+      class="orb-pane-header flex items-center gap-2 px-4 h-12 flex-shrink-0 border-b border-theme-border text-sm">
       <span class="font-semibold text-theme-text-primary flex-1 truncate" aria-live="polite">
         <template v-if="search.loading">Searching…</template>
         <template v-else-if="search.shownQuery">

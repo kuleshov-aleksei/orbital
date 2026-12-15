@@ -48,7 +48,7 @@
           <button
             v-if="callStore.watchingUserIds.size > 0"
             type="button"
-            class="control-button rounded-lg bg-theme-warning-fill hover:bg-theme-warning-fill-hover"
+            class="orb-button orb-button-warning control-button rounded-lg bg-theme-warning-fill hover:bg-theme-warning-fill-hover text-theme-text-on-fill"
             title="Stop watching"
             @click="callStore.triggerStopWatching()">
             <PhImageBroken class="w-5 h-5" />

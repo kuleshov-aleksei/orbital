@@ -5,7 +5,8 @@
     data-testid="user-sidebar"
     :class="sidebarClasses">
     <!-- Mobile Close Button -->
-    <div class="lg:hidden flex items-center justify-between p-4 border-b border-theme-border">
+    <div
+      class="orb-pane-header lg:hidden flex items-center justify-between p-4 border-b border-theme-border">
       <h2 class="text-sm font-semibold text-theme-text-secondary uppercase tracking-wider">
         Users
       </h2>
@@ -20,7 +21,7 @@
 
     <!-- Desktop Header -->
     <div
-      class="hidden lg:flex items-center h-16 justify-between p-3 border-b border-theme-border"
+      class="orb-pane-header hidden lg:flex items-center h-16 justify-between p-3 border-b border-theme-border"
       :class="{ 'justify-center': isCollapsed }">
       <h2
         v-if="!isCollapsed"

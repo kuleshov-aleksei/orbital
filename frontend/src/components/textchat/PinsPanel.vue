@@ -3,7 +3,8 @@
     class="w-full md:w-96 flex-shrink-0 flex flex-col min-h-0 border-l border-theme-border bg-theme-bg-secondary"
     aria-label="Pinned messages"
     data-testid="pins-panel">
-    <header class="flex items-center gap-2 px-4 h-12 flex-shrink-0 border-b border-theme-border">
+    <header
+      class="orb-pane-header flex items-center gap-2 px-4 h-12 flex-shrink-0 border-b border-theme-border">
       <PhPushPin class="w-4 h-4 text-theme-text-muted" />
       <h2 class="font-semibold text-sm text-theme-text-primary flex-1">Pinned messages</h2>
       <button
