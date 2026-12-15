@@ -11,7 +11,7 @@
 // any host.
 import { BACKEND_BASE } from "../api"
 import { cspInstalled, whenCspInstalled } from "../csp"
-import { builtinBackground } from "./backgrounds"
+import { builtinBackground, largerThanBaseQuery } from "./backgrounds"
 import { ASSET_PATH_PREFIX } from "./parse"
 import { themeVariables } from "./resolve"
 import type { ThemeBackground, ThemeDefinition } from "./types"
@@ -90,14 +90,27 @@ export function backgroundCss(bg: ThemeBackground): string {
     `.orb-settings{isolation:isolate}`,
     `.orb-settings::before{${layer(settingsTint, url)}}`,
   ]
-  // A bundled image with a tall variant uses it in portrait windows (phones).
-  const portrait = backgroundImageUrl(bg.asset, "portrait")
-  if (portrait !== url) {
+  // A bundled image can have a tall variant for portrait windows (phones)
+  // and sharper copies for windows bigger than the base images; later
+  // matching rules win.
+  const swap = (query: string, next: string | undefined, current: string) => {
+    if (!next || next === current) return
     rules.push(
-      `@media (orientation:portrait){`,
-      `.orb-app::before{${image("", portrait)}}`,
-      `.orb-settings::before{${image(settingsTint, portrait)}}`,
+      `@media ${query}{`,
+      `.orb-app::before{${image("", next)}}`,
+      `.orb-settings::before{${image(settingsTint, next)}}`,
       `}`,
+    )
+  }
+  const builtin = builtinBackground(bg.asset)
+  if (builtin) {
+    const portrait = builtin.portrait ?? builtin.landscape
+    swap("(orientation:portrait)", portrait, url)
+    swap(largerThanBaseQuery("landscape"), builtin.large?.landscape, url)
+    swap(
+      largerThanBaseQuery("portrait"),
+      builtin.large?.portrait ?? (builtin.portrait ? undefined : builtin.large?.landscape),
+      portrait,
     )
   }
   return rules.join("")

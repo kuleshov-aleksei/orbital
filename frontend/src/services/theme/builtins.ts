@@ -593,6 +593,294 @@ const CLASSIC_XP_CSS = `/* Light, glossy blue desktop: blue title bars, beige wi
 }
 `
 
+const ANDROID_ARCHIVE_CSS = `/* Sand paper and ink. The bundled wallpaper (background
+   "builtin:android-archive") shows through the see-through panes; frames are
+   square ink rules, and whatever is hovered or chosen inverts to ink. */
+:root {
+  --aa-ink: #4e4b42;
+  --aa-ink-deep: #3f3c33;
+  --aa-sand: #dad4bb;
+  --aa-sand-dim: #c9c3aa;
+  --aa-paper: #d9d4be;
+  --aa-mid: #9c9781;
+  --aa-shadow: 4px 4px 0 rgba(78, 75, 66, 0.35);
+}
+
+/* Title bars: a stepped double rule underneath (a 3px band, a gap, a line)
+   and uppercase, letter-spaced titles behind a small ink square. */
+.orb-header,
+.orb-pane-header {
+  border-bottom-color: transparent;
+  background-color: rgba(218, 212, 187, 0.35);
+  background-image:
+    linear-gradient(var(--aa-ink), var(--aa-ink)),
+    linear-gradient(var(--aa-mid), var(--aa-mid));
+  background-size: 100% 1px, 100% 3px;
+  background-position: left bottom, left bottom 3px;
+  background-repeat: no-repeat;
+}
+:is(.orb-header, .orb-pane-header) :is(h1, h2, h3),
+.orb-pane-header {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.orb-pane-header :is(input, textarea, .orb-input) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.orb-header h1::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.6em;
+  vertical-align: middle;
+  background-color: var(--aa-ink);
+}
+
+/* Categories: small caps over a thin rule. */
+.orb-category {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  box-shadow: inset 0 -1px 0 var(--aa-mid);
+}
+
+/* Inverted rows: hovered or chosen rows, highlighted menu items. Text and
+   icons follow through the re-scoped tokens; role-coloured names too. */
+:is(.orb-room-item, .orb-dm-item, .orb-member):is(:hover, [data-selected]),
+.orb-menu-item:is(:hover, [data-active]):not(:disabled) {
+  --orb-text-primary: var(--aa-sand);
+  --orb-text-secondary: var(--aa-sand);
+  --orb-text-muted: var(--aa-sand-dim);
+  --orb-text-faint: var(--aa-sand-dim);
+  --orb-bg-hover: rgba(218, 212, 187, 0.15);
+  --orb-border: var(--aa-mid);
+  background-color: var(--aa-ink);
+  color: var(--aa-sand);
+}
+:is(.orb-room-item, .orb-dm-item, .orb-member):is(:hover, [data-selected]) [style*="color"],
+.orb-menu-item:is(:hover, [data-active]):not(:disabled) [style*="color"] {
+  color: var(--aa-sand) !important;
+}
+.orb-room-item[data-unread] {
+  font-weight: 700;
+}
+/* The chosen row's cursor: a small ink square in the left gutter. */
+:is(.orb-room-item, .orb-dm-item)[data-selected] {
+  position: relative;
+}
+:is(.orb-room-item, .orb-dm-item)[data-selected]::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 12px;
+  width: 5px;
+  height: 5px;
+  background-color: var(--aa-ink);
+}
+.orb-menu-item:disabled,
+.orb-menu-item:disabled * {
+  color: var(--aa-mid);
+}
+
+/* Name strip under the room list: ink with sand text. */
+.orb-user-panel {
+  --orb-text-primary: var(--aa-sand);
+  --orb-text-secondary: var(--aa-sand);
+  --orb-text-muted: var(--aa-sand-dim);
+  --orb-text-faint: var(--aa-sand-dim);
+  --orb-bg-secondary: var(--aa-ink);
+  --orb-bg-tertiary: transparent;
+  --orb-bg-hover: rgba(218, 212, 187, 0.15);
+  --orb-border: var(--aa-ink-deep);
+  background-color: var(--aa-ink);
+  color: var(--aa-sand);
+}
+.orb-user-panel [style*="color"] {
+  color: var(--aa-sand) !important;
+}
+.orb-user-panel :is(.orb-button-secondary, .orb-button-ghost) {
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--aa-sand);
+}
+.orb-user-panel :is(.orb-button-secondary, .orb-button-ghost):hover:not(:disabled) {
+  background-color: rgba(218, 212, 187, 0.15);
+  box-shadow: inset 0 0 0 1px var(--aa-sand-dim);
+  color: var(--aa-sand);
+}
+/* Back to the paper values for anything that pops out of a re-scoped strip. */
+:is(.orb-user-panel, .orb-room-item, .orb-dm-item, .orb-member)
+  :is(.orb-menu, .orb-popover, .orb-input, .orb-tooltip, .orb-modal-backdrop) {
+  --orb-text-primary: #3f3c33;
+  --orb-text-secondary: #4a473d;
+  --orb-text-muted: #5e5a4e;
+  --orb-text-faint: #7a7564;
+  --orb-bg-tertiary: #bfb99f;
+  --orb-bg-hover: #c3bda3;
+  --orb-border: var(--aa-mid);
+  color: #3f3c33;
+}
+
+/* Buttons: paper face in an ink frame; hover inverts. */
+.orb-button-secondary {
+  background-color: var(--aa-paper);
+  box-shadow: inset 0 0 0 1px var(--aa-ink);
+  color: var(--aa-ink);
+}
+.orb-button-secondary:hover:not(:disabled) {
+  --orb-text-primary: var(--aa-sand);
+  --orb-text-secondary: var(--aa-sand);
+  --orb-text-muted: var(--aa-sand-dim);
+  background-color: var(--aa-ink);
+  color: var(--aa-sand);
+}
+.orb-button-secondary:disabled {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--aa-mid);
+  color: var(--aa-mid);
+}
+/* Filled buttons carry a thin inner line, like a stamped label. */
+.orb-button-primary {
+  background-color: var(--aa-ink);
+  box-shadow: inset 0 0 0 1px var(--aa-ink), inset 0 0 0 2px var(--aa-sand-dim);
+  color: var(--aa-sand);
+}
+.orb-button-primary:hover:not(:disabled) {
+  background-color: var(--aa-ink-deep);
+}
+.orb-button-danger {
+  box-shadow: inset 0 0 0 1px #7d321f, inset 0 0 0 2px rgba(244, 241, 230, 0.55);
+}
+.orb-button-warning {
+  background-color: #8a5e12;
+  box-shadow: inset 0 0 0 1px #5e3f0a, inset 0 0 0 2px rgba(244, 241, 230, 0.55);
+  color: #f4f1e6;
+}
+.orb-button-warning:hover:not(:disabled) {
+  background-color: #734e0e;
+}
+.orb-button-danger-outline {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px #a8452d;
+  color: #9a3a22;
+}
+.orb-button-danger-outline:hover:not(:disabled) {
+  background-color: #a8452d;
+  color: #f4f1e6;
+}
+.orb-button-ghost:hover:not(:disabled) {
+  background-color: rgba(78, 75, 66, 0.12);
+}
+
+.orb-reaction {
+  background-color: rgba(217, 212, 190, 0.7);
+  box-shadow: inset 0 0 0 1px var(--aa-mid);
+}
+.orb-reaction:hover {
+  box-shadow: inset 0 0 0 1px var(--aa-ink);
+}
+
+/* Fields: light paper with a thin rule; ink when focused. */
+.orb-input,
+.orb-composer {
+  border-color: var(--aa-mid);
+}
+.orb-input:is(:focus, :focus-within) {
+  border-color: var(--aa-ink);
+}
+.orb-composer {
+  box-shadow: inset 0 0 0 1px var(--aa-mid), var(--aa-shadow);
+}
+.orb-composer:focus-within {
+  box-shadow: inset 0 0 0 1px var(--aa-ink), var(--aa-shadow);
+}
+
+/* Square switch: ink track when on. */
+.orb-switch,
+.orb-switch > * {
+  border-radius: 0;
+}
+.orb-switch {
+  background-color: var(--aa-sand-dim);
+  box-shadow: inset 0 0 0 1px var(--aa-ink);
+}
+.orb-switch[data-checked] {
+  background-color: var(--aa-ink);
+}
+.orb-switch > * {
+  background-color: var(--aa-paper);
+  box-shadow: inset 0 0 0 1px var(--aa-ink);
+}
+
+/* Floating paper: an ink frame and a hard offset shadow, no blur. */
+.orb-menu,
+.orb-popover {
+  border-color: var(--aa-ink);
+  box-shadow: var(--aa-shadow);
+}
+.orb-tooltip {
+  --orb-text-primary: var(--aa-sand);
+  --orb-text-secondary: var(--aa-sand);
+  --orb-text-muted: var(--aa-sand-dim);
+  border-color: var(--aa-ink);
+  background-color: var(--aa-ink);
+  box-shadow: var(--aa-shadow);
+  color: var(--aa-sand);
+}
+.orb-modal-backdrop > * {
+  box-shadow: 0 0 0 1px var(--aa-ink), 6px 6px 0 rgba(78, 75, 66, 0.4);
+}
+
+/* Voice: square tiles in ink frames. */
+.orb-voice-tile {
+  --orb-border: var(--aa-ink);
+  box-shadow: var(--aa-shadow);
+}
+/* Desktop call controls: a paper panel holding strips of square tiles that
+   share their edges. (The phone sheet is an orb-control-bar without groups.) */
+.orb-control-bar:has(> .orb-control-group) {
+  gap: 6px;
+  padding: 6px;
+  background-color: var(--aa-paper);
+  box-shadow: 0 0 0 1px var(--aa-ink), var(--aa-shadow);
+}
+.orb-control-group {
+  gap: 0;
+  padding: 0 0 0 1px;
+  background-color: transparent;
+}
+.orb-control-bar:has(> .orb-control-group) .orb-button:not(:is(.orb-popover, .orb-menu) *) {
+  position: relative;
+  height: 2.5rem;
+}
+.orb-control-group .orb-button:not(:is(.orb-popover, .orb-menu) *) {
+  margin-left: -1px;
+}
+.orb-control-group .orb-button:not(:is(.orb-popover, .orb-menu) *):is(:hover, :focus-visible) {
+  z-index: 1;
+}
+.orb-control-bar > .orb-button {
+  width: 3.5rem;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--aa-mid);
+  border-radius: 0;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--aa-ink);
+}
+`
+
 export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
   {
     id: "default",
@@ -903,6 +1191,81 @@ export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
         "scrollbar-track": "#f2f1ea",
       },
       css: CLASSIC_XP_CSS,
+    },
+  },
+  {
+    id: "android-archive",
+    theme: {
+      schema: 1,
+      name: "Android Archive",
+      description: "Sand paper and ink: line-art wallpaper, inverted selection, square frames",
+      author: "Inspired by AccraZed's YoRHA UI",
+      base: "light",
+      radius: "square",
+      fonts: { sans: "system", heading: "system", mono: "mono" },
+      // The panes are the wallpaper's own sand, so they can be very
+      // see-through without hurting the text on them.
+      background: {
+        asset: "builtin:android-archive",
+        fit: "cover",
+        position: "center",
+        blur: 0,
+        dim: 0,
+        surface_opacity: 0.3,
+      },
+      tokens: {
+        "bg-app": "#cec8b0",
+        "bg-primary": "#d4ceb6",
+        "bg-secondary": "#c8c2a9",
+        "bg-tertiary": "#bfb99f",
+        "bg-hover": "#c3bda3",
+        "bg-strong": "#a9a389",
+        "bg-elevated": "#d9d4be",
+        "bg-input": "#e0dbc7",
+        "bg-selected": "#4e4b42",
+        "border-subtle": "#b3ad94",
+        border: "#9c9781",
+        "border-strong": "#4e4b42",
+        backdrop: "rgba(52, 49, 42, 0.45)",
+        "text-primary": "#3f3c33",
+        "text-secondary": "#4a473d",
+        "text-muted": "#5e5a4e",
+        "text-faint": "#7a7564",
+        "text-link": "#8c3b25",
+        "text-on-accent": "#dad4bb",
+        "text-on-fill": "#f4f1e6",
+        accent: "#4e4b42",
+        "accent-hover": "#3f3c33",
+        "accent-tint": "rgba(78, 75, 66, 0.14)",
+        focus: "#4e4b42",
+        selection: "rgba(78, 75, 66, 0.3)",
+        "mention-bg": "rgba(181, 83, 60, 0.14)",
+        "mention-border": "#b5533c",
+        danger: "#9a3a22",
+        "danger-fill": "#a8452d",
+        "danger-fill-hover": "#8e3824",
+        "danger-tint": "#e3c2b2",
+        success: "#4a6a2a",
+        "success-fill": "#4d6b2c",
+        "success-fill-hover": "#3f5a23",
+        "success-tint": "#c9d0a8",
+        warning: "#7a5410",
+        "warning-fill": "#8a5e12",
+        "warning-fill-hover": "#734e0e",
+        "warning-tint": "#e0cfa0",
+        info: "#3d5566",
+        "info-fill": "#46606f",
+        "info-fill-hover": "#3a5060",
+        "info-tint": "#c2c8c2",
+        online: "#5b7f35",
+        idle: "#b08a2e",
+        dnd: "#b5533c",
+        offline: "#8f8a76",
+        speaking: "#5b7f35",
+        "scrollbar-thumb": "#9c9781",
+        "scrollbar-track": "#c8c2a9",
+      },
+      css: ANDROID_ARCHIVE_CSS,
     },
   },
 ]

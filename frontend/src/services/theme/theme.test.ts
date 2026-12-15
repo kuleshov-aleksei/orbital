@@ -17,7 +17,7 @@ import {
 import { resolveTokens, themeVariables } from "./resolve"
 import { CONTRAST_PAIRS, contrastRatio, parseRgba } from "./contrast"
 import { backgroundCss, backgroundImageUrl, variablesCss } from "./apply"
-import { BUILTIN_BACKGROUNDS } from "./backgrounds"
+import { BUILTIN_BACKGROUNDS, largerThanBaseQuery } from "./backgrounds"
 
 const SRC = join(__dirname, "..", "..")
 const ASSET = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -209,15 +209,18 @@ describe("parseTheme", () => {
     for (const b of BUILTIN_THEMES) expect(() => parseTheme(b.theme), b.id).not.toThrow()
   })
 
-  it("Classic XP sets every token and passes the editor's contrast checks", () => {
-    const xp = BUILTIN_THEMES.find((b) => b.id === "classic-xp")!.theme
-    expect(Object.keys(xp.tokens).sort()).toEqual(TOKENS.map((t) => t.name).sort())
-    const t = resolveTokens(xp)
-    for (const p of CONTRAST_PAIRS) {
-      const ratio = contrastRatio(parseRgba(t[p.fg])!, parseRgba(t[p.bg])!)
-      expect(ratio, `${p.fg} on ${p.bg}`).toBeGreaterThanOrEqual(p.min)
-    }
-  })
+  it.each(["classic-xp", "android-archive"])(
+    "%s sets every token and passes the editor's contrast checks",
+    (id) => {
+      const theme = BUILTIN_THEMES.find((b) => b.id === id)!.theme
+      expect(Object.keys(theme.tokens).sort()).toEqual(TOKENS.map((t) => t.name).sort())
+      const t = resolveTokens(theme)
+      for (const p of CONTRAST_PAIRS) {
+        const ratio = contrastRatio(parseRgba(t[p.fg])!, parseRgba(t[p.bg])!)
+        expect(ratio, `${p.fg} on ${p.bg}`).toBeGreaterThanOrEqual(p.min)
+      }
+    },
+  )
 })
 
 describe("resolveTokens", () => {
@@ -323,11 +326,48 @@ describe("apply", () => {
     expect(media).toContain(`.orb-settings::before{background-image:`)
     expect(media.match(new RegExp(`url\\("${portrait}"\\)`, "g"))).toHaveLength(2)
     expect(backgroundImageUrl(ASSET)).toBe(`/api/themes/assets/${ASSET}`)
+
+    // Sharper copies come after (so they win) inside "bigger than 1080p" queries.
+    const { large } = BUILTIN_BACKGROUNDS["android-archive"]
+    for (const [orientation, url] of [
+      ["landscape", large!.landscape],
+      ["portrait", large!.portrait!],
+    ] as const) {
+      const block = `@media ${largerThanBaseQuery(orientation)}{`
+      const at = css.indexOf(block)
+      expect(at, orientation).toBeGreaterThan(css.indexOf("@media (orientation:portrait){"))
+      const body = css.slice(at, css.indexOf("}}", at))
+      expect(body.match(new RegExp(`url\\("${url}"\\)`, "g")), orientation).toHaveLength(2)
+    }
+  })
+
+  it("uses the sharper copy only when a window outgrows the base image", () => {
+    // Evaluates the generated query list for a window (CSS px) and pixel ratio.
+    const matches = (orientation: "landscape" | "portrait", w: number, h: number, dpr: number) =>
+      largerThanBaseQuery(orientation)
+        .split(",")
+        .some((clause) => {
+          const o = /orientation:(\w+)/.exec(clause)![1]
+          const minW = Number(/min-width:(\d+)px/.exec(clause)?.[1] ?? 0)
+          const minH = Number(/min-height:(\d+)px/.exec(clause)?.[1] ?? 0)
+          const res = Number(/min-resolution:([\d.]+)dppx/.exec(clause)?.[1] ?? 1)
+          const actual = w >= h ? "landscape" : "portrait"
+          return o === actual && w >= minW && h >= minH && dpr >= res
+        })
+    expect(matches("landscape", 1920, 1080, 1)).toBe(false)
+    expect(matches("landscape", 1366, 768, 1)).toBe(false)
+    expect(matches("landscape", 1280, 720, 1.5)).toBe(false)
+    expect(matches("landscape", 2560, 1440, 1)).toBe(true)
+    expect(matches("landscape", 1440, 900, 2)).toBe(true)
+    expect(matches("landscape", 1600, 1200, 1)).toBe(true)
+    expect(matches("portrait", 390, 844, 3)).toBe(true)
+    expect(matches("portrait", 360, 640, 1.5)).toBe(false)
   })
 
   it("bundles every built-in background image", () => {
     for (const [name, b] of Object.entries(BUILTIN_BACKGROUNDS)) {
-      for (const path of [b.landscape, b.portrait].filter(Boolean) as string[]) {
+      const paths = [b.landscape, b.portrait, b.large?.landscape, b.large?.portrait]
+      for (const path of paths.filter(Boolean) as string[]) {
         expect(path, name).toMatch(/^\/assets\/themes\//)
         expect(statSync(join(SRC, "..", "public", path)).isFile(), path).toBe(true)
       }
