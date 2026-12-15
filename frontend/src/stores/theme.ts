@@ -7,7 +7,14 @@
 import { defineStore } from "pinia"
 import { computed, ref, shallowRef } from "vue"
 import { applyTheme } from "@/services/theme/apply"
-import { BUILTIN_THEMES, DEFAULT_BUILTIN, builtinById } from "@/services/theme/builtins"
+import {
+  BUILTIN_THEMES,
+  DEFAULT_BUILTIN,
+  builtinById,
+  builtinCards,
+  isBuiltinId,
+  resolveBuiltin,
+} from "@/services/theme/builtins"
 import { parseTheme } from "@/services/theme/parse"
 import { DERIVED_TOKEN_NAMES } from "@/services/theme/resolve"
 import type { ThemeDefinition } from "@/services/theme/types"
@@ -73,7 +80,7 @@ function readStored(): Stored {
           return { ...fallback, drafts }
         }
       }
-      if (active?.kind === "builtin" && builtinById(active.id)) return { v: 2, active, drafts }
+      if (active?.kind === "builtin" && isBuiltinId(active.id)) return { v: 2, active, drafts }
       if ((active?.kind === "draft" || active?.kind === "gallery") && snapshot) {
         return { v: 2, active, snapshot, drafts }
       }
@@ -127,10 +134,12 @@ export const useThemeStore = defineStore("theme", () => {
   /** Theme shown by the editor or a gallery preview; not saved. */
   const previewTheme = shallowRef<ThemeDefinition | null>(null)
   let keepTimer: ReturnType<typeof setTimeout> | null = null
+  /** The system is in dark mode (picks the member of an Auto variant). */
+  const prefersDark = ref(false)
 
   const activeTheme = computed<ThemeDefinition>(() => {
     if (active.value.kind === "builtin")
-      return (builtinById(active.value.id) ?? DEFAULT_BUILTIN).theme
+      return (resolveBuiltin(active.value.id, prefersDark.value) ?? DEFAULT_BUILTIN).theme
     return snapshot.value ?? DEFAULT_BUILTIN.theme
   })
 
@@ -199,8 +208,9 @@ export const useThemeStore = defineStore("theme", () => {
     render()
   }
 
+  /** A built-in theme, a family variant, or a family's Auto id. */
   function setBuiltin(id: string) {
-    if (builtinById(id)) activate({ kind: "builtin", id })
+    if (isBuiltinId(id)) activate({ kind: "builtin", id })
   }
 
   function applyDraft(id: string) {
@@ -304,12 +314,23 @@ export const useThemeStore = defineStore("theme", () => {
 
   if (typeof window !== "undefined") {
     window.addEventListener("keydown", onSafeModeKey, true)
+    const dark = window.matchMedia?.("(prefers-color-scheme: dark)")
+    if (dark) {
+      prefersDark.value = dark.matches
+      dark.addEventListener?.("change", (e) => {
+        prefersDark.value = e.matches
+        // Only an Auto id changes with the system setting.
+        if (active.value.kind === "builtin" && !builtinById(active.value.id)) render()
+      })
+    }
     if (safeModeRequested()) resetToDefault()
   }
   render()
 
   return {
     builtins: BUILTIN_THEMES,
+    cards: builtinCards(),
+    prefersDark,
     active,
     activeKey,
     activeTheme,

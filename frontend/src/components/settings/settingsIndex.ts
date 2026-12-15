@@ -385,6 +385,9 @@ export const SETTINGS_ITEMS: SettingsSearchItem[] = [
       "retrowave",
       "retro",
       "classic",
+      "variant",
+      "auto",
+      "system theme",
     ],
   },
   {

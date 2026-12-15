@@ -7,6 +7,38 @@ import type { ThemeDefinition } from "./types"
 export interface BuiltinTheme {
   id: string
   theme: ThemeDefinition
+  /** The BuiltinFamily this theme is a variant of: a swatch on its card, not a card of its own. */
+  family?: string
+  /** Swatch label inside the family, e.g. "Nord". */
+  variant?: string
+}
+
+/**
+ * Variants of one theme (docs/specs/THEMES.md "Variants"): one card in
+ * Settings with a swatch per member. Each member is a full BuiltinTheme
+ * with its own id, so storage, copies and the editor treat it as any
+ * built-in.
+ */
+export interface BuiltinFamily {
+  id: string
+  name: string
+  description: string
+  /** Member ids in swatch order; the first is used when the card is clicked. */
+  variants: readonly string[]
+  /** An "Auto" swatch (id `<family>-auto`) following the system light/dark setting. */
+  auto?: { light: string; dark: string }
+}
+
+/** A card in the Settings theme list. */
+export type BuiltinCard =
+  | { kind: "single"; builtin: BuiltinTheme }
+  | { kind: "family"; family: BuiltinFamily; members: BuiltinTheme[] }
+
+const AUTO_SUFFIX = "-auto"
+
+/** Id of a family's Auto swatch. */
+export function autoId(family: BuiltinFamily): string {
+  return `${family.id}${AUTO_SUFFIX}`
 }
 
 const DEFAULT_TOKENS = Object.fromEntries(TOKENS.map((t) => [t.name, t.default]))
@@ -1272,6 +1304,63 @@ export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
 
 export const DEFAULT_BUILTIN = BUILTIN_THEMES[0]
 
+/** Theme families; their members carry `family`/`variant` in BUILTIN_THEMES. */
+export const BUILTIN_FAMILIES: readonly BuiltinFamily[] = []
+
 export function builtinById(id: string): BuiltinTheme | undefined {
   return BUILTIN_THEMES.find((b) => b.id === id)
+}
+
+/**
+ * The family a built-in id (a member or the family's Auto id) belongs to.
+ * Pure helpers take the lists as arguments so tests can use fixtures.
+ */
+export function familyOf(
+  id: string,
+  families: readonly BuiltinFamily[] = BUILTIN_FAMILIES,
+): BuiltinFamily | undefined {
+  return families.find((f) => f.variants.includes(id) || (f.auto && autoId(f) === id))
+}
+
+/**
+ * The concrete theme for a built-in id: an Auto id picks its family's light
+ * or dark member.
+ */
+export function resolveBuiltin(
+  id: string,
+  prefersDark: boolean,
+  themes: readonly BuiltinTheme[] = BUILTIN_THEMES,
+  families: readonly BuiltinFamily[] = BUILTIN_FAMILIES,
+): BuiltinTheme | undefined {
+  const auto = families.find((f) => f.auto && autoId(f) === id)?.auto
+  const concrete = auto ? (prefersDark ? auto.dark : auto.light) : id
+  return themes.find((b) => b.id === concrete)
+}
+
+/** A saved built-in id this version knows (a theme or an Auto swatch). */
+export function isBuiltinId(id: string): boolean {
+  return !!resolveBuiltin(id, false)
+}
+
+/** Settings cards: one per theme, one per family at its first member's place. */
+export function builtinCards(
+  themes: readonly BuiltinTheme[] = BUILTIN_THEMES,
+  families: readonly BuiltinFamily[] = BUILTIN_FAMILIES,
+): BuiltinCard[] {
+  const out: BuiltinCard[] = []
+  const placed = new Set<string>()
+  for (const b of themes) {
+    const family = b.family ? families.find((f) => f.id === b.family) : undefined
+    if (!family) {
+      out.push({ kind: "single", builtin: b })
+      continue
+    }
+    if (placed.has(family.id)) continue
+    placed.add(family.id)
+    const members = family.variants
+      .map((id) => themes.find((t) => t.id === id))
+      .filter((t): t is BuiltinTheme => !!t)
+    out.push({ kind: "family", family, members })
+  }
+  return out
 }

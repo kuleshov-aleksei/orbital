@@ -11,32 +11,84 @@
           class="grid grid-cols-2 gap-3 py-3 sm:grid-cols-3"
           role="radiogroup"
           aria-label="Color theme">
-          <button
-            v-for="b in themeStore.builtins"
-            :key="b.id"
-            type="button"
-            role="radio"
-            :aria-checked="themeStore.activeKey === `builtin:${b.id}`"
-            :data-testid="`theme-option-${b.id}`"
-            class="group overflow-hidden rounded-xl border-2 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
-            :class="
-              themeStore.activeKey === `builtin:${b.id}`
-                ? 'border-theme-accent'
-                : 'border-theme-border hover:border-theme-text-muted'
-            "
-            @click="themeStore.setBuiltin(b.id)">
-            <ThemePreviewCard :theme="b.theme">
-              <span
-                v-if="themeStore.activeKey === `builtin:${b.id}`"
-                class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-theme-accent">
-                <PhCheck class="h-3 w-3 text-theme-text-on-accent" weight="bold" />
-              </span>
-            </ThemePreviewCard>
-            <div class="bg-theme-bg-secondary px-3 py-2">
-              <div class="text-sm font-medium text-theme-text-primary">{{ b.theme.name }}</div>
-              <div class="truncate text-xs text-theme-text-muted">{{ b.theme.description }}</div>
+          <template
+            v-for="card in themeStore.cards"
+            :key="card.kind === 'single' ? card.builtin.id : `family:${card.family.id}`">
+            <button
+              v-if="card.kind === 'single'"
+              type="button"
+              role="radio"
+              :aria-checked="themeStore.activeKey === `builtin:${card.builtin.id}`"
+              :data-testid="`theme-option-${card.builtin.id}`"
+              class="group flex flex-col overflow-hidden rounded-xl border-2 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent"
+              :class="
+                themeStore.activeKey === `builtin:${card.builtin.id}`
+                  ? 'border-theme-accent'
+                  : 'border-theme-border hover:border-theme-text-muted'
+              "
+              @click="themeStore.setBuiltin(card.builtin.id)">
+              <ThemePreviewCard :theme="card.builtin.theme">
+                <span
+                  v-if="themeStore.activeKey === `builtin:${card.builtin.id}`"
+                  class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-theme-accent">
+                  <PhCheck class="h-3 w-3 text-theme-text-on-accent" weight="bold" />
+                </span>
+              </ThemePreviewCard>
+              <div class="flex-1 bg-theme-bg-secondary px-3 py-2">
+                <div class="text-sm font-medium text-theme-text-primary">
+                  {{ card.builtin.theme.name }}
+                </div>
+                <div class="truncate text-xs text-theme-text-muted">
+                  {{ card.builtin.theme.description }}
+                </div>
+              </div>
+            </button>
+            <!-- A family: the card applies a variant, the swatches pick one. -->
+            <div
+              v-else
+              class="flex flex-col overflow-hidden rounded-xl border-2 transition-colors duration-150"
+              :class="
+                familyActiveId(card)
+                  ? 'border-theme-accent'
+                  : 'border-theme-border hover:border-theme-text-muted'
+              ">
+              <button
+                type="button"
+                role="radio"
+                :aria-checked="!!familyActiveId(card)"
+                :data-testid="`theme-option-${card.family.id}`"
+                class="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-accent"
+                @click="themeStore.setBuiltin(familyActiveId(card) ?? card.members[0].id)">
+                <ThemePreviewCard :theme="shownMember(card).theme">
+                  <span
+                    v-if="familyActiveId(card)"
+                    class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-theme-accent">
+                    <PhCheck class="h-3 w-3 text-theme-text-on-accent" weight="bold" />
+                  </span>
+                </ThemePreviewCard>
+                <div class="bg-theme-bg-secondary px-3 pt-2">
+                  <div class="text-sm font-medium text-theme-text-primary">
+                    {{ card.family.name }}
+                  </div>
+                  <div class="truncate text-xs text-theme-text-muted">
+                    {{ card.family.description }}
+                  </div>
+                </div>
+              </button>
+              <div class="flex-1 bg-theme-bg-secondary px-2 pb-2 pt-1">
+                <ThemeVariantSwatches
+                  :family="card.family"
+                  :members="card.members"
+                  :active-id="familyActiveId(card)"
+                  @select="themeStore.setBuiltin" />
+                <div
+                  class="truncate px-1 text-[11px] text-theme-text-muted"
+                  :data-testid="`theme-variant-label-${card.family.id}`">
+                  {{ shownLabel(card) }}
+                </div>
+              </div>
             </div>
-          </button>
+          </template>
         </div>
       </SettingsSection>
 
@@ -233,6 +285,13 @@ import { useAppStore } from "@/stores/app"
 import { useModalStore, useThemeEditorStore, useUsersStore } from "@/stores"
 import type { ServerTheme } from "@/services/api"
 import { parseTheme } from "@/services/theme/parse"
+import {
+  autoId,
+  familyOf,
+  resolveBuiltin,
+  type BuiltinCard,
+  type BuiltinTheme,
+} from "@/services/theme/builtins"
 import type { ThemeDefinition } from "@/services/theme/types"
 import SettingsSection from "./ui/SettingsSection.vue"
 import SettingRow from "./ui/SettingRow.vue"
@@ -241,6 +300,7 @@ import SettingsButton from "./ui/SettingsButton.vue"
 import ToggleSwitch from "./ui/ToggleSwitch.vue"
 import ThemePreviewCard from "@/components/themes/ThemePreviewCard.vue"
 import ThemeEditor from "@/components/themes/ThemeEditor.vue"
+import ThemeVariantSwatches from "@/components/themes/ThemeVariantSwatches.vue"
 
 const themeStore = useThemeStore()
 const gallery = useThemeGalleryStore()
@@ -265,6 +325,30 @@ function openEditor(target: string | (() => string)) {
   }
   modalStore.closeModal()
   void themeEditorStore.open(target)
+}
+
+// Theme families (variants)
+
+type FamilyCard = Extract<BuiltinCard, { kind: "family" }>
+
+/** The active built-in id (a member or the Auto id) when it is in this family. */
+function familyActiveId(card: FamilyCard): string | null {
+  const a = themeStore.active
+  return a.kind === "builtin" && familyOf(a.id)?.id === card.family.id ? a.id : null
+}
+
+/** The member the card shows: the active one (Auto resolved), else the first. */
+function shownMember(card: FamilyCard): BuiltinTheme {
+  const id = familyActiveId(card)
+  return (id && resolveBuiltin(id, themeStore.prefersDark)) || card.members[0]
+}
+
+function shownLabel(card: FamilyCard): string {
+  const member = shownMember(card)
+  const label = member.variant ?? member.theme.name
+  return card.family.auto && familyActiveId(card) === autoId(card.family)
+    ? `Auto · ${label}`
+    : label
 }
 
 function edit(id: string) {

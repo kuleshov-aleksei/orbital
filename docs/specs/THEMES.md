@@ -108,6 +108,16 @@ Safety net: a non-built-in theme with CSS must be confirmed in 15 s (`ThemeKeepD
 
 `services/theme/builtins.ts`: Default, True Black, Retrowave, Catppuccin, Solarized, **VGUI Olive** (dark, bevels, mustard selection), **Classic 95** (light, grey 3D, navy title bars) **Classic XP** (light, glossy blue title bars, beige controls, task-pane sidebars) and **Android Archive** (light, sand and ink, line-art wallpaper, inverted selection, square frames, hard offset shadows). The last four are the reference examples of tokens + fonts + hook CSS. Android Archive is the example of a built-in with a bundled background (`builtin:android-archive`, landscape and portrait wallpapers) under very see-through panes (`surface_opacity` 0.3, fine because the panes are the wallpaper's own colour). Classic XP also shows how to re-scope `--orb-*` tokens on a hook (dark text on the blue panes, white on the title bar) and give the normal values back to rows, menus and fields nested inside.
 
+### Variants
+
+A built-in can come in several colour sets (dark, light, Nord…) without one card each:
+- **Family:** a `BuiltinFamily` in `BUILTIN_FAMILIES` (`builtins.ts`) is one card in Settings → Appearance.
+- **Swatches:** a row of swatches under the card name (`ThemeVariantSwatches.vue`) picks the variant. Clicking the card applies the active variant, or the first.
+- **Members:** each variant is still a full `BuiltinTheme` with its own id, `name`, tokens and CSS, plus `family` and a `variant` swatch label. So the saved active id, copies ("New theme") and the editor treat it as any built-in.
+- **Auto:** a family can name an `auto` light/dark pair. Its extra swatch saves the id `<family>-auto`, and the store resolves it through `prefers-color-scheme` (`resolveBuiltin`), re-rendering when the system setting changes. A copy made under Auto copies the member shown at that moment.
+- **Adding a family:** add the members to `BUILTIN_THEMES` with `family`/`variant` and list them in the family. The "theme families" test in `theme.test.ts` checks that every member is listed exactly once, has a label, and that the Auto pair has the right bases.
+- **Built-in only:** user and gallery themes have no variants, and the theme format doesn't change.
+
 ## Translating a Fluxer / BetterDiscord theme
 
 Map variables, then rewrite selectors against the hooks above. Drop rules that only target the other app's class names.

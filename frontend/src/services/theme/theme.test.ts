@@ -3,7 +3,16 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { TOKENS } from "./tokens"
 import { HOOKS } from "./hooks"
-import { BUILTIN_THEMES } from "./builtins"
+import {
+  autoId,
+  BUILTIN_FAMILIES,
+  BUILTIN_THEMES,
+  builtinCards,
+  familyOf,
+  resolveBuiltin,
+  type BuiltinFamily,
+  type BuiltinTheme,
+} from "./builtins"
 import {
   checkCss,
   cssAssetIds,
@@ -221,6 +230,114 @@ describe("parseTheme", () => {
       }
     },
   )
+})
+
+// Problems in a family list (empty when consistent); run on the real list
+// and on fixtures.
+function familyProblems(
+  themes: readonly BuiltinTheme[],
+  families: readonly BuiltinFamily[],
+): string[] {
+  const out: string[] = []
+  const ids = new Set(themes.map((t) => t.id))
+  if (ids.size !== themes.length) out.push("duplicate built-in ids")
+  const listed = new Map<string, number>()
+  for (const f of families) {
+    if (ids.has(f.id) && !f.variants.includes(f.id)) out.push(`${f.id}: family id is another theme`)
+    if (!f.variants.length) out.push(`${f.id}: no variants`)
+    for (const id of f.variants) {
+      listed.set(id, (listed.get(id) ?? 0) + 1)
+      const t = themes.find((b) => b.id === id)
+      if (!t) out.push(`${f.id}: unknown variant ${id}`)
+      else if (t.family !== f.id) out.push(`${id}: family is ${t.family}, listed in ${f.id}`)
+      else if (!t.variant) out.push(`${id}: no variant label`)
+    }
+    if (f.auto) {
+      if (ids.has(autoId(f))) out.push(`${autoId(f)}: Auto id is a theme id`)
+      for (const base of ["light", "dark"] as const) {
+        const id = f.auto[base]
+        if (!f.variants.includes(id)) out.push(`${f.id}: Auto ${base} ${id} is not a variant`)
+        else if (themes.find((b) => b.id === id)?.theme.base !== base)
+          out.push(`${f.id}: Auto ${base} ${id} has another base`)
+      }
+    }
+  }
+  for (const t of themes) {
+    if (t.family && listed.get(t.id) !== 1) out.push(`${t.id}: not listed once in ${t.family}`)
+  }
+  return out
+}
+
+describe("theme families (variants)", () => {
+  const member = (id: string, family: string, variant: string, base: "light" | "dark") => ({
+    id,
+    family,
+    variant,
+    theme: { schema: 1 as const, name: `Box ${variant}`, base, tokens: {} },
+  })
+  const single = (id: string) => ({
+    id,
+    theme: { schema: 1 as const, name: id, base: "dark" as const, tokens: {} },
+  })
+  const themes: BuiltinTheme[] = [
+    single("plain"),
+    member("box-dark", "box", "Dark", "dark"),
+    single("other"),
+    member("box-light", "box", "Light", "light"),
+    member("box-nord", "box", "Nord", "dark"),
+  ]
+  const families: BuiltinFamily[] = [
+    {
+      id: "box",
+      name: "Box",
+      description: "Boxes",
+      variants: ["box-dark", "box-light", "box-nord"],
+      auto: { light: "box-light", dark: "box-dark" },
+    },
+  ]
+
+  it("the built-in families are consistent", () => {
+    expect(familyProblems(BUILTIN_THEMES, BUILTIN_FAMILIES)).toEqual([])
+    expect(familyProblems(themes, families)).toEqual([])
+  })
+
+  it("reports a broken family", () => {
+    const broken: BuiltinFamily[] = [
+      {
+        ...families[0],
+        variants: ["box-dark", "box-nord", "plain"],
+        auto: { light: "box-nord", dark: "box-dark" },
+      },
+    ]
+    expect(familyProblems(themes, broken)).toEqual([
+      "plain: family is undefined, listed in box",
+      "box: Auto light box-nord has another base",
+      "box-light: not listed once in box",
+    ])
+  })
+
+  it("groups a family into one card at its first member's place", () => {
+    const cards = builtinCards(themes, families)
+    expect(
+      cards.map((c) => (c.kind === "single" ? c.builtin.id : `family:${c.family.id}`)),
+    ).toEqual(["plain", "family:box", "other"])
+    const box = cards[1]
+    expect(box.kind === "family" && box.members.map((m) => m.id)).toEqual([
+      "box-dark",
+      "box-light",
+      "box-nord",
+    ])
+  })
+
+  it("resolves Auto by the system setting", () => {
+    expect(resolveBuiltin("box-auto", true, themes, families)?.id).toBe("box-dark")
+    expect(resolveBuiltin("box-auto", false, themes, families)?.id).toBe("box-light")
+    expect(resolveBuiltin("box-nord", false, themes, families)?.id).toBe("box-nord")
+    expect(resolveBuiltin("nope-auto", true, themes, families)).toBeUndefined()
+    expect(familyOf("box-auto", families)?.id).toBe("box")
+    expect(familyOf("box-nord", families)?.id).toBe("box")
+    expect(familyOf("plain", families)).toBeUndefined()
+  })
 })
 
 describe("resolveTokens", () => {
