@@ -1,5 +1,8 @@
 <template>
-  <div class="h-5 px-4 -mt-1 text-xs text-theme-text-muted truncate" aria-live="polite">
+  <div
+    class="orb-typing h-4 px-4 text-xs leading-4 text-theme-text-muted truncate"
+    :class="{ 'bg-theme-bg-primary': label }"
+    aria-live="polite">
     <template v-if="label">
       <span class="typing-dots" aria-hidden="true"><span /><span /><span /></span>
       <span :title="label">{{ label }}</span>

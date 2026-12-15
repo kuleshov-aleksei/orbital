@@ -999,6 +999,33 @@ const TERMINAL_CSS = `/* A terminal UI: every pane is a box of 2px rules on one 
   :is(.orb-room-list, .orb-user-panel, .orb-member-list, .orb-chat):is(:hover, :focus-within)::before {
     color: var(--orb-accent);
   }
+
+  /* The composer row is already as tall as the user panel
+     (--orb-dock-height): the composer box fills it edge to edge, a gap
+     under the message box as under the room list. */
+  .orb-chat {
+    margin-bottom: var(--tm-gap);
+  }
+  :has(> * > .orb-composer) {
+    padding: 0;
+  }
+  .orb-composer {
+    padding-block: calc((var(--orb-dock-height) - 2 * var(--tm-rule) - 2rem) / 2);
+  }
+  /* Who's typing: a label in the composer box's top rule. */
+  .orb-typing {
+    z-index: 2;
+    top: calc(var(--tm-rule) / 2 - 0.5rem);
+    bottom: auto;
+    left: 0.75rem;
+    max-width: calc(100% - 1.5rem);
+    padding: 0;
+    font: 500 0.75rem/1rem var(--orb-font-mono);
+  }
+  .orb-typing:has(span) {
+    padding: 0 0.4rem;
+    background-color: var(--orb-bg-primary);
+  }
 }
 
 /* Bars inside the boxes: a thin rule instead of a filled strip. */
@@ -1094,12 +1121,13 @@ const TERMINAL_CSS = `/* A terminal UI: every pane is a box of 2px rules on one 
 .orb-input {
   border-color: var(--orb-border);
 }
-.orb-input:is(:focus, :focus-within),
-.orb-composer:focus-within {
+.orb-input:is(:focus, :focus-within) {
   border-color: var(--orb-accent);
 }
-.orb-composer {
-  border: var(--tm-rule) solid var(--orb-border);
+/* The composer's frame is the box (it also holds uploads); its own classes
+   colour the rule: accent on focus, dashed while a file is dragged over. */
+:has(> .orb-composer) {
+  border-width: var(--tm-rule);
   background-color: var(--orb-bg-primary);
 }
 

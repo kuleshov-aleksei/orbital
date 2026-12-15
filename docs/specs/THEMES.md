@@ -47,7 +47,7 @@ Each token is a CSS variable `--orb-<name>` on `:root`; Tailwind utilities read 
 | Presence | `online`, `idle`, `dnd`, `offline`, `speaking` |
 | Other | `scrollbar-thumb`, `scrollbar-track` |
 
-Unset tokens are derived (`services/theme/resolve.ts`): `bg-elevated` = `bg-secondary`, `bg-input` = `bg-tertiary`, `bg-selected` = `bg-hover`, `border-subtle` = `bg-tertiary`, `focus` = `accent`, `selection` = `accent` at 45 %, `text-link` = `accent-hover` (dark) / `accent` (light), `accent-tint`, `bg-app`, `bg-strong`, `border-strong`, `text-faint` are mixes; other unset tokens use Default's value (readable light variants for status colors when `base` is `light`). Theme CSS can also read the font variables `--orb-font-sans/-heading/-mono`, `--orb-gradient-<slot>` and Tailwind's `--radius-*`.
+Unset tokens are derived (`services/theme/resolve.ts`): `bg-elevated` = `bg-secondary`, `bg-input` = `bg-tertiary`, `bg-selected` = `bg-hover`, `border-subtle` = `bg-tertiary`, `focus` = `accent`, `selection` = `accent` at 45 %, `text-link` = `accent-hover` (dark) / `accent` (light), `accent-tint`, `bg-app`, `bg-strong`, `border-strong`, `text-faint` are mixes; other unset tokens use Default's value (readable light variants for status colors when `base` is `light`). Theme CSS can also read the font variables `--orb-font-sans/-heading/-mono`, `--orb-gradient-<slot>` and Tailwind's `--radius-*`. `--orb-dock-height` (default `4rem`) is the desktop bottom row: the user panel under the room list and the composer row are both at least this tall, so the two columns end on the same lines; a theme may change it, and both follow.
 
 **Rule for app code:** never hard-code `gray-*`, `indigo-*`, `red-*`… or `text-white` on themed surfaces; use the `theme-*` utilities. Brand colors (Discord blurple) and media letterboxing (`bg-black`) are the exceptions.
 
@@ -64,7 +64,7 @@ Theme CSS targets stable `orb-*` classes (`services/theme/hooks.ts`, the canonic
 | `orb-header` | Top bar of a room/channel | |
 | `orb-pane-header` | Top bar of the other panes: room list (server/DM tabs or the brand), member list, in-call chat, search and pinned-message panels, settings on phones. Unpainted by default; paint `var(--orb-gradient-header)` to match `orb-header` | |
 | `orb-member-list`, `orb-member` | Right sidebar and its rows | |
-| `orb-chat`, `orb-message`, `orb-reaction`, `orb-composer` | Message list, a message, a reaction chip, the input bar | `orb-message[data-mention]` |
+| `orb-chat`, `orb-message`, `orb-reaction`, `orb-composer`, `orb-typing` | Message list, a message, a reaction chip, the input bar, the "… is typing" line (floats just above the composer row; empty while nobody types) | `orb-message[data-mention]` |
 | `orb-voice-grid`, `orb-voice-tile`, `orb-control-bar` | Call grid, participant tile, call controls | `data-speaking`, `data-muted` |
 | `orb-control-group` | A group of buttons in the desktop control bar (mute + audio settings + deafen, camera + share, soundboard); leave sits directly in the bar. The phone sheet is an `orb-control-bar` without groups, so `.orb-control-bar:has(> .orb-control-group)` is the desktop bar | |
 | `orb-settings`, `orb-menu`, `orb-popover`, `orb-modal-backdrop` | Settings window, context or dropdown menu (also suggestion lists and mobile action sheets), floating panel (profile card, emoji/GIF pickers, audio and soundboard panels, date picker, formatting bar), dialog backdrop (the dialog is `.orb-modal-backdrop > *`) | |
@@ -118,6 +118,7 @@ Safety net: a non-built-in theme with CSS must be confirmed in 15 s (`ThemeKeepD
 How it is built:
 - **One stylesheet:** every member shares `TERMINAL_CSS`, which reads only `var(--orb-*)` tokens. A variant is a small palette that `terminalTokens()` expands into every token.
 - **Look:** mono fonts and square corners. All panes share one background colour, and boxes come from 2px rules with gaps between them. The pane's name is cut into the top rule with `::before` (only on panes that don't scroll themselves), and the hovered or focused box turns the accent colour.
+- **Grid:** the composer box (its frame, `:has(> .orb-composer)`) fills the `--orb-dock-height` row edge to edge, so it matches the user panel box, and the message box ends level with the room list. Who's typing (`orb-typing`) is a label in the composer's top rule.
 
 ### Variants
 

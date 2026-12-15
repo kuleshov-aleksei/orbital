@@ -1,6 +1,6 @@
 <template>
   <div
-    class="orb-user-panel user-control-panel transition-all duration-200 bg-theme-bg-secondary border-t border-theme-border">
+    class="orb-user-panel user-control-panel flex flex-col min-h-[var(--orb-dock-height)] transition-all duration-200 bg-theme-bg-secondary border-t border-theme-border">
     <!-- Expanded Panel - Only Visible When In Call (appears above base panel) -->
     <div v-if="isInCall" class="border-b border-theme-border p-3">
       <div class="flex items-center justify-between">
@@ -52,9 +52,10 @@
       </div>
     </div>
 
-    <!-- Base Panel - Always Visible -->
-    <div class="p-3">
-      <div class="flex items-center justify-between">
+    <!-- Base Panel - Always Visible. It fills the dock height (centred), so
+         the composer's row next to it ends on the same lines. -->
+    <div class="flex-1 flex items-center p-3">
+      <div class="flex-1 min-w-0 flex items-center justify-between">
         <!-- User Info -->
         <div class="flex items-center flex-1 min-w-0">
           <UserAvatar :user-id="userId" status="online" :size="36" class="mr-3 flex-shrink-0" />

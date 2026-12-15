@@ -1,8 +1,10 @@
 <template>
+  <!-- At least the dock height (--orb-dock-height), with a lone input bar
+       centred in it: it lines up with the user panel beside the chat. -->
   <div
     ref="composerRoot"
-    class="px-4 pt-1 flex-shrink-0"
-    :class="composerPanel ? 'pb-0' : 'pb-4'"
+    class="flex flex-col justify-center min-h-[var(--orb-dock-height)] px-4 pt-1.5 flex-shrink-0"
+    :class="composerPanel ? 'pb-0' : 'pb-1.5'"
     @dragover="onDragOver"
     @dragleave="dragging = false"
     @drop="onDrop">

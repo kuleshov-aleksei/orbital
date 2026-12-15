@@ -134,15 +134,19 @@
           data-testid="dm-cannot-send">
           {{ dmCannotSendReason }}
         </p>
-        <MessageComposer
-          ref="composer"
-          :room-id="channel.id"
-          :channel-name="channel.name"
-          :can-send="canSend"
-          :my-user-id="userStore.userId ?? ''"
-          @edit-last="editLast"
-          @escape="leaveChannel" />
-        <TypingIndicator v-if="!typingHidden" :room-id="channel.id" />
+        <!-- Who's typing floats over the message list's bottom padding, so
+             the composer row stays as tall as the user panel beside it. -->
+        <div class="relative flex-shrink-0">
+          <TypingIndicator :room-id="channel.id" class="absolute left-0 bottom-full max-w-full" />
+          <MessageComposer
+            ref="composer"
+            :room-id="channel.id"
+            :channel-name="channel.name"
+            :can-send="canSend"
+            :my-user-id="userStore.userId ?? ''"
+            @edit-last="editLast"
+            @escape="leaveChannel" />
+        </div>
       </div>
 
       <PinsPanel
@@ -221,9 +225,6 @@ const section = useTemplateRef<HTMLElement>("section")
 const view = computed(() => textChatStore.views[props.channel.id] ?? null)
 // On a phone the open search box needs the header's width for itself.
 const mobileSearchOpen = computed(() => appStore.isMobile && textChatStore.sidePanel === "search")
-// The typing hint sits under the composer; the docked picker panel takes that
-// spot, so hide the hint while it is open.
-const typingHidden = computed(() => appStore.isMobile && textChatStore.composerPanel !== null)
 
 // UX hints only; the backend checks every send/delete/pin.
 const canSend = computed(() =>

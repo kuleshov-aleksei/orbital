@@ -84,6 +84,11 @@
     --ease-out-smooth: cubic-bezier(0.25, 1, 0.5, 1);
     --ease-out-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 
+    /* The bottom row of the desktop layout: the user panel under the room
+       list and the message composer are both at least this tall, so the
+       columns end on one line. Themes may change it (both follow). */
+    --orb-dock-height: 4rem;
+
     --orb-font-sans:
       -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell",
       "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
