@@ -1,7 +1,7 @@
 <template>
   <div
     ref="root"
-    class="absolute left-0 top-full mt-1 w-64 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg z-50 flex flex-col"
+    class="orb-menu absolute left-0 top-full mt-1 w-64 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg z-50 flex flex-col"
     data-testid="sound-picker"
     @keydown.esc.stop="$emit('close')">
     <div class="p-2 border-b border-theme-border">
@@ -34,7 +34,7 @@
           v-for="sound in results"
           :key="sound.id"
           type="button"
-          class="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left text-sm text-theme-text-primary hover:bg-theme-bg-hover"
+          class="orb-menu-item w-full flex items-center gap-2 px-2 py-1.5 rounded text-left text-sm text-theme-text-primary hover:bg-theme-bg-hover"
           @click="$emit('pick', sound)">
           <EmojiGlyph v-if="sound.emoji" :emoji-ref="sound.emoji" :size="16" />
           <PhSpeakerHigh v-else class="w-4 h-4 text-theme-text-muted shrink-0" />

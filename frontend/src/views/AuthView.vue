@@ -199,7 +199,7 @@
                 <!-- Password Requirements Tooltip -->
                 <div
                   v-if="isRegisterMode && showPasswordTooltip"
-                  class="absolute z-10 left-0 right-0 -top-1 translate-y-[-100%] p-3 bg-theme-bg-tertiary border border-theme-border rounded-lg shadow-lg">
+                  class="orb-tooltip absolute z-10 left-0 right-0 -top-1 translate-y-[-100%] p-3 bg-theme-bg-tertiary border border-theme-border rounded-lg shadow-lg">
                   <p class="text-theme-text-muted text-xs mb-1">Password must contain:</p>
                   <ul class="text-xs space-y-0.5">
                     <li

@@ -34,19 +34,39 @@ describe("tokens", () => {
 })
 
 describe("hooks", () => {
-  it("every documented hook is used by a component", () => {
-    const sources: string[] = []
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name)
-        if (statSync(p).isDirectory()) walk(p)
-        else if (p.endsWith(".vue")) sources.push(readFileSync(p, "utf8"))
-      }
+  const vueFiles = new Map<string, string>()
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name)
+      if (statSync(p).isDirectory()) walk(p)
+      else if (p.endsWith(".vue")) vueFiles.set(p.slice(SRC.length + 1), readFileSync(p, "utf8"))
     }
-    walk(SRC)
-    const all = sources.join("\n")
+  }
+  walk(SRC)
+
+  it("every documented hook is used by a component", () => {
+    const all = [...vueFiles.values()].join("\n")
     for (const hook of HOOKS) {
       expect(all, `${hook.name} is not used`).toMatch(new RegExp(`["'\\s]${hook.name}[\\s"']`))
+    }
+  })
+
+  // Menus are what themes restyle most (XP-style blue highlight, etc.): a
+  // menu without the hooks ignores the theme. ActionSheet rows get the item
+  // hook through `actionSheetRow`.
+  it("menus and their items carry orb-menu and orb-menu-item", () => {
+    for (const [file, src] of vueFiles) {
+      const template = /<template>[\s\S]*<\/template>/.exec(src)?.[0] ?? ""
+      if (/role="(menu|listbox)"/.test(template)) {
+        expect(template, `${file}: role=menu/listbox without orb-menu`).toMatch(
+          /["'\s]orb-menu[\s"']/,
+        )
+      }
+      if (/role="(menuitem|menuitemradio|menuitemcheckbox|option)"/.test(template)) {
+        expect(src, `${file}: menu items without orb-menu-item`).toMatch(
+          /["'\s]orb-menu-item[\s"']|actionSheetRow/,
+        )
+      }
     }
   })
 })

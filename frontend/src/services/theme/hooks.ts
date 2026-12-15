@@ -52,7 +52,22 @@ export const HOOKS: readonly HookInfo[] = [
     name: "orb-menu",
     description: "A context menu, dropdown menu, action sheet or suggestion list.",
   },
-  { name: "orb-popover", description: "A popover such as the profile card." },
+  {
+    name: "orb-menu-item",
+    description:
+      "A row inside `orb-menu`. Style `:hover` and `[data-active]` (the keyboard-highlighted suggestion) for the highlight; `[data-checked]` is the current choice, `[data-danger]` a destructive action.",
+    attributes: ["data-active", "data-checked", "data-danger"],
+  },
+  {
+    name: "orb-popover",
+    description:
+      "A floating panel: the profile card, emoji and GIF pickers, audio and soundboard panels, the date picker, the text formatting bar.",
+  },
+  {
+    name: "orb-tooltip",
+    description:
+      "A hover card that can't be clicked: emoji preview, participant stats, password rules.",
+  },
   {
     name: "orb-modal-backdrop",
     description:

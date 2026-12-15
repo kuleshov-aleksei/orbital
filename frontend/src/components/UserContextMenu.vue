@@ -13,7 +13,7 @@
       <!-- Mute/Unmute User -->
       <button
         type="button"
-        class="w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center space-x-2"
+        class="orb-menu-item w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center space-x-2"
         @click="handleMuteToggle">
         <PhMicrophoneSlash v-if="isMuted" class="w-4 h-4" />
         <PhMicrophone v-else class="w-4 h-4" />
@@ -53,7 +53,7 @@
         <div class="border-t border-theme-border my-1"></div>
         <button
           type="button"
-          class="w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2"
+          class="orb-menu-item w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2"
           data-testid="context-decorate-tree"
           @click="handleDecorateTree">
           <PhTreeEvergreen class="w-4 h-4 text-theme-success" weight="fill" />
@@ -83,7 +83,8 @@
           <label
             v-for="role in assignableRoles"
             :key="role.id"
-            class="w-full px-3 py-1.5 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2 cursor-pointer"
+            class="orb-menu-item w-full px-3 py-1.5 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2 cursor-pointer"
+            :data-checked="targetRoleIds.includes(role.id) || undefined"
             :class="{
               'opacity-50 cursor-not-allowed': !permissionsStore.canManageRole(role) || savingRoles,
             }"
@@ -108,7 +109,7 @@
 
         <button
           type="button"
-          class="w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2"
+          class="orb-menu-item w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2"
           @click="handleRequestLogs">
           <PhBug class="w-4 h-4" />
           <span>Request Logs</span>
@@ -121,7 +122,8 @@
 
         <button
           type="button"
-          class="w-full px-3 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors flex items-center gap-2"
+          class="orb-menu-item w-full px-3 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors flex items-center gap-2"
+          data-danger
           :disabled="kicking"
           @click="handleKick">
           <PhSignOut class="w-4 h-4" />

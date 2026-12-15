@@ -46,7 +46,7 @@
 
     <div
       v-if="open"
-      class="absolute left-0 top-full mt-1 z-10 w-72 p-3 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-xl"
+      class="orb-popover absolute left-0 top-full mt-1 z-10 w-72 p-3 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-xl"
       role="dialog"
       aria-label="Choose a date"
       data-testid="datetime-calendar">

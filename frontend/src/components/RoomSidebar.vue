@@ -259,13 +259,13 @@
     <!-- Category Context Menu (desktop; mobile uses the action sheet below) -->
     <div
       v-if="contextMenu.visible && !isMobileView"
-      class="fixed bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl z-[9999] py-1 min-w-[160px]"
+      class="orb-menu fixed bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl z-[9999] py-1 min-w-[160px]"
       :style="{ top: contextMenu.y + 'px', left: contextMenu.x + 'px' }"
       @click.stop>
       <button
         v-if="canManageContextCategory"
         type="button"
-        class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
         @click="handleCreateRoomInCategory">
         <div class="flex items-center gap-2">
           <PhPlus class="w-4 h-4" />
@@ -277,7 +277,7 @@
       <button
         v-if="canManageContextCategory"
         type="button"
-        class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
         @click="handleRenameCategory">
         <div class="flex items-center gap-2">
           <PhPencil class="w-4 h-4" />
@@ -290,7 +290,7 @@
         v-if="canEditContextCategoryPermissions"
         type="button"
         data-testid="context-category-permissions"
-        class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
         @click="handleCategoryPermissions">
         <div class="flex items-center gap-2">
           <PhShieldCheck class="w-4 h-4" />
@@ -304,7 +304,8 @@
       <button
         v-if="canManageContextCategory"
         type="button"
-        class="w-full px-4 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors"
+        data-danger
         @click="handleDeleteCategory">
         <div class="flex items-center gap-2">
           <PhTrash class="w-4 h-4" />
@@ -321,7 +322,7 @@
     <!-- Room Context Menu (desktop; mobile uses the action sheet below) -->
     <div
       v-if="roomContextMenu.visible && !isMobileView"
-      class="fixed bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl z-[9999] py-1 min-w-[200px]"
+      class="orb-menu fixed bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl z-[9999] py-1 min-w-[200px]"
       :style="{ top: roomContextMenu.y + 'px', left: roomContextMenu.x + 'px' }"
       @click.stop>
       <!-- Text channel: read state and notifications (any viewer) -->
@@ -329,7 +330,7 @@
         <button
           v-if="textChatStore.isUnread(contextTextRoomId)"
           type="button"
-          class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+          class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
           data-testid="context-mark-read"
           @click="markContextRoomRead">
           <div class="flex items-center gap-2">
@@ -340,7 +341,7 @@
         <button
           v-if="textNotifyStore.isMuted(contextTextRoomId)"
           type="button"
-          class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+          class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
           data-testid="context-unmute"
           @click="setContextNotify('all')">
           <div class="flex items-center gap-2">
@@ -354,7 +355,7 @@
         <button
           v-else
           type="button"
-          class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+          class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
           data-testid="context-mute"
           @click="openContextMute">
           <div class="flex items-center gap-2">
@@ -365,7 +366,7 @@
         <button
           v-if="textNotifyStore.modeOf(contextTextRoomId) === 'no_mentions'"
           type="button"
-          class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+          class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
           data-testid="context-notify-all"
           @click="setContextNotify('all')">
           <div class="flex items-center gap-2">
@@ -376,7 +377,7 @@
         <button
           v-else-if="!textNotifyStore.isMuted(contextTextRoomId)"
           type="button"
-          class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+          class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
           data-testid="context-no-mentions"
           @click="setContextNotify('no_mentions')">
           <div class="flex items-center gap-2">
@@ -391,7 +392,7 @@
       <div v-if="canManageContextRoom" class="relative group">
         <button
           type="button"
-          class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center justify-between"
+          class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center justify-between"
           @mouseenter="onMoveButtonEnter"
           @mouseleave="onMoveButtonLeave">
           <div class="flex items-center gap-2">
@@ -413,14 +414,14 @@
         <!-- Move Submenu -->
         <div
           v-if="showMoveSubmenu"
-          class="absolute left-full top-0 ml-2 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl z-[9999] py-1 min-w-[160px]"
+          class="orb-menu absolute left-full top-0 ml-2 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl z-[9999] py-1 min-w-[160px]"
           @mouseenter="onSubmenuEnter"
           @mouseleave="onSubmenuLeave">
           <button
             v-for="category in availableCategoriesForMove"
             :key="category.id"
             type="button"
-            class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+            class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
             @click="onMoveCategorySelect(category.id)">
             {{ category.name }}
           </button>
@@ -436,7 +437,7 @@
       <button
         v-if="canManageContextRoom"
         type="button"
-        class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
         @click="handleEditRoom">
         <div class="flex items-center gap-2">
           <PhPencil class="w-4 h-4" />
@@ -449,7 +450,7 @@
         v-if="canEditContextRoomPermissions"
         type="button"
         data-testid="context-room-permissions"
-        class="w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
         @click="handleRoomPermissions">
         <div class="flex items-center gap-2">
           <PhShieldCheck class="w-4 h-4" />
@@ -463,7 +464,8 @@
       <button
         v-if="canManageContextRoom"
         type="button"
-        class="w-full px-4 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-danger hover:bg-theme-bg-hover hover:text-theme-danger transition-colors"
+        data-danger
         @click="handleDeleteRoom">
         <div class="flex items-center gap-2">
           <PhTrash class="w-4 h-4" />
@@ -518,6 +520,7 @@
         type="button"
         role="menuitem"
         :class="[actionSheetRow, '!text-theme-danger']"
+        data-danger
         @click="handleDeleteCategory">
         <PhTrash class="w-5 h-5" /> Delete
       </button>
@@ -631,6 +634,7 @@
           type="button"
           role="menuitem"
           :class="[actionSheetRow, '!text-theme-danger']"
+          data-danger
           @click="handleDeleteRoom">
           <PhTrash class="w-5 h-5" /> Delete
         </button>

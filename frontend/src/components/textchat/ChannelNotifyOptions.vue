@@ -33,6 +33,7 @@
       type="button"
       role="menuitemradio"
       :aria-checked="mode === 'all'"
+      :data-checked="mode === 'all' || undefined"
       :class="itemClass"
       data-testid="notify-all"
       @click="choose('all')">
@@ -44,6 +45,7 @@
       type="button"
       role="menuitemradio"
       :aria-checked="mode === 'no_mentions'"
+      :data-checked="mode === 'no_mentions' || undefined"
       :class="itemClass"
       data-testid="notify-no-mentions"
       @click="choose('no_mentions')">
@@ -65,7 +67,7 @@ const props = defineProps<{ roomId: string }>()
 const emit = defineEmits<{ done: [] }>()
 
 const itemClass =
-  "w-full flex items-center gap-2 px-3 py-1.5 text-left text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary"
+  "orb-menu-item w-full flex items-center gap-2 px-3 py-1.5 text-left text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary"
 
 const notifyStore = useTextNotifyStore()
 const textChatStore = useTextChatStore()

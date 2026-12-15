@@ -32,7 +32,7 @@
 <script lang="ts">
 /** Class for a row button inside the sheet. */
 export const actionSheetRow =
-  "w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left text-[15px] text-theme-text-primary active:bg-theme-bg-hover transition-colors"
+  "orb-menu-item w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left text-[15px] text-theme-text-primary active:bg-theme-bg-hover transition-colors"
 </script>
 
 <script setup lang="ts">

@@ -62,6 +62,7 @@
           type="button"
           role="menuitem"
           :class="[item, '!text-theme-danger']"
+          data-danger
           data-testid="attachment-delete"
           @click="onDelete">
           <PhTrash class="w-4 h-4" />
@@ -104,7 +105,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; action: [action: AttachmentAction] }>()
 
 const item =
-  "w-full flex items-center gap-2 px-3 py-1.5 text-left text-theme-text-secondary hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"
+  "orb-menu-item w-full flex items-center gap-2 px-3 py-1.5 text-left text-theme-text-secondary hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"
 
 const menu = useTemplateRef<HTMLDivElement>("menu")
 const pos = reactive({ x: props.x, y: props.y })

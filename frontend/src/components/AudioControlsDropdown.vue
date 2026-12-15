@@ -20,7 +20,7 @@
     <Transition>
       <div
         v-if="isOpen"
-        class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg overflow-hidden z-50">
+        class="orb-popover absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg overflow-hidden z-50">
         <div class="p-3">
           <AudioQuickSettings variant="compact" @open-settings="closeDropdown" />
         </div>

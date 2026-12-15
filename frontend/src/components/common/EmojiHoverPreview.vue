@@ -4,7 +4,7 @@
       v-if="shown && emoji"
       ref="popupEl"
       role="tooltip"
-      class="fixed z-50 max-w-64 px-3 py-2 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg pointer-events-none"
+      class="orb-tooltip fixed z-50 max-w-64 px-3 py-2 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg pointer-events-none"
       :style="{
         left: `${pos.left}px`,
         top: `${pos.top}px`,

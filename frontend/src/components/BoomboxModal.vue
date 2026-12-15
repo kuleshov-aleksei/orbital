@@ -1,6 +1,6 @@
 <template>
   <div
-    class="absolute bottom-4 right-4 z-[50] bg-theme-bg-secondary rounded-xl border border-theme-border shadow-2xl p-5 min-w-80 max-w-sm">
+    class="orb-popover absolute bottom-4 right-4 z-[50] bg-theme-bg-secondary rounded-xl border border-theme-border shadow-2xl p-5 min-w-80 max-w-sm">
     <!-- Track list — always visible -->
     <h3 class="text-lg font-semibold text-theme-text-primary mb-3">Boombox</h3>
 

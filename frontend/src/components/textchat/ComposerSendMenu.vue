@@ -13,7 +13,7 @@
       :key="item.key"
       type="button"
       role="menuitem"
-      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left text-[15px] text-theme-text-primary active:bg-theme-bg-hover hover:bg-theme-bg-hover disabled:opacity-50"
+      class="orb-menu-item w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left text-[15px] text-theme-text-primary active:bg-theme-bg-hover hover:bg-theme-bg-hover disabled:opacity-50"
       :disabled="item.disabled"
       :data-testid="item.testid"
       @pointerdown.prevent

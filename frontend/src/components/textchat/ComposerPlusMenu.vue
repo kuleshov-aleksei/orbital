@@ -108,9 +108,9 @@ const appStore = useAppStore()
 const isMobile = computed(() => appStore.isMobile)
 
 const rowDesktop =
-  "w-full flex items-center gap-3 px-2.5 py-2 rounded-md text-left text-sm text-theme-text-primary hover:bg-theme-bg-hover disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+  "orb-menu-item w-full flex items-center gap-3 px-2.5 py-2 rounded-md text-left text-sm text-theme-text-primary hover:bg-theme-bg-hover disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed"
 const rowMobile =
-  "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-[15px] text-theme-text-primary active:bg-theme-bg-hover disabled:opacity-50"
+  "orb-menu-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-[15px] text-theme-text-primary active:bg-theme-bg-hover disabled:opacity-50"
 
 const items = computed(() => {
   const out = []

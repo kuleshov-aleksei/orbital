@@ -288,7 +288,7 @@
         <!-- Formatting for the selected text -->
         <div
           v-if="formatBarLeft !== null"
-          class="absolute bottom-full mb-2 z-20 flex items-center gap-0.5 p-1 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg"
+          class="orb-popover absolute bottom-full mb-2 z-20 flex items-center gap-0.5 p-1 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-lg"
           :style="{ left: `${formatBarLeft}px` }"
           role="toolbar"
           aria-label="Format selection"

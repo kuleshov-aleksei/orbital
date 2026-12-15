@@ -4,7 +4,7 @@
     :class="
       docked
         ? 'h-full bg-theme-bg-primary'
-        : 'rounded-lg border border-theme-border bg-theme-bg-primary shadow-lg'
+        : 'orb-popover rounded-lg border border-theme-border bg-theme-bg-primary shadow-lg'
     "
     data-testid="emoji-picker"
     @keydown.escape.stop="emit('close')">

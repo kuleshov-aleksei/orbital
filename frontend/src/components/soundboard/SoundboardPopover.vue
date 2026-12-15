@@ -1,7 +1,7 @@
 <template>
   <div
     data-testid="soundboard-popover"
-    class="absolute bottom-full mb-2 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg z-50 flex flex-col"
+    class="orb-popover absolute bottom-full mb-2 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-lg z-50 flex flex-col"
     :class="
       fullWidth ? 'left-3 right-3' : 'left-1/2 -translate-x-1/2 w-96 max-w-[calc(100vw-2rem)]'
     "

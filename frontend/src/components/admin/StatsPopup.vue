@@ -1,6 +1,6 @@
 <template>
   <div
-    class="stats-popup fixed z-50 bg-theme-bg-secondary border border-theme-border-subtle rounded-xl shadow-2xl p-4 pointer-events-auto"
+    class="orb-popover stats-popup fixed z-50 bg-theme-bg-secondary border border-theme-border-subtle rounded-xl shadow-2xl p-4 pointer-events-auto"
     :style="{
       left: '50%',
       top: '50%',

@@ -171,7 +171,7 @@
                 </span>
 
                 <div
-                  class="pointer-events-none absolute right-0 bottom-full z-10 mb-2 hidden group-hover:block w-max max-w-xs rounded-lg border border-theme-border bg-theme-bg-primary px-3 py-2 text-left text-xs text-theme-text-secondary shadow-lg">
+                  class="orb-tooltip pointer-events-none absolute right-0 bottom-full z-10 mb-2 hidden group-hover:block w-max max-w-xs rounded-lg border border-theme-border bg-theme-bg-primary px-3 py-2 text-left text-xs text-theme-text-secondary shadow-lg">
                   <div v-for="(name, i) in v.users" :key="i" class="whitespace-nowrap">
                     {{ name }}
                   </div>

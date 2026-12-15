@@ -14,7 +14,8 @@
       type="button"
       role="option"
       :aria-selected="i === active"
-      class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left"
+      class="orb-menu-item w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left"
+      :data-active="i === active || undefined"
       :class="
         i === active
           ? 'bg-theme-bg-hover text-theme-text-primary'
