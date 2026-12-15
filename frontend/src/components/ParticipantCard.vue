@@ -77,7 +77,9 @@
               <div class="flex justify-between text-xs">
                 <span class="text-theme-text-muted">Frame Rate:</span>
 
-                <span class="text-theme-text-link">{{ formatNumber(stats.video.fps || 0) }} fps</span>
+                <span class="text-theme-text-link"
+                  >{{ formatNumber(stats.video.fps || 0) }} fps</span
+                >
               </div>
 
               <!-- Codec -->
@@ -213,7 +215,9 @@
               <div class="flex justify-between text-xs">
                 <span class="text-theme-text-faint">Bitrate:</span>
 
-                <span class="text-theme-text-link">{{ formatBitrate(stats.screenShare.bitrate) }}</span>
+                <span class="text-theme-text-link">{{
+                  formatBitrate(stats.screenShare.bitrate)
+                }}</span>
               </div>
 
               <!-- Frames -->
@@ -385,10 +389,10 @@
           class="absolute w-16 h-16 flex items-center justify-center transition-opacity duration-300"
           :class="isSpeaking ? 'opacity-100' : 'opacity-0'">
           <div
-            class="absolute rounded-full border-2 border-theme-success-fill animate-breathe bg-theme-success-fill/20 opacity-25 w-20 h-20"
+            class="absolute rounded-full border-2 border-theme-speaking animate-breathe bg-theme-speaking/20 opacity-25 w-20 h-20"
             style="animation-delay: 0ms" />
           <div
-            class="absolute rounded-full border-2 border-theme-success-fill animate-breathe bg-theme-success-fill/20 w-16 h-16"
+            class="absolute rounded-full border-2 border-theme-speaking animate-breathe bg-theme-speaking/20 w-16 h-16"
             style="animation-delay: 150ms" />
         </div>
         <!-- Avatar (always visible) -->
@@ -651,7 +655,7 @@ const cardClasses = computed(() => {
 
   // Speaking border (the soundboard purple border takes precedence)
   if (!isPlayingSoundboard.value && isSpeaking.value && showSpeakingBorder) {
-    classes.push(props.isCurrentUser ? "border-theme-accent" : "border-theme-success-fill")
+    classes.push(props.isCurrentUser ? "border-theme-accent" : "border-theme-speaking")
   }
 
   return classes

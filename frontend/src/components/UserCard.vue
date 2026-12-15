@@ -42,7 +42,7 @@
       </div>
 
       <div class="text-xs text-theme-text-muted truncate">
-        <span v-if="user.is_speaking" class="text-theme-success">Speaking...</span>
+        <span v-if="user.is_speaking" class="text-theme-speaking">Speaking...</span>
 
         <span v-else-if="user.is_deafened" class="text-theme-danger">Deafened</span>
 
@@ -83,7 +83,7 @@
       </div>
 
       <!-- Speaking Indicator -->
-      <div v-if="user.is_speaking" class="w-4 h-4 text-theme-success animate-pulse">
+      <div v-if="user.is_speaking" class="w-4 h-4 text-theme-speaking animate-pulse">
         <PhSpeakerHigh class="w-3 h-3" />
       </div>
 

@@ -122,9 +122,9 @@ const containerStyle = computed(() => {
 })
 
 const statusColors: Record<UserStatus, string> = {
-  online: "bg-theme-success",
-  away: "bg-theme-warning",
-  dnd: "bg-theme-danger",
+  online: "bg-theme-online",
+  away: "bg-theme-idle",
+  dnd: "bg-theme-dnd",
   offline: "bg-theme-offline",
 }
 

@@ -114,7 +114,7 @@
             <!-- Avatar, ringed while speaking (only known inside our own call) -->
             <span
               class="relative mr-2 flex-shrink-0 rounded-full transition-shadow duration-200"
-              :class="{ 'ring-2 ring-theme-success-fill': isSpeaking(user.id) }"
+              :class="{ 'ring-2 ring-theme-speaking': isSpeaking(user.id) }"
               :data-speaking="isSpeaking(user.id) || undefined">
               <UserAvatar
                 :user-id="user.id"

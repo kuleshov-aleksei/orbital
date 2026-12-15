@@ -83,7 +83,7 @@
         <!-- Speaking indicator ring -->
         <div
           v-if="user.is_speaking"
-          class="absolute inset-0 rounded-full ring-2 ring-theme-success ring-offset-2 ring-offset-theme-bg-secondary"></div>
+          class="absolute inset-0 rounded-full ring-2 ring-theme-speaking ring-offset-2 ring-offset-theme-bg-secondary"></div>
       </div>
       <!-- Show "+X" if there are more users -->
       <div
