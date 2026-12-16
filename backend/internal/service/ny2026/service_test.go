@@ -68,7 +68,7 @@ func TestCalendarSpansToysEndingNewYearsEve(t *testing.T) {
 	if len(days) != len(Toys) {
 		t.Fatalf("%d cells for %d toys", len(days), len(Toys))
 	}
-	if got := CalendarStart().String(); got != "2026-12-17" {
+	if got := CalendarStart().String(); got != "2026-12-16" {
 		t.Fatalf("start = %s", got)
 	}
 	if got := days[len(days)-1].String(); got != "2026-12-31" {
@@ -84,14 +84,14 @@ func TestStateBeforeSeason(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st.CalendarActive {
-		t.Fatal("calendar active before 17.12")
+		t.Fatal("calendar active before 16.12")
 	}
 	for _, c := range st.Cells {
 		if c.Openable {
 			t.Fatalf("cell %s openable before the season", c.Date)
 		}
 	}
-	if _, err := f.svc.Open(alice, "2026-12-17", time.UTC); !errors.Is(err, ErrDayLocked) {
+	if _, err := f.svc.Open(alice, "2026-12-16", time.UTC); !errors.Is(err, ErrDayLocked) {
 		t.Fatalf("early open: %v", err)
 	}
 }
@@ -108,14 +108,14 @@ func TestOpenGatingAndCatchUp(t *testing.T) {
 			openable++
 		}
 	}
-	if openable != 4 { // 17, 18, 19, 20
-		t.Fatalf("openable = %d, want 4", openable)
+	if openable != 5 { // 16, 17, 18, 19, 20
+		t.Fatalf("openable = %d, want 5", openable)
 	}
 
 	if _, err := f.svc.Open(alice, "2026-12-21", time.UTC); !errors.Is(err, ErrDayLocked) {
 		t.Fatalf("future day: %v", err)
 	}
-	for _, bad := range []string{"2026-12-16", "2027-01-01", "garbage", ""} {
+	for _, bad := range []string{"2026-12-15", "2027-01-01", "garbage", ""} {
 		if _, err := f.svc.Open(alice, bad, time.UTC); !errors.Is(err, ErrUnknownDay) {
 			t.Fatalf("%q: %v", bad, err)
 		}
@@ -141,16 +141,16 @@ func TestOpenGatingAndCatchUp(t *testing.T) {
 
 func TestOpenUsesUserTimeZone(t *testing.T) {
 	f := newFixture(t)
-	// 23:30 UTC on 16.12 is already 17.12 in Moscow.
-	f.now = time.Date(2026, 12, 16, 23, 30, 0, 0, time.UTC)
+	// 23:30 UTC on 15.12 is already 16.12 in Moscow.
+	f.now = time.Date(2026, 12, 15, 23, 30, 0, 0, time.UTC)
 	moscow, err := time.LoadLocation("Europe/Moscow")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Open(alice, "2026-12-17", time.UTC); !errors.Is(err, ErrDayLocked) {
+	if _, err := f.svc.Open(alice, "2026-12-16", time.UTC); !errors.Is(err, ErrDayLocked) {
 		t.Fatalf("UTC: %v", err)
 	}
-	if _, err := f.svc.Open(alice, "2026-12-17", moscow); err != nil {
+	if _, err := f.svc.Open(alice, "2026-12-16", moscow); err != nil {
 		t.Fatalf("Moscow: %v", err)
 	}
 }

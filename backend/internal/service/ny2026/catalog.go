@@ -21,6 +21,7 @@ var Toys = []Toy{
 	{ID: "01"}, {ID: "02"}, {ID: "03"}, {ID: "04"}, {ID: "05"},
 	{ID: "06"}, {ID: "07"}, {ID: "08"}, {ID: "09"}, {ID: "10"},
 	{ID: "11"}, {ID: "12"}, {ID: "13"}, {ID: "14"}, {ID: "15"},
+	{ID: "16"},
 }
 
 // CalendarEnd is the last advent calendar day.

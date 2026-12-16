@@ -30,8 +30,8 @@
             class="animate-spin rounded-full h-6 w-6 border-2 border-white/30 border-t-white"></div>
         </div>
 
-        <!-- Static grid: one cell per toy, in date order (5 columns fit 15 days). -->
-        <div v-else class="grid grid-cols-5 gap-2 sm:gap-3">
+        <!-- Static grid: one cell per toy, in date order (4 columns fit 16 days). -->
+        <div v-else class="grid grid-cols-4 gap-2 sm:gap-3">
           <button
             v-for="(cell, i) in ny.state.cells"
             :key="cell.date"
