@@ -36,6 +36,13 @@ jobs:
       - name: Decide whether to build apps
         id: build_check
         run: |
+          # Manual runs always do a full build; the skip logic below is for tag pushes only.
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "Manual run on $GITHUB_REF_NAME; building apps"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           CURRENT=${GITHUB_REF_NAME#v}
           if [[ ! "$CURRENT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Not a stable release tag: $GITHUB_REF_NAME; skipping app build"

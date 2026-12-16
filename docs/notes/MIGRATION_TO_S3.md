@@ -100,7 +100,7 @@ against the hostname endpoint.
 
 ```
 push release tag (or manual workflow_dispatch on tag) — .github/workflows/build-electron.yml
-  ├─ compare with preceding release tag; skip app work when major.minor is unchanged
+  ├─ compare with preceding release tag; skip app work when major.minor is unchanged (tag push only; workflow_dispatch always builds)
   ├─ docker build --build-arg UPDATE_URL=...        # bakes app-update.yml → S3
   ├─ aws s3 cp binaries → S3 root                    # inert (no latest.yml yet)
   ├─ aws s3 cp manifests → S3 _staging/<version>/    # staged
