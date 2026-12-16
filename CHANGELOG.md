@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.15.2 — 2026-12-16
+
+Covers the 3.15.1 and 3.15.2 patch releases.
+
+- Added a new ornament to the advent calendar.
+- The glow around someone playing a soundboard sound now follows your theme. Custom themes can set it with the new Soundboard color, and the built-in themes have their own matching color. The Default theme keeps the purple glow.
+- Theme CSS can now style a call tile while its user plays a soundboard sound with `.orb-voice-tile[data-soundboard]`.
+
+[Compare with 3.15.0](https://github.com/kuleshov-aleksei/orbital/compare/3.15.0...3.15.2)
+
 ## 3.15.0 — 2026-12-15
 
 ### Themes
@@ -1546,3 +1556,7 @@ Implemented global hotkey system
 ## 2.29.0 — 2026-04-06
 
 First release of the desktop app
+
+# App downloads
+
+https://orb.encamy.com/download
