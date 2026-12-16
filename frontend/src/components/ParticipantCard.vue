@@ -5,6 +5,7 @@
     :class="cardClasses"
     :data-speaking="isSpeaking || undefined"
     :data-muted="isMuted || undefined"
+    :data-soundboard="isPlayingSoundboard || undefined"
     @contextmenu="handleContextMenu"
     @click="handleCardClick"
     @mouseenter="handleMouseEnter"
@@ -627,7 +628,7 @@ watch(
 // Computed
 const isSpeaking = computed(() => presenceStore.isUserSpeaking(props.userId))
 
-// Purple highlight while this user's soundboard clip is playing.
+// Highlight (theme token `soundboard`) while this user's soundboard clip is playing.
 const isPlayingSoundboard = computed(() => soundboardStore.isUserPlayingSound(props.userId))
 
 const cardClasses = computed(() => {
@@ -643,17 +644,17 @@ const cardClasses = computed(() => {
   const showSpeakingBorder = !props.isScreenSharing || props.forceAudioMode
 
   // Background and border. The soundboard highlight wins over the usual
-  // background so the card reads purple for as long as the clip plays.
+  // background so the card takes the soundboard color for as long as the clip plays.
   if (isPlayingSoundboard.value) {
-    if (!isVideoMode.value) classes.push("bg-theme-accent/25")
-    classes.push("border-theme-accent soundboard-playing")
+    if (!isVideoMode.value) classes.push("bg-theme-soundboard/25")
+    classes.push("border-theme-soundboard soundboard-playing")
   } else if (props.isCurrentUser && (!props.isScreenSharing || props.forceAudioMode)) {
     classes.push("bg-theme-accent/30 border-theme-accent")
   } else if (!props.isScreenSharing || props.forceAudioMode) {
     classes.push("bg-theme-bg-secondary border-theme-border")
   }
 
-  // Speaking border (the soundboard purple border takes precedence)
+  // Speaking border (the soundboard border takes precedence)
   if (!isPlayingSoundboard.value && isSpeaking.value && showSpeakingBorder) {
     classes.push(props.isCurrentUser ? "border-theme-accent" : "border-theme-speaking")
   }
@@ -888,10 +889,10 @@ onMounted(() => {
 @keyframes soundboard-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.35);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--orb-soundboard) 35%, transparent);
   }
   50% {
-    box-shadow: 0 0 16px 2px rgba(168, 85, 247, 0.55);
+    box-shadow: 0 0 16px 2px color-mix(in srgb, var(--orb-soundboard) 55%, transparent);
   }
 }
 

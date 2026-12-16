@@ -74,6 +74,7 @@
   --color-theme-dnd: var(--orb-dnd);
   --color-theme-offline: var(--orb-offline);
   --color-theme-speaking: var(--orb-speaking);
+  --color-theme-soundboard: var(--orb-soundboard);
 }
 
 /* Default theme values and page basics, in the base layer: a theme's
@@ -147,6 +148,7 @@
     --orb-dnd: #ef4444;
     --orb-offline: #6b7280;
     --orb-speaking: #22c55e;
+    --orb-soundboard: #a855f7;
 
     --orb-scrollbar-thumb: #4b5563;
     --orb-scrollbar-track: #1f2937;

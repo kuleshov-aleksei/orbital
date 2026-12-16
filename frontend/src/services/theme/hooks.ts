@@ -49,7 +49,7 @@ export const HOOKS: readonly HookInfo[] = [
   {
     name: "orb-voice-tile",
     description: "A participant tile.",
-    attributes: ["data-speaking", "data-muted"],
+    attributes: ["data-speaking", "data-muted", "data-soundboard"],
   },
   { name: "orb-control-bar", description: "Call controls (mute, deafen, camera, share, leave)." },
   {

@@ -361,6 +361,13 @@ export const TOKENS = [
     description: "Ring around someone who is talking.",
     default: "#22c55e",
   },
+  {
+    name: "soundboard",
+    group: "presence",
+    label: "Soundboard",
+    description: "Glow around someone playing a soundboard sound.",
+    default: "#a855f7",
+  },
   // Misc
   {
     name: "scrollbar-thumb",

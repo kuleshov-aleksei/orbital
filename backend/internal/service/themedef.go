@@ -36,7 +36,7 @@ var ThemeTokenNames = []string{
 	"mention-border", "danger", "danger-fill", "danger-fill-hover", "danger-tint", "success",
 	"success-fill", "success-fill-hover", "success-tint", "warning", "warning-fill",
 	"warning-fill-hover", "warning-tint", "info", "info-fill", "info-fill-hover", "info-tint",
-	"online", "idle", "dnd", "offline", "speaking", "scrollbar-thumb", "scrollbar-track",
+	"online", "idle", "dnd", "offline", "speaking", "soundboard", "scrollbar-thumb", "scrollbar-track",
 }
 
 // ThemeBuiltinBackgrounds are the images bundled with the app that
