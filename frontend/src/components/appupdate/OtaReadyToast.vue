@@ -5,7 +5,7 @@
     data-testid="ota-ready-toast"
     role="status">
     <div
-      class="flex items-center gap-3 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl px-4 py-3">
+      class="orb-toast flex items-center gap-3 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl px-4 py-3">
       <p class="flex-1 text-sm text-theme-text-primary">
         Orbital {{ store.readyVersion }} is ready.
         <span class="text-theme-text-muted">Reload to update.</span>

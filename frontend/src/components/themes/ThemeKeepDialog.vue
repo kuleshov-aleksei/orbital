@@ -9,7 +9,7 @@
     aria-labelledby="theme-keep-title"
     aria-describedby="theme-keep-desc">
     <div
-      class="rounded-lg border border-theme-border bg-theme-bg-secondary px-4 py-3 shadow-2xl"
+      class="orb-toast rounded-lg border border-theme-border bg-theme-bg-secondary px-4 py-3 shadow-2xl"
       style="font-family: var(--orb-font-sans)">
       <p id="theme-keep-title" class="text-sm font-semibold text-theme-text-primary">
         Keep this theme?

@@ -3,7 +3,7 @@
     v-if="visible"
     role="status"
     data-testid="email-verify-banner"
-    class="fixed z-40 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-xl p-4"
+    class="orb-toast fixed z-40 rounded-lg border border-theme-border bg-theme-bg-secondary shadow-xl p-4"
     :class="appStore.isMobile ? 'safe-top-4 left-4 right-4' : 'right-4 bottom-4 w-96'">
     <div class="flex items-start gap-3">
       <PhEnvelopeSimple class="w-5 h-5 mt-0.5 shrink-0 text-theme-accent" />

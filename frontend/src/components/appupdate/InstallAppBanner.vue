@@ -6,7 +6,7 @@
     role="dialog"
     aria-labelledby="install-app-title">
     <div
-      class="flex items-start gap-3 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl px-4 py-3">
+      class="orb-toast flex items-start gap-3 bg-theme-bg-secondary border border-theme-border rounded-lg shadow-xl px-4 py-3">
       <img src="/icons/icon-192.png" alt="" class="w-10 h-10 rounded-lg flex-shrink-0" />
       <div class="flex-1 min-w-0 space-y-2">
         <div>

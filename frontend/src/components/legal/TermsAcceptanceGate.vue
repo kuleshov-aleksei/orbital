@@ -3,7 +3,7 @@
        disconnects LiveKit) while the signed-in user has not accepted the
        current Terms of Service and Privacy Policy. -->
   <div
-    class="fixed inset-0 safe-area-pad bg-theme-bg-primary flex items-start lg:items-center justify-center overflow-y-auto z-50"
+    class="orb-cover fixed inset-0 safe-area-pad bg-theme-bg-primary flex items-start lg:items-center justify-center overflow-y-auto z-50"
     data-testid="terms-gate">
     <div
       class="w-full max-w-md px-5 pt-10 pb-8 lg:p-8 lg:bg-theme-bg-secondary lg:rounded-xl lg:shadow-xl">

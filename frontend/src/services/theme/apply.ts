@@ -116,10 +116,19 @@ export function backgroundCss(bg: ThemeBackground): string {
   return rules.join("")
 }
 
+/**
+ * Surfaces that float above the app (menus, popovers, tooltips, toasts,
+ * dialogs) or cover it (terms gate, app outdated). They keep
+ * opaque surfaces over a background image: see-through, they would show the
+ * app's text behind them instead of the image.
+ */
+const FLOATING = ".orb-menu,.orb-popover,.orb-tooltip,.orb-toast,.orb-modal-backdrop>*,.orb-cover"
+
 /** The :root rule with every token (and see-through surfaces over an image). */
 export function variablesCss(theme: ThemeDefinition): string {
   const vars = themeVariables(theme)
   const opacity = theme.background ? Math.round(theme.background.surface_opacity * 100) : 100
+  const solid = { ...vars }
   if (opacity < 100) {
     for (const name of SEE_THROUGH) {
       vars[`--orb-${name}`] =
@@ -129,7 +138,14 @@ export function variablesCss(theme: ThemeDefinition): string {
   const body = Object.entries(vars)
     .map(([k, v]) => `${k}:${v};`)
     .join("")
-  return `:root{${body}color-scheme:${theme.base};}`
+  const root = `:root{${body}color-scheme:${theme.base};}`
+  if (opacity >= 100) return root
+  const opaque = SEE_THROUGH.map((name) => `--orb-${name}:${solid[`--orb-${name}`]};`).join("")
+  // Settings cover the app and draw their own copy of the image (backgroundCss)
+  // with see-through panes on top. An opaque base under that copy keeps the
+  // app from showing through before the image loads, or around one that
+  // doesn't cover the window (contain, transparent pixels).
+  return `${root}${FLOATING}{${opaque}}.orb-settings{background-color:${solid["--orb-bg-primary"]};}`
 }
 
 let generation = 0

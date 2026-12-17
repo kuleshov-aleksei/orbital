@@ -1,6 +1,6 @@
 <template>
   <div
-    class="fixed inset-0 z-[200] flex items-center justify-center bg-theme-bg-primary p-6 safe-area-pad"
+    class="orb-cover fixed inset-0 z-[200] flex items-center justify-center bg-theme-bg-primary p-6 safe-area-pad"
     data-testid="app-outdated-screen"
     role="alertdialog"
     aria-modal="true"

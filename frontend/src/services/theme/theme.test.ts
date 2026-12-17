@@ -391,6 +391,29 @@ describe("apply", () => {
     })
     expect(css).toContain("--orb-bg-primary:color-mix(in srgb, #101010 80%, transparent);")
     expect(css).toContain("color-scheme:dark")
+    // Menus, popovers and dialogs float over the app: they keep opaque
+    // surfaces, and the settings window an opaque base under its image.
+    const floating = css.slice(
+      css.indexOf(
+        ".orb-menu,.orb-popover,.orb-tooltip,.orb-toast,.orb-modal-backdrop>*,.orb-cover{",
+      ),
+    )
+    expect(floating).toMatch(/^[^}]*--orb-bg-primary:#101010;/)
+    expect(floating).toMatch(/^[^}]*--orb-bg-secondary:[^;c]+;/)
+    expect(css).toContain(".orb-settings{background-color:#101010;}")
+  })
+
+  it("leaves surfaces alone when they stay opaque", () => {
+    const theme = { schema: 1, name: "x", base: "dark", tokens: {} } as const
+    for (const background of [
+      undefined,
+      { asset: ASSET, fit: "cover", position: "center", blur: 0, dim: 0, surface_opacity: 1 },
+    ] as const) {
+      const css = variablesCss({ ...theme, background })
+      expect(css).toContain("--orb-bg-primary:#111827;")
+      expect(css).not.toContain(".orb-menu")
+      expect(css).not.toContain(".orb-settings")
+    }
   })
 
   it("draws the background from the theme asset only", () => {

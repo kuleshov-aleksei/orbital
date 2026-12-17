@@ -1,6 +1,6 @@
 <template>
   <div
-    class="fixed inset-0 z-50 flex flex-col bg-theme-bg-primary safe-area-pad"
+    class="orb-settings fixed inset-0 z-50 flex flex-col bg-theme-bg-primary safe-area-pad"
     role="dialog"
     aria-modal="true"
     aria-label="User settings"

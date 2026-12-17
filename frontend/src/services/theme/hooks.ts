@@ -57,7 +57,10 @@ export const HOOKS: readonly HookInfo[] = [
     description:
       "A group of buttons in the desktop `orb-control-bar`: mute + audio settings + deafen, camera + screen share, soundboard. Leave and stop-watching sit directly in the bar.",
   },
-  { name: "orb-settings", description: "The user settings window." },
+  {
+    name: "orb-settings",
+    description: "The user settings window (full screen on phones, where it is a list of pages).",
+  },
   {
     name: "orb-menu",
     description: "A context menu, dropdown menu, action sheet or suggestion list.",
@@ -77,6 +80,16 @@ export const HOOKS: readonly HookInfo[] = [
     name: "orb-tooltip",
     description:
       "A hover card that can't be clicked: emoji preview, participant stats, password rules.",
+  },
+  {
+    name: "orb-toast",
+    description:
+      "A floating notice card: install the app, update ready, keep this theme, verify your email.",
+  },
+  {
+    name: "orb-cover",
+    description:
+      "A screen that covers the whole app until it is dealt with: accept the terms, app outdated.",
   },
   {
     name: "orb-modal-backdrop",
