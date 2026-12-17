@@ -12,6 +12,7 @@ vi.mock("@/services/ota", () => otaMock)
 
 import { useOtaStore } from "./ota"
 import { useRoomStore } from "./room"
+import { useThemeEditorStore } from "./themeEditor"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -56,6 +57,20 @@ describe("ota store", () => {
     expect(otaMock.apply).not.toHaveBeenCalled()
 
     useRoomStore().setActiveRoom(null)
+    await vi.advanceTimersByTimeAsync(60 * 1000)
+    expect(otaMock.apply).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not apply by itself while theme edits are unsaved", async () => {
+    const ota = useOtaStore()
+    await ota.start()
+    ota.setReady("1.9.0")
+
+    useThemeEditorStore().setUnsaved("editor-1", true)
+    await vi.advanceTimersByTimeAsync(31 * 60 * 1000)
+    expect(otaMock.apply).not.toHaveBeenCalled()
+
+    useThemeEditorStore().setUnsaved("editor-1", false)
     await vi.advanceTimersByTimeAsync(60 * 1000)
     expect(otaMock.apply).toHaveBeenCalledTimes(1)
   })

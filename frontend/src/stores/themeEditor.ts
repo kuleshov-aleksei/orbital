@@ -1,5 +1,5 @@
 import { defineStore } from "pinia"
-import { ref } from "vue"
+import { computed, reactive, ref } from "vue"
 
 /** Asked before the open editor goes away; false keeps it open. */
 export type ThemeEditorGuard = () => Promise<boolean>
@@ -27,6 +27,18 @@ export const useThemeEditorStore = defineStore("themeEditor", () => {
   const pinnedVars = ref<Record<string, string> | null>(null)
 
   let guard: ThemeEditorGuard | null = null
+
+  /**
+   * Mounted editors (settings page or floating panel) holding unsaved edits.
+   * An update waits while any is listed: a reload would drop them.
+   */
+  const unsavedEditors = reactive(new Set<string>())
+  const hasUnsavedChanges = computed(() => unsavedEditors.size > 0)
+
+  function setUnsaved(editorId: string, unsaved: boolean) {
+    if (unsaved) unsavedEditors.add(editorId)
+    else unsavedEditors.delete(editorId)
+  }
 
   /** The open editor registers its unsaved-changes check here. */
   function setGuard(fn: ThemeEditorGuard): () => void {
@@ -62,5 +74,16 @@ export const useThemeEditorStore = defineStore("themeEditor", () => {
     pinnedVars.value = null
   }
 
-  return { draftId, position, collapsed, pinnedVars, setGuard, mayLeave, open, close }
+  return {
+    draftId,
+    position,
+    collapsed,
+    pinnedVars,
+    hasUnsavedChanges,
+    setUnsaved,
+    setGuard,
+    mayLeave,
+    open,
+    close,
+  }
 })

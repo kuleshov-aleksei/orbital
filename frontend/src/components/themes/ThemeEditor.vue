@@ -402,6 +402,8 @@ const isActive = computed(
   () => themeStore.active.kind === "draft" && themeStore.active.id === props.draftId,
 )
 const dirty = ref(false)
+// Holds off update reloads while edits are unsaved (AppLayout, stores/ota.ts).
+watch(dirty, (d) => themeEditorStore.setUnsaved(uid, d))
 
 const description = computed({
   get: () => draft.description ?? "",
@@ -717,6 +719,7 @@ onUnmounted(() => {
   hideLocate()
   if (props.floating) themeEditorStore.pinnedVars = null
   stopLeaveGuard()
+  themeEditorStore.setUnsaved(uid, false)
   leaveResolve.value?.(false)
   themeStore.preview(null)
 })

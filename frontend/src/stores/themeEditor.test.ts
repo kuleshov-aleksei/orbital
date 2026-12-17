@@ -66,4 +66,15 @@ describe("theme editor store", () => {
     stop()
     expect(await store.open(DRAFT_B)).toBe(true)
   })
+
+  it("has unsaved changes while any editor holds some", () => {
+    const store = useThemeEditorStore()
+    expect(store.hasUnsavedChanges).toBe(false)
+    store.setUnsaved("settings-editor", true)
+    store.setUnsaved("floating-editor", true)
+    store.setUnsaved("settings-editor", false)
+    expect(store.hasUnsavedChanges).toBe(true)
+    store.setUnsaved("floating-editor", false)
+    expect(store.hasUnsavedChanges).toBe(false)
+  })
 })

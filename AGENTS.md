@@ -123,6 +123,7 @@ Read the linked doc before working in an area. The right column is what must nev
 | PWA, Web Push | [PWA.md](docs/PWA.md) | The service worker is browser-only (`!isNative()`) and never handles `/api`, `/ws`, `/_gallery`. `enableWebPush()` stays behind a button. Only allowlisted push hosts (`webpush.AllowedEndpoint`). |
 | OAuth (web, Electron, Android) | [OAUTH.md](docs/OAUTH.md) | |
 | Releases, updater, OTA | `orbital-release-ops` skill, [notes/MIGRATION_TO_S3.md](docs/notes/MIGRATION_TO_S3.md) | |
+| Update detection, automatic reloads | [LIFECYCLE.md](docs/LIFECYCLE.md) | No automatic reload or bundle apply during a call or over unsaved work (`themeEditorStore.hasUnsavedChanges`). New unsaved state is checked in `AppLayout` `handleUpdateAvailable` and `stores/ota.ts` `tick()`. |
 
 ### Mobile (Android app)
 

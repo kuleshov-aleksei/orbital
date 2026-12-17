@@ -2,6 +2,7 @@ import { defineStore } from "pinia"
 import { ref } from "vue"
 import * as ota from "@/services/ota"
 import { useRoomStore } from "@/stores/room"
+import { useThemeEditorStore } from "@/stores/themeEditor"
 import { debugLog } from "@/utils/debug"
 
 // Apply a downloaded bundle by itself once the app has been out of sight or
@@ -56,6 +57,8 @@ export const useOtaStore = defineStore("ota", () => {
 
   function tick(): void {
     if (!readyVersion.value || useRoomStore().isInRoom) return
+    // Unsaved theme edits would be lost; the bundle still applies at next launch.
+    if (useThemeEditorStore().hasUnsavedChanges) return
     const now = Date.now()
     const hiddenLong = hiddenSince !== null && now - hiddenSince >= HIDDEN_APPLY_MS
     const idleLong = now - lastInputAt >= IDLE_APPLY_MS
