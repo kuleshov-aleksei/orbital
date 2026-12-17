@@ -40,6 +40,38 @@
       empty. Ask the server owner to check the media storage address.
     </p>
 
+    <template v-if="modelValue && !isBuiltin">
+      <div v-if="modelValue.portrait_asset" class="mb-3 flex items-center gap-3">
+        <img
+          :src="themeAssetUrl(modelValue.portrait_asset)"
+          alt="Portrait background image"
+          class="h-20 w-12 rounded-lg border border-theme-border object-cover"
+          data-testid="theme-background-portrait-preview" />
+        <SettingsButton
+          variant="danger-outline"
+          data-testid="theme-background-portrait-remove"
+          @click="patch({ portrait_asset: undefined })">
+          Remove
+        </SettingsButton>
+      </div>
+      <SettingRow
+        :label="modelValue.portrait_asset ? 'Replace portrait image' : 'Portrait image (optional)'"
+        description="Shown instead when the window is taller than wide, as on phones. Without it, the image above is used everywhere.">
+        <label
+          class="orb-button orb-button-secondary inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-theme-border bg-theme-bg-tertiary px-4 text-sm font-medium text-theme-text-primary hover:bg-theme-bg-hover"
+          :class="{ 'pointer-events-none opacity-50': busy }">
+          <PhUploadSimple class="h-4 w-4" />
+          {{ busy ? "Uploading…" : "Choose image" }}
+          <input
+            type="file"
+            class="hidden"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            data-testid="theme-background-portrait-file"
+            @change="onPortraitFile" />
+        </label>
+      </SettingRow>
+    </template>
+
     <template v-if="modelValue">
       <SettingRow v-slot="{ labelId }" label="Fit">
         <SettingSelect
@@ -94,10 +126,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue"
+import { computed, ref } from "vue"
 import { PhUploadSimple } from "@phosphor-icons/vue"
 import { apiService } from "@/services/api"
-import { backgroundImageUrl } from "@/services/theme/apply"
+import { backgroundImageUrl, themeAssetUrl } from "@/services/theme/apply"
+import { builtinBackground } from "@/services/theme/backgrounds"
 import type { BackgroundFit, BackgroundPosition, ThemeBackground } from "@/services/theme/types"
 import { themeErrorMessage } from "@/stores/themeGallery"
 import SettingsSection from "@/components/settings/ui/SettingsSection.vue"
@@ -126,36 +159,57 @@ const positionOptions = [
   { value: "right", label: "Right" },
 ]
 
+/** A copied built-in image brings its own portrait variant. */
+const isBuiltin = computed(() => !!props.modelValue && !!builtinBackground(props.modelValue.asset))
+
 function patch(p: Partial<ThemeBackground>) {
-  if (props.modelValue) emit("update:modelValue", { ...props.modelValue, ...p })
+  if (!props.modelValue) return
+  const next = { ...props.modelValue, ...p }
+  if (!next.portrait_asset) delete next.portrait_asset
+  emit("update:modelValue", next)
 }
 
-async function onFile(e: Event) {
+/** Uploads the chosen file; resolves to the asset id, or undefined on failure. */
+async function upload(e: Event): Promise<string | undefined> {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ""
-  if (!file) return
+  if (!file) return undefined
   if (file.size > 8 * 1024 * 1024) {
     error.value = "The image is larger than 8 MB"
-    return
+    return undefined
   }
   busy.value = true
   error.value = ""
   try {
-    const asset = await apiService.uploadThemeImage(file)
-    emit("update:modelValue", {
-      fit: "cover",
-      position: "center",
-      blur: 0,
-      dim: 0.2,
-      surface_opacity: 0.7,
-      ...(props.modelValue ?? {}),
-      asset: asset.id,
-    })
+    return (await apiService.uploadThemeImage(file)).id
   } catch (err) {
     error.value = themeErrorMessage(err)
+    return undefined
   } finally {
     busy.value = false
   }
+}
+
+async function onFile(e: Event) {
+  const id = await upload(e)
+  if (!id) return
+  const next: ThemeBackground = {
+    fit: "cover",
+    position: "center",
+    blur: 0,
+    dim: 0.2,
+    surface_opacity: 0.7,
+    ...(props.modelValue ?? {}),
+    asset: id,
+  }
+  // Replacing a built-in image with an upload: nothing to carry over.
+  if (!next.portrait_asset) delete next.portrait_asset
+  emit("update:modelValue", next)
+}
+
+async function onPortraitFile(e: Event) {
+  const id = await upload(e)
+  if (id) patch({ portrait_asset: id })
 }
 </script>

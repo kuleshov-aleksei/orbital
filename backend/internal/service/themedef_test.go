@@ -62,6 +62,35 @@ func TestThemeBuiltinBackground(t *testing.T) {
 	}
 }
 
+func TestThemePortraitBackground(t *testing.T) {
+	const landscape = "3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c"
+	const portrait = "8a1d2e3f-4b5c-4d6e-9f70-81a2b3c4d5e6"
+	def, _, err := ParseThemeDefinition([]byte(`{"schema":1,"name":"x","tokens":{},
+		"background":{"asset":"` + landscape + `","portrait_asset":"` + portrait + `"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.Background.PortraitAsset != portrait {
+		t.Fatalf("portrait_asset dropped: %+v", def.Background)
+	}
+	// The portrait image is checked and kept alive like the main one.
+	if ids := def.AssetIDs(); !slices.Equal(ids, []string{landscape, portrait}) {
+		t.Fatalf("AssetIDs = %v", ids)
+	}
+	// Optional: a theme without it stays valid and omits the field.
+	def, _, err = ParseThemeDefinition([]byte(`{"schema":1,"name":"x","tokens":{},"background":{"asset":"` + landscape + `"}}`))
+	if err != nil || def.Background.PortraitAsset != "" {
+		t.Fatalf("no portrait: %+v %v", def.Background, err)
+	}
+	for _, bad := range []string{"builtin:android-archive", "../etc", "https://evil.test/a.png"} {
+		_, _, err := ParseThemeDefinition([]byte(`{"schema":1,"name":"x","tokens":{},
+			"background":{"asset":"` + landscape + `","portrait_asset":"` + bad + `"}}`))
+		if err == nil || !strings.Contains(err.Error(), "portrait_asset") {
+			t.Errorf("portrait_asset %q: err = %v", bad, err)
+		}
+	}
+}
+
 func TestThemeColorsAndGradients(t *testing.T) {
 	for _, c := range []string{"#fff", "#11223344", "rgb(1 2 3)", "rgba(1, 2, 3, 0.5)", "hsl(120deg 50% 50%)", "oklch(0.7 0.1 200)", "transparent"} {
 		if !IsThemeColor(c) {

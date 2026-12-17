@@ -32,6 +32,11 @@ export type BackgroundPosition = (typeof BACKGROUND_POSITIONS)[number]
 export interface ThemeBackground {
   /** Theme asset id (GET /api/themes/assets/{id}). */
   asset: string
+  /**
+   * Optional uploaded image shown instead of `asset` when the window is
+   * taller than wide (phones). Built-in images have their own portrait variant.
+   */
+  portrait_asset?: string
   fit: BackgroundFit
   position: BackgroundPosition
   /** Blur in px, 0–20. */

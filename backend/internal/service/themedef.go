@@ -91,8 +91,12 @@ func toSet(xs []string) map[string]bool {
 
 // ThemeBackground is the background image of a theme.
 type ThemeBackground struct {
-	Asset          string  `json:"asset"`
-	Fit            string  `json:"fit"`
+	Asset string `json:"asset"`
+	// PortraitAsset is an optional uploaded image used instead of Asset when
+	// the window is taller than wide (phones). Built-in images carry their
+	// own portrait variant, so it is only an uploaded asset id.
+	PortraitAsset  string  `json:"portrait_asset,omitempty"`
+	Fit           string  `json:"fit"`
 	Position       string  `json:"position"`
 	Blur           float64 `json:"blur"`
 	Dim            float64 `json:"dim"`
@@ -292,7 +296,10 @@ func ParseThemeDefinition(raw []byte) (*ThemeDefinition, themecss.Result, error)
 		if !themeAssetIDRe.MatchString(b.Asset) && !isBuiltinBackground(b.Asset) {
 			return nil, scan, themeErr("background.asset must be an uploaded theme image or a built-in image")
 		}
-		bg := &ThemeBackground{Asset: b.Asset, Fit: "cover", Position: "center", SurfaceOpacity: 0.85}
+		if b.PortraitAsset != "" && !themeAssetIDRe.MatchString(b.PortraitAsset) {
+			return nil, scan, themeErr("background.portrait_asset must be an uploaded theme image")
+		}
+		bg := &ThemeBackground{Asset: b.Asset, PortraitAsset: b.PortraitAsset, Fit: "cover", Position: "center", SurfaceOpacity: 0.85}
 		if b.Fit != "" {
 			if bg.Fit, err = oneOfTheme(b.Fit, themeFits, "background.fit"); err != nil {
 				return nil, scan, err
@@ -350,14 +357,18 @@ func ParseThemeDefinition(raw []byte) (*ThemeDefinition, themecss.Result, error)
 	return out, scan, nil
 }
 
-// AssetIDs lists the theme assets a definition references (background and
-// CSS). A built-in background ships with the app and is not an asset.
+// AssetIDs lists the theme assets a definition references (background, its
+// portrait variant, and CSS). A built-in background ships with the app and is not an asset.
 func (d *ThemeDefinition) AssetIDs() []string {
 	var ids []string
 	seen := map[string]bool{}
-	if d.Background != nil && !isBuiltinBackground(d.Background.Asset) {
-		ids = append(ids, d.Background.Asset)
-		seen[d.Background.Asset] = true
+	if d.Background != nil {
+		for _, id := range []string{d.Background.Asset, d.Background.PortraitAsset} {
+			if id != "" && !isBuiltinBackground(id) && !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
 	}
 	if d.CSS != "" {
 		for _, id := range themecss.Scan(d.CSS).Assets {

@@ -263,8 +263,19 @@ function parseBackground(v: unknown): ThemeBackground | undefined {
       "background.asset must be an uploaded theme image or a built-in image",
     )
   }
+  if (
+    b.portrait_asset !== undefined &&
+    b.portrait_asset !== null &&
+    b.portrait_asset !== "" &&
+    (typeof b.portrait_asset !== "string" || !ASSET_ID_RE.test(b.portrait_asset))
+  ) {
+    throw new ThemeParseError("background.portrait_asset must be an uploaded theme image")
+  }
   return {
     asset: b.asset,
+    ...(typeof b.portrait_asset === "string" && b.portrait_asset
+      ? { portrait_asset: b.portrait_asset }
+      : {}),
     fit: oneOf(b.fit, BACKGROUND_FITS, "background.fit") ?? "cover",
     position: oneOf(b.position, BACKGROUND_POSITIONS, "background.position") ?? "center",
     blur: b.blur === undefined ? 0 : num(b.blur, 0, 20, "background.blur"),

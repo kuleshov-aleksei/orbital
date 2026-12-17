@@ -156,6 +156,7 @@ const FIELDS: [string, (t: ThemeDefinition) => FieldValue][] = [
   ["fonts.mono", (t) => t.fonts?.mono],
   ["fonts.heading", (t) => t.fonts?.heading],
   ["background.asset", (t) => t.background?.asset],
+  ["background.portrait_asset", (t) => t.background?.portrait_asset],
   ["background.fit", (t) => t.background?.fit],
   ["background.position", (t) => t.background?.position],
   ["background.blur", (t) => t.background?.blur],
@@ -197,6 +198,7 @@ function themeAssets(t: ThemeDefinition | null): Map<string, string[]> {
   // A built-in image ships with the app; only uploaded ones need a look.
   if (t.background?.asset && !builtinBackground(t.background.asset))
     add(t.background.asset, "background")
+  if (t.background?.portrait_asset) add(t.background.portrait_asset, "background (portrait)")
   for (const id of cssAssetIds(t.css ?? "")) add(id, "css")
   return uses
 }

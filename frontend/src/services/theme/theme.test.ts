@@ -523,6 +523,47 @@ describe("apply", () => {
     expect(css).not.toContain("orientation")
   })
 
+  it("swaps in an uploaded portrait image on tall windows", () => {
+    const PORTRAIT = "8a1d2e3f-4b5c-4d6e-9f70-81a2b3c4d5e6"
+    const bg = { fit: "cover", position: "center", blur: 0, dim: 0, surface_opacity: 0.75 } as const
+    const theme = parseTheme({
+      schema: 1,
+      name: "x",
+      tokens: {},
+      background: { ...bg, asset: ASSET, portrait_asset: PORTRAIT },
+    })
+    expect(theme.background?.portrait_asset).toBe(PORTRAIT)
+    const css = backgroundCss(theme.background!)
+    const media = css.slice(css.indexOf("@media (orientation:portrait){"))
+    expect(media).not.toBe(css)
+    expect(media.match(new RegExp(`url\\("/api/themes/assets/${PORTRAIT}"\\)`, "g"))).toHaveLength(
+      2,
+    )
+    // The landscape image is the default outside the query.
+    expect(css.slice(0, css.indexOf("@media"))).toContain(`/api/themes/assets/${ASSET}`)
+
+    // Optional: absent or empty stays absent.
+    for (const portrait_asset of [undefined, ""]) {
+      const t = parseTheme({
+        schema: 1,
+        name: "x",
+        tokens: {},
+        background: { ...bg, asset: ASSET, portrait_asset },
+      })
+      expect(t.background).not.toHaveProperty("portrait_asset")
+    }
+    for (const portrait_asset of ["builtin:android-archive", "../etc", 5]) {
+      expect(() =>
+        parseTheme({
+          schema: 1,
+          name: "x",
+          tokens: {},
+          background: { ...bg, asset: ASSET, portrait_asset },
+        }),
+      ).toThrow(/portrait_asset/)
+    }
+  })
+
   it("draws a built-in background from the bundle, tall variant in portrait", () => {
     const bg = { fit: "cover", position: "center", blur: 0, dim: 0, surface_opacity: 0.75 } as const
     const theme = parseTheme({

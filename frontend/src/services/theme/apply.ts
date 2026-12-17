@@ -90,9 +90,9 @@ export function backgroundCss(bg: ThemeBackground): string {
     `.orb-settings{isolation:isolate}`,
     `.orb-settings::before{${layer(settingsTint, url)}}`,
   ]
-  // A bundled image can have a tall variant for portrait windows (phones)
-  // and sharper copies for windows bigger than the base images; later
-  // matching rules win.
+  // A bundled or uploaded image can have a tall variant for portrait windows
+  // (phones), and a bundled one sharper copies for windows bigger than the
+  // base images; later matching rules win.
   const swap = (query: string, next: string | undefined, current: string) => {
     if (!next || next === current) return
     rules.push(
@@ -103,7 +103,11 @@ export function backgroundCss(bg: ThemeBackground): string {
     )
   }
   const builtin = builtinBackground(bg.asset)
-  if (builtin) {
+  if (!builtin && bg.portrait_asset) {
+    // An uploaded theme can bring its own tall image. Uploads are kept at up
+    // to 3840 px, so there are no separate large copies.
+    swap("(orientation:portrait)", themeAssetUrl(bg.portrait_asset), url)
+  } else if (builtin) {
     const portrait = builtin.portrait ?? builtin.landscape
     swap("(orientation:portrait)", portrait, url)
     swap(largerThanBaseQuery("landscape"), builtin.large?.landscape, url)
