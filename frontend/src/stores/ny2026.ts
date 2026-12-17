@@ -8,6 +8,8 @@ import type { NY2026Ornament, NY2026OrnamentDraft, NY2026State } from "@/types/n
 
 /** UI preference only (not server data): the in-call tree is folded away. */
 const COLLAPSED_KEY = "orbital_ny2026_tree_collapsed"
+/** UI preference only: where the in-call tree was dragged (0..1, left to right). */
+const POSITION_KEY = "orbital_ny2026_tree_x"
 
 /** Tree image size, for the aspect ratio of the tree box. */
 export const TREE_WIDTH = 700
@@ -35,6 +37,19 @@ function readCollapsed(): boolean {
   }
 }
 
+function clampTreeX(value: number): number {
+  return Number.isFinite(value) ? Math.min(Math.max(value, 0), 1) : 1
+}
+
+function readTreeX(): number {
+  try {
+    const raw = localStorage.getItem(POSITION_KEY)
+    return raw === null ? 1 : clampTreeX(Number.parseFloat(raw))
+  } catch {
+    return 1
+  }
+}
+
 export const useNY2026Store = defineStore("ny2026", () => {
   const state = ref<NY2026State | null>(null)
   const loadingState = ref(false)
@@ -49,6 +64,8 @@ export const useNY2026Store = defineStore("ny2026", () => {
   const calendarAutoShown = ref(false)
 
   const collapsed = ref(readCollapsed())
+  /** Horizontal spot of the in-call tree: 0 = left edge, 1 = right edge. */
+  const treeX = ref(readTreeX())
 
   /**
    * The season has started (server-decided: from the first calendar day, in
@@ -144,6 +161,20 @@ export const useNY2026Store = defineStore("ny2026", () => {
     }
   }
 
+  /**
+   * Moves the in-call tree. Pass `persist = false` while dragging and save
+   * once on release.
+   */
+  function setTreeX(value: number, persist = true) {
+    treeX.value = clampTreeX(value)
+    if (!persist) return
+    try {
+      localStorage.setItem(POSITION_KEY, String(treeX.value))
+    } catch {
+      // storage unavailable; keep it for this session
+    }
+  }
+
   function openDecorate(userId: string) {
     decorateTargetUserId.value = userId
   }
@@ -185,6 +216,8 @@ export const useNY2026Store = defineStore("ny2026", () => {
     forgetUser,
     resync,
     setCollapsed,
+    treeX,
+    setTreeX,
     openDecorate,
     closeDecorate,
     openCalendar,

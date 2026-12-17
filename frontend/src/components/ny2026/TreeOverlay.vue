@@ -1,9 +1,13 @@
 <template>
-  <!-- Desktop: the tree stands on the right of the call area. Only its
+  <!-- Desktop: the tree stands at the bottom of the call area, on the right
+       by default; dragging the tree moves it sideways (saved per device). Only its
        controls and toys take clicks, so it never blocks the call below. -->
   <div
     v-if="ny.active && !isMobile"
-    class="ny-overlay absolute right-4 bottom-24 z-20 flex flex-col items-end gap-2 pointer-events-none"
+    ref="rootEl"
+    class="ny-overlay absolute bottom-24 z-20 flex flex-col gap-2 pointer-events-none"
+    :class="[ny.treeX < 0.5 ? 'items-start' : 'items-end', { 'select-none': dragging }]"
+    :style="positionStyle"
     data-testid="ny2026-overlay">
     <div
       class="pointer-events-auto flex items-center gap-1 rounded-full bg-theme-bg-secondary/85 backdrop-blur-sm border border-theme-border shadow-lg px-1.5 py-1">
@@ -56,11 +60,18 @@
       </button>
     </div>
 
-    <TreeCanvas
+    <!-- Drag the tree (or a toy on it) to move it sideways. The grab area is
+         tree-shaped and sits under the toys, so their tooltips still work and
+         the empty corners of the box let clicks through to the call. -->
+    <div
       v-if="!ny.collapsed"
-      class="ny-overlay-tree"
-      :ornaments="ny.trees[viewedId] ?? []"
-      :toy-tooltips="true" />
+      class="ny-overlay-tree relative touch-none"
+      :class="dragging ? 'cursor-grabbing' : 'cursor-grab'"
+      data-testid="ny2026-overlay-tree"
+      @pointerdown="onDragStart">
+      <div class="ny-tree-grab absolute inset-0 pointer-events-auto" />
+      <TreeCanvas class="w-full" :ornaments="ny.trees[viewedId] ?? []" :toy-tooltips="true" />
+    </div>
   </div>
 
   <!-- Mobile: a small button opens the tree in a modal. -->
@@ -76,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue"
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue"
 import { PhCalendarStar, PhCaretDown, PhTreeEvergreen } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import TreeCanvas from "./TreeCanvas.vue"
@@ -113,6 +124,70 @@ watch(myId, (id) => {
   viewedId.value = id
 })
 
+// Sideways position: `treeX` 0..1 spans from 1rem off the left edge to 1rem
+// off the right one. The translate (a share of the overlay's own width) keeps
+// it inside the call area at any window size without measuring.
+const rootEl = useTemplateRef<HTMLDivElement>("rootEl")
+const positionStyle = computed(() => ({
+  left: `calc(1rem + (100% - 2rem) * ${ny.treeX})`,
+  transform: `translateX(calc(-100% * ${ny.treeX}))`,
+}))
+
+interface DragState {
+  pointerId: number
+  startX: number
+  startTreeX: number
+  /** Pixels the overlay can travel between both edges. */
+  span: number
+}
+let drag: DragState | null = null
+const dragging = ref(false)
+
+function onDragStart(event: PointerEvent) {
+  if (event.button !== 0) return
+  const el = rootEl.value
+  // offsetParent, not parentElement: VoiceCallView wraps the overlay in a
+  // `display: contents` div that has no box of its own.
+  const container = el?.offsetParent
+  if (!el || !(container instanceof HTMLElement)) return
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  drag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startTreeX: ny.treeX,
+    span: container.clientWidth - 2 * rem - el.offsetWidth,
+  }
+  dragging.value = true
+  event.preventDefault()
+  // Window listeners rather than pointer capture: the press lands on the grab
+  // area or a toy, and either may re-render while the tree moves.
+  window.addEventListener("pointermove", onDragMove)
+  window.addEventListener("pointerup", onDragEnd)
+  window.addEventListener("pointercancel", onDragEnd)
+}
+
+function onDragMove(event: PointerEvent) {
+  if (!drag || event.pointerId !== drag.pointerId || drag.span <= 0) return
+  ny.setTreeX(drag.startTreeX + (event.clientX - drag.startX) / drag.span, false)
+}
+
+function stopListening() {
+  window.removeEventListener("pointermove", onDragMove)
+  window.removeEventListener("pointerup", onDragEnd)
+  window.removeEventListener("pointercancel", onDragEnd)
+}
+
+function onDragEnd(event: PointerEvent) {
+  if (!drag || event.pointerId !== drag.pointerId) return
+  const moved = ny.treeX !== drag.startTreeX
+  drag = null
+  dragging.value = false
+  stopListening()
+  if (moved) ny.setTreeX(ny.treeX)
+}
+
+onBeforeUnmount(stopListening)
+
 // No requests before the season starts (the overlay is hidden then).
 watch(
   [viewedId, () => ny.active],
@@ -130,5 +205,11 @@ watch(
      call area. */
   width: min(14.7rem, 16.8vw, calc((100vh - 16rem) * 0.574));
   filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.35));
+}
+
+/* Roughly the tree's outline: clip-path also limits hit testing, so presses
+   beside the tree still reach the call underneath. */
+.ny-tree-grab {
+  clip-path: polygon(50% 0%, 97% 92%, 50% 100%, 3% 92%);
 }
 </style>
