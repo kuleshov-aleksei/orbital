@@ -49,6 +49,7 @@ A simple, blazingly fast voice chat app for 5–10 people (LiveKit SFU), with Di
   - Use realistic IDs. User IDs are padded URL-safe base64 (`qkUrdzLDoqslx8EEy2cM7Q==`, `generateUserID` in `backend/internal/service/authservice.go`); room IDs look like `20261110145113MiTbtB`. Fixtures like `"alice"` hide parsing bugs: any pattern or validator that accepts IDs must allow `=` (and `+`/`/` for standard base64).
   - Never commit raw debug logs, credentials, or secrets from user reports.
 - `apiRequest` builds the final headers from `options.headers` plus auth/JSON/client headers. Pass extra headers through `options.headers`; they are merged, not replaced.
+- **Docker sandbox (sbx)**: if `/etc/sandbox-persistent.sh` exists you are in an sbx micro VM. Run `bash scripts/sandbox-setup.sh` first (installs the toolchain, idempotent; host-side `sbx` commands are in the doc below). Never point containers or the backend at the repo's `data/` or `backend/data/`: the first is unreadable inside the VM, and both hold the host's live dev data. Quirks (PATH resets, the `docker-compose` shim, the 15GB+ Docker disk, firewall approvals): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#docker-sandbox-sbx).
 - **Dev tunnel**: `https://orb-dev.encamy.com` tunnels to the local Vite dev server (port 3000, proxies `/api` and `/ws`). Use it whenever a test needs TLS or a public HTTPS URL (OAuth redirects, the Android dev app, secure-context APIs on another device). Works only while `make dev` runs.
 
 ## ⚠️ CRITICAL rules
@@ -135,7 +136,7 @@ Full notes, including FCM push, the gallery dock, on-device dev testing and rele
 
 ## Build commands
 
-- `make install` / `make build` / `make dev` (LiveKit + frontend + backend) / `make dev-public` (0.0.0.0, HTTPS)
+- `make install` / `make build` / `make dev` (frontend + backend; start LiveKit first with `docker compose -f docker-compose.dev.yml up -d livekit`) / `make dev-public` (0.0.0.0, HTTPS)
 - `make lint` / `make lint-full`
 - `make test` (Playwright e2e in Docker), `make test-headed`, `make test-backend` (Go unit tests, what PR CI runs)
 - `make test-integration` (starts Meilisearch). One test: `make test-integration RUN=TestMeiliEngineIntegration PKG=./internal/service/chatstore/ V=1`

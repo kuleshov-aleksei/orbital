@@ -81,7 +81,9 @@ echo "Compiling the backend..."
 echo "Starting the demo backend on :$SEED_BACKEND_PORT (index $INDEX)..."
 (
   cd "$WORK"
+  # NY2026_ENABLED=true brings the advent calendar back for seasonal shots.
   exec setsid env SERVER_PORT="$SEED_BACKEND_PORT" PORT="$SEED_BACKEND_PORT" DATABASE_PATH="$WORK/orbital.db" \
+    DATA_DIR="$WORK/data" NY2026_ENABLED="${NY2026_ENABLED:-false}" \
     MEILI_URL="$MEILI_URL" MEILI_API_KEY="$MEILI_KEY" MEILI_INDEX="$INDEX" \
     SERVER_CORS_ORIGINS="$FRONTEND_URL,http://127.0.0.1:$SEED_FRONT_PORT" \
     RATE_LIMIT_AUTH_PER_MINUTE=1000 RATE_LIMIT_USER_UPLOAD_PER_HOUR=1000 \

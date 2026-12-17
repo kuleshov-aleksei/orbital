@@ -8,6 +8,10 @@ services:
     command: >
       livekit-server
       --config /etc/livekit/livekit.yaml
+      ${LIVEKIT_NODE_IP:+--node-ip $LIVEKIT_NODE_IP}
+    # LIVEKIT_NODE_IP overrides the IP advertised in ICE candidates. Unset, it is
+    # detected. The sbx sandbox sets 127.0.0.1, so a host browser reaches media
+    # through the published ports (docs/DEVELOPMENT.md "Docker sandbox (sbx)").
     # Use host networking - LiveKit binds directly to host interfaces
     # This eliminates Docker networking overhead for media traffic
     network_mode: host
@@ -38,7 +42,7 @@ services:
       MEILI_UPGRADE_DB: true
     volumes:
       # Primary data: text channel messages exist only here.
-      - ./data/meilisearch:/meili_data
+      - ${ORBITAL_DEV_DATA:-./data}/meilisearch:/meili_data
 
   # Search by image contents (docs/specs/CHAT_SYSTEM.md §7.13): OCR and CLIP
   # embeddings. Production reuses an existing Immich ML instance; this one is
@@ -54,7 +58,7 @@ services:
     environment:
       MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL: XLM-Roberta-Large-Vit-B-16Plus
     volumes:
-      - ./data/immich-ml:/cache
+      - ${ORBITAL_DEV_DATA:-./data}/immich-ml:/cache
 
   # Mail catcher for account email (verification, password reset). `make mail-up`
   # creates a self-signed certificate in ./certs/mailpit first: the backend
@@ -96,7 +100,7 @@ services:
       GARAGE_DEFAULT_BUCKET: ${GARAGE_DEFAULT_BUCKET:-orbital-chat-media}
     volumes:
       - ./garage/garage-dev.toml:/etc/garage.toml:ro
-      - ./data/garage:/var/lib/garage
+      - ${ORBITAL_DEV_DATA:-./data}/garage:/var/lib/garage
     healthcheck:
       # The image has no shell or wget, only the garage binary.
       test: ["CMD", "/garage", "status"]

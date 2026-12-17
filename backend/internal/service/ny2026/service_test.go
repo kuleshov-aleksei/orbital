@@ -96,6 +96,32 @@ func TestStateBeforeSeason(t *testing.T) {
 	}
 }
 
+func TestDisabledSeasonIsInactiveAndRefusesChanges(t *testing.T) {
+	f := newFixture(t) // 20.12, mid-season
+	f.unlockAll(t, bob)
+	f.svc.Disabled = true
+
+	st, err := f.svc.State(alice, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.CalendarActive {
+		t.Fatal("calendar active while disabled")
+	}
+	for _, c := range st.Cells {
+		if c.Openable {
+			t.Fatalf("cell %s openable while disabled", c.Date)
+		}
+	}
+	if _, err := f.svc.Open(alice, "2026-12-16", time.UTC); !errors.Is(err, ErrSeasonDisabled) {
+		t.Fatalf("open while disabled: %v", err)
+	}
+	items := []models.NY2026OrnamentInput{{ToyID: Toys[0].ID, X: 0.5, Y: 0.5, Scale: 1}}
+	if _, err := f.svc.SaveOrnaments(bob, alice, items); !errors.Is(err, ErrSeasonDisabled) {
+		t.Fatalf("decorate while disabled: %v", err)
+	}
+}
+
 func TestOpenGatingAndCatchUp(t *testing.T) {
 	f := newFixture(t) // 20.12
 	st, _ := f.svc.State(alice, time.UTC)

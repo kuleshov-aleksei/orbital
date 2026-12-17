@@ -26,6 +26,7 @@ var (
 	ErrToyLocked        = errors.New("toy is not unlocked")
 	ErrTooManyOrnaments = fmt.Errorf("at most %d toys per tree", MaxOrnamentsPerDecorator)
 	ErrInvalidPlacement = errors.New("invalid toy position or rotation")
+	ErrSeasonDisabled   = errors.New("the advent calendar is turned off on this server")
 )
 
 // Store is the persistence the service needs (repository.NY2026Repository).
@@ -49,6 +50,10 @@ type Service struct {
 	Now func() time.Time
 	// Pick chooses one toy from candidates; tests replace it.
 	Pick func(candidates []string) string
+	// Disabled turns the season off (NY2026_ENABLED=false): State reports it
+	// inactive, so the client shows no calendar or trees, and opening days or
+	// decorating is refused.
+	Disabled bool
 }
 
 func NewService(store Store, users UserLookup) *Service {
@@ -126,13 +131,13 @@ func (s *Service) State(userID string, loc *time.Location) (State, error) {
 		cells = append(cells, Cell{
 			Date:     d.String(),
 			Day:      d.Day,
-			Openable: !opened && !today.Before(d),
+			Openable: !s.Disabled && !opened && !today.Before(d),
 			Opened:   opened,
 			ToyID:    toy,
 		})
 	}
 	return State{
-		CalendarActive: !today.Before(CalendarStart()),
+		CalendarActive: !s.Disabled && !today.Before(CalendarStart()),
 		Today:          today.String(),
 		Toys:           Toys,
 		Cells:          cells,
@@ -144,6 +149,9 @@ func (s *Service) State(userID string, loc *time.Location) (State, error) {
 // Open opens one calendar cell and grants a random toy the user doesn't
 // hold yet.
 func (s *Service) Open(userID, date string, loc *time.Location) (models.NY2026Unlock, error) {
+	if s.Disabled {
+		return models.NY2026Unlock{}, ErrSeasonDisabled
+	}
 	d, ok := ParseDate(date)
 	if !ok || !InCalendar(d) {
 		return models.NY2026Unlock{}, ErrUnknownDay
@@ -191,6 +199,9 @@ func (s *Service) Tree(ownerID string) ([]models.NY2026Ornament, error) {
 // SaveOrnaments replaces all of placedBy's toys on ownerID's tree and returns
 // the whole tree.
 func (s *Service) SaveOrnaments(placedBy, ownerID string, items []models.NY2026OrnamentInput) ([]models.NY2026Ornament, error) {
+	if s.Disabled {
+		return nil, ErrSeasonDisabled
+	}
 	if placedBy == ownerID {
 		return nil, ErrOwnTree
 	}

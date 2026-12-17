@@ -57,7 +57,7 @@ echo "Starting throwaway backend on :$PORT (index $INDEX)..."
   cd "$ROOT/backend"
   # CHAT_ML_URL (e.g. http://127.0.0.1:3003 after `make ml-up`) enables the
   # search-by-image-contents checks; unset, they skip.
-  exec setsid env SERVER_PORT="$PORT" DATABASE_PATH="$WORK/e2e.db" \
+  exec setsid env SERVER_PORT="$PORT" DATABASE_PATH="$WORK/e2e.db" DATA_DIR="$WORK/data" \
     MEILI_URL="$MEILI_URL" MEILI_API_KEY="$MEILI_KEY" MEILI_INDEX="$INDEX" \
     CHAT_ML_URL="${CHAT_ML_URL:-}" \
     go run ./cmd/server >"$WORK/server.log" 2>&1

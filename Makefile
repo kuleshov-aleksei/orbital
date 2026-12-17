@@ -219,7 +219,7 @@ MEILI_TEST_KEY ?= $(or $(MEILI_MASTER_KEY),orbital-dev-meili-key)
 meili-up:
 	docker-compose -f docker-compose.dev.yml up -d meilisearch
 	@for i in $$(seq 1 60); do \
-		curl -fsS $(MEILI_TEST_URL)/health >/dev/null 2>&1 && echo "Meilisearch is up at $(MEILI_TEST_URL)" && exit 0; \
+		curl -fsS -m 2 $(MEILI_TEST_URL)/health >/dev/null 2>&1 && echo "Meilisearch is up at $(MEILI_TEST_URL)" && exit 0; \
 		sleep 0.5; \
 	done; echo "Meilisearch did not become healthy" >&2; exit 1
 
@@ -235,7 +235,7 @@ GARAGE_TEST_BUCKET ?= orbital-chat-media
 ml-up:
 	docker-compose -f docker-compose.dev.yml up -d immich-ml
 	@for i in $$(seq 1 120); do \
-		curl -fsS http://127.0.0.1:3003/ping >/dev/null 2>&1 && echo "Immich ML is up at http://127.0.0.1:3003 (set CHAT_ML_URL to use it)" && exit 0; \
+		curl -fsS -m 2 http://127.0.0.1:3003/ping >/dev/null 2>&1 && echo "Immich ML is up at http://127.0.0.1:3003 (set CHAT_ML_URL to use it)" && exit 0; \
 		sleep 1; \
 	done; echo "Immich ML did not answer /ping" >&2; exit 1
 
@@ -268,7 +268,7 @@ mail-up:
 	fi
 	docker-compose -f docker-compose.dev.yml up -d mailpit
 	@for i in $$(seq 1 60); do \
-		curl -fsS http://127.0.0.1:8025/livez >/dev/null 2>&1 && \
+		curl -fsS -m 2 http://127.0.0.1:8025/livez >/dev/null 2>&1 && \
 			echo "Mailpit is up: SMTP localhost:1025 (STARTTLS), UI http://localhost:8025" && exit 0; \
 		sleep 0.5; \
 	done; echo "Mailpit did not become ready" >&2; exit 1

@@ -130,15 +130,19 @@ func main() {
 		// Initialize services with repositories
 		categoryService = service.NewCategoryService(categoryRepo)
 		roomService = service.NewRoomService(roomRepo, userRepo)
-		debugLogService = service.NewDebugLogService(debugLogRepo, "data", cfg.RateLimit.DebugLogQuotaBytes())
+		debugLogService = service.NewDebugLogService(debugLogRepo, cfg.Database.DataDir, cfg.RateLimit.DebugLogQuotaBytes())
 		if err := debugLogService.BackfillFileSizes(); err != nil {
 			log.Printf("Warning: Failed to backfill debug log sizes: %v", err)
 		}
-		audioService = service.NewAudioService(repository.NewAudioRepository(db), "data", cfg.RateLimit.AudioQuotaBytes())
-		soundboardService = service.NewSoundboardService(repository.NewSoundboardRepository(db), "data")
-		emojiService = service.NewEmojiService(repository.NewEmojiRepository(db), "data", cfg.Emoji.MaxCustom)
-		badgeService = service.NewBadgeService(repository.NewBadgeRepository(db), userRepo, "data")
+		audioService = service.NewAudioService(repository.NewAudioRepository(db), cfg.Database.DataDir, cfg.RateLimit.AudioQuotaBytes())
+		soundboardService = service.NewSoundboardService(repository.NewSoundboardRepository(db), cfg.Database.DataDir)
+		emojiService = service.NewEmojiService(repository.NewEmojiRepository(db), cfg.Database.DataDir, cfg.Emoji.MaxCustom)
+		badgeService = service.NewBadgeService(repository.NewBadgeRepository(db), userRepo, cfg.Database.DataDir)
 		ny2026Service = ny2026.NewService(repository.NewNY2026Repository(db), userRepo)
+		if !cfg.Seasonal.NY2026 {
+			ny2026Service.Disabled = true
+			log.Printf("[NY2026] Advent calendar turned off (NY2026_ENABLED=false)")
+		}
 		analyticsService = service.NewAnalyticsService(sessionRepo)
 
 		// Load data from database
@@ -321,7 +325,7 @@ func main() {
 	}
 
 	// Initialize avatar service
-	avatarService := service.NewAvatarService("data", outboundProxy)
+	avatarService := service.NewAvatarService(cfg.Database.DataDir, outboundProxy)
 	// Discord/Google pictures are stored on our server at sign-in, never
 	// linked; convert accounts that still link to them.
 	authService.SetAvatarImporter(avatarService)

@@ -87,4 +87,24 @@ func TestNY2026HandlerDeniedPaths(t *testing.T) {
 	if notifier.calls != 1 {
 		t.Fatalf("save broadcast %d times", notifier.calls)
 	}
+
+	// NY2026_ENABLED=false: the state still loads (the client must not 404 on
+	// start) but reports the season off, and every change is refused.
+	svc.Disabled = true
+	req := httptest.NewRequest("GET", "/api/ny2026/me", nil)
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, &models.JWTClaims{UserID: alice}))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"calendar_active":false`) {
+		t.Fatalf("disabled state: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := do(alice, "POST", "/api/ny2026/calendar/2026-12-16/open", ""); got != http.StatusForbidden {
+		t.Fatalf("disabled open: %d", got)
+	}
+	if got := do(alice, "PUT", "/api/ny2026/trees/"+bob+"/ornaments", body); got != http.StatusForbidden {
+		t.Fatalf("disabled save: %d", got)
+	}
+	if notifier.calls != 1 {
+		t.Fatalf("disabled save broadcast (%d calls)", notifier.calls)
+	}
 }

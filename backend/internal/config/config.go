@@ -30,6 +30,7 @@ type Config struct {
 	ChatMedia ChatMediaConfig `yaml:"chat_media"`
 	ChatML    ChatMLConfig    `yaml:"chat_ml"`
 	Emoji     EmojiConfig     `yaml:"emoji"`
+	Seasonal  SeasonalConfig  `yaml:"seasonal"`
 	Push      PushConfig      `yaml:"push"`
 	SMTP      SMTPConfig      `yaml:"smtp"`
 }
@@ -116,6 +117,14 @@ func (p PushConfig) Enabled() bool {
 type EmojiConfig struct {
 	// MaxCustom caps the library size (EMOJI_MAX_CUSTOM).
 	MaxCustom int `yaml:"max_custom"`
+}
+
+// SeasonalConfig switches seasonal events off, e.g. for test servers where the
+// advent calendar popup would cover the app.
+type SeasonalConfig struct {
+	// NY2026 enables the Christmas 2026 advent calendar and trees
+	// (NY2026_ENABLED, default true). Off, the season reports itself inactive.
+	NY2026 bool `yaml:"ny2026"`
 }
 
 // ChatConfig configures persistent text channels. Messages are stored in
@@ -275,6 +284,9 @@ type OAuthProviderConfig struct {
 // DatabaseConfig holds database-related configuration
 type DatabaseConfig struct {
 	Path string `yaml:"path"`
+	// DataDir holds uploaded files (avatars, audio, soundboard, emojis,
+	// badges, debug logs). Relative paths resolve against the working dir.
+	DataDir string `yaml:"data_dir"`
 }
 
 // ServerConfig holds server-related configuration
@@ -324,7 +336,8 @@ func DefaultConfig() *Config {
 			RequestLogging: true,
 		},
 		Database: DatabaseConfig{
-			Path: "./data/orbital.db",
+			Path:    "./data/orbital.db",
+			DataDir: "data",
 		},
 		Auth: AuthConfig{
 			JWTSecret: "change-this-in-production",
@@ -370,6 +383,9 @@ func DefaultConfig() *Config {
 		},
 		Emoji: EmojiConfig{
 			MaxCustom: 2000,
+		},
+		Seasonal: SeasonalConfig{
+			NY2026: true,
 		},
 		RateLimit: RateLimitConfig{
 			AuthPerMinute:        10,
@@ -475,6 +491,9 @@ func (c *Config) loadFromEnv() {
 	// Database config
 	if v := os.Getenv("DATABASE_PATH"); v != "" {
 		c.Database.Path = v
+	}
+	if v := os.Getenv("DATA_DIR"); v != "" {
+		c.Database.DataDir = v
 	}
 
 	// Auth config
@@ -629,6 +648,7 @@ func (c *Config) loadFromEnv() {
 		"CHAT_ML_OCR_ENABLED":        &c.ChatML.OCREnabled,
 		"CHAT_ML_CLIP_ENABLED":       &c.ChatML.CLIPEnabled,
 		"CHAT_LINK_PREVIEWS_ENABLED": &c.Chat.LinkPreviews,
+		"NY2026_ENABLED":             &c.Seasonal.NY2026,
 	} {
 		if v, err := strconv.ParseBool(os.Getenv(key)); err == nil {
 			*dst = v

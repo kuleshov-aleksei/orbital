@@ -33,7 +33,8 @@ func writeNY2026Error(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ny2026.ErrUnknownDay), errors.Is(err, ny2026.ErrUserNotFound):
 		sendJSONError(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, ny2026.ErrDayLocked), errors.Is(err, ny2026.ErrToyLocked), errors.Is(err, ny2026.ErrOwnTree):
+	case errors.Is(err, ny2026.ErrDayLocked), errors.Is(err, ny2026.ErrToyLocked), errors.Is(err, ny2026.ErrOwnTree),
+		errors.Is(err, ny2026.ErrSeasonDisabled):
 		sendJSONError(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, ny2026.ErrDayOpened):
 		sendJSONError(w, err.Error(), http.StatusConflict)
