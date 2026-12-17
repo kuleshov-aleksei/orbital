@@ -140,6 +140,10 @@ fi
 add_bashrc 'unset NPM_CONFIG_PREFIX' 'unset NPM_CONFIG_PREFIX'
 add_bashrc 'nvm.sh' 'export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"'
 add_bashrc '/usr/local/go/bin' 'export PATH="$PATH:/usr/local/go/bin:$HOME/go/bin"'
+add_bashrc 'export DISABLE_TELEMETRY=1'
+add_bashrc 'export DISABLE_ERROR_REPORTING=1'
+add_bashrc 'export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1'
+add_bashrc 'export DISABLE_FEEDBACK_COMMAND=1'
 
 step "Project dependencies (make install)"
 export PATH="$BIN_DIR:$PATH"
