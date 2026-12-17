@@ -19,6 +19,12 @@ export const useThemeEditorStore = defineStore("themeEditor", () => {
   const draftId = ref<string | null>(null)
   const position = ref<PanelPosition | null>(null)
   const collapsed = ref(false)
+  /**
+   * The draft's own --orb-* values while the editor flashes a token on the
+   * app (ThemeEditor "where is this used"): set on the panel so the editor
+   * itself stays readable.
+   */
+  const pinnedVars = ref<Record<string, string> | null>(null)
 
   let guard: ThemeEditorGuard | null = null
 
@@ -53,7 +59,8 @@ export const useThemeEditorStore = defineStore("themeEditor", () => {
   /** Closes without asking (the editor asks before calling this). */
   function close() {
     draftId.value = null
+    pinnedVars.value = null
   }
 
-  return { draftId, position, collapsed, setGuard, mayLeave, open, close }
+  return { draftId, position, collapsed, pinnedVars, setGuard, mayLeave, open, close }
 })

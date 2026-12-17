@@ -10,13 +10,15 @@
       store.collapsed ? '' : 'h-[min(720px,calc(100vh-88px))]',
       store.position ? '' : 'right-4 top-[72px]',
     ]"
-    :style="
-      store.position ? { left: `${store.position.x}px`, top: `${store.position.y}px` } : undefined
-    "
+    :style="[
+      store.pinnedVars ?? {},
+      store.position ? { left: `${store.position.x}px`, top: `${store.position.y}px` } : {},
+    ]"
     role="dialog"
     aria-modal="false"
     :aria-labelledby="titleId"
     data-testid="theme-editor-panel"
+    data-theme-locate-bounds
     @keydown.esc="onEscape">
     <header
       class="flex h-11 flex-shrink-0 cursor-grab touch-none select-none items-center gap-2 border-b border-theme-border pl-4 pr-2 active:cursor-grabbing"

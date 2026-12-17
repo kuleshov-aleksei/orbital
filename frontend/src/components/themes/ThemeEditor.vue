@@ -99,12 +99,21 @@
           v-slot="{ labelId }"
           :label="token.label"
           :description="token.description">
-          <ColorInput
-            :model-value="draft.tokens[token.name]"
-            :placeholder="resolved[token.name]"
-            :labelledby="labelId"
-            :data-testid="`theme-token-${token.name}`"
-            @update:model-value="(v) => setToken(token.name, v)" />
+          <div class="flex items-center gap-1">
+            <ThemeLocateButton
+              :label="token.label"
+              :active="isLocating({ kind: 'token', name: token.name })"
+              :describedby="cardId"
+              :data-testid="`theme-locate-${token.name}`"
+              @show="(el) => showLocate({ kind: 'token', name: token.name }, el)"
+              @hide="hideLocate" />
+            <ColorInput
+              :model-value="draft.tokens[token.name]"
+              :placeholder="resolved[token.name]"
+              :labelledby="labelId"
+              :data-testid="`theme-token-${token.name}`"
+              @update:model-value="(v) => setToken(token.name, v)" />
+          </div>
         </SettingRow>
       </details>
     </SettingsSection>
@@ -113,12 +122,19 @@
       id="theme-editor-gradients"
       title="Gradients"
       description="Painted over the surface color.">
-      <SettingRow
-        v-for="slot in gradientSlots"
-        :key="slot.id"
-        :label="slot.label"
-        :description="slot.description"
-        stacked>
+      <SettingRow v-for="slot in gradientSlots" :key="slot.id" :label="slot.label" stacked>
+        <template #description>
+          <span class="inline-flex items-center gap-1">
+            {{ slot.description }}
+            <ThemeLocateButton
+              class="-my-1.5"
+              :label="`the ${slot.label.toLowerCase()} gradient`"
+              :active="isLocating({ kind: 'gradient', slot: slot.id })"
+              :describedby="cardId"
+              @show="(el) => showLocate({ kind: 'gradient', slot: slot.id }, el)"
+              @hide="hideLocate" />
+          </span>
+        </template>
         <GradientInput
           :model-value="draft.gradients?.[slot.id]"
           :label="slot.label"
@@ -209,11 +225,24 @@
         <summary class="cursor-pointer select-none text-sm text-theme-text-secondary">
           Hooks and tokens
         </summary>
-        <dl class="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
+        <p class="mt-2 text-xs text-theme-text-muted">
+          Hover a hook to see what it selects{{ floating ? ", outlined in the app" : "" }}.
+        </p>
+        <!-- Two columns only with room for them: the floating panel is narrow. -->
+        <dl
+          class="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs"
+          :class="floating ? '' : 'sm:grid-cols-[auto_1fr]'">
           <template v-for="hook in HOOKS" :key="hook.name">
             <dt class="font-mono text-theme-text-link">
-              .{{ hook.name
-              }}<span v-if="hook.attributes" class="text-theme-text-faint">
+              <ThemeLocateButton
+                :label="`.${hook.name}`"
+                :active="isLocating({ kind: 'hook', name: hook.name })"
+                :describedby="cardId"
+                :data-testid="`theme-locate-hook-${hook.name}`"
+                @show="(el) => showLocate({ kind: 'hook', name: hook.name }, el)"
+                @hide="hideLocate"
+                >.{{ hook.name }}</ThemeLocateButton
+              ><span v-if="hook.attributes" class="text-theme-text-faint">
                 [{{ hook.attributes.join("] [") }}]</span
               >
             </dt>
@@ -259,6 +288,21 @@
       </SettingRow>
     </SettingsSection>
 
+    <ThemeSpecimenCard
+      v-if="locate"
+      :id="cardId"
+      :anchor="locate.anchor"
+      :specimen="specimenFor(locate.target)"
+      :title="locateTitle"
+      :note="locateNote"
+      :frame-vars="draftVars"
+      :scene-vars="sceneVars"
+      :outline="hooksFor(locate.target)" />
+    <ThemeLocateOverlay
+      v-if="floating && liveHooks.length"
+      :hooks="liveHooks"
+      @count="(n) => (liveCount = n)" />
+
     <ThemeUnsavedDialog
       v-if="leaveResolve"
       :name="draft.name"
@@ -292,7 +336,15 @@ import {
   cssExternalUrls,
   parseTheme,
 } from "@/services/theme/parse"
-import { resolveTokens } from "@/services/theme/resolve"
+import { resolveTokens, themeVariables } from "@/services/theme/resolve"
+import {
+  GRADIENT_SLOT_LABELS,
+  highlightFor,
+  hooksFor,
+  specimenFor,
+  withTokenHighlight,
+  type LocateTarget,
+} from "@/services/theme/specimens"
 import { CONTRAST_PAIRS, contrastRatio, toRgba } from "@/services/theme/contrast"
 import SettingsSection from "@/components/settings/ui/SettingsSection.vue"
 import SettingRow from "@/components/settings/ui/SettingRow.vue"
@@ -304,6 +356,9 @@ import GradientInput from "@/components/settings/ui/GradientInput.vue"
 import ThemeBackgroundSection from "./ThemeBackgroundSection.vue"
 import ThemeShareSection from "./ThemeShareSection.vue"
 import ThemeUnsavedDialog from "./ThemeUnsavedDialog.vue"
+import ThemeLocateButton from "./ThemeLocateButton.vue"
+import ThemeLocateOverlay from "./ThemeLocateOverlay.vue"
+import ThemeSpecimenCard from "./ThemeSpecimenCard.vue"
 import { setSettingsLeaveGuard } from "@/components/settings/shell/useSettingsNav"
 import { apiService } from "@/services/api"
 import { Permission } from "@/types/permissions"
@@ -391,10 +446,18 @@ const fontSlots = [
   },
 ]
 const gradientSlots: { id: GradientSlot; label: string; description: string }[] = [
-  { id: "app", label: "App", description: "Behind the whole app." },
-  { id: "sidebar", label: "Sidebars", description: "Room list and member list." },
-  { id: "header", label: "Headers", description: "Top bar of rooms and channels." },
-  { id: "accent", label: "Primary buttons", description: "Accent-colored buttons." },
+  { id: "app", label: GRADIENT_SLOT_LABELS.app, description: "Behind the whole app." },
+  { id: "sidebar", label: GRADIENT_SLOT_LABELS.sidebar, description: "Room list and member list." },
+  {
+    id: "header",
+    label: GRADIENT_SLOT_LABELS.header,
+    description: "Top bar of rooms and channels.",
+  },
+  {
+    id: "accent",
+    label: GRADIENT_SLOT_LABELS.accent,
+    description: "Accent-colored buttons.",
+  },
 ]
 
 function tokensOf(group: TokenGroup) {
@@ -472,14 +535,115 @@ const contrastWarnings = computed(() => {
   return out
 })
 
-// Live preview of valid states; the stored theme comes back on close.
+// "Where is this used?" (docs/specs/THEMES.md "Editor"). Hovering or
+// focusing a locate button shows a mock of the part of the app that uses the
+// setting (ThemeSpecimenCard). A token is swapped for a highlight color, in
+// the card and, in the floating editor, on the real app for a few pulses; a
+// hook or gradient is outlined instead (ThemeLocateOverlay on the app).
+const cardId = `theme-specimen-${uid}`
+/** A short pause, so sweeping the pointer down the list doesn't flash each row. */
+const LOCATE_DELAY_MS = 150
+/** Highlight on/off durations; ≤ 3 flashes a second, then it stays on. */
+const PULSE_MS = [450, 300, 450, 300] as const
+
+const locate = shallowRef<{ target: LocateTarget; anchor: HTMLElement } | null>(null)
+let pendingKey: string | null = null
+const pulseOn = ref(false)
+const liveCount = ref<number | null>(null)
+let locateTimer: ReturnType<typeof setTimeout> | undefined
+let pulseTimer: ReturnType<typeof setTimeout> | undefined
+
+function targetKey(t: LocateTarget): string {
+  return t.kind === "gradient" ? `gradient:${t.slot}` : `${t.kind}:${t.name}`
+}
+
+function isLocating(t: LocateTarget): boolean {
+  return !!locate.value && targetKey(locate.value.target) === targetKey(t)
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+}
+
+function pulse(step = 0) {
+  pulseOn.value = step % 2 === 0
+  if (step < PULSE_MS.length) pulseTimer = setTimeout(() => pulse(step + 1), PULSE_MS[step])
+}
+
+function showLocate(target: LocateTarget, anchor: HTMLElement) {
+  const key = targetKey(target)
+  if (pendingKey === key) return
+  hideLocate()
+  pendingKey = key
+  locateTimer = setTimeout(() => {
+    if (!anchor.isConnected) return
+    locate.value = { target, anchor }
+    if (target.kind !== "token") return
+    if (prefersReducedMotion()) pulseOn.value = true
+    else pulse()
+  }, LOCATE_DELAY_MS)
+}
+
+function hideLocate() {
+  clearTimeout(locateTimer)
+  clearTimeout(pulseTimer)
+  pendingKey = null
+  locate.value = null
+  pulseOn.value = false
+  liveCount.value = null
+}
+
+const highlightColor = computed(() => {
+  const t = locate.value?.target
+  return t?.kind === "token" ? highlightFor(toRgba(resolved.value[t.name])) : ""
+})
+
+/** The draft with the located token highlighted, while the pulse is on. */
+const highlighted = computed<ThemeDefinition | null>(() => {
+  const t = locate.value?.target
+  if (t?.kind !== "token" || !pulseOn.value) return null
+  return withTokenHighlight(clone(draft), t.name, highlightColor.value)
+})
+
+const draftVars = computed(() => (locate.value ? themeVariables(clone(draft)) : {}))
+const sceneVars = computed(() =>
+  highlighted.value ? themeVariables(highlighted.value) : draftVars.value,
+)
+
+/** Hooks outlined on the real app: only the floating editor has it in view. */
+const liveHooks = computed(() => (locate.value ? hooksFor(locate.value.target) : []))
+
+const locateTitle = computed(() => {
+  const t = locate.value?.target
+  if (!t) return ""
+  if (t.kind === "token") return TOKENS.find((x) => x.name === t.name)?.label ?? t.name
+  if (t.kind === "hook") return `.${t.name}`
+  return `${GRADIENT_SLOT_LABELS[t.slot]} gradient`
+})
+
+const locateNote = computed(() => {
+  const t = locate.value?.target
+  if (!t || !props.floating) return ""
+  if (t.kind === "token") return "Highlighted in the app"
+  if (liveCount.value === null) return ""
+  return liveCount.value === 0 ? "Not on screen now" : `${liveCount.value} on screen`
+})
+
+// Live preview of valid states; the stored theme comes back on close. In the
+// floating editor a located token flashes on the app too, while the panel
+// keeps the draft's own colors (pinnedVars) so it stays readable.
+const appHighlight = computed(() => (props.floating ? highlighted.value : null))
 watch(
-  draft,
+  [draft, appHighlight],
   () => {
     dirty.value = JSON.stringify(draft) !== savedJson
-    if (!parseError.value) themeStore.preview(clone(draft))
+    if (!parseError.value) themeStore.preview(appHighlight.value ?? clone(draft))
   },
   { deep: true, immediate: true },
+)
+watch(
+  () => props.floating && locate.value?.target.kind === "token",
+  (pin) => (themeEditorStore.pinnedVars = pin ? themeVariables(clone(draft)) : null),
 )
 
 function save(): boolean {
@@ -550,6 +714,8 @@ function remove() {
 }
 
 onUnmounted(() => {
+  hideLocate()
+  if (props.floating) themeEditorStore.pinnedVars = null
   stopLeaveGuard()
   leaveResolve.value?.(false)
   themeStore.preview(null)

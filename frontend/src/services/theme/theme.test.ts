@@ -27,6 +27,18 @@ import { resolveTokens, themeVariables } from "./resolve"
 import { CONTRAST_PAIRS, contrastRatio, parseRgba } from "./contrast"
 import { backgroundCss, backgroundImageUrl, variablesCss } from "./apply"
 import { BUILTIN_BACKGROUNDS, largerThanBaseQuery } from "./backgrounds"
+import {
+  GRADIENT_LOCATE,
+  HIGHLIGHT,
+  HIGHLIGHT_ALT,
+  HOOK_SPECIMEN,
+  SPECIMEN_IDS,
+  SPECIMEN_STAND_INS,
+  TOKEN_SPECIMEN,
+  highlightFor,
+  withTokenHighlight,
+  type SpecimenId,
+} from "./specimens"
 
 const SRC = join(__dirname, "..", "..")
 const ASSET = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -54,8 +66,15 @@ describe("hooks", () => {
   }
   walk(SRC)
 
+  // The editor's specimens are mocks that carry every hook on purpose; they
+  // don't count as the app using one.
+  const SPECIMEN_DIR = join("components", "themes", "specimens")
+
   it("every documented hook is used by a component", () => {
-    const all = [...vueFiles.values()].join("\n")
+    const all = [...vueFiles]
+      .filter(([file]) => !file.startsWith(SPECIMEN_DIR))
+      .map(([, src]) => src)
+      .join("\n")
     for (const hook of HOOKS) {
       expect(all, `${hook.name} is not used`).toMatch(new RegExp(`["'\\s]${hook.name}[\\s"']`))
     }
@@ -91,6 +110,75 @@ describe("hooks", () => {
         /:data-checked="[^"]*\|\| undefined"/,
       )
     }
+  })
+})
+
+describe("specimens (where is this used?)", () => {
+  const specimenSource = (id: SpecimenId) => {
+    const name = `Specimen${id[0].toUpperCase()}${id.slice(1)}.vue`
+    // The whole file: class lists may sit in the script (Tailwind reads both).
+    const src = readFileSync(join(SRC, "components", "themes", "specimens", name), "utf8")
+    // Plus the real components it shows (SettingsButton carries its own hooks).
+    const imported = [...src.matchAll(/from "@\/(components\/[^"]+\.vue)"/g)].map((m) =>
+      readFileSync(join(SRC, m[1]), "utf8"),
+    )
+    return [src, ...imported].join("\n")
+  }
+  const usesToken = (src: string, token: string) =>
+    new RegExp(`(theme-|--orb-)${token}(?![\\w-])`).test(src)
+  const usesHook = (src: string, hook: string) =>
+    new RegExp(`["'\\s]${SPECIMEN_STAND_INS[hook] ?? hook}[\\s"']`).test(src)
+
+  it("every token's specimen uses it", () => {
+    for (const t of TOKENS) {
+      const id = TOKEN_SPECIMEN[t.name]
+      expect(usesToken(specimenSource(id), t.name), `${t.name} not in specimen ${id}`).toBe(true)
+    }
+  })
+
+  it("every hook has a specimen that carries it", () => {
+    expect(Object.keys(HOOK_SPECIMEN).sort()).toEqual(HOOKS.map((h) => h.name).sort())
+    for (const hook of HOOKS) {
+      const id = HOOK_SPECIMEN[hook.name]
+      expect(usesHook(specimenSource(id), hook.name), `${hook.name} not in specimen ${id}`).toBe(
+        true,
+      )
+    }
+  })
+
+  it("every gradient slot's specimen carries its hooks", () => {
+    for (const [slot, { hooks, specimen }] of Object.entries(GRADIENT_LOCATE)) {
+      for (const hook of hooks) {
+        expect(usesHook(specimenSource(specimen), hook), `${slot}: ${hook}`).toBe(true)
+      }
+    }
+  })
+
+  it("never puts a stand-in's real hook in a specimen", () => {
+    for (const id of SPECIMEN_IDS) {
+      for (const hook of Object.keys(SPECIMEN_STAND_INS)) {
+        expect(new RegExp(`["'\\s]${hook}[\\s"']`).test(specimenSource(id)), `${id}: ${hook}`).toBe(
+          false,
+        )
+      }
+    }
+  })
+
+  it("picks a highlight that differs from the token", () => {
+    expect(highlightFor(null)).toBe(HIGHLIGHT)
+    expect(highlightFor([79, 70, 229, 1])).toBe(HIGHLIGHT)
+    expect(highlightFor([255, 0, 212, 1])).toBe(HIGHLIGHT_ALT)
+    expect(highlightFor([236, 72, 153, 1])).toBe(HIGHLIGHT_ALT)
+  })
+
+  it("highlights one token without touching the theme", () => {
+    const theme = parseTheme({ schema: 1, name: "T", base: "dark", tokens: { accent: "#123456" } })
+    const lit = withTokenHighlight(theme, "bg-secondary", HIGHLIGHT)
+    expect(lit.tokens["bg-secondary"]).toBe(HIGHLIGHT)
+    expect(lit.tokens.accent).toBe("#123456")
+    expect(theme.tokens["bg-secondary"]).toBeUndefined()
+    // An unset token that follows it follows the highlight too.
+    expect(resolveTokens(lit)["bg-elevated"]).toBe(HIGHLIGHT)
   })
 })
 

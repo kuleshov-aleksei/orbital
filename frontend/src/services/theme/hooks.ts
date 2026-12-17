@@ -45,6 +45,11 @@ export const HOOKS: readonly HookInfo[] = [
   { name: "orb-message", description: "One message.", attributes: ["data-mention"] },
   { name: "orb-reaction", description: "A reaction chip under a message." },
   { name: "orb-composer", description: "The message input bar." },
+  {
+    name: "orb-typing",
+    description:
+      'The "… is typing" line, floating just above the composer row; empty while nobody types.',
+  },
   { name: "orb-voice-grid", description: "The grid of participants in a voice room." },
   {
     name: "orb-voice-tile",
