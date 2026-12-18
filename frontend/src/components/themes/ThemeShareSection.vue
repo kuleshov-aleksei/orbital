@@ -2,7 +2,7 @@
   <SettingsSection
     id="theme-editor-share"
     title="Share"
-    description="An owner reviews themes before they appear in the gallery. Images from other sites are copied to the server when you submit.">
+    description="Themes with custom CSS are reviewed by an owner before they appear in the gallery; others are published right away. Images from other sites are copied to the server when you submit.">
     <SettingRow :label="statusLabel" :description="statusDescription" setting="theme-share">
       <div class="flex flex-wrap justify-end gap-2">
         <SettingsButton
@@ -18,7 +18,7 @@
           :disabled="busy || !canSubmit"
           data-testid="theme-share-submit"
           @click="submit">
-          {{ busy ? "Submitting…" : server ? "Submit new version" : "Submit for review" }}
+          {{ submitLabel }}
         </SettingsButton>
       </div>
     </SettingRow>
@@ -48,6 +48,8 @@ const props = defineProps<{
   /** Saves the editor's changes first; false when they can't be saved. */
   beforeSubmit: () => boolean
   canSubmit: boolean
+  /** The editor's current CSS is non-empty (unsaved edits included). */
+  hasCss: boolean
 }>()
 
 const gallery = useThemeGalleryStore()
@@ -66,6 +68,13 @@ const statusLabel = computed(() => {
   if (s.review === "denied")
     return s.definition ? `Published (v${s.version}), last version denied` : "Denied"
   return s.definition ? `Published (v${s.version})` : "Not published"
+})
+/** Without custom CSS the server publishes at once (no review). */
+const needsReview = computed(() => props.hasCss)
+const submitLabel = computed(() => {
+  if (busy.value) return needsReview.value ? "Submitting…" : "Publishing…"
+  if (needsReview.value) return server.value ? "Submit new version" : "Submit for review"
+  return server.value ? "Publish new version" : "Publish"
 })
 const statusDescription = computed(() =>
   server.value?.definition ? `${server.value.installs} installs` : undefined,

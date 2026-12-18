@@ -278,13 +278,16 @@ func (s *ThemeService) prepare(ctx context.Context, ownerID string, raw []byte) 
 }
 
 // Submit sends a new theme (themeID "") or a new version of the user's
-// theme for review. The published version, if any, stays live until the
-// new one is approved.
+// theme. A version with custom CSS waits for review, and the published
+// version, if any, stays live until it is approved; a version without custom
+// CSS is published at once (super admins can still take it down).
 func (s *ThemeService) Submit(ctx context.Context, ownerID, themeID string, raw []byte) (*ThemeView, error) {
 	def, stored, err := s.prepare(ctx, ownerID, raw)
 	if err != nil {
 		return nil, err
 	}
+	// Custom CSS is the only part that needs a human check.
+	autoPublish := def.CSS == ""
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	total, pending, err := s.repo.CountByOwner(ownerID)
@@ -297,7 +300,7 @@ func (s *ThemeService) Submit(ctx context.Context, ownerID, themeID string, raw 
 		if total >= MaxThemesPerUser {
 			return nil, fmt.Errorf("%w: at most %d themes per user", ErrThemeLimit, MaxThemesPerUser)
 		}
-		if pending >= MaxPendingThemesPerUser {
+		if !autoPublish && pending >= MaxPendingThemesPerUser {
 			return nil, fmt.Errorf("%w: at most %d themes waiting for review", ErrThemeLimit, MaxPendingThemesPerUser)
 		}
 		t = &models.Theme{ID: uuid.New().String(), OwnerID: ownerID, Base: def.Base, CreatedAt: now}
@@ -311,9 +314,18 @@ func (s *ThemeService) Submit(ctx context.Context, ownerID, themeID string, raw 
 		if t.OwnerID != ownerID {
 			return nil, ErrThemeForbidden
 		}
-		if t.Review != models.ThemeReviewPending && pending >= MaxPendingThemesPerUser {
+		if !autoPublish && t.Review != models.ThemeReviewPending && pending >= MaxPendingThemesPerUser {
 			return nil, fmt.Errorf("%w: at most %d themes waiting for review", ErrThemeLimit, MaxPendingThemesPerUser)
 		}
+	}
+	t.SubmittedAt = now
+	if autoPublish {
+		// Replaces any version still waiting for review.
+		publish(t, def, string(stored), "", nil, now)
+		if err := s.repo.Save(t); err != nil {
+			return nil, err
+		}
+		return s.view(t, true, false), nil
 	}
 	if !t.Published() {
 		// The gallery name changes only on approval.
@@ -323,7 +335,6 @@ func (s *ThemeService) Submit(ctx context.Context, ownerID, themeID string, raw 
 	t.Review = models.ThemeReviewPending
 	t.ReviewNote = ""
 	t.UpdatedAt = now
-	t.SubmittedAt = now
 	if err := s.repo.Save(t); err != nil {
 		return nil, err
 	}
@@ -364,16 +375,23 @@ func (s *ThemeService) Approve(adminID, id string) (*ThemeView, error) {
 		return nil, err
 	}
 	now := s.nowMS()
-	t.Definition, t.Pending = t.Pending, ""
-	t.Version++
-	t.Name, t.Description, t.Base, t.HasCSS = def.Name, def.Description, def.Base, def.CSS != ""
-	t.Review, t.ReviewNote, t.ReviewedBy, t.ReviewedAt, t.UpdatedAt = models.ThemeReviewNone, "", adminID, &now, now
+	publish(t, &def, t.Pending, adminID, &now, now)
 	if err := s.repo.Save(t); err != nil {
 		return nil, err
 	}
 	v := s.view(t, true, false)
 	s.notify(t.OwnerID, v)
 	return v, nil
+}
+
+// publish makes raw (def as stored JSON) the live version and clears any
+// pending one. reviewerID and reviewedAt are empty for versions published
+// without review.
+func publish(t *models.Theme, def *ThemeDefinition, raw, reviewerID string, reviewedAt *int64, now int64) {
+	t.Definition, t.Pending = raw, ""
+	t.Version++
+	t.Name, t.Description, t.Base, t.HasCSS = def.Name, def.Description, def.Base, def.CSS != ""
+	t.Review, t.ReviewNote, t.ReviewedBy, t.ReviewedAt, t.UpdatedAt = models.ThemeReviewNone, "", reviewerID, reviewedAt, now
 }
 
 // Deny refuses the pending version, or with takeDown also unpublishes the

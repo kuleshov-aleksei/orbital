@@ -60,8 +60,9 @@ export const useThemeGalleryStore = defineStore("themeGallery", () => {
   }
 
   /**
-   * Sends a local draft for review (a new version when it was sent before).
-   * The server copies external images; the draft takes the rewritten CSS.
+   * Sends a local draft (a new version when it was sent before). With custom
+   * CSS it waits for review; without, the server publishes it at once. The
+   * server copies external images; the draft takes the stored version.
    */
   async function submitDraft(draftId: string): Promise<ServerTheme> {
     const themeStore = useThemeStore()
@@ -70,7 +71,8 @@ export const useThemeGalleryStore = defineStore("themeGallery", () => {
     const sent = await apiService.submitTheme(parseTheme(draft.theme), draft.serverId)
     upsertMine(sent)
     themeStore.linkDraft(draftId, sent.id)
-    if (sent.pending_definition) themeStore.saveDraft(draftId, parseTheme(sent.pending_definition))
+    const stored = sent.pending_definition ?? (sent.review === "" ? sent.definition : undefined)
+    if (stored) themeStore.saveDraft(draftId, parseTheme(stored))
     return sent
   }
 

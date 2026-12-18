@@ -71,9 +71,13 @@ func decodeTheme(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
 	return v
 }
 
+// reviewCSS is valid custom CSS: a submission with it waits for review.
+const reviewCSS = `.orb-app { color: #ff0000 }`
+
+// submit sends a theme with custom CSS (it waits for review).
 func (f *themeFixture) submit(t *testing.T, as, name string) string {
 	t.Helper()
-	rec := f.do(t, as, f.h.Submit, http.MethodPost, nil, themeBody(name, ""))
+	rec := f.do(t, as, f.h.Submit, http.MethodPost, nil, themeBody(name, reviewCSS))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("submit as %s: %d %s", as, rec.Code, rec.Body.String())
 	}
@@ -148,7 +152,7 @@ func TestThemeReviewFlow(t *testing.T) {
 	}
 
 	// A new version waits for review; the approved one stays live.
-	rec := f.do(t, "user", f.h.Submit, http.MethodPut, map[string]string{"id": id}, themeBody("Sunset v2", ""))
+	rec := f.do(t, "user", f.h.Submit, http.MethodPut, map[string]string{"id": id}, themeBody("Sunset v2", reviewCSS))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("resubmit: %d %s", rec.Code, rec.Body.String())
 	}
@@ -285,7 +289,101 @@ func TestThemeLimits(t *testing.T) {
 	for i := 0; i < service.MaxPendingThemesPerUser; i++ {
 		f.submit(t, "user", "T")
 	}
-	if rec := f.do(t, "user", f.h.Submit, http.MethodPost, nil, themeBody("One too many", "")); rec.Code != http.StatusConflict {
+	if rec := f.do(t, "user", f.h.Submit, http.MethodPost, nil, themeBody("One too many", reviewCSS)); rec.Code != http.StatusConflict {
 		t.Fatalf("pending limit: %d, want 409", rec.Code)
+	}
+}
+
+func (f *themeFixture) pendingIDs(t *testing.T) []string {
+	t.Helper()
+	rec := f.do(t, "owner", f.h.Pending, http.MethodGet, nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("pending queue: %d %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Themes []map[string]any `json:"themes"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode queue %q: %v", rec.Body.String(), err)
+	}
+	ids := []string{}
+	for _, th := range out.Themes {
+		ids = append(ids, th["id"].(string))
+	}
+	return ids
+}
+
+func TestThemeSubmitWithoutCSSPublishesImmediately(t *testing.T) {
+	f := newThemeFixture(t, true)
+	rec := f.do(t, "user", f.h.Submit, http.MethodPost, nil, themeBody("Plain", ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("submit: %d %s", rec.Code, rec.Body.String())
+	}
+	v := decodeTheme(t, rec)
+	id := v["id"].(string)
+	if v["review"] != "" || v["version"].(float64) != 1 || v["definition"] == nil {
+		t.Fatalf("not published at once: %v", v)
+	}
+	if names := f.galleryNames(t); len(names) != 1 || names[0] != "Plain" {
+		t.Fatalf("gallery: %v", names)
+	}
+	if q := f.pendingIDs(t); len(q) != 0 {
+		t.Fatalf("CSS-free theme in the review queue: %v", q)
+	}
+	// Another user can open it.
+	if rec := f.do(t, "mod", f.h.Get, http.MethodGet, map[string]string{"id": id}, nil); rec.Code != http.StatusOK {
+		t.Fatalf("other user get: %d", rec.Code)
+	}
+
+	// A CSS-free update goes live too.
+	rec = f.do(t, "user", f.h.Submit, http.MethodPut, map[string]string{"id": id}, themeBody("Plain v2", ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update: %d %s", rec.Code, rec.Body.String())
+	}
+	if v := decodeTheme(t, rec); v["version"].(float64) != 2 {
+		t.Fatalf("update version: %v", v["version"])
+	}
+	if names := f.galleryNames(t); len(names) != 1 || names[0] != "Plain v2" {
+		t.Fatalf("gallery after update: %v", names)
+	}
+
+	// An update with CSS waits; v2 stays live.
+	rec = f.do(t, "user", f.h.Submit, http.MethodPut, map[string]string{"id": id}, themeBody("Plain v3", reviewCSS))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("CSS update: %d %s", rec.Code, rec.Body.String())
+	}
+	if v := decodeTheme(t, rec); v["review"] != "pending" {
+		t.Fatalf("CSS update not pending: %v", v["review"])
+	}
+	if names := f.galleryNames(t); len(names) != 1 || names[0] != "Plain v2" {
+		t.Fatalf("gallery during review: %v", names)
+	}
+	if q := f.pendingIDs(t); len(q) != 1 || q[0] != id {
+		t.Fatalf("queue: %v", q)
+	}
+
+	// Dropping the CSS again publishes and empties the queue.
+	rec = f.do(t, "user", f.h.Submit, http.MethodPut, map[string]string{"id": id}, themeBody("Plain v4", ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("CSS-free update over pending: %d %s", rec.Code, rec.Body.String())
+	}
+	if v := decodeTheme(t, rec); v["review"] != "" || v["version"].(float64) != 3 || v["pending_definition"] != nil {
+		t.Fatalf("not published over pending: %v", v)
+	}
+	if q := f.pendingIDs(t); len(q) != 0 {
+		t.Fatalf("queue after CSS-free update: %v", q)
+	}
+	if names := f.galleryNames(t); len(names) != 1 || names[0] != "Plain v4" {
+		t.Fatalf("gallery after CSS-free update: %v", names)
+	}
+}
+
+func TestThemePendingLimitIgnoresCSSFreeSubmissions(t *testing.T) {
+	f := newThemeFixture(t, true)
+	for i := 0; i < service.MaxPendingThemesPerUser; i++ {
+		f.submit(t, "user", "T")
+	}
+	if rec := f.do(t, "user", f.h.Submit, http.MethodPost, nil, themeBody("Plain", "")); rec.Code != http.StatusOK {
+		t.Fatalf("CSS-free submit at the pending limit: %d %s", rec.Code, rec.Body.String())
 	}
 }

@@ -278,7 +278,8 @@
       v-if="canSubmit"
       :draft-id="draftId"
       :before-submit="save"
-      :can-submit="!parseError" />
+      :can-submit="!parseError"
+      :has-css="!!draft.css" />
 
     <SettingsSection id="theme-editor-danger" title="Delete" danger>
       <SettingRow label="Delete this theme" description="Removes it from this device.">

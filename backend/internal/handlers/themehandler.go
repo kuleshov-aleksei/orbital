@@ -109,7 +109,8 @@ func (h *ThemeHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 // Submit handles POST /api/themes (new theme) and PUT /api/themes/{id}
-// (new version): both wait for review.
+// (new version): versions with custom CSS wait for review, others are
+// published at once.
 func (h *ThemeHandler) Submit(w http.ResponseWriter, r *http.Request) {
 	sub, ok := requireServerPerm(w, r, h.permissions, permissions.SubmitThemes)
 	if !ok {
