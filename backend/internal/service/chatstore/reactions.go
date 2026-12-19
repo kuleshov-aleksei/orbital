@@ -45,6 +45,17 @@ func ValidReactionEmoji(emoji string) bool {
 // ToggleReaction adds or removes a user's reaction. Reactions keep the order
 // of the first reaction; an emoji with no users left disappears.
 func (s *Service) ToggleReaction(ctx context.Context, id, userID, emoji string) (*Message, error) {
+	return s.react(ctx, id, userID, emoji, nil)
+}
+
+// SetReaction adds (on) or removes a user's reaction; a no-op when it is
+// already in that state (the bot API's PUT and DELETE are idempotent).
+func (s *Service) SetReaction(ctx context.Context, id, userID, emoji string, on bool) (*Message, error) {
+	return s.react(ctx, id, userID, emoji, &on)
+}
+
+// react toggles a reaction, or sets it when want is not nil.
+func (s *Service) react(ctx context.Context, id, userID, emoji string, want *bool) (*Message, error) {
 	if !ValidReactionEmoji(emoji) {
 		return nil, invalid("unsupported emoji")
 	}
@@ -55,6 +66,10 @@ func (s *Service) ToggleReaction(ctx context.Context, id, userID, emoji string) 
 				idx = i
 				break
 			}
+		}
+		has := idx >= 0 && contains(m.Reactions[idx].UserIDs, userID)
+		if want != nil && *want == has {
+			return nil, nil // already so: nothing to write
 		}
 		switch {
 		case idx < 0:

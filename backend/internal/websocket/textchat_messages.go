@@ -188,6 +188,7 @@ func (h *Hub) publishNewMessage(tc *TextChat, msg *chatstore.Message, nonce stri
 		return payload
 	})
 	h.pushMessage(tc, msg, h.pingMentions(tc, msg))
+	h.pingBots(tc, msg)
 	if msg.Command == nil && msg.Poll == nil {
 		tc.Previews.Schedule(msg, h.broadcastUpdated)
 	}
@@ -326,8 +327,16 @@ func (c *Client) handleTextMessageEdit(data interface{}) {
 		c.sendStoreError(err, "", req.MessageID)
 		return
 	}
-	c.hub.broadcastUpdated(msg)
-	tc.Previews.Schedule(msg, c.hub.broadcastUpdated)
+	c.hub.afterEdit(tc, msg)
+}
+
+// afterEdit publishes an edited message (user and bot edits).
+func (h *Hub) afterEdit(tc *TextChat, msg *chatstore.Message) {
+	h.broadcastUpdated(msg)
+	tc.Previews.Schedule(msg, h.broadcastUpdated)
+	if ev := h.botEventSink(); ev != nil {
+		ev.MessageUpdated(msg)
+	}
 }
 
 type textSuppressEmbedsRequest struct {
@@ -395,6 +404,12 @@ func (c *Client) handleTextMessageDelete(data interface{}) {
 		c.sendStoreError(err, "", req.MessageID)
 		return
 	}
+	c.hub.afterDelete(tc, msg)
+}
+
+// afterDelete cleans up after a deleted message and tells clients (user
+// and bot deletes).
+func (h *Hub) afterDelete(tc *TextChat, msg *chatstore.Message) {
 	if msg.Poll != nil {
 		if err := tc.PollDeadlines.DeleteByMessage(msg.ID); err != nil {
 			log.Printf("[TextChat] Failed to cancel the due date of poll %s: %v", msg.ID, err)
@@ -406,15 +421,18 @@ func (c *Client) handleTextMessageDelete(data interface{}) {
 			log.Printf("[TextChat] Failed to cancel reminder of message %s: %v", msg.ID, err)
 		}
 	}
-	c.hub.broadcastText(msg.RoomID, models.WebSocketMessage{
+	h.broadcastText(msg.RoomID, models.WebSocketMessage{
 		Type: "text_message_deleted",
 		Data: map[string]any{"room_id": msg.RoomID, "id": msg.ID, "newest_seq": tc.Store.NewestSeq(msg.RoomID)},
 	})
-	c.hub.closeCollab(msg.ID, "deleted")
+	h.closeCollab(msg.ID, "deleted")
 	if tc.Media != nil && len(msg.Attachments) > 0 {
 		if err := tc.Media.RemoveForMessage(msg.ID); err != nil {
 			log.Printf("[TextChat] Failed to remove attachments of deleted message %s: %v", msg.ID, err)
 		}
+	}
+	if ev := h.botEventSink(); ev != nil {
+		ev.MessageDeleted(msg)
 	}
 }
 

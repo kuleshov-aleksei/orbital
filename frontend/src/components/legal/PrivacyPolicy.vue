@@ -86,6 +86,12 @@
         confirmation or password reset), without the links in them.
       </li>
       <li>
+        <strong>Bots you make.</strong> In Settings → Developer: each bot's name, avatar,
+        description, the links to its own privacy policy and terms, the access it asked for, and
+        that you own it. Its token is stored only in a form that can't be turned back into the
+        token.
+      </li>
+      <li>
         <strong>Themes you share.</strong> Themes you submit to the gallery, the images you upload
         for them, and copies of any images from other websites that a theme uses (our server
         downloads them when you submit, so viewers never contact those sites). Themes you only keep
@@ -136,6 +142,16 @@
       <li>
         <strong>Administrators</strong> can see account details, logs you sent and usage totals, and
         can delete accounts and content.
+      </li>
+      <li>
+        <strong>Bots</strong> are programs run by members, or by people they work with, outside our
+        servers. The server owner checks each bot, and what it may do, before it can join. A bot
+        receives a message only when it's addressed to it: you mention the bot or its role, reply to
+        its message with the reply ping on, or write to it in a direct message. It then gets that
+        message, with any file details, and your member ID, nickname and avatar. Like a member, a
+        bot can also open a message in a channel it can see if it knows the message, and look up
+        members' public profiles. What a bot's operator does with this is covered by the bot's own
+        privacy policy, linked from its profile; we don't control it.
       </li>
       <li>
         <strong>Shared themes</strong> are checked by the server owner before they appear in the
@@ -209,6 +225,11 @@
       <li>
         <strong>Direct messages:</strong> until their author deletes them. They stay for the other
         person after one of you deletes the account.
+      </li>
+      <li>
+        <strong>Bots:</strong> until their owner deletes them or their own account. Their messages
+        stay, like a deleted member's. What a bot received is kept by its operator under the bot's
+        own privacy policy.
       </li>
       <li>
         <strong>Blocked members:</strong> until you unblock them or either account is deleted.

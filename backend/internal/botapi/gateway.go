@@ -60,11 +60,13 @@ type Gateway struct {
 	heartbeat       time.Duration
 	identifyTimeout time.Duration
 	now             func() time.Time
-	upgrader  websocket.Upgrader
+	upgrader        websocket.Upgrader
 
 	mu           sync.Mutex
 	conns        map[string]*conn     // bot id -> its live connection
 	lastIdentify map[string]time.Time // bot id -> last identify (rate limit)
+	// users looks up message authors (SetUsers); nil names them by id.
+	users func(userID string) *models.User
 }
 
 // NewGateway creates the gateway. presence may be nil (tests).
@@ -108,6 +110,10 @@ type conn struct {
 	lastIntents string
 
 	lastTouch time.Time
+
+	// pings remembers the messages this connection got as pings, for
+	// message_update and message_delete (events.go).
+	pings pingMemory
 }
 
 func (c *conn) frame(f Frame) bool {

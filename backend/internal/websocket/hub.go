@@ -55,6 +55,9 @@ type Hub struct {
 	textLimiter *ratelimit.Limiter
 	// Messages created per (user, nonce), so outbox resends don't duplicate.
 	textNonces *sentNonces
+	// botEvents receives the message events bots get (the bot gateway,
+	// docs/specs/BOTS.md §8.1); nil without bots.
+	botEvents BotEvents
 	// Per (user, channel) push cooldown (see textchat_push.go).
 	textPushes *pushThrottle
 	// Live co-editing sessions of community posts (textchat_collab.go).

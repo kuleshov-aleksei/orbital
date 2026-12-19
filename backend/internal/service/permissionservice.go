@@ -30,6 +30,9 @@ type Subject struct {
 	UserID  string
 	IsOwner bool // the single super admin
 	IsGuest bool
+	// IsBot marks a bot account (docs/specs/BOTS.md). It changes no
+	// permission: bots are checked like everyone else.
+	IsBot bool
 }
 
 // SubjectFromUser builds a Subject from a user record.
@@ -38,6 +41,7 @@ func SubjectFromUser(u *models.User) Subject {
 		UserID:  u.ID,
 		IsOwner: u.Role == models.RoleSuperAdmin,
 		IsGuest: u.IsGuest || u.Role == models.RoleGuest,
+		IsBot:   u.IsBot,
 	}
 }
 

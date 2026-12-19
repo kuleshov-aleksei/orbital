@@ -391,6 +391,9 @@ func main() {
 		botService.OnKick(botGateway.Kick)
 		botService.OnAccessChanged(botGateway.AccessChanged)
 		permissionService.Subscribe(func(service.PermissionChange) { botGateway.PermissionsChanged() })
+		// Message pings and updates reach bots through the gateway (§8.1).
+		botGateway.SetUsers(userLookup)
+		wsHub.SetBotEvents(botGateway)
 	}
 
 	// Account deletion: one erase path for "Delete my account" and the admin panel.
@@ -896,6 +899,10 @@ func main() {
 	// token, never a user JWT.
 	if botGateway != nil {
 		r.Handle("/api/bot/v1/gateway", botGateway)
+		// REST API v1 (§4): the same checks as users, with the bot's subject.
+		botapi.NewREST(botapi.RESTDeps{
+			Bots: botService, Chat: wsHub, Perms: permissionService, DMs: dmService, Users: userLookup,
+		}).Register(r)
 	}
 
 	// Global WebSocket endpoint for receiving broadcasts (like room creation)

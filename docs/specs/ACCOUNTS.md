@@ -46,6 +46,7 @@ A change that collects new personal data, stores it longer, or sends it to a new
 
 - no third-party analytics/ads;
 - outside services are limited to Google/Discord sign-in, Firebase push, the SMTP relay for account email, link-preview fetches (server-side), and the client-side loads listed in §4 (Klipy/Giphy GIFs, Discord/Google avatar URLs, YouTube player after a click);
+- bots (docs/specs/BOTS.md) are third parties approved by the server owner: a bot receives only messages that ping it (mention of it or its role, a reply with the ping on, its DMs) with the author's id, nickname and avatar, and can fetch messages in channels it can view and public profiles; its operator's own privacy policy applies;
 - OCR/image search runs on our own Immich ML;
 - calls are never recorded; messages are not end-to-end encrypted;
 - call history (`user_sessions`) is kept while the account exists and, unlinked, after deletion;

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 )
 
@@ -20,6 +21,14 @@ import (
 var (
 	// ErrDMSelf: a user cannot message themselves.
 	ErrDMSelf = errors.New("cannot message yourself")
+	// ErrDMUserNotFound: the other user doesn't exist (or was deleted).
+	ErrDMUserNotFound = errors.New("user not found")
+	// ErrDMNoPermission: the caller lacks send_direct_messages.
+	ErrDMNoPermission = errors.New("missing permission")
+	// ErrDMCantReceive: the other user lacks send_direct_messages.
+	ErrDMCantReceive = errors.New("this user can't receive direct messages")
+	// ErrDMBlocked: one of the two blocked the other.
+	ErrDMBlocked = errors.New("direct messages with this user are blocked")
 )
 
 // DMSummary is one of a user's direct messages.
@@ -154,6 +163,39 @@ func (s *DirectMessageService) ListFor(userID string) []DMSummary {
 	s.mu.RUnlock()
 	sort.Slice(out, func(i, j int) bool { return out[i].RoomID < out[j].RoomID })
 	return out
+}
+
+// Open returns sub's DM with the target user, creating it on first use,
+// under the rules for starting one: both sides need send_direct_messages
+// and neither blocked the other. An existing DM the caller can still view
+// is always reopened (to read it), whatever changed since. Users and bots
+// (POST /api/bot/v1/dms) share this path. lookup returns a live user or nil.
+func (s *DirectMessageService) Open(ps *PermissionService, sub Subject, targetID string,
+	lookup func(userID string) *models.User) (roomID string, created bool, err error) {
+	if targetID == sub.UserID {
+		return "", false, ErrDMSelf
+	}
+	if id := s.RoomFor(sub.UserID, targetID); id != "" && ps.CanInRoom(sub, id, permissions.ViewRoom) {
+		return id, false, nil
+	}
+	target := lookup(targetID)
+	if target == nil {
+		return "", false, ErrDMUserNotFound
+	}
+	if !ps.CanServer(sub, permissions.SendDirectMessages) {
+		return "", false, ErrDMNoPermission
+	}
+	if !ps.CanServer(SubjectFromUser(target), permissions.SendDirectMessages) {
+		return "", false, ErrDMCantReceive
+	}
+	if s.Blocked(sub.UserID, targetID) {
+		return "", false, ErrDMBlocked
+	}
+	room, created, err := s.GetOrCreate(sub.UserID, targetID)
+	if err != nil {
+		return "", false, err
+	}
+	return room.ID, created, nil
 }
 
 // GetOrCreate returns the pair's DM room, creating it on first use. The

@@ -28,8 +28,19 @@ func New() *Limiter {
 }
 
 func (l *Limiter) Allow(key string, limit int, window time.Duration) (bool, time.Duration) {
-	if limit <= 0 || window <= 0 {
+	ok, _, retryAfter := l.Take(key, limit, window)
+	if ok {
 		return true, 0
+	}
+	return false, retryAfter
+}
+
+// Take is Allow that also reports the hits left in the window after this
+// one, and when the oldest hit leaves it (the retry delay when refused).
+// Used for X-RateLimit-* headers.
+func (l *Limiter) Take(key string, limit int, window time.Duration) (ok bool, remaining int, reset time.Duration) {
+	if limit <= 0 || window <= 0 {
+		return true, 0, 0
 	}
 
 	now := l.now()
@@ -54,17 +65,14 @@ func (l *Limiter) Allow(key string, limit int, window time.Duration) (bool, time
 	b.lastSeen = now
 
 	if len(recent) >= limit {
-		retryAfter := recent[0].Add(window).Sub(now)
-		if retryAfter < 0 {
-			retryAfter = 0
-		}
+		reset = max(recent[0].Add(window).Sub(now), 0)
 		l.pruneLocked(now)
-		return false, retryAfter
+		return false, 0, reset
 	}
 
 	b.hits = append(b.hits, now)
 	l.pruneLocked(now)
-	return true, 0
+	return true, limit - len(b.hits), b.hits[0].Add(window).Sub(now)
 }
 
 func (l *Limiter) pruneLocked(now time.Time) {

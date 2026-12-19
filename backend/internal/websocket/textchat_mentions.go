@@ -78,8 +78,13 @@ func (h *Hub) mentionTargets(tc *TextChat, msg *chatstore.Message) []string {
 	now := tc.Store.Now()
 	out := make([]string, 0, len(targets))
 	for userID := range targets {
-		if ps != nil && !ps.CanInRoom(ps.SubjectByID(userID), msg.RoomID, permissions.ViewRoom) {
-			continue
+		if ps != nil {
+			sub := ps.SubjectByID(userID)
+			// Bots get pings through the bot gateway (pingBots), never as
+			// text_mention or push.
+			if sub.IsBot || !ps.CanInRoom(sub, msg.RoomID, permissions.ViewRoom) {
+				continue
+			}
 		}
 		if userID == reminderFor {
 			out = append(out, userID)

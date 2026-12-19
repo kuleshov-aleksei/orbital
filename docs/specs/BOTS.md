@@ -100,7 +100,8 @@ Bots choose event families (**intents**) in `identify`. The server grants only t
 Always sent, whatever the intents: `bot_permissions_update {permissions, intents}` and `command_registry_update {removed: [name]}`.
 
 - `message_create` carries `ping_reason`: `mention`, `role`, `reply` or `dm` (the first that applies, in that order).
-- `message_update` and `message_delete` are sent only for messages the bot received as a ping or wrote itself.
+- `message_update` (the text was edited) and `message_delete {id, room_id}` are sent only for messages the bot wrote, or received as a ping **on the current connection** (the gateway remembers the latest 2000 per connection; nothing survives a reconnect).
+- Messages use the API's own `Message` type (`botapi/types.go`): `{id, room_id, author: {id, name, avatar_url, is_bot}, content, created_at_ts, edited_at_ts, reply_to_id, mention_user_ids, mention_role_ids, attachments, reactions: [{emoji, count, me}], poll?, pinned}`, times in Unix ms. A poll is the bot's own view (results once it voted or the poll closed). `message_create` adds `ping_reason`.
 - **Every event is filtered per bot through `PermissionService`**: the bot needs `ViewRoom` on the event's room, exactly as a user would. Events from DMs reach only a bot that is a member.
 
 ## 4. REST API
@@ -123,7 +124,10 @@ Base path `/api/bot/v1`. The API has its **own types** (`backend/internal/botapi
 Conventions:
 
 - **Errors:** `{code, message, errors?: {field: reason}}` with the HTTP status (`400`, `401`, `403`, `404`, `409`, `413`, `429`, `503`).
-- **Idempotency:** `POST`s accept `Idempotency-Key` (≤ 64 chars). The same key within 24 h returns the first result, like the message `nonce` (`websocket/textchat_nonce.go`).
+- **Idempotency:** `POST`s accept `Idempotency-Key` (≤ 64 chars). The same key on the same method and path within 24 h returns the first answer again, with `Idempotent-Replayed: true`, like the message `nonce` (`websocket/textchat_nonce.go`). `5xx` and `429` answers are not kept (the retry runs anew); a retry while the first request still runs gets `409 {code: "idempotency_key_in_use"}`. Kept in memory: a restart forgets the keys.
+- **Reactions:** `PUT` adds and `DELETE` removes; both are idempotent. The emoji is URL-encoded in the path (a unicode emoji or `custom:<id>`).
+- **Uploads:** `POST /rooms/{id}/attachments` takes `multipart/form-data` with a `file` field and answers `{upload_id, attachment}`; send the id in `upload_ids` of a message in the same channel. Needs `send_messages` and `attach_files`.
+- **Not yet:** `components` in a message is refused with `400 {code: "not_supported"}` until phase 4, rather than dropped. Bots don't run the built-in slash commands: a message starting with `/` is posted as it is.
 - **Rate limits:** a per-bot global bucket (50 requests / s) plus per-route buckets (messages: 5 per 5 s per channel, as for users). Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; a `429` body is `{code: "rate_limited", retry_after_ms}`. Uses `backend/internal/ratelimit`.
 - Message content, polls and attachments follow the user rules in [CHAT_SYSTEM.md](CHAT_SYSTEM.md) (2000 characters, `NormalizePoll`, quotas).
 
@@ -201,7 +205,8 @@ CREATE TABLE bot_ownership_transfers (
 
 ### 8.1 Pings and messages
 
-- Hook: `mentionTargets` / `pingMentions` (`backend/internal/websocket/textchat_mentions.go`) and the DM path. Targets that are bots go to the bot dispatcher instead of `text_mention` and push.
+- Hook: `publishNewMessage` calls `pingBots` (`backend/internal/websocket/bot_messages.go`), which hands each pinged bot to `BotEvents` (the gateway, `botapi/events.go`). `mentionTargets` skips bots, so they never get `text_mention` or a push. Bot actions come back through the hub's `SendAs` / `EditAs` / `DeleteAs` / `ReactAs` / `ClosePollAs` / `UploadAs`: the socket handlers' checks with the bot's subject, and the same per-channel send limit (5 per 5 s). The DM rules live in `DirectMessageService.Open`, shared by `POST /api/dms` and `POST /api/bot/v1/dms`.
+- System messages (reminders, poll results) never ping a bot.
 - A role mention reaches a bot when the role is the bot's managed role.
 - A reply to a bot message reaches it only when `reply_ping` is on, the same rule as for users.
 - **DMs:** users can open a DM with a bot, and a bot can open a DM with a user (`POST /api/bot/v1/dms {user_id}`), under the same rules as between users: both sides need `send_direct_messages`, and blocks apply. Every message in that DM reaches the bot. DM privacy is unchanged: only the two members read it.
@@ -304,7 +309,7 @@ Bots send user data to third parties (the bot operators): the content of message
 |---|---|
 | 0 | This spec |
 | 1 | Migrations, bot users, developer portal (create, edit, avatar, token, delete, transfer), super admin review, gateway (hello, identify, ready, heartbeats, close codes), presence and badge, refusing bots on login, `/ws`, voice and LiveKit |
-| 2 | Ping delivery (mention, role, reply, DM), REST messages, reactions, attachments, polls, rate limits, idempotency, privacy policy update |
+| 2 | Ping delivery (mention, role, reply, DM), REST messages, reactions, attachments, polls, rate limits, idempotency, privacy policy update. **Done 2026-12-19**: `GET /me`, `GET /users/{id}`, messages, reactions, uploads, poll close, `POST /dms`. `PATCH /me` is left for later |
 | 3 | Slash command registry and 12 h janitor, typed options in the composer, interactions (callback, defer, follow-ups), ephemeral replies |
 | 4 | Components: validation, renderer, buttons, media gallery, modals with text inputs |
 | 5 | Roles, rooms and overwrites; `voice_states`, `members` and `rooms` intents; live permission changes |
