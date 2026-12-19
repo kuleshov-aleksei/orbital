@@ -131,7 +131,8 @@ watch(myId, (id) => {
 // it inside the call area at any window size without measuring.
 const rootEl = useTemplateRef<HTMLDivElement>("rootEl")
 const positionStyle = computed(() => ({
-  ...(props.bottomOffset ? { bottom: `calc(6rem + ${props.bottomOffset}px)` } : {}),
+  // Stand clear of the call strip (with a gap), so its buttons stay easy to reach
+  ...(props.bottomOffset ? { bottom: `calc(6rem + 0.75rem + ${props.bottomOffset}px)` } : {}),
   left: `calc(1rem + (100% - 2rem) * ${ny.treeX})`,
   transform: `translateX(calc(-100% * ${ny.treeX}))`,
 }))
@@ -211,8 +212,10 @@ watch(
 }
 
 /* Roughly the tree's outline: clip-path also limits hit testing, so presses
-   beside the tree still reach the call underneath. */
+   beside the tree still reach the call underneath. It stops above the bottom
+   tiers, so the tree never steals clicks from what sits just below it (the
+   call strip's buttons, a stream's controls). */
 .ny-tree-grab {
-  clip-path: polygon(50% 0%, 97% 92%, 50% 100%, 3% 92%);
+  clip-path: polygon(50% 0%, 90% 75%, 50% 80%, 10% 75%);
 }
 </style>
