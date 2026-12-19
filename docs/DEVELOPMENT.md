@@ -50,7 +50,7 @@ Each one has a matching `*-down` command. Without a service, its feature turns i
 | `make dev-electron` | Run the Electron app in dev mode |
 | `make build` | Build frontend and backend |
 | `make run-built` | Run the production build locally (nginx + binary) |
-| `make lint` | Lint changed and untracked files (ESLint runs with `--fix`) |
+| `make lint` | Lint changed and untracked files (ESLint runs with `--fix`), typecheck frontend and Electron |
 | `make lint-full` | Lint all frontend sources |
 | `make check` | Frontend type check |
 | `make test` | Full test suite (Playwright e2e in Docker) |

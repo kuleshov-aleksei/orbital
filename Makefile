@@ -152,6 +152,10 @@ lint:
 	./scripts/check-theme-colors.sh
 	@echo "Running frontend linter..."
 	cd frontend && pnpm run lint
+	@echo "Running frontend typecheck..."
+	cd frontend && pnpm run typecheck
+	@echo "Running electron typecheck..."
+	cd electron && pnpm run typecheck
 	@echo "Running backend linter..."
 	cd backend && golangci-lint run
 

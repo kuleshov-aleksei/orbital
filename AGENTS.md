@@ -44,7 +44,7 @@ A simple, blazingly fast voice chat app for 5–10 people (LiveKit SFU), with Di
 
 - **External dependencies**: read third-party docs through context7 first; don't explore library source or write scripts to test it unless the docs fail.
 - **Shell**: the shell safety check rejects commands it can't parse (long chains mixing heredocs, `$(...)` and pipes). Make file edits with the Edit tool and keep Bash calls to one simple command or pipeline. The shell is **zsh**: an unquoted glob that matches nothing is an error, so quote patterns (`--include='*.go'`).
-- **Lint**: run `make lint` before finishing. It covers changed and untracked files (`make lint-full` lints all frontend sources) and runs ESLint with `--fix`, so it can rewrite files: re-read a file after linting before editing it again.
+- **Lint**: run `make lint` before finishing. It covers changed and untracked files (`make lint-full` lints all frontend sources) and runs ESLint with `--fix`, so it can rewrite files: re-read a file after linting before editing it again. It also typechecks the whole frontend and Electron projects (`vue-tsc` / `tsc`).
 - **Tests**:
   - Use realistic IDs. User IDs are padded URL-safe base64 (`qkUrdzLDoqslx8EEy2cM7Q==`, `generateUserID` in `backend/internal/service/authservice.go`); room IDs look like `20261110145113MiTbtB`. Fixtures like `"alice"` hide parsing bugs: any pattern or validator that accepts IDs must allow `=` (and `+`/`/` for standard base64).
   - Never commit raw debug logs, credentials, or secrets from user reports.
