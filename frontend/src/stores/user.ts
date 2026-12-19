@@ -13,6 +13,7 @@ import { unregisterPush } from "@/services/push"
 import { unregisterWebPush } from "@/services/webPush"
 import { clearMediaCache } from "@/services/attachments/mediaCache"
 import { clearOfflineCache, setOfflineCacheUser } from "@/services/offlineCache"
+import { clearAllDrafts } from "@/services/composerDrafts"
 import type { UserRole } from "@/types"
 
 export type AuthProvider = "guest" | "discord" | "google" | "password"
@@ -475,6 +476,7 @@ export const useUserStore = defineStore("user", () => {
       // Cached chat media must not outlive the account on a shared device.
       await clearMediaCache()
       await clearOfflineCache()
+      clearAllDrafts()
       clearUser()
     } finally {
       loggingOut = false
@@ -493,6 +495,7 @@ export const useUserStore = defineStore("user", () => {
       await Promise.all([unregisterPush(), unregisterWebPush()])
       await clearMediaCache()
       await clearOfflineCache()
+      clearAllDrafts()
       clearUser()
     } finally {
       loggingOut = false

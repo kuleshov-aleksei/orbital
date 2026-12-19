@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import type { User } from "@/types"
 import { apiService, clearAuthToken } from "@/services/api"
+import { flushDrafts, loadDraft, saveDraft } from "@/services/composerDrafts"
 import { useUserStore, type UserSession } from "./user"
 
 // Only the network-facing method is faked; token storage stays real so the
@@ -13,9 +14,17 @@ vi.mock("@/services/api", async (importOriginal) => {
     apiService: {
       ...actual.apiService,
       getCurrentUser: vi.fn(),
+      logout: vi.fn(),
     },
   }
 })
+vi.mock("@/services/push", () => ({ unregisterPush: vi.fn(async () => {}) }))
+vi.mock("@/services/webPush", () => ({ unregisterWebPush: vi.fn(async () => {}) }))
+vi.mock("@/services/attachments/mediaCache", () => ({ clearMediaCache: vi.fn(async () => {}) }))
+vi.mock("@/services/offlineCache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/offlineCache")>()),
+  clearOfflineCache: vi.fn(async () => {}),
+}))
 
 function session(overrides: Partial<UserSession> = {}): UserSession {
   return {
@@ -150,5 +159,20 @@ describe("applyAvatarUrl", () => {
     user.applyAvatarUrl("")
     expect(user.avatarUrl).toBeUndefined()
     expect(localStorage.getItem("orbital_user_avatar")).toBeNull()
+  })
+})
+
+describe("logout", () => {
+  it("removes unsent composer drafts from the device", async () => {
+    const user = useUserStore()
+    user.setUser(session({ id: "qkUrdzLDoqslx8EEy2cM7Q==" }), "token-1")
+    saveDraft("20261110145113MiTbtB", "half-written")
+    flushDrafts()
+    expect(localStorage.getItem("orbital_drafts:qkUrdzLDoqslx8EEy2cM7Q==")).not.toBeNull()
+
+    await user.logout()
+
+    expect(localStorage.getItem("orbital_drafts:qkUrdzLDoqslx8EEy2cM7Q==")).toBeNull()
+    expect(loadDraft("20261110145113MiTbtB")).toBeNull()
   })
 })

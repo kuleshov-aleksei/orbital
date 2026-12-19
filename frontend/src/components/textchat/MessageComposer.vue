@@ -395,6 +395,7 @@ import ComposerUploads from "./ComposerUploads.vue"
 import ComposerPlusMenu from "./ComposerPlusMenu.vue"
 import ComposerSendMenu, { type SendMenuItem } from "./ComposerSendMenu.vue"
 import { buildEdit, editDraftFor, MESSAGE_MAX_LENGTH } from "./editText"
+import { flushDrafts, loadDraft, saveDraft } from "@/services/composerDrafts"
 import CreatePollModal from "./polls/CreatePollModal.vue"
 import { COMMUNITY_MAX_LENGTH } from "@/composables/useCollabEdit"
 import { useGifSearch } from "@/composables/useGifSearch"
@@ -683,9 +684,18 @@ watch(composerPanel, (panel, prev) => {
   stopDockBackHandler = pushBackHandler(() => textChatStore.closeComposerPanel())
 })
 
-// Drafts survive switching channels (kept for this app session).
-const drafts = draftStore()
-const draft = ref(drafts.get(props.roomId) ?? "")
+// Drafts survive switching channels and reloads (composerDrafts: saved on
+// this device, per user, cleared on sign out).
+function restoreDraft(roomId: string): string {
+  const saved = loadDraft(roomId)
+  // "@Name" in a restored draft must still send as a mention.
+  if (saved && !mentionMaps.has(roomId)) mentionMaps.set(roomId, new Map(saved.mentions))
+  return saved?.text ?? ""
+}
+function storeDraft(roomId: string, text: string) {
+  saveDraft(roomId, text, mentionMaps.get(roomId))
+}
+const draft = ref(restoreDraft(props.roomId))
 watch(
   () => props.roomId,
   async (roomId, previous) => {
@@ -696,8 +706,11 @@ watch(
       finishComposerEdit()
       textChatStore.cancelEdit()
     }
-    if (previous) drafts.set(previous, stash?.roomId === previous ? stash.draft : draft.value)
-    draft.value = drafts.get(roomId) ?? ""
+    if (previous) {
+      storeDraft(previous, stash?.roomId === previous ? stash.draft : draft.value)
+      flushDrafts()
+    }
+    draft.value = restoreDraft(roomId)
     // A picked GIF belongs to the channel it was picked in.
     textChatStore.pendingGif = null
     isGifPickerOpen.value = false
@@ -742,7 +755,7 @@ watch(
 
 // The text being edited is not the channel's draft (that waits in editStash).
 watch(draft, (value) => {
-  if (!editStash) drafts.set(props.roomId, value)
+  if (!editStash) storeDraft(props.roomId, value)
 })
 
 const replyTarget = computed(() =>
@@ -946,6 +959,8 @@ async function receiveKeyboardImage(event: KeyboardImageEvent) {
 watch([canAttach, serverOnline, () => props.roomId], syncKeyboardContent)
 
 onMounted(() => {
+  // A restored multi-line draft opens at its full height.
+  if (draft.value) autosize()
   window.addEventListener("resize", onDockResize)
   window.addEventListener("orientationchange", onDockResize)
   void onKeyboardImage((event) => void receiveKeyboardImage(event)).then((stop) => {
@@ -960,7 +975,8 @@ onBeforeUnmount(() => {
   stopDockBackHandler?.()
   stopDockBackHandler = null
   // Unmounting mid-edit (leaving the channel view): keep the real draft.
-  if (editStash) drafts.set(editStash.roomId, editStash.draft)
+  if (editStash) storeDraft(editStash.roomId, editStash.draft)
+  flushDrafts()
   stopEditBack?.()
   stopEditBack = null
   composerDisposed = true
@@ -1410,7 +1426,7 @@ function finishComposerEdit() {
     draft.value = stash.draft
     void nextTick(autosize)
   } else {
-    drafts.set(stash.roomId, stash.draft)
+    storeDraft(stash.roomId, stash.draft)
   }
 }
 
@@ -1466,11 +1482,7 @@ defineExpose({ focus })
 </script>
 
 <script lang="ts">
-const sessionDrafts = new Map<string, string>()
 const mentionMaps = new Map<string, Map<string, string>>()
-function draftStore() {
-  return sessionDrafts
-}
 </script>
 
 <style scoped>
