@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.15.3 — 2026-12-18
+
+### Themes
+
+- Custom themes without custom CSS (only colors, gradients, fonts, corner style and background images) are now published to the gallery right away, with no review. Themes with custom CSS still wait for approval.
+- Custom themes can now have a second background image for phones and other tall windows.
+- Added "Where is this used?" to the theme editor. Each color, gradient and hook has a locate button that shows a preview of the part of the app that uses it. In the floating editor, that part is also highlighted on the real app.
+- Fixed see-through themes with a background image: menus, popovers, tooltips, notices, dialogs and full-screen screens now stay solid instead of showing the app's text behind them. Settings on phones now show the theme's background too.
+- The app no longer reloads for an update while the theme editor has unsaved changes. The update notice is shown instead.
+
+### Seasonal
+
+- You can now drag the Christmas tree in a call to the left or right. It remembers where you put it.
+
+### Theming
+
+- New `background.portrait_asset` field: an uploaded image shown instead of `background.asset` when the window is taller than wide. It accepts only uploaded theme images, not `builtin:` ones.
+- New `orb-toast` hook on the install app, update ready, keep this theme and verify your email cards.
+- New `orb-cover` hook on the accept terms and app outdated screens.
+- The `orb-settings` hook is now also on the phone settings screen, so CSS that targets `.orb-settings` now applies on phones as well.
+- When a theme has a background image and `surface_opacity` below 1, `.orb-menu`, `.orb-popover`, `.orb-tooltip`, `.orb-toast`, `.orb-modal-backdrop > *` and `.orb-cover` now get the solid values of the see-through surface tokens back, and `.orb-settings` gets a solid `bg-primary` color under its copy of the image. Themes that relied on these surfaces being see-through will now look solid there; use custom CSS on those hooks to make them see-through again.
+- `orb-typing` is now listed in the editor's hook reference.
+
+[Compare with 3.15.2](https://github.com/kuleshov-aleksei/orbital/compare/3.15.2...3.15.3)
+
 ## 3.15.2 — 2026-12-16
 
 Covers the 3.15.1 and 3.15.2 patch releases.
