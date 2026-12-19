@@ -394,6 +394,12 @@ func main() {
 		// Message pings and updates reach bots through the gateway.
 		botGateway.SetUsers(userLookup)
 		wsHub.SetBotEvents(botGateway)
+		// Slash commands: the hub runs invocations, clients refetch the
+		// list when it changes, the janitor drops commands of absent bots.
+		botService.SetConnected(botGateway.Connected)
+		wsHub.SetBotCommands(botService)
+		botService.OnCommandsChanged(wsHub.BroadcastBotCommandsChanged)
+		go botService.RunCommandJanitor(make(chan struct{}))
 	}
 
 	// Account deletion: one erase path for "Delete my account" and the admin panel.
@@ -822,6 +828,7 @@ func main() {
 		r.Handle("/api/developers/bots", auth(withRateLimit("bot-create", 10, 24*time.Hour, userOrIPKey, http.HandlerFunc(botHandler.Create)))).Methods("POST")
 		r.Handle(botPath, auth(http.HandlerFunc(botHandler.Get))).Methods("GET")
 		r.Handle("/api/bots/"+handlers.BotIDPattern+"/profile", auth(http.HandlerFunc(botHandler.Profile))).Methods("GET")
+		r.Handle("/api/rooms/{id}/bot-commands", auth(http.HandlerFunc(botHandler.RoomCommands))).Methods("GET")
 		r.Handle(botPath, auth(http.HandlerFunc(botHandler.Update))).Methods("PATCH")
 		r.Handle(botPath, auth(http.HandlerFunc(botHandler.Delete))).Methods("DELETE")
 		r.Handle(botPath+"/token", auth(withRateLimit("bot-token", 10, time.Hour, userOrIPKey, http.HandlerFunc(botHandler.RegenerateToken)))).Methods("POST")

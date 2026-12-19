@@ -27,6 +27,7 @@ import type {
 import { apiService, type ServerTheme } from "@/services/api"
 import { useThemeGalleryStore } from "@/stores/themeGallery"
 import { useDeveloperStore } from "@/stores/developer"
+import { useBotCommandsStore } from "@/stores/botCommands"
 import { buildLogReport } from "@/services/systemInfo"
 import { debugLog, debugError } from "@/utils/debug"
 import type {
@@ -42,6 +43,7 @@ import type {
 } from "@/types"
 
 import type {
+  TextEphemeralDismissEvent,
   TextEphemeralEvent,
   TextErrorEvent,
   TextMessageDeletedEvent,
@@ -64,6 +66,7 @@ export function useWebSocketHandlers() {
   const appStore = useAppStore()
   const usersStore = useUsersStore()
   const developerStore = useDeveloperStore()
+  const botCommandsStore = useBotCommandsStore()
   const userStore = useUserStore()
   const soundPackStore = useSoundPackStore()
   const chatStore = useChatStore()
@@ -197,6 +200,8 @@ export function useWebSocketHandlers() {
     // room/category lists. The backend has already enforced the change.
     let permissionsRefresh: Promise<void> | null = null
     const onPermissionsUpdated: MessageCallback = () => {
+      // Who may run which bot command depends on permissions.
+      botCommandsStore.invalidate()
       if (permissionsRefresh) return
       permissionsRefresh = (async () => {
         try {
@@ -447,6 +452,12 @@ export function useWebSocketHandlers() {
       ["text_read_state", (m) => textChatStore.onReadState(m.data as TextReadStateEvent)],
       ["text_error", (m) => textChatStore.onError(m.data as TextErrorEvent)],
       ["text_ephemeral", (m) => textChatStore.onEphemeral(m.data as TextEphemeralEvent)],
+      [
+        "text_ephemeral_dismiss",
+        (m) => textChatStore.onEphemeralDismiss(m.data as TextEphemeralDismissEvent),
+      ],
+      // A bot registered, replaced or lost commands: composers load again.
+      ["bot_commands_changed", () => botCommandsStore.invalidate()],
       ["text_typing", (m) => textChatStore.onTyping(m.data as TextTypingEvent)],
       ["text_mention", (m) => textNotifyStore.onMention(m.data as TextMentionEvent)],
       [

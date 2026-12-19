@@ -28,6 +28,16 @@ func (c *Client) sendEphemeral(tc *TextChat, roomID, nonce string, body map[stri
 	if id == "" {
 		id = "t" + tc.Store.Now().Format("20060102150405.000000000")
 	}
+	c.sendEphemeralLine(tc, roomID, id, nonce, body)
+}
+
+// sendEphemeralID sends an ephemeral line with a chosen id: a line with the
+// same id replaces it on the client (bot interactions).
+func (c *Client) sendEphemeralID(tc *TextChat, roomID, id string, body map[string]any) {
+	c.sendEphemeralLine(tc, roomID, id, "", body)
+}
+
+func (c *Client) sendEphemeralLine(tc *TextChat, roomID, id, nonce string, body map[string]any) {
 	body["id"] = id
 	body["room_id"] = roomID
 	body["created_at_ts"] = tc.Store.Now().UnixMilli()

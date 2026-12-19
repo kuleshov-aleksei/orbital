@@ -44,6 +44,11 @@ const (
 	EventBotPermissionsUpdate = "bot_permissions_update"
 )
 
+// Events of the interactions intent.
+const (
+	EventInteractionCreate = "interaction_create"
+)
+
 // Events of the pings intent.
 const (
 	EventMessageCreate = "message_create"
@@ -86,7 +91,7 @@ type Ready struct {
 	SessionID      string         `json:"session_id"`
 	BotUser        BotUser        `json:"bot_user"`
 	Server         ServerSnapshot `json:"server"`
-	Commands       []any          `json:"commands"`
+	Commands       []Command      `json:"commands"`
 	GrantedIntents []string       `json:"granted_intents"`
 	Warnings       []string       `json:"warnings"`
 }
@@ -207,6 +212,17 @@ type Message struct {
 	Reactions      []Reaction   `json:"reactions"`
 	Poll           *Poll        `json:"poll,omitempty"`
 	Pinned         bool         `json:"pinned"`
+	// Interaction is set on a public answer to a slash command.
+	Interaction *MessageInteraction `json:"interaction,omitempty"`
+	// Ephemeral: an answer only the invoking user sees. It is never
+	// stored: it can't be fetched, reacted to or replied to.
+	Ephemeral bool `json:"ephemeral,omitempty"`
+}
+
+// MessageInteraction names the command a message answers and who ran it.
+type MessageInteraction struct {
+	Command string `json:"command"`
+	UserID  string `json:"user_id"`
 }
 
 // MessageCreate is the message_create event: a new message that pings the
@@ -221,4 +237,59 @@ type MessageCreate struct {
 type MessageDelete struct {
 	ID     string `json:"id"`
 	RoomID string `json:"room_id"`
+}
+
+// CommandChoice is a fixed value of an option: a string for string
+// options, a number for integer and number options.
+type CommandChoice struct {
+	Name  string `json:"name"`
+	Value any    `json:"value"`
+}
+
+// CommandOption is a typed argument of a slash command. Type is string,
+// integer, number, boolean, user, channel or role (treat unknown types as
+// a string).
+type CommandOption struct {
+	Name        string          `json:"name"`
+	Type        string          `json:"type"`
+	Description string          `json:"description"`
+	Required    bool            `json:"required"`
+	Choices     []CommandChoice `json:"choices,omitempty"`
+	MinValue    *float64        `json:"min_value,omitempty"`
+	MaxValue    *float64        `json:"max_value,omitempty"`
+	MinLength   *int            `json:"min_length,omitempty"`
+	MaxLength   *int            `json:"max_length,omitempty"`
+}
+
+// Command is a slash command of the bot. DefaultPermission holds the
+// permission bits the invoker needs in the channel (0: anyone who may
+// send messages there).
+type Command struct {
+	Name              string          `json:"name"`
+	Description       string          `json:"description"`
+	DefaultPermission uint64          `json:"default_permission"`
+	Options           []CommandOption `json:"options"`
+}
+
+// InteractionOption is one option value of an invocation: a string,
+// number, boolean, or an id for user, channel and role options.
+type InteractionOption struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Value any    `json:"value"`
+}
+
+// Interaction is the interaction_create event. Type is "command" (treat
+// unknown types as not supported and leave them unanswered). Answer with
+// POST /interactions/{id}/{token}/callback within 3 s; the token then
+// allows follow-ups for 15 minutes.
+type Interaction struct {
+	ID          string              `json:"id"`
+	Token       string              `json:"token"`
+	Type        string              `json:"type"`
+	RoomID      string              `json:"room_id"`
+	User        User                `json:"user"`
+	Command     string              `json:"command"`
+	Options     []InteractionOption `json:"options"`
+	CreatedAtTS int64               `json:"created_at_ts"`
 }

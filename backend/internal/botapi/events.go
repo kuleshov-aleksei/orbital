@@ -8,6 +8,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
+	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
 // Message events. The hub (websocket.BotEvents) decides
@@ -85,6 +86,9 @@ func MessageFor(msg *chatstore.Message, viewerID string, lookup func(string) *mo
 		ReplyToID: pub.ReplyToID, MentionUserIDs: nonNil(pub.MentionUserIDs),
 		MentionRoleIDs: nonNil(pub.MentionRoleIDs), Attachments: []Attachment{},
 		Reactions: []Reaction{}, Pinned: pub.Pinned,
+	}
+	if i := pub.Interaction; i != nil {
+		out.Interaction = &MessageInteraction{Command: i.Command, UserID: i.UserID}
 	}
 	for _, a := range pub.Attachments {
 		out.Attachments = append(out.Attachments, Attachment{
@@ -164,4 +168,24 @@ func (g *Gateway) MessageDeleted(msg *chatstore.Message) {
 	for _, c := range g.followers(msg) {
 		c.dispatch(EventMessageDelete, MessageDelete{ID: msg.ID, RoomID: msg.RoomID})
 	}
+}
+
+// InteractionCreate delivers a new interaction to its bot
+// (websocket.BotEvents). False when the bot is offline, lacks the
+// interactions intent or can't view the channel: the user is then told the
+// bot didn't respond.
+func (g *Gateway) InteractionCreate(ev *websocket.InteractionEvent) bool {
+	c := g.get(ev.BotID)
+	if c == nil || !c.hasIntent(models.BotIntentInteractions) || !g.canView(c, ev.RoomID) {
+		return false
+	}
+	opts := make([]InteractionOption, 0, len(ev.Options))
+	for _, o := range ev.Options {
+		opts = append(opts, InteractionOption{Name: o.Name, Type: o.Type, Value: o.Value})
+	}
+	return c.dispatch(EventInteractionCreate, Interaction{
+		ID: ev.ID, Token: ev.Token, Type: ev.Type, RoomID: ev.RoomID,
+		User: publicUser(ev.UserID, g.userLookup()), Command: ev.Command, Options: opts,
+		CreatedAtTS: ev.CreatedAt.UnixMilli(),
+	})
 }

@@ -108,8 +108,9 @@ type BotService struct {
 	// mu serializes read-modify-writes of bots (few, rare mutations).
 	mu sync.Mutex
 
-	erase    func(userID string) error
-	isOnline func(userID string) bool
+	erase       func(userID string) error
+	isOnline    func(userID string) bool
+	isConnected func(botID string) bool
 
 	hooksMu sync.RWMutex
 	// kick ends a bot's gateway connection with a close code.
@@ -120,6 +121,8 @@ type BotService struct {
 	notify func(userID, eventType string, data interface{})
 	// userChanged: the bot's public profile (name, avatar) changed.
 	userChanged func(user *models.User)
+	// commandsChanged: the set of bot commands users may see changed.
+	commandsChanged []func()
 }
 
 // NewBotService creates the service. avatar may be nil (no avatar uploads).
@@ -962,6 +965,7 @@ func (s *BotService) SetSuspended(adminID, botID string, suspended bool, reason 
 	s.mu.Unlock()
 	if suspended {
 		s.fireKick(botID, BotCloseSuspended, "suspended")
+		s.dropCommands(botID)
 	}
 	log.Printf("[Bots] Super admin %s set suspended=%v on bot %s", adminID, suspended, botID)
 	v := s.view(bot, user, true)
@@ -1045,6 +1049,7 @@ func (s *BotService) DeleteOwnedBy(ownerID string) error {
 // go with eraseStatements).
 func (s *BotService) ForgetBot(botID string) {
 	s.fireKick(botID, BotCloseDeleted, "deleted")
+	s.dropCommands(botID)
 }
 
 // UnlistedIDs are bots that never got approved (pending, rejected): they

@@ -138,6 +138,7 @@ export type WebSocketMessageType =
   | "text_collab_commit"
   | "text_collab_leave"
   | "text_typing"
+  | "text_interaction_invoke"
   | "client_state"
 
 export interface WebSocketMessage {

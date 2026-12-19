@@ -23,6 +23,20 @@ type recordedBotEvents struct {
 	pings   []botPing
 	updated []string
 	deleted []string
+	// interactions are the delivered interactions; refuse makes the bot
+	// look offline.
+	interactions []*InteractionEvent
+	refuse       bool
+}
+
+func (r *recordedBotEvents) InteractionCreate(ev *InteractionEvent) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.refuse {
+		return false
+	}
+	r.interactions = append(r.interactions, ev)
+	return true
 }
 
 func (r *recordedBotEvents) MessagePing(botID, reason string, msg *chatstore.Message) {
@@ -130,7 +144,7 @@ func TestBotPingReasons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.expectPings(t) // never its own message
+	f.expectPings(t)                    // never its own message
 	f.hub.textLimiter = ratelimit.New() // alice sent 5 messages already
 	f.alice.handleTextMessageSend(map[string]any{"room_id": f.text.ID, "content": "nice", "reply_to_id": botMsg.ID, "nonce": "r1"})
 	f.expectPings(t, botPing{testBotID, PingReply, ""})

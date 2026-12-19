@@ -983,6 +983,24 @@ CREATE TABLE IF NOT EXISTS bot_ownership_transfers (
 		);
 CREATE INDEX IF NOT EXISTS idx_bot_transfers_to ON bot_ownership_transfers(to_id);`,
 	},
+	{
+		Version: 74,
+		Name:    "create_bot_commands",
+		// Bots' slash commands. A name is unique on the server; options is
+		// the JSON list of typed options. updated_at (unix ms) is the last
+		// PUT /commands: with bots.last_online_at it decides when the
+		// janitor drops the commands of a bot that stays away for 12 h.
+		SQL: `CREATE TABLE IF NOT EXISTS bot_commands (
+			bot_id TEXT NOT NULL,
+			name TEXT NOT NULL,
+			description TEXT NOT NULL,
+			options TEXT NOT NULL DEFAULT '[]',
+			default_permission INTEGER NOT NULL DEFAULT 0,
+			updated_at INTEGER NOT NULL,
+			PRIMARY KEY (bot_id, name)
+		);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bot_commands_name ON bot_commands(name);`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

@@ -40,6 +40,24 @@
       <PhArrowBendUpLeft class="w-4 h-4" weight="bold" />
     </div>
     <div :style="replyBodyStyle">
+      <!-- A bot's answer to a slash command: who ran it -->
+      <div
+        v-if="message.interaction"
+        class="flex items-center gap-1.5 ml-[52px] mb-0.5 text-xs text-theme-text-muted min-w-0"
+        data-testid="message-interaction">
+        <UserAvatar :user-id="message.interaction.user_id" :size="16" :show-status="false" />
+        <span class="truncate"
+          ><span
+            class="font-medium"
+            :style="permissionsStore.nameStyleOf(message.interaction.user_id)"
+            >{{ nameOf(message.interaction.user_id) }}</span
+          >
+          used
+          <span class="font-medium text-theme-text-secondary"
+            >/{{ message.interaction.command }}</span
+          ></span
+        >
+      </div>
       <!-- Reply quote -->
       <div
         v-if="message.reply_to_id"

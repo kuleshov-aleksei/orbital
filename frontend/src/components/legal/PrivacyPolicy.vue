@@ -148,10 +148,12 @@
         servers. The server owner checks each bot, and what it may do, before it can join. A bot
         receives a message only when it's addressed to it: you mention the bot or its role, reply to
         its message with the reply ping on, or write to it in a direct message. It then gets that
-        message, with any file details, and your member ID, nickname and avatar. Like a member, a
-        bot can also open a message in a channel it can see if it knows the message, and look up
-        members' public profiles. What a bot's operator does with this is covered by the bot's own
-        privacy policy, linked from its profile; we don't control it.
+        message, with any file details, and your member ID, nickname and avatar. When you run one of
+        a bot's slash commands, the bot gets the command, what you filled in for it and the channel,
+        with the same details about you. Like a member, a bot can also open a message in a channel
+        it can see if it knows the message, and look up members' public profiles. What a bot's
+        operator does with this is covered by the bot's own privacy policy, linked from its profile;
+        we don't control it.
       </li>
       <li>
         <strong>Shared themes</strong> are checked by the server owner before they appear in the

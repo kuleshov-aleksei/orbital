@@ -48,6 +48,12 @@ type Chat interface {
 	UploadAs(ctx context.Context, actorID, roomID, filename string, file chatmedia.File, size int64) (*chatmedia.UploadResult, error)
 	MaxUploadBytes() int64
 	SendTextToUser(userID string, message models.WebSocketMessage)
+
+	InteractionReplyAs(ctx context.Context, botID, id, token string, r websocket.InteractionReply) (websocket.InteractionAnswer, error)
+	InteractionDeferAs(botID, id, token string, ephemeral bool) error
+	FollowupAs(ctx context.Context, botID, token string, r websocket.InteractionReply, ephemeral *bool) (websocket.InteractionAnswer, error)
+	EditFollowupAs(ctx context.Context, botID, token, id, content string) (websocket.InteractionAnswer, error)
+	DeleteFollowupAs(ctx context.Context, botID, token, id string) error
 }
 
 // DMs opens direct messages (service.DirectMessageService).
@@ -97,6 +103,12 @@ func (a *REST) Register(r *mux.Router) {
 	s.Handle("/messages/{id}/reactions/{emoji}", h(a.react(false))).Methods(http.MethodDelete)
 	s.Handle("/messages/{id}/poll/close", h(a.closePoll)).Methods(http.MethodPost)
 	s.Handle("/dms", h(a.openDM)).Methods(http.MethodPost)
+	s.Handle("/commands", h(a.listCommands)).Methods(http.MethodGet)
+	s.Handle("/commands", h(a.putCommands)).Methods(http.MethodPut)
+	s.Handle("/interactions/{id}/{token}/callback", h(a.callback)).Methods(http.MethodPost)
+	s.Handle("/interactions/{token}/followups", h(a.followup)).Methods(http.MethodPost)
+	s.Handle("/interactions/{token}/followups/{message_id}", h(a.editFollowup)).Methods(http.MethodPatch)
+	s.Handle("/interactions/{token}/followups/{message_id}", h(a.deleteFollowup)).Methods(http.MethodDelete)
 	s.PathPrefix("/").Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "unknown endpoint")
 	}))
@@ -294,10 +306,7 @@ func (a *REST) createMessage(w http.ResponseWriter, r *http.Request, b *authed) 
 		RoomID: mux.Vars(r)["id"], Content: req.Content, ReplyToID: req.ReplyToID,
 		ReplyPing: req.ReplyPing == nil || *req.ReplyPing, UploadIDs: req.UploadIDs, SpoilerIDs: req.SpoilerIDs,
 	}
-	if p := req.Poll; p != nil {
-		in.Poll = &chatstore.PollInput{Question: p.Question, Options: p.Options, Multiple: p.Multiple,
-			Anonymous: p.Anonymous, AllowChange: p.AllowChange, ClosesAtTS: p.ClosesAtTS}
-	}
+	in.Poll = pollIn(req.Poll)
 	msg, err := a.deps.Chat.SendAs(r.Context(), b.user.ID, in)
 	if err != nil {
 		writeActionError(w, err)

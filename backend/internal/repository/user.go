@@ -295,7 +295,7 @@ var eraseStatements = []string{
 	// dm_rooms is kept on purpose: the other member keeps the conversation
 	// (Privacy Policy, direct messages).
 
-	// Bots: for a bot account, its bots row, its
+	// Bots: for a bot account, its bots row, its slash commands, its
 	// managed role (with the role's overwrites) and a pending transfer. For
 	// any account: transfers offered to it. Bots the user owns are erased
 	// one by one before this (service.AccountService.Erase).
@@ -303,6 +303,7 @@ var eraseStatements = []string{
 	`DELETE FROM user_color_roles WHERE role_id IN (SELECT id FROM roles WHERE managed_by = ?)`,
 	`DELETE FROM roles WHERE managed_by = ?`,
 	`DELETE FROM bots WHERE user_id = ?`,
+	`DELETE FROM bot_commands WHERE bot_id = ?`,
 	`DELETE FROM bot_ownership_transfers WHERE bot_id = ?`,
 	`DELETE FROM bot_ownership_transfers WHERE to_id = ?`,
 }

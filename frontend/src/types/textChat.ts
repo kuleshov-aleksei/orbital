@@ -6,6 +6,11 @@ export interface TextReaction {
   user_ids: string[]
 }
 
+export interface TextMessageInteraction {
+  command: string
+  user_id: string
+}
+
 export interface TextMessage {
   id: string
   seq: number
@@ -42,6 +47,8 @@ export interface TextMessage {
   /** Users and roles the author allowed to edit it. */
   editor_user_ids?: string[]
   editor_role_ids?: string[]
+  /** A bot's public answer to a slash command: who ran which command. */
+  interaction?: TextMessageInteraction
 }
 
 /** One poll answer. count is present only when results_visible; user_ids
@@ -395,12 +402,37 @@ interface TextEphemeralBase {
 /**
  * A private reply to one command, shown only to its sender ("Only visible to
  * you") and never stored: gone on reload (docs/specs/CHAT_SYSTEM.md §7.20).
- * `reminders` comes from the server (text_ephemeral); `error` is a refused
- * command, made on the client from its text_error.
+ * `reminders`, `bot` (a bot's ephemeral answer) and `bot_status` come from
+ * the server (text_ephemeral); `error` is a refused command, made on the
+ * client from its text_error. A bot command's lines share the invoke nonce
+ * as their id, so each new state replaces the last.
  */
 export type TextEphemeral =
   | (TextEphemeralBase & { kind: "reminders"; reminders: TextReminderRow[] })
   | (TextEphemeralBase & { kind: "error"; content: string; message: string })
+  | (TextEphemeralBase & { kind: "bot"; bot_id: string; command: string; content: string })
+  | (TextEphemeralBase & {
+      kind: "bot_status"
+      bot_id: string
+      command: string
+      status: TextBotStatus
+      /** Why it failed (status failed). */
+      message?: string
+      /** When a "thinking" bot can no longer answer. */
+      expires_at_ts?: number
+    })
+
+/**
+ * Where a bot command stands for its user: sending (this client only),
+ * thinking (the bot deferred), no_response, failed (refused, with why).
+ */
+export type TextBotStatus = "sending" | "thinking" | "no_response" | "failed"
+
+/** text_ephemeral_dismiss: the server took back an ephemeral line. */
+export interface TextEphemeralDismissEvent {
+  room_id: string
+  id: string
+}
 
 export interface TextEphemeralEvent {
   room_id: string

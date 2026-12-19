@@ -117,6 +117,29 @@ type Message struct {
 	CoAuthorIDs   []string `json:"co_author_ids"`
 	EditorUserIDs []string `json:"editor_user_ids"`
 	EditorRoleIDs []string `json:"editor_role_ids"`
+	// Interaction is set on a bot's public reply to a slash command.
+	Interaction *Interaction `json:"interaction,omitempty"`
+}
+
+// Interaction names the slash command a bot message answers and who ran
+// it, so clients show "<user> used /command".
+type Interaction struct {
+	Command string `json:"command"`
+	UserID  string `json:"user_id"`
+}
+
+func (i *Interaction) clone() *Interaction {
+	if i == nil {
+		return nil
+	}
+	c := *i
+	return &c
+}
+
+// NormalizeText checks the text of a message that is not stored (a bot's
+// ephemeral reply) with the rules of a stored one.
+func NormalizeText(content string) (string, error) {
+	return normalizeContent(content, false, false)
 }
 
 // PublicMessage is what clients receive: no search-only or moderation fields.
@@ -144,10 +167,11 @@ type PublicMessage struct {
 	// Poll is the view of one viewer (results hidden until they voted).
 	Poll *PublicPoll `json:"poll,omitempty"`
 	// Community post fields (see Message).
-	Community     bool     `json:"community"`
-	CoAuthorIDs   []string `json:"co_author_ids"`
-	EditorUserIDs []string `json:"editor_user_ids"`
-	EditorRoleIDs []string `json:"editor_role_ids"`
+	Community     bool         `json:"community"`
+	CoAuthorIDs   []string     `json:"co_author_ids"`
+	EditorUserIDs []string     `json:"editor_user_ids"`
+	EditorRoleIDs []string     `json:"editor_role_ids"`
+	Interaction   *Interaction `json:"interaction,omitempty"`
 }
 
 // Public converts a stored message to its client representation for no
@@ -172,6 +196,7 @@ func (m *Message) PublicFor(viewerID string) PublicMessage {
 		CoAuthorIDs:   append([]string{}, m.CoAuthorIDs...),
 		EditorUserIDs: append([]string{}, m.EditorUserIDs...),
 		EditorRoleIDs: append([]string{}, m.EditorRoleIDs...),
+		Interaction:   m.Interaction.clone(),
 	}
 }
 
@@ -210,6 +235,7 @@ func (m *Message) clone() *Message {
 	c.CoAuthorIDs = append([]string(nil), m.CoAuthorIDs...)
 	c.EditorUserIDs = append([]string(nil), m.EditorUserIDs...)
 	c.EditorRoleIDs = append([]string(nil), m.EditorRoleIDs...)
+	c.Interaction = m.Interaction.clone()
 	c.normalize()
 	return &c
 }

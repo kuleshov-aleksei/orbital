@@ -229,6 +229,8 @@ type CreateInput struct {
 	// Community makes it a community post (§7.19): longer text, edits by
 	// users and roles the author grants. Not for polls or commands.
 	Community bool
+	// Interaction marks a bot's public reply to a slash command.
+	Interaction *Interaction
 }
 
 // Create stores a message and returns it once Meilisearch accepted the write.
@@ -293,6 +295,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 		GIF:            in.GIF.clone(),
 		Poll:           in.Poll.clone(),
 		Community:      in.Community,
+		Interaction:    in.Interaction.clone(),
 	}
 	if msg.Poll != nil {
 		msg.ContentSearch = strings.TrimSpace(SearchText(content + "\n" + msg.Poll.searchText()))

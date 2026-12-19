@@ -342,8 +342,8 @@ type Role struct {
 	// DenyPermissions revokes bits granted by lower roles. Roles apply from
 	// lowest to highest position (Guest right above @everyone), so a higher
 	// role's allow/deny wins. Always 0 for @everyone.
-	DenyPermissions uint64    `json:"deny_permissions"`
-	SystemKey       string    `json:"system_key,omitempty"`
+	DenyPermissions uint64 `json:"deny_permissions"`
+	SystemKey       string `json:"system_key,omitempty"`
 	// ManagedBy is the bot user id whose permissions this role holds.
 	// A managed role can't be deleted, renamed,
 	// assigned or have its permissions edited through the roles API.

@@ -22,8 +22,45 @@ const (
 )
 
 type fakeBots struct {
-	mu  sync.Mutex
-	bot *models.Bot
+	mu       sync.Mutex
+	bot      *models.Bot
+	commands []models.BotCommand
+}
+
+func (f *fakeBots) Commands(string) ([]models.BotCommand, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]models.BotCommand{}, f.commands...), nil
+}
+
+// SetCommands validates like the service; "taken" is another bot's name.
+func (f *fakeBots) SetCommands(_ string, cmds []models.BotCommand) ([]models.BotCommand, error) {
+	cmds, err := service.NormalizeBotCommands(cmds)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cmds {
+		if c.Name == "taken" {
+			return nil, &service.ErrCommandNameTaken{Name: c.Name}
+		}
+	}
+	f.mu.Lock()
+	f.commands = cmds
+	f.mu.Unlock()
+	return f.Commands(testBotID)
+}
+
+// Command implements websocket.BotCommandLookup.
+func (f *fakeBots) Command(botID, name string) (*models.BotCommand, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, c := range f.commands {
+		if c.Name == name && botID == testBotID {
+			c.BotID = botID
+			return &c, nil
+		}
+	}
+	return nil, nil
 }
 
 func (f *fakeBots) Authenticate(token string) (*models.Bot, *models.User, error) {

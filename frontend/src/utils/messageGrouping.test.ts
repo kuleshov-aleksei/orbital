@@ -38,6 +38,10 @@ describe("isCompact", () => {
   it("never compacts replies", () => {
     expect(isCompact(msg("a", 0), msg("a", 1000, "1"))).toBe(false)
   })
+  it("never compacts a bot's answer to a command", () => {
+    const answer = { ...msg("a", 1000), interaction: { command: "weather", user_id: "b" } }
+    expect(isCompact(msg("a", 0), answer)).toBe(false)
+  })
   it("breaks at local midnight", () => {
     const lateEvening = new Date(2026, 10, 10, 23, 59, 0).getTime() - base
     const afterMidnight = new Date(2026, 10, 11, 0, 1, 0).getTime() - base

@@ -101,3 +101,35 @@ export interface BotReviewInput {
   intents?: BotIntent[]
   reason?: string
 }
+
+export type BotCommandOptionType =
+  "string" | "integer" | "number" | "boolean" | "user" | "channel" | "role"
+
+export interface BotCommandChoice {
+  name: string
+  value: string | number
+}
+
+/** A typed argument of a bot's slash command. */
+export interface BotCommandOption {
+  name: string
+  type: BotCommandOptionType
+  description: string
+  required: boolean
+  choices?: BotCommandChoice[]
+  min_value?: number
+  max_value?: number
+  min_length?: number
+  max_length?: number
+}
+
+/** A bot command the user may run in a channel (GET /rooms/{id}/bot-commands). */
+export interface AvailableBotCommand {
+  bot_id: string
+  name: string
+  description: string
+  default_permission: number
+  options: BotCommandOption[]
+  bot_name: string
+  bot_avatar_url?: string
+}

@@ -70,6 +70,26 @@ func (f *fakeChat) MaxUploadBytes() int64 { return 1 << 20 }
 
 func (f *fakeChat) SendTextToUser(string, models.WebSocketMessage) {}
 
+func (f *fakeChat) InteractionReplyAs(context.Context, string, string, string, websocket.InteractionReply) (websocket.InteractionAnswer, error) {
+	return websocket.InteractionAnswer{}, websocket.ErrUnknownInteraction
+}
+
+func (f *fakeChat) InteractionDeferAs(string, string, string, bool) error {
+	return websocket.ErrUnknownInteraction
+}
+
+func (f *fakeChat) FollowupAs(context.Context, string, string, websocket.InteractionReply, *bool) (websocket.InteractionAnswer, error) {
+	return websocket.InteractionAnswer{}, websocket.ErrInteractionNotAcked
+}
+
+func (f *fakeChat) EditFollowupAs(context.Context, string, string, string, string) (websocket.InteractionAnswer, error) {
+	return websocket.InteractionAnswer{}, websocket.ErrUnknownInteraction
+}
+
+func (f *fakeChat) DeleteFollowupAs(context.Context, string, string, string) error {
+	return websocket.ErrUnknownInteraction
+}
+
 func (f *fakeChat) sent() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

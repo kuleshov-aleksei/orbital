@@ -156,6 +156,22 @@ func (h *BotHandler) Profile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, p)
 }
 
+// RoomCommands handles GET /api/rooms/{id}/bot-commands: the bot slash
+// commands the user may run in this channel (composer autocomplete).
+func (h *BotHandler) RoomCommands(w http.ResponseWriter, r *http.Request) {
+	userID := UserIDFromContext(r.Context())
+	if userID == "" {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	cmds, err := h.bots.CommandsFor(userID, mux.Vars(r)["id"])
+	if err != nil {
+		writeBotError(w, err)
+		return
+	}
+	writeJSON(w, cmds)
+}
+
 // Update handles PATCH /api/developers/bots/{id}.
 func (h *BotHandler) Update(w http.ResponseWriter, r *http.Request) {
 	userID, ok := developer(w, r)

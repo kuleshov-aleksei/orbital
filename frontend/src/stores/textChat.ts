@@ -21,6 +21,7 @@ import { useDirectMessagesStore } from "./directMessages"
 import type {
   TextAttachment,
   TextEphemeral,
+  TextEphemeralDismissEvent,
   TextEphemeralEvent,
   TextErrorEvent,
   TextGIF,
@@ -882,6 +883,63 @@ export const useTextChatStore = defineStore("textChat", () => {
     if (lines) systemLines.value[roomId] = lines.filter((l) => l.key !== `eph:${id}`)
   }
 
+  function onEphemeralDismiss(data: TextEphemeralDismissEvent) {
+    dismissEphemeral(data.room_id, data.id)
+  }
+
+  /** How long a bot command may stay "sending" before it counts as lost
+   * (the server always answers within a few seconds). */
+  const INVOKE_TIMEOUT_MS = 10_000
+
+  /**
+   * Runs a bot's slash command. Only this socket hears back: the line shows
+   * "sending" until the server replaces it (thinking, the bot's answer,
+   * didn't respond, failed) or dismisses it for a public answer.
+   */
+  function invokeBotCommand(
+    roomId: string,
+    command: { bot_id: string; name: string },
+    options: Record<string, string | number | boolean>,
+  ) {
+    const nonce = makeNonce()
+    const line = (status: "sending" | "failed", message?: string) =>
+      addEphemeral({
+        id: nonce,
+        room_id: roomId,
+        created_at_ts: Date.now(),
+        kind: "bot_status",
+        bot_id: command.bot_id,
+        command: command.name,
+        status,
+        ...(message ? { message } : {}),
+      })
+    const view = viewFor(roomId)
+    if (view.hasMoreAfter) void loadLatest(roomId)
+    else view.scrollRequest = { kind: "bottom" }
+    if (!wsService.isGlobalConnected()) {
+      line("failed", "You are offline. Try again once you are connected.")
+      return
+    }
+    line("sending")
+    wsService.sendGlobalMessage("text_interaction_invoke", {
+      room_id: roomId,
+      bot_id: command.bot_id,
+      command: command.name,
+      options,
+      nonce,
+    })
+    setTimeout(() => {
+      const current = systemLines.value[roomId]?.find((l) => l.key === `eph:${nonce}`)
+      if (
+        current?.kind === "ephemeral" &&
+        current.ephemeral.kind === "bot_status" &&
+        current.ephemeral.status === "sending"
+      ) {
+        line("failed", "Not delivered. The connection may be down.")
+      }
+    }, INVOKE_TIMEOUT_MS)
+  }
+
   /** Keeps /reminders rows in step with their /remindme message. */
   function syncReminderRows(msg: TextMessage) {
     const cmd = msg.command
@@ -1407,7 +1465,9 @@ export const useTextChatStore = defineStore("textChat", () => {
     closePoll,
     reminderEditor,
     onEphemeral,
+    onEphemeralDismiss,
     dismissEphemeral,
+    invokeBotCommand,
     composerFill,
     fillComposer,
     reminderBusy,

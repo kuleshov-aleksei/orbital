@@ -42,6 +42,8 @@ type Bots interface {
 	Authenticate(token string) (*models.Bot, *models.User, error)
 	Lookup(botID string) (*models.Bot, *models.User, error)
 	TouchOnline(botID string)
+	Commands(botID string) ([]models.BotCommand, error)
+	SetCommands(botID string, cmds []models.BotCommand) ([]models.BotCommand, error)
 }
 
 // Rooms lists rooms (service.RoomService).
@@ -432,10 +434,19 @@ func (g *Gateway) ready(c *conn, bot *models.Bot, user *models.User) Ready {
 		BotUser: BotUser{ID: user.ID, Name: user.Nickname, AvatarURL: user.AvatarURL, RoleID: bot.RoleID,
 			Permissions: g.serverPerms(user)},
 		Server:         g.snapshot(user),
-		Commands:       []any{},
+		Commands:       g.commands(bot.UserID),
 		GrantedIntents: c.intents,
 		Warnings:       []string{},
 	}
+}
+
+// commands lists the bot's registered commands for ready.
+func (g *Gateway) commands(botID string) []Command {
+	cmds, err := g.bots.Commands(botID)
+	if err != nil {
+		log.Printf("[BotGateway] Failed to load the commands of %s: %v", botID, err)
+	}
+	return commandsOut(cmds)
 }
 
 func (g *Gateway) serverPerms(user *models.User) uint64 {

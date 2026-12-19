@@ -24,7 +24,11 @@
       @mousedown.prevent
       @mouseenter="$emit('hover', i)"
       @click="$emit('pick', item)">
-      <UserAvatar v-if="item.kind === 'user'" :user-id="item.id" :size="20" :show-status="false" />
+      <UserAvatar
+        v-if="item.kind === 'user' || item.kind === 'bot_command'"
+        :user-id="item.id"
+        :size="20"
+        :show-status="false" />
       <PhAt v-else-if="item.kind === 'role'" class="w-5 h-5" :style="{ color: item.color }" />
       <PhTerminal
         v-else-if="item.kind === 'command'"
@@ -47,8 +51,8 @@ import EmojiGlyph from "@/components/EmojiGlyph.vue"
 
 export interface Suggestion {
   key: string
-  kind: "user" | "role" | "emoji" | "command"
-  /** User id, role id, emoji ref, or command name. */
+  kind: "user" | "role" | "emoji" | "command" | "bot_command"
+  /** User id, role id, emoji ref, command name, or a bot command's bot id. */
   id: string
   label: string
   /** Text inserted into the textarea. */

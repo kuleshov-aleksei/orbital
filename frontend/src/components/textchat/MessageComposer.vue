@@ -269,8 +269,15 @@
           :items="sendMenuItems"
           @select="onSendMenu"
           @close="sendMenuOpen = false" />
+        <BotCommandForm
+          v-if="botForm"
+          :key="`${botForm.command.bot_id}|${botForm.command.name}`"
+          :command="botForm.command"
+          :initial-text="botForm.text"
+          @close="closeBotForm(true)"
+          @submit="runBotCommand" />
         <ComposerSuggestions
-          v-if="suggestions.length"
+          v-else-if="suggestions.length"
           :items="suggestions"
           :active="activeSuggestion"
           :title="suggestionTitle"
@@ -391,6 +398,15 @@ import GifPicker from "./GifPicker.vue"
 import ComposerPickerDock from "./ComposerPickerDock.vue"
 import ComposerGalleryDock from "./ComposerGalleryDock.vue"
 import ComposerSuggestions, { type Suggestion } from "./ComposerSuggestions.vue"
+import BotCommandForm from "./commands/BotCommandForm.vue"
+import { useBotCommandsStore } from "@/stores/botCommands"
+import {
+  draftArgs,
+  draftBotCommand,
+  matchBotCommands,
+  type BotOptionValue,
+} from "@/utils/botCommands"
+import type { AvailableBotCommand } from "@/types/bots"
 import ComposerUploads from "./ComposerUploads.vue"
 import ComposerPlusMenu from "./ComposerPlusMenu.vue"
 import ComposerSendMenu, { type SendMenuItem } from "./ComposerSendMenu.vue"
@@ -804,6 +820,11 @@ async function send(opts: { community?: boolean } = {}) {
   }
   const content = encode(text)
   if (!props.canSend) return
+  const botCommand = draftBotCommand(text, botCommandsStore.forRoom(props.roomId))
+  if (botCommand && !roomUploads.value.length && !pendingGif.value) {
+    openBotForm(botCommand, draftArgs(text))
+    return
+  }
   const limit = opts.community ? COMMUNITY_MAX_LENGTH : maxChars.value
   if (charCount.value > limit) {
     if (appStore.isMobile && !opts.community && charCount.value <= COMMUNITY_MAX_LENGTH) {
@@ -1126,16 +1147,16 @@ function updateSuggestions() {
   const mention = command ? null : activeMentionQuery(draft.value, caret)
   if (command) {
     emojiSearchQuery = ""
-    suggestions.value = matchCommands(command.query).map((c) => ({
-      key: `c:${c.name}`,
-      kind: "command",
-      id: c.name,
-      label: `/${c.name}`,
-      insert: `/${c.name}`,
-      hint: c.description,
-    }))
+    suggestions.value = commandSuggestions(command.query)
     suggestionTitle.value = "Commands"
     suggestionStart = 0
+    // Loads (or refreshes) this channel's bot commands, then shows them.
+    const roomId = props.roomId
+    void botCommandsStore.load(roomId).then(() => {
+      if (roomId !== props.roomId || suggestionTitle.value !== "Commands") return
+      const again = activeCommandQuery(draft.value, input.value?.selectionStart ?? 0)
+      if (again) suggestions.value = commandSuggestions(again.query)
+    })
   } else if (mention) {
     emojiSearchQuery = ""
     suggestions.value = mentionSuggestions(mention.query)
@@ -1154,7 +1175,80 @@ function updateSuggestions() {
   activeSuggestion.value = 0
 }
 
+function commandSuggestions(query: string): Suggestion[] {
+  const builtIn = matchCommands(query).map((c): Suggestion => ({
+    key: `c:${c.name}`,
+    kind: "command",
+    id: c.name,
+    label: `/${c.name}`,
+    insert: `/${c.name}`,
+    hint: c.description,
+  }))
+  const bots = matchBotCommands(botCommandsStore.forRoom(props.roomId), query).map(
+    (c): Suggestion => ({
+      key: `b:${c.bot_id}|${c.name}`,
+      kind: "bot_command",
+      id: c.bot_id,
+      label: `/${c.name}`,
+      insert: `/${c.name}`,
+      hint: `${c.description} · ${c.bot_name}`,
+    }),
+  )
+  return [...builtIn, ...bots].slice(0, MAX_SUGGESTIONS)
+}
+
+// --- Bot slash commands: a form for the typed options -------------------
+
+const botCommandsStore = useBotCommandsStore()
+const botForm = ref<{ command: AvailableBotCommand; text: string } | null>(null)
+
+watch(
+  [() => props.roomId, () => botCommandsStore.version],
+  ([roomId]) => void botCommandsStore.load(roomId),
+  { immediate: true },
+)
+watch(
+  () => props.roomId,
+  () => closeBotForm(false),
+)
+
+function openBotForm(command: AvailableBotCommand, text: string) {
+  closeSuggestions()
+  botForm.value = { command, text }
+}
+
+/** refocus: back to the textarea (Escape or the close button). */
+function closeBotForm(refocus: boolean) {
+  botForm.value = null
+  if (refocus) focus()
+}
+
+function runBotCommand(options: Record<string, BotOptionValue>) {
+  const form = botForm.value
+  if (!form || !props.canSend) return
+  textChatStore.invokeBotCommand(props.roomId, form.command, options)
+  // The "/name …" text was the command; the rest of the draft is gone too.
+  if (draftBotCommand(draft.value, [form.command])) {
+    draft.value = ""
+    mentionMap().clear()
+    void nextTick(autosize)
+  }
+  closeBotForm(true)
+}
+
 async function applySuggestion(item: Suggestion) {
+  if (item.kind === "bot_command") {
+    const name = item.insert.slice(1)
+    const command = botCommandsStore
+      .forRoom(props.roomId)
+      .find((c) => c.bot_id === item.id && c.name === name)
+    if (command) {
+      // The typed "/na" goes; the form takes over.
+      draft.value = draft.value.slice(input.value?.selectionStart ?? 0).trimStart()
+      openBotForm(command, "")
+    }
+    return
+  }
   const el = input.value
   if (!el || suggestionStart < 0) return
   const caret = el.selectionStart

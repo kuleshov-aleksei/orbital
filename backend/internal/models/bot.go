@@ -61,3 +61,52 @@ type BotTransfer struct {
 	ToID      string    `json:"to_id"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+// Slash command option types.
+const (
+	BotOptionString  = "string"
+	BotOptionInteger = "integer"
+	BotOptionNumber  = "number"
+	BotOptionBoolean = "boolean"
+	BotOptionUser    = "user"
+	BotOptionChannel = "channel"
+	BotOptionRole    = "role"
+)
+
+// BotOptionTypes lists every option type.
+var BotOptionTypes = []string{BotOptionString, BotOptionInteger, BotOptionNumber, BotOptionBoolean,
+	BotOptionUser, BotOptionChannel, BotOptionRole}
+
+// BotCommandChoice is one fixed value of an option: a string for string
+// options, a number for integer and number options.
+type BotCommandChoice struct {
+	Name  string `json:"name"`
+	Value any    `json:"value"`
+}
+
+// BotCommandOption is a typed argument of a slash command.
+type BotCommandOption struct {
+	Name        string             `json:"name"`
+	Type        string             `json:"type"`
+	Description string             `json:"description"`
+	Required    bool               `json:"required"`
+	Choices     []BotCommandChoice `json:"choices,omitempty"`
+	// MinValue / MaxValue bound integer and number options.
+	MinValue *float64 `json:"min_value,omitempty"`
+	MaxValue *float64 `json:"max_value,omitempty"`
+	// MinLength / MaxLength bound string options, in characters.
+	MinLength *int `json:"min_length,omitempty"`
+	MaxLength *int `json:"max_length,omitempty"`
+}
+
+// BotCommand is a bot's slash command (bot_commands row).
+// DefaultPermission holds the permission bits the invoker needs in the
+// channel.
+type BotCommand struct {
+	BotID             string             `json:"bot_id"`
+	Name              string             `json:"name"`
+	Description       string             `json:"description"`
+	DefaultPermission uint64             `json:"default_permission"`
+	Options           []BotCommandOption `json:"options"`
+	UpdatedAt         time.Time          `json:"-"`
+}

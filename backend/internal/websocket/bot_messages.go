@@ -36,6 +36,9 @@ type BotEvents interface {
 	MessageUpdated(msg *chatstore.Message)
 	// MessageDeleted: a message was deleted.
 	MessageDeleted(msg *chatstore.Message)
+	// InteractionCreate hands a new interaction to its bot; false when the
+	// bot can't get it (offline, or no interactions intent).
+	InteractionCreate(ev *InteractionEvent) bool
 }
 
 // SetBotEvents connects the bot gateway.
@@ -178,6 +181,8 @@ type ActorMessage struct {
 	UploadIDs  []string
 	SpoilerIDs []string
 	Poll       *chatstore.PollInput
+	// Interaction marks a public reply to a slash command.
+	Interaction *chatstore.Interaction
 }
 
 // SendAs sends a message as actorID, with the checks of text_message_send:
@@ -213,6 +218,7 @@ func (h *Hub) SendAs(ctx context.Context, actorID string, in ActorMessage) (*cha
 	create := chatstore.CreateInput{
 		RoomID: in.RoomID, SenderID: actorID, Content: in.Content,
 		ReplyToID: in.ReplyToID, ReplyPing: in.ReplyPing, Poll: poll,
+		Interaction: in.Interaction,
 	}
 	var msg *chatstore.Message
 	if len(in.UploadIDs) == 0 {

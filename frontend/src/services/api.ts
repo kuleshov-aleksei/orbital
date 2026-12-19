@@ -1,4 +1,11 @@
-import type { Bot, BotInput, BotProfile, BotReviewInput, BotWithToken } from "@/types/bots"
+import type {
+  AvailableBotCommand,
+  Bot,
+  BotInput,
+  BotProfile,
+  BotReviewInput,
+  BotWithToken,
+} from "@/types/bots"
 import {
   Room,
   User,
@@ -2066,6 +2073,15 @@ export const apiService = {
     return apiRequest<Bot | undefined>(
       `/developers/transfers/${encodeURIComponent(id)}/${accept ? "accept" : "decline"}`,
       { method: "POST" },
+    )
+  },
+
+  /** Bot slash commands the user may run in a channel (composer "/" list). */
+  async getRoomBotCommands(roomId: string): Promise<AvailableBotCommand[]> {
+    return (
+      (await apiRequest<AvailableBotCommand[] | null>(
+        `/rooms/${encodeURIComponent(roomId)}/bot-commands`,
+      )) ?? []
     )
   },
 
