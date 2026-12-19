@@ -44,7 +44,7 @@
         <div
           class="lg:bg-theme-bg-secondary lg:rounded-xl lg:p-8 lg:shadow-xl lg:w-[420px]"
           data-testid="auth-card">
-          <!-- QR view (desktop only: the QR is scanned by a signed-in phone) -->
+          <!-- QR view (not in the Android app: the QR is scanned by the signed-in app) -->
           <div v-if="view === 'qr'">
             <button
               type="button"
@@ -348,7 +348,7 @@
                 >.
               </p>
 
-              <p v-if="!isMobile" class="mt-4 text-center text-sm text-theme-text-muted">
+              <p v-if="showQRLogin" class="mt-4 text-center text-sm text-theme-text-muted">
                 Signed in on another device?
                 <button
                   type="button"
@@ -393,6 +393,7 @@ import {
   PhDownloadSimple,
 } from "@phosphor-icons/vue"
 import { isElectron } from "@/services/electron"
+import { isCapacitor } from "@/services/platform"
 import DiscordIcon from "~icons/simple-icons/discord"
 import GoogleIcon from "~icons/logos/google-icon"
 import QRLoginPanel from "@/components/auth/QRLoginPanel.vue"
@@ -411,12 +412,10 @@ const { isMobile } = storeToRefs(appStore)
 const inputClass =
   "w-full px-4 py-2.5 bg-theme-bg-tertiary border rounded-lg text-theme-text-primary placeholder-theme-text-muted focus:outline-none focus:border-theme-accent"
 
-// The QR code is shown on the device that wants to sign in and scanned by a
-// signed-in phone, so the QR view only exists on the desktop layout.
+// The QR code is shown on the device that wants to sign in and scanned by the
+// signed-in Android app, so it is offered everywhere except in that app.
+const showQRLogin = !isCapacitor()
 const view = ref<"form" | "qr" | "forgot">("form")
-watch(isMobile, (mobile) => {
-  if (mobile && view.value === "qr") view.value = "form"
-})
 
 function openForgotPassword() {
   errorMessage.value = ""
