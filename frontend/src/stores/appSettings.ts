@@ -14,6 +14,11 @@ export interface HotkeysConfig {
   ptt: HotkeySetting
 }
 
+/** Chat media auto-load (composables/useDataSaver.ts): never hold, hold on mobile data, always hold. */
+export type DataSaverMode = "off" | "cellular" | "always"
+
+export const DATA_SAVER_MODES: readonly DataSaverMode[] = ["off", "cellular", "always"]
+
 export interface AppSettings {
   closeToTray: boolean
   hasSelectedCloseBehavior: boolean
@@ -27,6 +32,8 @@ export interface AppSettings {
   mentionTaskbarFlash: boolean
   // Winter 2026 seasonal overlay: falling snow over the app (components/ny2026/SnowOverlay.vue)
   seasonalSnow: boolean
+  // Data saver: chat images, GIFs, link previews and videos wait for a tap
+  dataSaver: DataSaverMode
 }
 
 /**
@@ -56,6 +63,7 @@ const defaultSettings: AppSettings = {
   mentionSoundVolume: 0.6,
   mentionTaskbarFlash: true,
   seasonalSnow: true,
+  dataSaver: "off",
 }
 
 export const useAppSettingsStore = defineStore("appSettings", () => {
@@ -131,6 +139,15 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
     saveSettings()
   }
 
+  const dataSaver = computed<DataSaverMode>(() =>
+    DATA_SAVER_MODES.includes(settings.value.dataSaver) ? settings.value.dataSaver : "off",
+  )
+
+  const setDataSaver = (value: DataSaverMode): void => {
+    settings.value.dataSaver = value
+    saveSettings()
+  }
+
   const setMentionSoundVolume = (value: number): void => {
     settings.value.mentionSoundVolume = Math.min(1, Math.max(0, value))
     saveSettings()
@@ -178,6 +195,8 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
     setMentionTaskbarFlash,
     seasonalSnow,
     setSeasonalSnow,
+    dataSaver,
+    setDataSaver,
     loadSettings,
     saveSettings,
     setCloseToTray,

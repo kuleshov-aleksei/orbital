@@ -5,12 +5,14 @@
     :href="embed.url"
     target="_blank"
     rel="noopener noreferrer nofollow"
-    class="block overflow-hidden rounded-lg bg-theme-bg-tertiary border border-theme-border/60 max-w-full"
+    class="relative block overflow-hidden rounded-lg bg-theme-bg-tertiary border border-theme-border/60 max-w-full"
     :style="largeBox"
     :title="embed.url"
     data-testid="link-embed"
     @click="openLinkExternally($event, embed.url)">
+    <MediaHoldCover v-if="held" @load="release" />
     <img
+      v-else
       :src="imageSrc"
       :alt="embed.site_name || 'Image'"
       :width="embed.image_width"
@@ -63,7 +65,7 @@
           data-testid="embed-play"
           @click="playing = true">
           <img
-            v-if="imageSrc"
+            v-if="imageSrc && !held"
             :src="imageSrc"
             alt=""
             class="w-full h-full object-cover"
@@ -81,11 +83,13 @@
         :href="embed.url"
         target="_blank"
         rel="noopener noreferrer nofollow"
-        class="mt-1 block overflow-hidden rounded-md bg-theme-bg-tertiary"
+        class="relative mt-1 block overflow-hidden rounded-md bg-theme-bg-tertiary"
         :style="{ aspectRatio: aspect }"
         tabindex="-1"
         @click="openLinkExternally($event, embed.url)">
+        <MediaHoldCover v-if="held" @load="release" />
         <img
+          v-else
           :src="imageSrc"
           alt=""
           :width="embed.image_width"
@@ -102,10 +106,12 @@
       :href="embed.url"
       target="_blank"
       rel="noopener noreferrer nofollow"
-      class="shrink-0 h-20 w-20 overflow-hidden rounded-md bg-theme-bg-tertiary"
+      class="relative shrink-0 h-20 w-20 overflow-hidden rounded-md bg-theme-bg-tertiary"
       tabindex="-1"
       @click="openLinkExternally($event, embed.url)">
+      <MediaHoldCover v-if="held" compact @load="release" />
       <img
+        v-else
         :src="imageSrc"
         alt=""
         class="w-full h-full object-cover"
@@ -120,11 +126,15 @@ import { computed, ref } from "vue"
 import { PhPlay } from "@phosphor-icons/vue"
 import { resolveUrl } from "@/services/api"
 import { openLinkExternally } from "@/utils/externalLink"
+import { useMediaHold } from "@/composables/useDataSaver"
+import MediaHoldCover from "../MediaHoldCover.vue"
 import type { TextEmbed } from "@/types/textChat"
 
 const props = defineProps<{ embed: TextEmbed }>()
 
 const playing = ref(false)
+// Data saver: the preview image waits for a tap (the text always shows).
+const { held, release } = useMediaHold()
 
 // Thumbnails are proxied by our backend: viewers never contact the site.
 const imageSrc = computed(() =>

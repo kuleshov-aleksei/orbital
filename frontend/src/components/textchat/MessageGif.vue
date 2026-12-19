@@ -7,9 +7,12 @@
       <PhImageBroken class="w-4 h-4" />
       GIF unavailable
     </div>
-    <div v-else class="relative inline-block max-w-full" :style="boxStyle">
+    <div
+      v-else
+      class="relative inline-block max-w-full rounded-lg bg-theme-bg-tertiary"
+      :style="boxStyle">
       <video
-        v-if="isVideo && animated"
+        v-if="!held && isVideo && animated"
         :src="gif.url"
         :poster="gif.preview_url"
         class="block w-full h-full object-contain rounded-lg bg-theme-bg-tertiary"
@@ -22,7 +25,7 @@
         data-testid="message-gif-media"
         @error="failed = true" />
       <img
-        v-else
+        v-else-if="!held"
         :src="animated ? gif.url : gif.preview_url"
         :alt="gif.title || 'GIF'"
         class="block w-full h-full object-contain rounded-lg bg-theme-bg-tertiary"
@@ -31,12 +34,12 @@
         data-testid="message-gif-media"
         @error="failed = true" />
       <button
-        v-if="!animated"
+        v-if="!animated || held"
         type="button"
         class="absolute inset-0 grid place-items-center rounded-lg bg-black/30 text-white hover:bg-black/40"
-        aria-label="Play GIF"
+        :aria-label="held ? 'Load GIF' : 'Play GIF'"
         data-testid="message-gif-play"
-        @click="started = true">
+        @click="play">
         <PhPlay class="w-9 h-9" weight="fill" />
       </button>
     </div>
@@ -47,6 +50,7 @@
 import { computed, ref } from "vue"
 import { PhImageBroken, PhPlay } from "@phosphor-icons/vue"
 import { useAppSettingsStore } from "@/stores/appSettings"
+import { useMediaHold } from "@/composables/useDataSaver"
 import type { TextGIF } from "@/types/textChat"
 
 const props = defineProps<{ gif: TextGIF }>()
@@ -61,6 +65,12 @@ const reducedMotion =
 const started = ref(false)
 const animated = computed(() => started.value || (!reducedMotion && !appSettings.reduceEmojiMotion))
 const failed = ref(false)
+// Data saver: not even the still loads until play is pressed.
+const { held, release } = useMediaHold()
+function play() {
+  started.value = true
+  release()
+}
 
 // The box is sized from the stored rendition metadata (like attachments and
 // link previews), so the media can't grow the list when its bytes arrive.

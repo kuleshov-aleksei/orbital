@@ -40,3 +40,7 @@ The overlay closes on a `keydown` Escape on `window` that nobody called `prevent
 ## Output device and volume
 
 Voice & Video → Output device/volume are stored in `orbital_audio_settings` (`outputDeviceId`, `outputVolume`). `AudioManager.vue` and `useSpatialAudio.ts` apply them to call audio; `services/sounds.ts` moves UI sounds and the soundboard's shared Howler context via `selectedOutputDeviceId` (`services/audioOutput.ts`). The picker only shows where `HTMLMediaElement.setSinkId` exists and not on Android.
+
+## Data usage
+
+Data usage → Data saver (`appSettings.dataSaver`) holds chat images, GIFs, link preview images and videos back until tapped. How the chat components honour it: docs/specs/CHAT_DEV_NOTES.md "Data saver".

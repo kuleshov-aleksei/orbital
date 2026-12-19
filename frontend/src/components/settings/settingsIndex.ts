@@ -17,6 +17,7 @@ export type SettingsPageId =
   | "voice"
   | "sounds"
   | "appearance"
+  | "data"
   | "keybinds"
   | "app"
   | "webapp"
@@ -129,6 +130,14 @@ export const SETTINGS_PAGES: SettingsPageMeta[] = [
       { id: "motion", label: "Motion" },
       { id: "seasonal", label: "Seasonal" },
     ],
+  },
+  {
+    id: "data",
+    label: "Data usage",
+    group: "app",
+    platform: "all",
+    keywords: ["traffic", "bandwidth", "mobile data"],
+    sections: [{ id: "media", label: "Chat media" }],
   },
   {
     id: "keybinds",
@@ -424,6 +433,23 @@ export const SETTINGS_ITEMS: SettingsSearchItem[] = [
     keywords: ["animation", "gif", "animated"],
   },
   { page: "appearance", section: "seasonal", label: "Falling snow", keywords: ["snow", "winter"] },
+  // Data usage
+  {
+    page: "data",
+    section: "media",
+    label: "Data saver",
+    keywords: [
+      "traffic",
+      "bandwidth",
+      "cellular",
+      "mobile data",
+      "images",
+      "auto-load",
+      "gif",
+      "video",
+      "link preview",
+    ],
+  },
   // Keybinds
   {
     page: "keybinds",

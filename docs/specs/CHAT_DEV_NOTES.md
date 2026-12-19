@@ -16,6 +16,12 @@ Text channels are rooms with `type: "text"`; their messages live **only in Meili
 - Every removal (quota, owner, moderator, message/channel delete) goes through one removal path, and the S3 deletes happen in a background janitor.
 - The API is Bearer-only, so `<img>`/`<video>`/`<audio>` get presigned URLs from `POST /api/attachments/urls` via `services/attachments/urls.ts` (`useAttachmentUrl`); never point an element at an `/api/...` URL.
 
+## Data saver
+
+- Settings → Data usage → Data saver (`appSettings.dataSaver`: `off` / `cellular` / `always`). When it applies, image attachments, videos, GIFs and link preview images show `components/textchat/MediaHoldCover.vue` and fetch nothing (not even the presigned URL) until tapped.
+- Use `useMediaHold()` from `composables/useDataSaver.ts` in any new chat media that loads by itself. Pass the media cache key when there is one: a file already on the device loads without a tap. Once loaded, media stays loaded if data saver turns on later.
+- "On mobile data" reads `navigator.connection.type` (Chrome Android, Android WebView). Desktop browsers and Electron don't report it, so there it never holds anything back.
+
 ## Search by image contents (spec §7.13)
 
 - Uses an existing **Immich ML** service (`backend/internal/service/immichml`, `CHAT_ML_URL`), not our own ML code.

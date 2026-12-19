@@ -1,6 +1,7 @@
 import type { Component } from "vue"
 import {
   PhBug,
+  PhCellSignalHigh,
   PhDesktop,
   PhDeviceMobile,
   PhInfo,
@@ -19,6 +20,7 @@ import SecuritySettings from "./SecuritySettings.vue"
 import VoiceVideoSettings from "./VoiceVideoSettings.vue"
 import SoundPackSettings from "./SoundPackSettings.vue"
 import AppearanceSettings from "./AppearanceSettings.vue"
+import DataUsageSettings from "./DataUsageSettings.vue"
 import KeybindSettings from "./KeybindSettings.vue"
 import DesktopAppSettings from "./DesktopAppSettings.vue"
 import WebAppSettings from "./WebAppSettings.vue"
@@ -33,6 +35,7 @@ export const PAGE_COMPONENTS: Record<SettingsPageId, Component> = {
   voice: VoiceVideoSettings,
   sounds: SoundPackSettings,
   appearance: AppearanceSettings,
+  data: DataUsageSettings,
   keybinds: KeybindSettings,
   app: DesktopAppSettings,
   webapp: WebAppSettings,
@@ -47,6 +50,7 @@ export const PAGE_ICONS: Record<SettingsPageId, Component> = {
   voice: PhMicrophone,
   sounds: PhMusicNotes,
   appearance: PhPalette,
+  data: PhCellSignalHigh,
   keybinds: PhKeyboard,
   app: PhDesktop,
   webapp: PhDeviceMobile,
