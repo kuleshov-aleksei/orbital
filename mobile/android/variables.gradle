@@ -14,5 +14,5 @@ ext {
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '15.1.0'
     // Read by @capacitor/push-notifications and app/build.gradle (ConversationMessagingService).
-    firebaseMessagingVersion = '26.0.2'
+    firebaseMessagingVersion = '26.0.3'
 }

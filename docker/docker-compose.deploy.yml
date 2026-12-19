@@ -54,7 +54,7 @@ services:
   # deploy workflow; restore: docs/notes/BACKUP_RESTORE.md). Upgrades: snapshot + dump first, then
   # start once with MEILI_UPGRADE_DB=true (dumpless upgrades are not atomic).
   meilisearch:
-    image: getmeili/meilisearch:v1.59.0
+    image: getmeili/meilisearch:v1.60.1
     restart: unless-stopped
     environment:
       - MEILI_ENV=production
@@ -77,7 +77,7 @@ services:
   # Media traffic (UDP 62000-65535, TCP 7881, UDP 3478) goes directly to host
   # Signaling (TCP 7880) can be routed through Traefik for SSL termination
   livekit:
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.14.0
     container_name: orbital-livekit
     restart: unless-stopped
     command: >
