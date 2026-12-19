@@ -2,6 +2,12 @@ import { ipcMain, type BrowserWindow, type WebContents } from "electron"
 import log from "electron-log"
 import { getMainWindow } from "../state"
 import { updateThumbarButtons, showCloseDialog } from "../features/window"
+import {
+  resizeDragEnd,
+  resizeDragMove,
+  resizeDragStart,
+  setPipAspectRatio,
+} from "../features/pipWindow"
 
 /** The window that is flashing and has a focus listener waiting to stop it. */
 let flashingWindow: BrowserWindow | null = null
@@ -69,6 +75,15 @@ export function registerWindowIpc() {
   ipcMain.handle("set-picture-in-picture-active", (event, active: unknown) => {
     setPictureInPictureActive(event.sender, active === true)
   })
+
+  ipcMain.handle("pip-window:set-aspect-ratio", (_, ratio: unknown) => {
+    setPipAspectRatio(ratio)
+  })
+
+  // Fire-and-forget: one per pointer move while a PiP corner handle is dragged.
+  ipcMain.on("pip-window:resize-start", (_, corner: unknown) => resizeDragStart(corner))
+  ipcMain.on("pip-window:resize-move", (_, dx: unknown, dy: unknown) => resizeDragMove(dx, dy))
+  ipcMain.on("pip-window:resize-end", () => resizeDragEnd())
 
   ipcMain.handle("close-window", () => {
     getMainWindow()?.hide()

@@ -13,6 +13,7 @@ import { consumePendingDeepLink } from "./deeplink"
 import { stopAudioCapture } from "../venmic"
 import { stopCapture as stopWinAudioCapture } from "../winAudioCapture"
 import { attachUiScale, effectiveZoom } from "./uiScale"
+import { adoptPipWindow, PIP_FRAME_NAME, pipWindowOptions } from "./pipWindow"
 
 let thumbarIcons: Record<string, NativeImage> = {}
 
@@ -116,9 +117,17 @@ export function createWindow() {
 
   setMainWindow(win)
   attachUiScale(win)
-  win.webContents.on("did-create-window", (child) => attachUiScale(child))
+  win.webContents.on("did-create-window", (child, details) => {
+    attachUiScale(child)
+    adoptPipWindow(child, details.frameName, win.webContents)
+  })
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // Orbital's picture-in-picture window: a blank same-origin popup the page
+    // fills itself (features/pipWindow.ts).
+    if (frameName === PIP_FRAME_NAME && (url === "" || url === "about:blank")) {
+      return { action: "allow", overrideBrowserWindowOptions: pipWindowOptions() }
+    }
     // App pages opened in a new tab on the web (the /files storage page)
     // become a child app window with the same preload and session.
     const appBase = win.webContents.getURL().split("#")[0]

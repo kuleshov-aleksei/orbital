@@ -19,6 +19,14 @@
         @loadedmetadata="handleVideoMetadata"
         @resize="handleVideoMetadata" />
 
+      <!-- The stream plays in Orbital's PiP window, not here -->
+      <div
+        v-if="isPipWindowOpen"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-theme-text-secondary">
+        <PhPictureInPicture class="w-8 h-8" />
+        <span v-if="!thumb" class="text-sm">Playing in picture-in-picture</span>
+      </div>
+
       <!-- Thumbnail in the call strip: name only -->
       <div
         v-if="thumb"
@@ -173,13 +181,12 @@ const emit = defineEmits<{
 }>()
 
 const videoElement = useTemplateRef<HTMLVideoElement>("videoElement")
-usePictureInPicture(
+const { toggle: togglePiP, isWindowOpen: isPipWindowOpen } = usePictureInPicture(
   videoElement,
   () => props.videoTrack,
   () => `camera ${props.userId}`,
 )
 const isFullscreen = ref(false)
-const isPiPActive = ref(false)
 const videoWidth = ref(1280)
 const videoHeight = ref(720)
 
@@ -217,7 +224,8 @@ const handleVideoMetadata = () => {
 
 // Function to attach track to video element
 const attachTrackToElement = async (track: typeof props.videoTrack, element: HTMLVideoElement) => {
-  if (!track || !element) return
+  // The PiP window has the stream; the tile gets it back when that closes.
+  if (!track || !element || isPipWindowOpen.value) return
 
   if (props.isSelfView) {
     // For self-view, use MediaStream approach (custom pause/resume support)
@@ -281,6 +289,23 @@ watch(
   },
 )
 
+// While Orbital's PiP window plays the stream, the tile drops its own copy so the
+// video is decoded and drawn once, and adaptive stream sizes it for the PiP window.
+watch(isPipWindowOpen, (open) => {
+  const el = videoElement.value
+  if (!el) return
+  if (open) {
+    if (props.videoTrack && isLiveKitAttached.value) {
+      props.videoTrack.detach(el)
+      isLiveKitAttached.value = false
+    }
+    selfViewStream.value = null
+    el.srcObject = null
+  } else if (props.videoTrack) {
+    void attachTrackToElement(props.videoTrack, el)
+  }
+})
+
 const toggleFullscreen = async () => {
   const target = props.fullscreenHost ?? videoElement.value
   if (!target) return
@@ -299,29 +324,9 @@ const toggleFullscreen = async () => {
   }
 }
 
-const togglePiP = async () => {
-  if (!videoElement.value) return
-
-  try {
-    if (document.pictureInPictureElement) {
-      await document.exitPictureInPicture()
-      isPiPActive.value = false
-    } else {
-      await videoElement.value.requestPictureInPicture()
-      isPiPActive.value = true
-    }
-  } catch (error) {
-    console.error("Picture-in-Picture error:", error)
-  }
-}
-
 // Handle fullscreen change events
 const handleFullscreenChange = () => {
   isFullscreen.value = !!document.fullscreenElement
-}
-
-const handlePiPChange = () => {
-  isPiPActive.value = !!document.pictureInPictureElement
 }
 
 onMounted(() => {
@@ -339,8 +344,6 @@ onMounted(() => {
 
   document.addEventListener("fullscreenchange", handleFullscreenChange)
   document.addEventListener("webkitfullscreenchange", handleFullscreenChange)
-  videoElement.value?.addEventListener("enterpictureinpicture", handlePiPChange)
-  videoElement.value?.addEventListener("leavepictureinpicture", handlePiPChange)
 })
 
 // Leave fullscreen if our own video is fullscreen. When a host element is fullscreen
@@ -355,8 +358,6 @@ onBeforeUnmount(() => {
 onUnmounted(() => {
   document.removeEventListener("fullscreenchange", handleFullscreenChange)
   document.removeEventListener("webkitfullscreenchange", handleFullscreenChange)
-  videoElement.value?.removeEventListener("enterpictureinpicture", handlePiPChange)
-  videoElement.value?.removeEventListener("leavepictureinpicture", handlePiPChange)
 
   // Detach LiveKit track if attached
   if (props.videoTrack && videoElement.value && isLiveKitAttached.value) {

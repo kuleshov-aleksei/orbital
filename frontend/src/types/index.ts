@@ -641,6 +641,12 @@ export interface ElectronAPI {
   flashWindow?: () => void
   /** Turns background throttling off while a PiP video plays; missing in older builds. */
   setPictureInPictureActive?: (active: boolean) => Promise<void>
+  /** Orbital's own PiP window (services/pipWindow.ts); missing in older builds. */
+  setPipAspectRatio?: (ratio: number) => Promise<void>
+  /** Corner handles of the PiP window (services/pipWindow.ts); missing in older builds. */
+  pipResizeStart?: (corner: string) => void
+  pipResizeMove?: (dx: number, dy: number) => void
+  pipResizeEnd?: () => void
   /** Chat media cache (electron/main/features/mediaCache.ts); missing in older builds. */
   mediaCacheList?: () => Promise<string[]>
   mediaCacheEvict?: (id: string) => Promise<void>

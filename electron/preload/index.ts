@@ -143,6 +143,10 @@ export interface ElectronAPI {
   minimizeWindow: () => void
   flashWindow: () => void
   setPictureInPictureActive: (active: boolean) => Promise<void>
+  setPipAspectRatio: (ratio: number) => Promise<void>
+  pipResizeStart: (corner: string) => void
+  pipResizeMove: (dx: number, dy: number) => void
+  pipResizeEnd: () => void
   mediaCacheList: () => Promise<string[]>
   mediaCacheEvict: (id: string) => Promise<void>
   mediaCacheClear: () => Promise<void>
@@ -263,6 +267,11 @@ const electronAPI: ElectronAPI = {
   },
 
   setPictureInPictureActive: (active) => ipcRenderer.invoke("set-picture-in-picture-active", active),
+
+  setPipAspectRatio: (ratio) => ipcRenderer.invoke("pip-window:set-aspect-ratio", ratio),
+  pipResizeStart: (corner) => ipcRenderer.send("pip-window:resize-start", corner),
+  pipResizeMove: (dx, dy) => ipcRenderer.send("pip-window:resize-move", dx, dy),
+  pipResizeEnd: () => ipcRenderer.send("pip-window:resize-end"),
 
   mediaCacheList: () => ipcRenderer.invoke("media-cache:list"),
   mediaCacheEvict: (id) => ipcRenderer.invoke("media-cache:evict", id),
