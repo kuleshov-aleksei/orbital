@@ -193,6 +193,7 @@ CREATE TABLE bot_ownership_transfers (
 - **Increase by the owner:** stored in `requested_permissions` and shown to the super admin, who approves or rejects it. Until then the bot keeps its current permissions.
 - **Super admin:** may add or remove anything at any time, or suspend the bot.
 - A bot gets `Administrator` only if the super admin sets it.
+- **Other roles:** only the super admin may add a role to a bot (another role would widen what was approved); anyone allowed to manage a role may take it off a bot. Like every member, a bot also gets `@everyone` and the room overwrites for `@everyone`.
 - All bot actions go through the same checks as users' (`requireRoomPerm`, `RequirePermission`, `canInRoom`), with the bot's `Subject`. Bots get no shortcut.
 - Changes apply live: `Hub.OnPermissionsChanged` re-checks event delivery, and the bot gets `bot_permissions_update`.
 
@@ -276,7 +277,7 @@ The hub's join and leave paths call the bot dispatcher. Bots with the `voice_sta
 
 ## 9. Developer portal
 
-Route `/developers` (`frontend/src/views/DeveloperPortal.vue`), linked from Settings for signed-in non-guests.
+Settings → Developer (`frontend/src/components/settings/DeveloperSettings.vue`, page `developer` in `settingsIndex.ts`; deep link `modalStore.openUserSettingsModal("developer")`). Guests see a note instead of the list. Shared pieces live in `components/developer/` (`BotEditor`, `BotAccessPicker`, `BotTokenModal`). A bot's public profile (description, privacy and ToS links) comes from `GET /api/bots/{id}/profile`, open to every member for approved and suspended bots only.
 
 - **Create:** name (the bot's nickname, same rules as users), avatar (existing avatar service), description (≤ 400 characters), privacy policy and terms URLs (https), requested permissions and intents. The bot starts `pending`; the token is shown once in a modal with a copy button.
 - **Edit:** all of the above. Requesting more permissions or intents goes to review (§7).
@@ -309,7 +310,7 @@ Bots send user data to third parties (the bot operators): the content of message
 | 5 | Roles, rooms and overwrites; `voice_states`, `members` and `rooms` intents; live permission changes |
 | 6 | Contract golden tests, `docs/bot-api/` schemas, an example bot, `scripts/e2e-bots.mjs` |
 
-Code layout: `backend/internal/botapi/` (gateway, REST router, types, dispatcher, golden tests), `backend/internal/service/botservice.go`, `backend/internal/repository/bot.go`, wiring in `backend/cmd/server/main.go`. Frontend: `views/DeveloperPortal.vue`, `stores/developer.ts`, `services/api.ts`, `types/index.ts`, the Admin panel tab, the composer command picker, `MessageComponents.vue`, the badge, `EphemeralMessage.vue`.
+Code layout: `backend/internal/botapi/` (gateway, REST router, types, dispatcher, golden tests), `backend/internal/service/botservice.go`, `backend/internal/repository/bot.go`, wiring in `backend/cmd/server/main.go`. Frontend: `components/settings/DeveloperSettings.vue`, `components/developer/`, `components/admin/BotAdmin.vue`, `components/badges/BotBadge.vue`, `stores/developer.ts`, `services/api.ts`, `types/index.ts`, the Admin panel tab, the composer command picker, `MessageComponents.vue`, the badge, `EphemeralMessage.vue`.
 
 ## 13. Tests (denied paths first)
 

@@ -1,3 +1,4 @@
+import type { Bot, BotInput, BotProfile, BotReviewInput, BotWithToken } from "@/types/bots"
 import {
   Room,
   User,
@@ -2007,6 +2008,111 @@ export const apiService = {
       body: JSON.stringify({ note }),
     })
   },
+
+  // Bots: developer portal (docs/specs/BOTS.md §9)
+  async listMyBots(): Promise<{ bots: Bot[]; transfers: Bot[] }> {
+    return apiRequest<{ bots: Bot[]; transfers: Bot[] }>("/developers/bots")
+  },
+
+  /** The token in the result is shown once and never again. */
+  async createBot(input: BotInput): Promise<BotWithToken> {
+    return apiRequest<BotWithToken>("/developers/bots", {
+      method: "POST",
+      body: JSON.stringify(botInputBody(input)),
+    })
+  },
+
+  async updateBot(id: string, input: BotInput): Promise<Bot> {
+    return apiRequest<Bot>(`/developers/bots/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(botInputBody(input)),
+    })
+  },
+
+  async deleteBot(id: string): Promise<void> {
+    await apiRequest<void>(`/developers/bots/${encodeURIComponent(id)}`, { method: "DELETE" })
+  },
+
+  async regenerateBotToken(id: string): Promise<BotWithToken> {
+    return apiRequest<BotWithToken>(`/developers/bots/${encodeURIComponent(id)}/token`, {
+      method: "POST",
+    })
+  },
+
+  async uploadBotAvatar(id: string, file: Blob): Promise<Bot> {
+    const form = new FormData()
+    form.append("avatar", file, "avatar.jpg")
+    return apiRequest<Bot>(`/developers/bots/${encodeURIComponent(id)}/avatar`, {
+      method: "POST",
+      body: form,
+    })
+  },
+
+  async offerBotTransfer(id: string, userId: string): Promise<Bot> {
+    return apiRequest<Bot>(`/developers/bots/${encodeURIComponent(id)}/transfer`, {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    })
+  },
+
+  async cancelBotTransfer(id: string): Promise<Bot> {
+    return apiRequest<Bot>(`/developers/bots/${encodeURIComponent(id)}/transfer`, {
+      method: "DELETE",
+    })
+  },
+
+  /** Accept (the bot becomes yours) or decline a transfer offered to you. */
+  async answerBotTransfer(id: string, accept: boolean): Promise<Bot | undefined> {
+    return apiRequest<Bot | undefined>(
+      `/developers/transfers/${encodeURIComponent(id)}/${accept ? "accept" : "decline"}`,
+      { method: "POST" },
+    )
+  },
+
+  /** A listed bot's description and links, for its profile popover. */
+  async getBotProfile(id: string): Promise<BotProfile> {
+    return apiRequest<BotProfile>(`/bots/${encodeURIComponent(id)}/profile`)
+  },
+
+  // Bots: review (super_admin only)
+  async listAllBots(): Promise<Bot[]> {
+    return (await apiRequest<{ bots: Bot[] | null }>("/admin/bots")).bots ?? []
+  },
+
+  async reviewBot(
+    id: string,
+    action: "approve" | "reject" | "suspend" | "unsuspend",
+    review: BotReviewInput = {},
+  ): Promise<Bot> {
+    return apiRequest<Bot>(`/admin/bots/${encodeURIComponent(id)}/${action}`, {
+      method: "POST",
+      body: JSON.stringify(review),
+    })
+  },
+
+  /** Sets an approved bot's permissions and intents directly. */
+  async setBotAccess(id: string, review: BotReviewInput): Promise<Bot> {
+    return apiRequest<Bot>(`/admin/bots/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(review),
+    })
+  },
+
+  async adminDeleteBot(id: string): Promise<void> {
+    await apiRequest<void>(`/admin/bots/${encodeURIComponent(id)}`, { method: "DELETE" })
+  },
+}
+
+/** BotInput (camelCase) to the backend's snake_case body; unset fields stay out. */
+export function botInputBody(input: BotInput): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  if (input.name !== undefined) body.name = input.name
+  if (input.description !== undefined) body.description = input.description
+  if (input.privacyUrl !== undefined) body.privacy_url = input.privacyUrl
+  if (input.tosUrl !== undefined) body.tos_url = input.tosUrl
+  if (input.permissions !== undefined) body.permissions = input.permissions
+  if (input.intents !== undefined) body.intents = input.intents
+  return body
 }
 
 /** A theme from the server (snake_case, as sent by service/themeservice.go). */

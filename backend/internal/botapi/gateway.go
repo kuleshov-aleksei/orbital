@@ -1,0 +1,508 @@
+package botapi
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+
+	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/permissions"
+	"github.com/kuleshov-aleksei/orbital/internal/service"
+)
+
+// Gateway timings and limits (spec §3).
+const (
+	DefaultHeartbeatInterval = 15 * time.Second
+	identifyTimeout          = 10 * time.Second
+	identifyCooldown         = 5 * time.Second
+	maxFrameBytes            = 16 << 10
+	sendBuffer               = 256
+	writeTimeout             = 10 * time.Second
+	touchOnlineEvery         = time.Minute
+)
+
+// Presence shows connected bots as online (websocket.Hub).
+type Presence interface {
+	BotConnected(user *models.User)
+	BotHeartbeat(botID string)
+	BotDisconnected(user *models.User)
+}
+
+// Bots is what the gateway needs from the bot service.
+type Bots interface {
+	Authenticate(token string) (*models.Bot, *models.User, error)
+	Lookup(botID string) (*models.Bot, *models.User, error)
+	TouchOnline(botID string)
+}
+
+// Rooms lists rooms (service.RoomService).
+type Rooms interface {
+	GetRooms() []models.Room
+}
+
+// Gateway serves GET /api/bot/v1/gateway: one connection per bot, events
+// out, heartbeats in (spec §3).
+type Gateway struct {
+	bots     Bots
+	perms    *service.PermissionService
+	rooms    Rooms
+	presence Presence
+
+	heartbeat       time.Duration
+	identifyTimeout time.Duration
+	now             func() time.Time
+	upgrader  websocket.Upgrader
+
+	mu           sync.Mutex
+	conns        map[string]*conn     // bot id -> its live connection
+	lastIdentify map[string]time.Time // bot id -> last identify (rate limit)
+}
+
+// NewGateway creates the gateway. presence may be nil (tests).
+func NewGateway(bots Bots, perms *service.PermissionService, rooms Rooms, presence Presence) *Gateway {
+	return &Gateway{
+		bots: bots, perms: perms, rooms: rooms, presence: presence,
+		heartbeat: DefaultHeartbeatInterval, identifyTimeout: identifyTimeout, now: time.Now,
+		// Bots are not browsers: there is no cookie or ambient credential
+		// to protect, every connection must present its token.
+		upgrader:     websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }},
+		conns:        make(map[string]*conn),
+		lastIdentify: make(map[string]time.Time),
+	}
+}
+
+// SetTimings changes the heartbeat interval and identify timeout (tests).
+func (g *Gateway) SetTimings(heartbeat, identify time.Duration) {
+	g.heartbeat, g.identifyTimeout = heartbeat, identify
+}
+
+// conn is one bot connection.
+type conn struct {
+	g         *Gateway
+	ws        *websocket.Conn
+	send      chan []byte
+	done      chan struct{}
+	closeOnce sync.Once
+
+	botID     string
+	user      *models.User
+	intents   []string
+	sessionID string
+
+	seqMu sync.Mutex
+	seq   int64
+
+	// What the bot last heard about its access (ready or
+	// bot_permissions_update), so unchanged access isn't re-sent.
+	accessMu    sync.Mutex
+	lastPerms   uint64
+	lastIntents string
+
+	lastTouch time.Time
+}
+
+func (c *conn) frame(f Frame) bool {
+	data, err := json.Marshal(f)
+	if err != nil {
+		log.Printf("[BotGateway] Failed to encode %s: %v", f.Op, err)
+		return false
+	}
+	select {
+	case c.send <- data:
+		return true
+	case <-c.done:
+		return false
+	default:
+		// The bot stopped reading: drop it rather than buffer without end.
+		c.closeWith(CloseUnknownError, "send buffer full")
+		return false
+	}
+}
+
+// dispatch sends an event with the next sequence number.
+func (c *conn) dispatch(event string, data any) bool {
+	c.seqMu.Lock()
+	defer c.seqMu.Unlock()
+	c.seq++
+	return c.frame(Frame{Op: OpDispatch, T: event, S: c.seq, D: data})
+}
+
+// closeWith sends a close frame with a code and ends the connection. Safe
+// from any goroutine and more than once (gorilla allows WriteControl
+// concurrently with the writer).
+func (c *conn) closeWith(code int, reason string) {
+	c.closeOnce.Do(func() {
+		msg := websocket.FormatCloseMessage(code, reason)
+		_ = c.ws.WriteControl(websocket.CloseMessage, msg, time.Now().Add(time.Second))
+		close(c.done)
+		_ = c.ws.Close()
+	})
+}
+
+func (c *conn) writeLoop() {
+	for {
+		select {
+		case data := <-c.send:
+			_ = c.ws.SetWriteDeadline(time.Now().Add(writeTimeout))
+			if err := c.ws.WriteMessage(websocket.TextMessage, data); err != nil {
+				c.closeWith(CloseUnknownError, "write failed")
+				return
+			}
+		case <-c.done:
+			return
+		}
+	}
+}
+
+// rejectWith closes a connection that never identified.
+func rejectWith(ws *websocket.Conn, code int, reason string) {
+	msg := websocket.FormatCloseMessage(code, reason)
+	_ = ws.WriteControl(websocket.CloseMessage, msg, time.Now().Add(time.Second))
+	_ = ws.Close()
+}
+
+func newSessionID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// bearerToken reads "Authorization: Bot <token>".
+func bearerToken(r *http.Request) string {
+	h := strings.TrimSpace(r.Header.Get("Authorization"))
+	if len(h) > 4 && strings.EqualFold(h[:4], "bot ") {
+		return strings.TrimSpace(h[4:])
+	}
+	return ""
+}
+
+// ServeHTTP upgrades and runs one bot connection.
+func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ws, err := g.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return // the upgrader answered
+	}
+	ws.SetReadLimit(maxFrameBytes)
+
+	if v := r.URL.Query().Get("v"); v != "" && v != strconv.Itoa(APIVersion) {
+		rejectWith(ws, CloseUnsupportedVersion, "unsupported api version")
+		return
+	}
+	hello, _ := json.Marshal(Frame{Op: OpHello, D: Hello{HeartbeatIntervalMS: int(g.heartbeat / time.Millisecond), APIVersion: APIVersion}})
+	_ = ws.SetWriteDeadline(time.Now().Add(writeTimeout))
+	if err := ws.WriteMessage(websocket.TextMessage, hello); err != nil {
+		_ = ws.Close()
+		return
+	}
+
+	id, ok := readIdentify(ws, g.identifyTimeout)
+	if !ok {
+		return
+	}
+	token := bearerToken(r)
+	if token == "" {
+		token = id.Token
+	}
+	bot, user, err := g.bots.Authenticate(token)
+	if err != nil {
+		if !errors.Is(err, service.ErrBotAuth) {
+			log.Printf("[BotGateway] Authentication failed: %v", err)
+		}
+		rejectWith(ws, CloseAuthFailed, "authentication failed")
+		return
+	}
+	switch bot.Status {
+	case models.BotStatusApproved:
+	case models.BotStatusSuspended:
+		rejectWith(ws, CloseSuspended, "bot is suspended")
+		return
+	default:
+		rejectWith(ws, CloseNotApproved, "bot is not approved")
+		return
+	}
+	intents, ok := grantIntents(id.Intents, bot.ApprovedIntents)
+	if !ok {
+		rejectWith(ws, CloseInvalidIntents, "intent not approved")
+		return
+	}
+	if !g.allowIdentify(bot.UserID) {
+		rejectWith(ws, CloseRateLimited, "identify rate limited")
+		return
+	}
+
+	c := &conn{g: g, ws: ws, send: make(chan []byte, sendBuffer), done: make(chan struct{}),
+		botID: bot.UserID, user: user, intents: intents, sessionID: newSessionID(), lastTouch: g.now()}
+	g.register(c)
+	go c.writeLoop()
+
+	ready := g.ready(c, bot, user)
+	c.lastPerms, c.lastIntents = ready.BotUser.Permissions, strings.Join(bot.ApprovedIntents, ",")
+	c.frame(Frame{Op: OpReady, D: ready})
+	if g.presence != nil {
+		g.presence.BotConnected(user)
+	}
+	g.bots.TouchOnline(bot.UserID)
+	log.Printf("[BotGateway] Bot %s connected (session %s, intents %v)", bot.UserID, c.sessionID, intents)
+
+	c.readLoop()
+
+	g.unregister(c)
+	g.bots.TouchOnline(bot.UserID)
+	log.Printf("[BotGateway] Bot %s disconnected (session %s)", bot.UserID, c.sessionID)
+}
+
+// readIdentify waits for the identify frame; heartbeats before it are
+// answered, anything else closes the connection.
+func readIdentify(ws *websocket.Conn, timeout time.Duration) (*Identify, bool) {
+	deadline := time.Now().Add(timeout)
+	for {
+		_ = ws.SetReadDeadline(deadline)
+		_, data, err := ws.ReadMessage()
+		if err != nil {
+			var netErr interface{ Timeout() bool }
+			if errors.As(err, &netErr) && netErr.Timeout() {
+				rejectWith(ws, CloseIdentifyTimeout, "identify timeout")
+			} else {
+				_ = ws.Close()
+			}
+			return nil, false
+		}
+		var f struct {
+			Op string          `json:"op"`
+			D  json.RawMessage `json:"d"`
+		}
+		if err := json.Unmarshal(data, &f); err != nil {
+			rejectWith(ws, CloseUnknownError, "invalid frame")
+			return nil, false
+		}
+		switch f.Op {
+		case OpHeartbeat:
+			ack, _ := json.Marshal(Frame{Op: OpHeartbeatAck})
+			_ = ws.SetWriteDeadline(time.Now().Add(writeTimeout))
+			_ = ws.WriteMessage(websocket.TextMessage, ack)
+		case OpIdentify:
+			id := &Identify{}
+			if len(f.D) > 0 {
+				if err := json.Unmarshal(f.D, id); err != nil {
+					rejectWith(ws, CloseUnknownError, "invalid identify")
+					return nil, false
+				}
+			}
+			return id, true
+		default:
+			rejectWith(ws, CloseUnknownError, "identify first")
+			return nil, false
+		}
+	}
+}
+
+// grantIntents checks the requested intents: every one must be approved.
+// They come back once each, in the canonical order.
+func grantIntents(requested, approved []string) ([]string, bool) {
+	ok := make(map[string]bool, len(approved))
+	for _, i := range approved {
+		ok[i] = true
+	}
+	want := make(map[string]bool, len(requested))
+	for _, i := range requested {
+		if !ok[i] {
+			return nil, false
+		}
+		want[i] = true
+	}
+	out := []string{}
+	for _, i := range models.BotIntents {
+		if want[i] {
+			out = append(out, i)
+		}
+	}
+	return out, true
+}
+
+// allowIdentify allows one identify per bot every identifyCooldown.
+func (g *Gateway) allowIdentify(botID string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	now := g.now()
+	if last, ok := g.lastIdentify[botID]; ok && now.Sub(last) < identifyCooldown {
+		return false
+	}
+	g.lastIdentify[botID] = now
+	for id, t := range g.lastIdentify {
+		if now.Sub(t) > time.Minute {
+			delete(g.lastIdentify, id)
+		}
+	}
+	return true
+}
+
+// register makes c the bot's connection; an older one is closed (4005).
+func (g *Gateway) register(c *conn) {
+	g.mu.Lock()
+	old := g.conns[c.botID]
+	g.conns[c.botID] = c
+	g.mu.Unlock()
+	if old != nil {
+		old.closeWith(CloseAlreadyConnected, "another connection took over")
+	}
+}
+
+// unregister forgets c and marks the bot offline, unless a newer
+// connection already took its place.
+func (g *Gateway) unregister(c *conn) {
+	c.closeWith(CloseUnknownError, "")
+	g.mu.Lock()
+	current := g.conns[c.botID] == c
+	if current {
+		delete(g.conns, c.botID)
+	}
+	g.mu.Unlock()
+	if current && g.presence != nil {
+		g.presence.BotDisconnected(c.user)
+	}
+}
+
+func (g *Gateway) get(botID string) *conn {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.conns[botID]
+}
+
+// Connected reports whether a bot has a live connection.
+func (g *Gateway) Connected(botID string) bool { return g.get(botID) != nil }
+
+func (c *conn) readLoop() {
+	timeout := 2*c.g.heartbeat + c.g.heartbeat/2
+	for {
+		_ = c.ws.SetReadDeadline(time.Now().Add(timeout))
+		_, data, err := c.ws.ReadMessage()
+		if err != nil {
+			var netErr interface{ Timeout() bool }
+			if errors.As(err, &netErr) && netErr.Timeout() {
+				c.closeWith(CloseHeartbeatTimeout, "heartbeat timeout")
+			}
+			return
+		}
+		var f struct {
+			Op string `json:"op"`
+		}
+		if err := json.Unmarshal(data, &f); err != nil {
+			c.closeWith(CloseUnknownError, "invalid frame")
+			return
+		}
+		switch f.Op {
+		case OpHeartbeat:
+			c.frame(Frame{Op: OpHeartbeatAck})
+			if c.g.presence != nil {
+				c.g.presence.BotHeartbeat(c.botID)
+			}
+			if now := c.g.now(); now.Sub(c.lastTouch) >= touchOnlineEvery {
+				c.lastTouch = now
+				c.g.bots.TouchOnline(c.botID)
+			}
+		case OpIdentify:
+			c.closeWith(CloseUnknownError, "already identified")
+			return
+		default:
+			// Unknown ops are ignored: newer libraries may send ops this
+			// server doesn't know yet (spec §5).
+		}
+	}
+}
+
+// ready builds the snapshot sent after identify.
+func (g *Gateway) ready(c *conn, bot *models.Bot, user *models.User) Ready {
+	return Ready{
+		SessionID: c.sessionID,
+		BotUser: BotUser{ID: user.ID, Name: user.Nickname, AvatarURL: user.AvatarURL, RoleID: bot.RoleID,
+			Permissions: g.serverPerms(user)},
+		Server:         g.snapshot(user),
+		Commands:       []any{},
+		GrantedIntents: c.intents,
+		Warnings:       []string{},
+	}
+}
+
+func (g *Gateway) serverPerms(user *models.User) uint64 {
+	if g.perms == nil {
+		return 0
+	}
+	return uint64(g.perms.ServerPerms(service.SubjectFromUser(user)))
+}
+
+// snapshot lists the rooms the bot can view (its DMs included) and every
+// role.
+func (g *Gateway) snapshot(user *models.User) ServerSnapshot {
+	snap := ServerSnapshot{Rooms: []Room{}, Roles: []Role{}}
+	if g.perms == nil {
+		return snap
+	}
+	sub := service.SubjectFromUser(user)
+	if g.rooms != nil {
+		for _, room := range g.rooms.GetRooms() {
+			p := g.perms.RoomPerms(sub, room.ID)
+			if !p.Has(permissions.ViewRoom) {
+				continue
+			}
+			snap.Rooms = append(snap.Rooms, Room{ID: room.ID, Name: room.Name, Type: room.Type,
+				CategoryID: room.Category, Permissions: uint64(p)})
+		}
+	}
+	for _, r := range g.perms.Roles() {
+		snap.Roles = append(snap.Roles, Role{ID: r.ID, Name: r.Name, Color: r.Color, Position: r.Position,
+			Permissions: r.Permissions, ManagedBy: r.ManagedBy})
+	}
+	return snap
+}
+
+// Kick closes a bot's connection with a close code (BotService.OnKick).
+func (g *Gateway) Kick(botID string, code int, reason string) {
+	if c := g.get(botID); c != nil {
+		c.closeWith(code, reason)
+	}
+}
+
+// AccessChanged sends bot_permissions_update to a connected bot
+// (BotService.OnAccessChanged).
+func (g *Gateway) AccessChanged(botID string) {
+	c := g.get(botID)
+	if c == nil {
+		return
+	}
+	bot, user, err := g.bots.Lookup(botID)
+	if err != nil {
+		return
+	}
+	perms, intents := g.serverPerms(user), strings.Join(bot.ApprovedIntents, ",")
+	c.accessMu.Lock()
+	changed := perms != c.lastPerms || intents != c.lastIntents
+	c.lastPerms, c.lastIntents = perms, intents
+	c.accessMu.Unlock()
+	if changed {
+		c.dispatch(EventBotPermissionsUpdate, PermissionsUpdate{Permissions: perms, Intents: append([]string{}, bot.ApprovedIntents...)})
+	}
+}
+
+// PermissionsChanged re-sends permissions to every connected bot after any
+// role or overwrite change (PermissionService.Subscribe): a role above the
+// bot or @everyone may have changed what it can do.
+func (g *Gateway) PermissionsChanged() {
+	g.mu.Lock()
+	ids := make([]string, 0, len(g.conns))
+	for id := range g.conns {
+		ids = append(ids, id)
+	}
+	g.mu.Unlock()
+	for _, id := range ids {
+		g.AccessChanged(id)
+	}
+}

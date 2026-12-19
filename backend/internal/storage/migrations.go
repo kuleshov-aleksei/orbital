@@ -945,6 +945,44 @@ ALTER TABLE push_devices ADD COLUMN web_auth TEXT NOT NULL DEFAULT '';`,
 UPDATE roles SET deny_permissions = deny_permissions | %d WHERE id = 'guest';`,
 			permissions.SubmitThemes, permissions.SubmitThemes),
 	},
+	{
+		Version: 73,
+		Name:    "create_bots",
+		// Bot accounts (docs/specs/BOTS.md §6). A bot is a users row with
+		// is_bot = 1; bots holds what only bots have. Its approved
+		// permissions live on its managed role (roles.managed_by).
+		// Timestamps are unix ms. Commands come with phase 3.
+		SQL: `ALTER TABLE users ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE roles ADD COLUMN managed_by TEXT;
+CREATE TABLE IF NOT EXISTS bots (
+			user_id TEXT PRIMARY KEY,
+			owner_id TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			privacy_url TEXT NOT NULL DEFAULT '',
+			tos_url TEXT NOT NULL DEFAULT '',
+			token_hash BLOB NOT NULL,
+			token_created_at INTEGER NOT NULL,
+			status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','suspended')),
+			status_reason TEXT NOT NULL DEFAULT '',
+			reviewed_by TEXT NOT NULL DEFAULT '',
+			reviewed_at INTEGER,
+			requested_permissions INTEGER NOT NULL DEFAULT 0,
+			requested_intents TEXT NOT NULL DEFAULT '[]',
+			approved_intents TEXT NOT NULL DEFAULT '[]',
+			role_id TEXT NOT NULL,
+			last_online_at INTEGER,
+			created_at INTEGER NOT NULL
+		);
+CREATE INDEX IF NOT EXISTS idx_bots_owner ON bots(owner_id);
+CREATE INDEX IF NOT EXISTS idx_bots_status ON bots(status);
+CREATE TABLE IF NOT EXISTS bot_ownership_transfers (
+			bot_id TEXT PRIMARY KEY,
+			from_id TEXT NOT NULL,
+			to_id TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		);
+CREATE INDEX IF NOT EXISTS idx_bot_transfers_to ON bot_ownership_transfers(to_id);`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

@@ -26,6 +26,7 @@ import type {
 } from "@/services/websocket"
 import { apiService, type ServerTheme } from "@/services/api"
 import { useThemeGalleryStore } from "@/stores/themeGallery"
+import { useDeveloperStore } from "@/stores/developer"
 import { buildLogReport } from "@/services/systemInfo"
 import { debugLog, debugError } from "@/utils/debug"
 import type {
@@ -62,6 +63,7 @@ export function useWebSocketHandlers() {
   const categoryStore = useCategoryStore()
   const appStore = useAppStore()
   const usersStore = useUsersStore()
+  const developerStore = useDeveloperStore()
   const userStore = useUserStore()
   const soundPackStore = useSoundPackStore()
   const chatStore = useChatStore()
@@ -497,6 +499,7 @@ export function useWebSocketHandlers() {
         custom_status_emoji?: string
         typing_phrases?: string[]
         created_at?: string
+        is_bot?: boolean
       }
       debugLog(
         "[WebSocket] User came online:",
@@ -524,6 +527,7 @@ export function useWebSocketHandlers() {
           custom_status_emoji: data.custom_status_emoji,
           typing_phrases: data.typing_phrases,
           created_at: data.created_at,
+          is_bot: data.is_bot,
         })
       }
     }
@@ -536,6 +540,35 @@ export function useWebSocketHandlers() {
     }
     wsService.onGlobal("user_offline", onUserOffline)
     onCleanup(() => wsService.offGlobal("user_offline", onUserOffline))
+
+    // A profile changed while its owner may be offline (a bot renamed or
+    // given an avatar by its owner, or listed once approved): the full public
+    // user, merged in place. Presence keeps coming from user_online/offline.
+    const onUserUpdated: MessageCallback = (message) => {
+      const data = message.data as PublicUser
+      if (!data?.id) return
+      const current = usersStore.allUsers.find((u) => u.id === data.id)
+      usersStore.updateUser({
+        ...current,
+        ...data,
+        is_online: current?.is_online ?? data.is_online,
+      })
+    }
+    wsService.onGlobal("user_updated", onUserUpdated)
+    onCleanup(() => wsService.offGlobal("user_updated", onUserUpdated))
+
+    // Developer portal (docs/specs/BOTS.md §9): a bot of yours was reviewed,
+    // deleted or transferred, or someone offered you one.
+    const onBotEvent: MessageCallback = () => developerStore.onServerEvent()
+    for (const type of [
+      "bot_updated",
+      "bot_removed",
+      "bot_transfer_offered",
+      "bot_transfer_withdrawn",
+    ]) {
+      wsService.onGlobal(type, onBotEvent)
+      onCleanup(() => wsService.offGlobal(type, onBotEvent))
+    }
 
     const onOnlineUsers: MessageCallback = (message) => {
       const data = message.data as {
@@ -551,6 +584,7 @@ export function useWebSocketHandlers() {
           created_at?: string
           status?: "away"
           mobile?: boolean
+          is_bot?: boolean
         }>
       }
 
@@ -569,6 +603,7 @@ export function useWebSocketHandlers() {
           created_at: user.created_at,
           status: user.status,
           mobile: user.mobile,
+          is_bot: user.is_bot,
         })
       })
 

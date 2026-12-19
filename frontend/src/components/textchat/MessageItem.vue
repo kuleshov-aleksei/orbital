@@ -110,6 +110,7 @@
               @click.stop="userProfileStore.openFromEvent(message.sender_id, $event)">
               {{ nameOf(message.sender_id) }}
             </button>
+            <BotBadge v-if="!isSystem" class="self-center" :user-id="message.sender_id" />
             <span
               v-if="usersStore.aliasOf(message.sender_id)"
               class="text-xs text-theme-text-muted truncate -ml-1 min-w-0"
@@ -405,6 +406,7 @@ import {
   PhUsersThree,
 } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
+import BotBadge from "@/components/badges/BotBadge.vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import MessageContent from "./MessageContent.vue"
 import MessageGif from "./MessageGif.vue"

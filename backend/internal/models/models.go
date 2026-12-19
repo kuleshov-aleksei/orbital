@@ -15,6 +15,9 @@ const (
 	// AuthProviderDeleted marks the tombstone of a deleted account; no login
 	// path matches it.
 	AuthProviderDeleted AuthProvider = "deleted"
+	// AuthProviderBot marks a bot account (docs/specs/BOTS.md). It never
+	// signs in: bots authenticate to the bot API with their own token.
+	AuthProviderBot AuthProvider = "bot"
 )
 
 // Account kind constants stored in users.role. Authorization beyond "is the
@@ -64,6 +67,9 @@ type User struct {
 	// reset). nil for unverified and OAuth/guest accounts.
 	EmailVerifiedAt *time.Time `json:"-"`
 	EmailVerified   bool       `json:"email_verified"`
+	// IsBot marks a bot account (docs/specs/BOTS.md): no JWT, no session,
+	// no voice; it acts only through the bot API.
+	IsBot bool `json:"is_bot,omitempty"`
 }
 
 // EmailLogEntry is one sent (or failed) email, as shown to super admins.
@@ -99,6 +105,8 @@ type PublicUser struct {
 	// app (see websocket/presence.go); omitted otherwise.
 	Mobile    bool      `json:"mobile,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	// IsBot shows the BOT badge (docs/specs/BOTS.md).
+	IsBot bool `json:"is_bot,omitempty"`
 }
 
 // NewPublicUser builds the public projection of a user.
@@ -119,6 +127,7 @@ func NewPublicUser(user *User, isOnline bool) PublicUser {
 		CustomStatusEmoji: user.CustomStatusEmoji,
 		TypingPhrases:     user.TypingPhrases,
 		CreatedAt:         user.CreatedAt,
+		IsBot:             user.IsBot,
 	}
 }
 
@@ -335,7 +344,11 @@ type Role struct {
 	// role's allow/deny wins. Always 0 for @everyone.
 	DenyPermissions uint64    `json:"deny_permissions"`
 	SystemKey       string    `json:"system_key,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
+	// ManagedBy is the bot user id whose permissions this role holds
+	// (docs/specs/BOTS.md §7). A managed role can't be deleted, renamed,
+	// assigned or have its permissions edited through the roles API.
+	ManagedBy string    `json:"managed_by,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // PermissionOverwrite is an allow/deny pair for a role or user on a room or category.

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   apiRequest,
   apiService,
+  botInputBody,
   clearAuthToken,
   getTokenExpiry,
   isTokenExpired,
@@ -249,5 +250,28 @@ describe("tokenHasSession", () => {
     expect(tokenHasSession()).toBe(false)
     clearAuthToken()
     expect(tokenHasSession()).toBe(false)
+  })
+})
+
+describe("botInputBody", () => {
+  // The backend reads snake_case and ignores unknown fields: a wrong name
+  // would silently drop the change (AGENTS.md "API naming convention").
+  it("sends snake_case fields and leaves unset ones out", () => {
+    expect(
+      botInputBody({
+        name: "Helper",
+        privacyUrl: "https://example.com/privacy",
+        tosUrl: "",
+        permissions: 0,
+        intents: ["pings"],
+      }),
+    ).toEqual({
+      name: "Helper",
+      privacy_url: "https://example.com/privacy",
+      tos_url: "",
+      permissions: 0,
+      intents: ["pings"],
+    })
+    expect(botInputBody({})).toEqual({})
   })
 })

@@ -21,6 +21,7 @@ export type SettingsPageId =
   | "keybinds"
   | "app"
   | "webapp"
+  | "developer"
   | "debug"
   | "about"
 
@@ -176,6 +177,17 @@ export const SETTINGS_PAGES: SettingsPageMeta[] = [
     ],
   },
   {
+    id: "developer",
+    label: "Developer",
+    group: "advanced",
+    platform: "all",
+    keywords: ["bots", "bot", "api", "token", "integration"],
+    sections: [
+      { id: "bots", label: "Your bots" },
+      { id: "transfers", label: "Bots offered to you" },
+    ],
+  },
+  {
     id: "debug",
     label: "Debug",
     group: "advanced",
@@ -198,6 +210,14 @@ export const SETTINGS_PAGES: SettingsPageMeta[] = [
 
 /** Individual settings people search for. Keep labels identical to the on-page labels. */
 export const SETTINGS_ITEMS: SettingsSearchItem[] = [
+  // Developer
+  {
+    page: "developer",
+    section: "bots",
+    label: "Create a bot",
+    description: "Make a bot account and get its token",
+    keywords: ["bot", "api", "token", "integration", "automation"],
+  },
   // Profile
   {
     page: "profile",

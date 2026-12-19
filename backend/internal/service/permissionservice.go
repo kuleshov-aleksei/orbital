@@ -756,6 +756,21 @@ func (ps *PermissionService) UpdateRole(actor Subject, roleID string, in RoleInp
 		ps.mu.Unlock()
 		return nil, rbacForbidden("only the owner can edit the Owner role")
 	}
+	// A bot's managed role: its name follows the bot, and its permissions
+	// are the bot's approved ones, which only the super admin may change
+	// here (docs/specs/BOTS.md §7). Its colour is free.
+	if role.ManagedBy != "" {
+		if in.Name != nil && *in.Name != role.Name {
+			ps.mu.Unlock()
+			return nil, rbacInvalid("a bot's role is named after the bot")
+		}
+		permsChanged := (in.Permissions != nil && *in.Permissions&uint64(permissions.All) != role.Permissions) ||
+			(in.DenyPermissions != nil && *in.DenyPermissions&uint64(permissions.All) != role.DenyPermissions)
+		if permsChanged && !actor.IsOwner {
+			ps.mu.Unlock()
+			return nil, rbacForbidden("only the owner can change a bot's permissions")
+		}
+	}
 	// Customisable roles: custom roles and Owner (name and colour).
 	customisable := role.SystemKey == "" || isOwnerRole
 	updated := *role
@@ -838,6 +853,10 @@ func (ps *PermissionService) DeleteRole(actor Subject, roleID string) error {
 		ps.mu.Unlock()
 		return rbacInvalid("system roles cannot be deleted")
 	}
+	if role.ManagedBy != "" {
+		ps.mu.Unlock()
+		return rbacInvalid("a bot's role goes away with the bot")
+	}
 	if role.Position >= top {
 		ps.mu.Unlock()
 		return rbacForbidden("cannot delete a role at or above your highest role")
@@ -848,9 +867,20 @@ func (ps *PermissionService) DeleteRole(actor Subject, roleID string) error {
 			return err
 		}
 	}
+	ps.forgetRoleLocked(roleID)
+	ps.mu.Unlock()
+	ps.Notify("role_deleted")
+	return nil
+}
+
+// forgetRoleLocked drops a deleted role from the cache.
+func (ps *PermissionService) forgetRoleLocked(roleID string) {
 	delete(ps.roles, roleID)
 	for uid, ids := range ps.userRoles {
 		ps.userRoles[uid] = removeString(ids, roleID)
+		if len(ps.userRoles[uid]) == 0 {
+			delete(ps.userRoles, uid)
+		}
 	}
 	for uid, picked := range ps.colorRoles {
 		if picked == roleID {
@@ -860,9 +890,6 @@ func (ps *PermissionService) DeleteRole(actor Subject, roleID string) error {
 	for _, set := range ps.overwrites {
 		delete(set, subjectKey(models.OverwriteSubjectRole, roleID))
 	}
-	ps.mu.Unlock()
-	ps.Notify("role_deleted")
-	return nil
 }
 
 // ReorderRoles sets new positions. Only custom roles below the actor may move,
@@ -910,11 +937,13 @@ func (ps *PermissionService) ReorderRoles(actor Subject, positions map[string]in
 // SetUserRoles replaces a user's custom roles. Every role added or removed
 // must be below the actor's highest role.
 func (ps *PermissionService) SetUserRoles(actor Subject, targetUserID string, roleIDs []string) ([]string, error) {
+	targetIsBot := false
 	if ps.userLookup != nil {
 		target := ps.userLookup(targetUserID)
 		if target == nil {
 			return nil, ErrRBACNotFound
 		}
+		targetIsBot = target.IsBot
 		// Only the owner may change the owner's roles (e.g. for a name colour).
 		if target.Role == models.RoleSuperAdmin && !actor.IsOwner {
 			return nil, rbacForbidden("only the owner can change the owner's roles")
@@ -942,6 +971,30 @@ func (ps *PermissionService) SetUserRoles(actor Subject, targetUserID string, ro
 	have := make(map[string]bool)
 	for _, id := range ps.userRoles[targetUserID] {
 		have[id] = true
+	}
+	// A bot's managed role is never assigned or removed by hand: it stays
+	// on its bot whatever the request says (docs/specs/BOTS.md §7).
+	for id := range want {
+		if ps.roles[id].ManagedBy != "" && !have[id] {
+			ps.mu.Unlock()
+			return nil, rbacInvalid("a bot's role cannot be assigned")
+		}
+	}
+	for id := range have {
+		if r, ok := ps.roles[id]; ok && r.ManagedBy != "" {
+			want[id] = true
+		}
+	}
+	// A bot may do only what the super admin approved: another role would
+	// widen that, so only the owner adds one. Removing is open to anyone
+	// who may manage the role.
+	if targetIsBot && !actor.IsOwner {
+		for id := range want {
+			if !have[id] {
+				ps.mu.Unlock()
+				return nil, rbacForbidden("only the server owner can give a bot another role")
+			}
+		}
 	}
 	for id := range want {
 		if !have[id] && ps.roles[id].Position >= top {
@@ -1214,7 +1267,147 @@ func (ps *PermissionService) ForgetUser(userID string) {
 	for _, set := range ps.overwrites {
 		delete(set, subjectKey(models.OverwriteSubjectUser, userID))
 	}
+	// A deleted bot's managed role went with it (eraseStatements).
+	droppedRole := false
+	for id, r := range ps.roles {
+		if r.ManagedBy == userID {
+			ps.forgetRoleLocked(id)
+			droppedRole = true
+		}
+	}
 	ps.mu.Unlock()
+	if droppedRole {
+		ps.Notify("role_deleted")
+	}
+}
+
+// ---- bots' managed roles (docs/specs/BOTS.md §7) -------------------------
+//
+// These skip the actor checks of the roles API: the bot service calls them
+// after its own checks (bot owner, super admin review).
+
+// managedRoleName turns a bot name into a valid role name.
+func managedRoleName(botName string) string {
+	name := strings.TrimLeft(strings.TrimSpace(botName), "@")
+	if name == "" {
+		name = "Bot"
+	}
+	for len(name) > 32 {
+		r := []rune(name)
+		name = string(r[:len(r)-1])
+	}
+	return strings.TrimSpace(name)
+}
+
+// CreateManagedRole creates a bot's role, with no permissions, at the
+// bottom of the hierarchy (like CreateRole) and assigns it to the bot.
+func (ps *PermissionService) CreateManagedRole(botUserID, botName string) (*models.Role, error) {
+	ps.mu.Lock()
+	shift := make(map[string]int)
+	for id, r := range ps.roles {
+		if r.SystemKey == "" && r.Position >= 1 {
+			shift[id] = r.Position + 1
+		}
+	}
+	role := &models.Role{ID: generateID(), Name: managedRoleName(botName), Position: 1, ManagedBy: botUserID, CreatedAt: time.Now()}
+	if ps.repo != nil {
+		if err := ps.repo.UpdateRolePositions(shift); err != nil {
+			ps.mu.Unlock()
+			return nil, err
+		}
+		if err := ps.repo.CreateRole(role); err != nil {
+			ps.mu.Unlock()
+			return nil, err
+		}
+		if err := ps.repo.AddUserRole(botUserID, role.ID); err != nil {
+			ps.mu.Unlock()
+			return nil, err
+		}
+	}
+	for id, pos := range shift {
+		ps.roles[id].Position = pos
+	}
+	ps.roles[role.ID] = role
+	ps.userRoles[botUserID] = append(ps.userRoles[botUserID], role.ID)
+	sort.Strings(ps.userRoles[botUserID])
+	out := *role
+	ps.mu.Unlock()
+	ps.Notify("role_created")
+	return &out, nil
+}
+
+// managedRoleLocked returns a bot's managed role.
+func (ps *PermissionService) managedRoleLocked(roleID string) (*models.Role, error) {
+	role, ok := ps.roles[roleID]
+	if !ok || role.ManagedBy == "" {
+		return nil, ErrRBACNotFound
+	}
+	return role, nil
+}
+
+// ManagedRolePermissions returns the permissions on a bot's role.
+func (ps *PermissionService) ManagedRolePermissions(roleID string) (uint64, error) {
+	ps.mu.RLock()
+	defer ps.mu.RUnlock()
+	role, err := ps.managedRoleLocked(roleID)
+	if err != nil {
+		return 0, err
+	}
+	return role.Permissions, nil
+}
+
+// SetManagedRolePermissions replaces the permissions on a bot's role. The
+// change applies live (Notify).
+func (ps *PermissionService) SetManagedRolePermissions(roleID string, perms uint64) error {
+	ps.mu.Lock()
+	role, err := ps.managedRoleLocked(roleID)
+	if err != nil {
+		ps.mu.Unlock()
+		return err
+	}
+	updated := *role
+	updated.Permissions = perms & uint64(permissions.All)
+	updated.DenyPermissions = 0
+	if updated.Permissions == role.Permissions && role.DenyPermissions == 0 {
+		ps.mu.Unlock()
+		return nil
+	}
+	if ps.repo != nil {
+		if err := ps.repo.UpdateRole(&updated); err != nil {
+			ps.mu.Unlock()
+			return err
+		}
+	}
+	*role = updated
+	ps.mu.Unlock()
+	ps.Notify("role_updated")
+	return nil
+}
+
+// RenameManagedRole follows a bot's new name.
+func (ps *PermissionService) RenameManagedRole(roleID, botName string) error {
+	ps.mu.Lock()
+	role, err := ps.managedRoleLocked(roleID)
+	if err != nil {
+		ps.mu.Unlock()
+		return err
+	}
+	updated := *role
+	updated.Name = managedRoleName(botName)
+	if updated.Name == role.Name {
+		ps.mu.Unlock()
+		return nil
+	}
+	if ps.repo != nil {
+		if err := ps.repo.UpdateRole(&updated); err != nil {
+			ps.mu.Unlock()
+			return err
+		}
+	}
+	*role = updated
+	ps.mu.Unlock()
+	ps.Notify("role_updated")
+	return nil
 }
 
 func removeString(list []string, s string) []string {

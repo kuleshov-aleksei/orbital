@@ -22,6 +22,9 @@ type UsersHandler struct {
 	hub      *websocket.Hub
 	emojis   EmojiLookup
 	perms    *service.PermissionService
+	// unlisted returns accounts kept out of the user list: bots that were
+	// never approved (docs/specs/BOTS.md §8.8). nil = none.
+	unlisted func() map[string]bool
 }
 
 // NewUsersHandler creates a new users handler
@@ -37,6 +40,9 @@ func (h *UsersHandler) SetEmojiLookup(l EmojiLookup) { h.emojis = l }
 
 // SetPermissionService enables GET /api/rooms/{id}/viewers.
 func (h *UsersHandler) SetPermissionService(ps *service.PermissionService) { h.perms = ps }
+
+// SetUnlisted sets which accounts stay out of the user list.
+func (h *UsersHandler) SetUnlisted(fn func() map[string]bool) { h.unlisted = fn }
 
 // GetRoomViewers returns the IDs of the users who can see a room; the user
 // list shows only them while a text channel is open.
@@ -66,8 +72,15 @@ func (h *UsersHandler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 
 	// Convert to PublicUser to avoid exposing sensitive data
 	// Include online status from WebSocket hub
+	var hidden map[string]bool
+	if h.unlisted != nil {
+		hidden = h.unlisted()
+	}
 	publicUsers := make([]models.PublicUser, 0, len(users))
 	for _, user := range users {
+		if hidden[user.ID] {
+			continue
+		}
 		isOnline := false
 		if h.hub != nil {
 			isOnline = h.hub.IsUserOnline(user.ID)

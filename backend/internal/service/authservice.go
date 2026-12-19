@@ -508,6 +508,9 @@ func (s *AuthService) GenerateJWTWithExpiry(user *models.User, expiry time.Durat
 }
 
 func (s *AuthService) signJWT(user *models.User, sessionID string, expiryTime time.Time) (string, error) {
+	if user.IsBot {
+		return "", ErrBotAccount
+	}
 	claims := jwt.MapClaims{
 		"user_id":       user.ID,
 		"nickname":      user.Nickname,
