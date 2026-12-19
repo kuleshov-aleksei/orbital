@@ -90,7 +90,7 @@ Rules:
 
 ### Keep the Privacy Policy true
 
-A change that collects new personal data, stores it longer, or sends it to a new outside service (OAuth provider, third-party API, analytics, a new kind of log) must update `frontend/src/components/legal/PrivacyPolicy.vue` (and `lastUpdated` in `legalInfo.ts`) in the same change. What it currently promises, and the consent rules: [docs/specs/ACCOUNTS.md](docs/specs/ACCOUNTS.md#legal-documents-terms-of-service-privacy-policy).
+A change that collects new personal data, stores it longer, or sends it to a new outside service (OAuth provider, third-party API, analytics, a new kind of log) must update `frontend/src/components/legal/PrivacyPolicy.vue` (and `lastUpdated` in `legalInfo.ts`) in the same change. What it currently promises, and the consent rules: [docs/specs/ACCOUNTS.md](docs/specs/ACCOUNTS.md#legal-documents-terms-of-service-privacy-policy). Data the user creates that stays on their device and is never sent anywhere (composer drafts, local preferences) needs no policy change, as long as anything tied to the account is cleared on sign out.
 
 ## Frontend traps
 
@@ -139,7 +139,7 @@ Full notes, including FCM push, the gallery dock, on-device dev testing and rele
 
 - `make install` / `make build` / `make dev` (frontend + backend; start LiveKit first with `docker compose -f docker-compose.dev.yml up -d livekit`) / `make dev-public` (0.0.0.0, HTTPS)
 - `make lint` / `make lint-full`
-- `make test` (Playwright e2e in Docker), `make test-headed`, `make test-backend` (Go unit tests, what PR CI runs)
+- `make test` (Playwright e2e in Docker), `make test-headed`, `make test-backend` (Go unit tests, what PR CI runs), `make test-unit` (frontend Vitest; one file: `cd frontend && pnpm exec vitest run src/path/file.test.ts`)
 - `make test-integration` (starts Meilisearch). One test: `make test-integration RUN=TestMeiliEngineIntegration PKG=./internal/service/chatstore/ V=1`
 - `make e2e-textchat` (live text channel check on a throwaway backend), `make test-ota`
 - `make screenshots-seed` (seeded demo server on :3090; Ctrl+C deletes it)
