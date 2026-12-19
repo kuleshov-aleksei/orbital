@@ -132,6 +132,7 @@ import {
 import type { RemoteVideoTrack, LocalVideoTrack } from "livekit-client"
 import UserAvatar from "@/components/UserAvatar.vue"
 import { useVideoSettingsStore, useUserProfileStore } from "@/stores"
+import { usePictureInPicture } from "@/composables/usePictureInPicture"
 import { isRearCamera } from "@/utils/camera"
 
 interface Props {
@@ -172,6 +173,11 @@ const emit = defineEmits<{
 }>()
 
 const videoElement = useTemplateRef<HTMLVideoElement>("videoElement")
+usePictureInPicture(
+  videoElement,
+  () => props.videoTrack,
+  () => `camera ${props.userId}`,
+)
 const isFullscreen = ref(false)
 const isPiPActive = ref(false)
 const videoWidth = ref(1280)

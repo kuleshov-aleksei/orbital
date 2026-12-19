@@ -639,6 +639,8 @@ export interface ElectronAPI {
   getSystemInfo: () => Promise<ElectronSystemInfoData>
   minimizeWindow: () => void
   flashWindow?: () => void
+  /** Turns background throttling off while a PiP video plays; missing in older builds. */
+  setPictureInPictureActive?: (active: boolean) => Promise<void>
   /** Chat media cache (electron/main/features/mediaCache.ts); missing in older builds. */
   mediaCacheList?: () => Promise<string[]>
   mediaCacheEvict?: (id: string) => Promise<void>

@@ -121,6 +121,13 @@ export function flashWindow(): void {
   }
 }
 
+/** Keeps a PiP video drawing while the window is minimized (older builds: no-op). */
+export function setPictureInPictureActive(active: boolean): void {
+  if (isElectron()) {
+    window.electronAPI?.setPictureInPictureActive?.(active)?.catch(() => {})
+  }
+}
+
 export function maximizeWindow(): void {
   if (isElectron()) {
     window.electronAPI!.maximizeWindow()

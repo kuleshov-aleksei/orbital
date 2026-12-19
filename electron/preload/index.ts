@@ -142,6 +142,7 @@ export interface ElectronAPI {
   getSystemInfo: () => Promise<SystemInfoData>
   minimizeWindow: () => void
   flashWindow: () => void
+  setPictureInPictureActive: (active: boolean) => Promise<void>
   mediaCacheList: () => Promise<string[]>
   mediaCacheEvict: (id: string) => Promise<void>
   mediaCacheClear: () => Promise<void>
@@ -260,6 +261,8 @@ const electronAPI: ElectronAPI = {
   flashWindow: () => {
     ipcRenderer.invoke("flash-window")
   },
+
+  setPictureInPictureActive: (active) => ipcRenderer.invoke("set-picture-in-picture-active", active),
 
   mediaCacheList: () => ipcRenderer.invoke("media-cache:list"),
   mediaCacheEvict: (id) => ipcRenderer.invoke("media-cache:evict", id),

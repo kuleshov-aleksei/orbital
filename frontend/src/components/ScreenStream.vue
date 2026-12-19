@@ -327,6 +327,7 @@ import type {
 } from "livekit-client"
 import UserAvatar from "@/components/UserAvatar.vue"
 import { useCallStore, useUserProfileStore } from "@/stores"
+import { usePictureInPicture } from "@/composables/usePictureInPicture"
 import { useMuteDeafenToggle } from "@/composables/useMuteDeafenToggle"
 
 interface Props {
@@ -372,6 +373,11 @@ const emit = defineEmits<{
 }>()
 
 const videoElement = useTemplateRef<HTMLVideoElement>("videoElement")
+usePictureInPicture(
+  videoElement,
+  () => props.videoTrack,
+  () => `screen share ${props.userId}`,
+)
 const videoContainerRef = useTemplateRef<HTMLDivElement>("videoContainerRef")
 const isFullscreen = ref(false)
 const isPiPActive = ref(false)

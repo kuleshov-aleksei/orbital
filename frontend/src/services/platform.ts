@@ -130,6 +130,14 @@ export function notifyAttention(): void {
 }
 
 /**
+ * Tells the shell a picture-in-picture video opened or closed. Electron stops drawing
+ * frames for a minimized window, which froze PiP; elsewhere this does nothing.
+ */
+export function setPictureInPictureActive(active: boolean): void {
+  if (electron.isElectron()) electron.setPictureInPictureActive(active)
+}
+
+/**
  * Keeps a voice call alive while the Android app is minimised or the screen is locked:
  * a foreground service (ongoing notification + wake/Wi-Fi locks) stops Android from
  * freezing the process and cutting its network, which kills the LiveKit signal and
