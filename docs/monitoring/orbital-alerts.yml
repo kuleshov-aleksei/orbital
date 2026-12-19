@@ -1,0 +1,134 @@
+# Prometheus alerting rules for calls from the Orbital backend to outside
+# services (orbital_external_* metrics, docs/CONFIGURATION.md "Metrics").
+# Load it from prometheus.yml:
+#
+#   rule_files:
+#     - /etc/prometheus/orbital-alerts.yml
+#   alerting:
+#     alertmanagers:
+#       - static_configs:
+#           - targets: ["alertmanager:9093"]
+#
+# Notes on the expressions:
+# - orbital_external_errors_total{service,reason} only appears on the first
+#   failure, and increase() can't see the step from "no series" to 1. Every
+#   "any failure" rule therefore also matches a series that exists now but
+#   did not 10 minutes ago (`x unless x offset 10m`), so the first failure
+#   after a (re)start fires too.
+# - Expired push subscriptions/tokens are not errors (they are dropped
+#   silently), so any push, email or ML error is a real failure.
+# - Link previews of dead or private pages fail all the time (http_4xx, dns),
+#   so link_preview only alerts when the failure is clearly on our side.
+# - reason="canceled" means the caller gave up (request closed), not that the
+#   outside service failed; it is ignored.
+groups:
+  - name: orbital-external-services
+    rules:
+      # ---------------------------------------------------------------- email
+      - alert: OrbitalEmailFailing
+        expr: |
+          sum by (name, service, reason) (
+            increase(orbital_external_errors_total{service="email", reason!="canceled"}[10m])
+          ) > 0
+          or
+          sum by (name, service, reason) (
+            orbital_external_errors_total{service="email", reason!="canceled"}
+              unless orbital_external_errors_total{service="email"} offset 10m
+          )
+        labels:
+          severity: critical
+        annotations:
+          summary: "Orbital can't send email ({{ $labels.reason }})"
+          description: >-
+            SMTP sends failed in the last 10 minutes (reason: {{ $labels.reason }}).
+            Password resets and email verification are not reaching users.
+            Check the SMTP settings and the email log in the admin panel.
+
+      # ------------------------------------------------------- push, Immich ML
+      - alert: OrbitalExternalCallFailing
+        expr: |
+          sum by (name, service, reason) (
+            increase(orbital_external_errors_total{service=~"push_fcm|push_webpush|ml", reason!="canceled"}[10m])
+          ) > 0
+          or
+          sum by (name, service, reason) (
+            orbital_external_errors_total{service=~"push_fcm|push_webpush|ml", reason!="canceled"}
+              unless orbital_external_errors_total{service=~"push_fcm|push_webpush|ml"} offset 10m
+          )
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} calls failing ({{ $labels.reason }})"
+          description: >-
+            Calls from the Orbital backend to {{ $labels.service }} failed in the
+            last 10 minutes (reason: {{ $labels.reason }}). Backend logs:
+            "[Push] Failed to notify" for push, "immich ml" for ml.
+
+      - alert: OrbitalExternalServiceDown
+        expr: |
+          (
+            sum by (name, service) (rate(orbital_external_errors_total{service=~"email|push_fcm|push_webpush|ml", reason!="canceled"}[15m]))
+              / sum by (name, service) (rate(orbital_external_requests_total{service=~"email|push_fcm|push_webpush|ml"}[15m]))
+          ) >= 0.9
+          and
+          sum by (name, service) (increase(orbital_external_requests_total{service=~"email|push_fcm|push_webpush|ml"}[15m])) >= 3
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} is down: {{ $value | humanizePercentage }} of calls fail"
+          description: >-
+            Nearly every call from the Orbital backend to {{ $labels.service }}
+            failed over the last 15 minutes.
+
+      # --------------------------------------------------------- link previews
+      - alert: OrbitalOutboundProxyFailing
+        expr: |
+          sum by (name, service) (
+            increase(orbital_external_errors_total{reason="proxy"}[10m])
+          ) > 0
+          or
+          sum by (name, service) (
+            orbital_external_errors_total{reason="proxy"}
+              unless orbital_external_errors_total{reason="proxy"} offset 10m
+          )
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbound proxy refuses {{ $labels.service }} calls"
+          description: >-
+            The outbound proxy refused or is down (reason="proxy"). Link previews
+            and theme image copies can't be fetched until it is back.
+
+      - alert: OrbitalLinkPreviewDegraded
+        expr: |
+          (
+            sum by (name, service) (rate(orbital_external_errors_total{service="link_preview", reason=~"timeout|tls|network|http_5xx"}[15m]))
+              / sum by (name, service) (rate(orbital_external_requests_total{service="link_preview"}[15m]))
+          ) > 0.2
+          and
+          sum by (name, service) (increase(orbital_external_requests_total{service="link_preview"}[15m])) >= 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of link previews fail"
+          description: >-
+            More than 20% of link preview fetches time out or fail on the network
+            level. Dead links (http_4xx, dns) are not counted. Check the
+            outbound network/proxy of the backend.
+
+      # ------------------------------------------------------------- watchdog
+      # Without a scrape there are no error metrics either, so a dead backend
+      # would look like "no failures".
+      - alert: OrbitalBackendMetricsDown
+        expr: up{name="orbital-backend"} == 0 or absent(up{name="orbital-backend"})
+        for: 2m
+        labels:
+          severity: critical
+          service: backend
+        annotations:
+          summary: "Prometheus can't scrape the Orbital backend"
+          description: >-
+            The backend metrics listener is unreachable, so outside call
+            failures can't be detected either. Is the backend running?

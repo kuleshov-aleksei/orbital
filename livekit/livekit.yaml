@@ -76,7 +76,8 @@ keys:
   key-from-env: secret-from-env
 
 # Prometheus metrics (optional)
-# prometheus_port: 6789
+prometheus:
+  port: 7789
 
 # Webhook configuration (optional, for room events)
 # webhook:

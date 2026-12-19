@@ -1,0 +1,51 @@
+# Alertmanager config for the Orbital alerts in orbital-alerts.yml.
+# Fill in ONE receiver below (Telegram, email or webhook) before use, and keep
+# real tokens/passwords out of git: use the *_file options.
+route:
+  receiver: orbital
+  group_by: [alertname, name, service]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: orbital
+      group_wait: 10s
+      repeat_interval: 1h
+
+inhibit_rules:
+  # When a service is fully down, don't also send the per-reason warnings.
+  - source_matchers:
+      - alertname="OrbitalExternalServiceDown"
+    target_matchers:
+      - alertname="OrbitalExternalCallFailing"
+    equal: [name, service]
+  # A failing proxy explains link preview failures.
+  - source_matchers:
+      - alertname="OrbitalOutboundProxyFailing"
+    target_matchers:
+      - alertname="OrbitalLinkPreviewDegraded"
+    equal: [name, service]
+
+receivers:
+  - name: orbital
+    # Telegram:
+    # telegram_configs:
+    #   - bot_token_file: /etc/alertmanager/telegram_token
+    #     chat_id: -1001234567890
+    #     send_resolved: true
+    #
+    # Email:
+    # email_configs:
+    #   - to: ops@example.com
+    #     from: alertmanager@example.com
+    #     smarthost: smtp.example.com:587
+    #     auth_username: alertmanager@example.com
+    #     auth_password_file: /etc/alertmanager/smtp_password
+    #     send_resolved: true
+    #
+    # Any HTTP endpoint (Discord/Slack bridges, ntfy, ...):
+    # webhook_configs:
+    #   - url_file: /etc/alertmanager/webhook_url
+    #     send_resolved: true

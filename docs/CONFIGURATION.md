@@ -228,6 +228,27 @@ scrape_configs:
       - targets: ["orbital-backend:9090"]
 ```
 
+### Grafana dashboard
+
+[`docs/monitoring/grafana-dashboard.json`](monitoring/grafana-dashboard.json) covers the backend and LiveKit (enable LiveKit metrics with `prometheus: port: 7789` in `livekit.yaml`). Import it in Grafana (Dashboards → New → Import) and pick the Prometheus data source. It expects both targets in one job, told apart by a `name` label; the `Backend`/`LiveKit` variables at the top select them (defaults `orbital-backend` and `orbital-livekit`):
+
+```yaml
+  - job_name: orbital
+    static_configs:
+      - targets: ["orbital-backend:9090"]
+        labels:
+          name: orbital-backend
+      - targets: ["livekit:7789"]
+        labels:
+          name: orbital-livekit
+```
+
+The top row answers "is something wrong?" (up/down, restarts, 5xx ratio, p95 latency, outside call errors, call quality, packet loss, join latency). The rows below say where: 5xx/4xx by route, a per-route table for the selected range, outside call errors by service and reason, the LiveKit join funnel, and loss/jitter/RTT split by direction (incoming = the sender's network, outgoing = the listener's). Restarts of either process show as annotations.
+
+### Alerts
+
+[`docs/monitoring/orbital-alerts.yml`](monitoring/orbital-alerts.yml) holds Prometheus alerting rules for failing outside calls; [`docs/monitoring/alertmanager.yml`](monitoring/alertmanager.yml) routes them (fill in one receiver first). Email failures are critical. Push and Immich ML failures are warnings, and become critical when ≥90% of calls fail for 15 minutes. Link previews alert only on causes that are on our side: a failing outbound proxy, or more than 20% timeouts/network/5xx errors; dead links (`http_4xx`, `dns`) never alert. `canceled` is ignored. Error series appear only on the first failure, so the rules also match a series that is new within 10 minutes; otherwise `increase()` would miss the first failure after a restart. A backend that can't be scraped alerts as well, because without a scrape there are no error metrics either. The rules match the backend by the `name="orbital-backend"` scrape label.
+
 Example alert expression (more than 20% of link previews failing because of the proxy or timeouts):
 
 ```promql
