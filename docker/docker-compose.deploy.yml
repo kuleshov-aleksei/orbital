@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     ports:
       - "8000:8000"
+      - "9090:9090"
     environment:
       - VITE_API_URL=http://localhost:8080/api
     depends_on:
