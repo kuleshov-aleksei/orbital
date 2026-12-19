@@ -1,13 +1,12 @@
 <template>
   <div
     ref="cardElement"
-    class="orb-voice-tile participant-card overflow-visible relative rounded-lg cursor-pointer transition-all duration-200 border-2"
+    class="orb-voice-tile participant-card overflow-visible relative rounded-lg transition-all duration-200 border-2"
     :class="cardClasses"
     :data-speaking="isSpeaking || undefined"
     :data-muted="isMuted || undefined"
     :data-soundboard="isPlayingSoundboard || undefined"
     @contextmenu="handleContextMenu"
-    @click="handleCardClick"
     @mouseenter="handleMouseEnter"
     @mousemove="handleMouseMove"
     @mouseleave="handleMouseLeave">
@@ -319,148 +318,74 @@
       </Transition>
     </Teleport>
 
-    <!-- Video Mode: Show video when NOT current user AND NOT being viewed in main AND has any stream -->
-    <!-- Current user's own card always shows avatar -->
-    <template
-      v-if="
-        !isCurrentUser &&
-        ((isScreenSharing && screenShareStream) || (isCameraEnabled && cameraStream)) &&
-        !forceAudioMode
-      ">
-      <!-- Show the stream that is NOT in the main view, or the only available stream -->
-      <div class="relative w-full h-full">
-        <!-- Show Screen Share when NOT viewing (camera main by default), OR when viewing AND screen is in main -->
-        <video
-          v-if="screenShareStream && (!cameraStream || showCameraAsMain)"
-          ref="screenVideoElement"
-          class="absolute inset-0 w-full h-full object-contain bg-theme-bg-primary rounded-lg pointer-events-none"
-          autoplay
-          playsinline
-          muted
-          @loadedmetadata="onScreenVideoLoaded" />
-
-        <!-- Show Camera when NOT viewing (screen main by default), OR when viewing AND camera is in main -->
-        <video
-          v-if="cameraStream && (!screenShareStream || !showCameraAsMain)"
-          ref="cameraVideoElement"
-          class="absolute inset-0 w-full h-full object-cover bg-theme-bg-primary rounded-lg pointer-events-none"
-          autoplay
-          playsinline
-          muted
-          @loadedmetadata="onCameraVideoLoaded" />
-
-        <!-- Floating nickname overlay -->
-        <div class="absolute top-2 left-2 right-2 flex items-center justify-between z-10">
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              class="block rounded-full"
-              :aria-label="`${userNickname} profile`"
-              @click.stop="openProfile">
-              <UserAvatar
-                :user-id="userId"
-                :nickname="userNickname"
-                :size="24"
-                :show-status="false" />
-            </button>
-
-            <button
-              type="button"
-              class="text-theme-text-primary text-sm font-medium bg-theme-bg-primary/70 px-3 py-1 rounded-lg max-w-[140px] truncate"
-              :style="nameStyle"
-              @click.stop="openProfile">
-              {{ userNickname.length > 12 ? userNickname.slice(0, 12) + "..." : userNickname }}
-            </button>
-            <!-- Mute/Deafen indicators -->
-            <div v-if="isMuted || isDeafened" class="flex gap-0.5">
-              <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-theme-danger" />
-              <PhHeadphones v-if="isDeafened" class="w-3 h-3 text-theme-danger" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </template>
-
-    <!-- Audio Mode: Avatar centered with nickname at bottom -->
-    <template v-else>
-      <!-- Avatar centered in card with speaking rings -->
-      <div class="absolute inset-0 flex items-center justify-center overflow-hidden">
-        <!-- Speaking rings (fades) -->
-        <div
-          class="absolute w-16 h-16 flex items-center justify-center transition-opacity duration-300"
-          :class="isSpeaking ? 'opacity-100' : 'opacity-0'">
-          <div
-            class="absolute rounded-full border-2 border-theme-speaking animate-breathe bg-theme-speaking/20 opacity-25 w-20 h-20"
-            style="animation-delay: 0ms" />
-          <div
-            class="absolute rounded-full border-2 border-theme-speaking animate-breathe bg-theme-speaking/20 w-16 h-16"
-            style="animation-delay: 150ms" />
-        </div>
-        <!-- Avatar (always visible) -->
-        <button
-          type="button"
-          class="relative block rounded-full"
-          :aria-label="`${userNickname} profile`"
-          data-testid="participant-avatar"
-          @click.stop="openProfile">
-          <UserAvatar :user-id="userId" :nickname="userNickname" :size="48" :show-status="false" />
-        </button>
-      </div>
-
-      <!-- Nickname at bottom center -->
-      <div class="absolute bottom-2 left-0 right-0 flex justify-center items-center gap-1">
-        <button
-          type="button"
-          class="text-theme-text-primary font-medium text-sm bg-theme-bg-primary/70 px-3 py-1 rounded-lg max-w-[140px] truncate"
-          :style="nameStyle"
-          @click.stop="openProfile">
-          {{ userNickname.length > 12 ? userNickname.slice(0, 12) + "..." : userNickname }}
-        </button>
-        <!-- Mute/Deafen indicators -->
-        <div v-if="isMuted || isDeafened" class="flex gap-0.5">
-          <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-theme-danger" />
-          <PhHeadphones v-if="isDeafened" class="w-3 h-3 text-theme-danger" />
-        </div>
-      </div>
-
-      <!-- Stream Indicators -->
-      <div class="absolute top-2 left-2 flex gap-1">
-        <div
-          v-if="isScreenSharing && !hasAvailableScreenShare"
-          class="w-6 h-6 bg-theme-accent rounded-full flex items-center justify-center"
-          :title="'Sharing screen'">
-          <PhMonitorPlay class="w-3 h-3 text-theme-text-primary" />
-        </div>
-
-        <div
-          v-if="isCameraEnabled"
-          class="w-6 h-6 bg-theme-accent rounded-full flex items-center justify-center"
-          :title="'Camera enabled'">
-          <PhCamera class="w-3 h-3 text-theme-text-on-accent" />
-        </div>
-
-        <!-- Available Screen Share Prompt -->
-        <div
-          v-if="hasAvailableScreenShare && !isCurrentUser"
-          class="w-6 h-6 bg-theme-warning-fill rounded-full flex items-center justify-center"
-          title="Screen share available">
-          <PhMonitor class="w-3 h-3 text-theme-text-primary" />
-        </div>
-      </div>
-
-      <!-- Available Screen Share Prompt Button -->
+    <!-- Avatar centered with nickname at bottom -->
+    <!-- Avatar centered in card with speaking rings -->
+    <div class="absolute inset-0 flex items-center justify-center overflow-hidden">
+      <!-- Speaking rings (fades) -->
       <div
-        v-if="hasAvailableScreenShare && !isCurrentUser"
-        class="absolute inset-0 flex items-center justify-center z-20">
-        <button
-          type="button"
-          class="orb-button orb-button-primary px-4 py-2 bg-theme-accent hover:bg-theme-accent-hover rounded-lg text-theme-text-on-accent text-sm font-medium flex items-center transition-colors shadow-lg"
-          @click.stop="$emit('subscribe-screen-share', userId)">
-          <PhPlay class="w-4 h-4 mr-2" />
-          View
-        </button>
+        class="absolute flex items-center justify-center transition-opacity duration-300"
+        :class="[isSpeaking ? 'opacity-100' : 'opacity-0', isCompact ? 'w-11 h-11' : 'w-16 h-16']">
+        <div
+          class="absolute rounded-full border-2 border-theme-speaking animate-breathe bg-theme-speaking/20 opacity-25"
+          :class="isCompact ? 'w-14 h-14' : 'w-20 h-20'"
+          style="animation-delay: 0ms" />
+        <div
+          class="absolute rounded-full border-2 border-theme-speaking animate-breathe bg-theme-speaking/20"
+          :class="isCompact ? 'w-11 h-11' : 'w-16 h-16'"
+          style="animation-delay: 150ms" />
       </div>
-    </template>
+      <!-- Avatar (always visible) -->
+      <button
+        type="button"
+        class="relative block rounded-full"
+        :aria-label="`${userNickname} profile`"
+        data-testid="participant-avatar"
+        @click.stop="openProfile">
+        <UserAvatar
+          :user-id="userId"
+          :nickname="userNickname"
+          :size="isCompact ? 32 : 48"
+          :show-status="false" />
+      </button>
+    </div>
+
+    <!-- Nickname at bottom center -->
+    <div
+      class="absolute left-0 right-0 flex justify-center items-center gap-1"
+      :class="isCompact ? 'bottom-1 px-1' : 'bottom-2'">
+      <button
+        type="button"
+        class="text-theme-text-primary font-medium bg-theme-bg-primary/70 rounded-lg truncate"
+        :class="isCompact ? 'text-xs px-1.5 py-0.5 max-w-full' : 'text-sm px-3 py-1 max-w-[140px]'"
+        :style="nameStyle"
+        @click.stop="openProfile">
+        {{ userNickname.length > 12 ? userNickname.slice(0, 12) + "..." : userNickname }}
+      </button>
+      <!-- Mute/Deafen indicators -->
+      <div v-if="isMuted || isDeafened" class="flex gap-0.5">
+        <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-theme-danger" />
+        <PhHeadphones v-if="isDeafened" class="w-3 h-3 text-theme-danger" />
+      </div>
+    </div>
+
+    <!-- Stream Indicators -->
+    <div
+      class="absolute flex gap-1"
+      :class="isCompact ? 'top-1 left-1 scale-75 origin-top-left' : 'top-2 left-2'">
+      <div
+        v-if="isScreenSharing"
+        class="w-6 h-6 bg-theme-accent rounded-full flex items-center justify-center"
+        :title="'Sharing screen'">
+        <PhMonitorPlay class="w-3 h-3 text-theme-text-primary" />
+      </div>
+
+      <div
+        v-if="isCameraEnabled"
+        class="w-6 h-6 bg-theme-accent rounded-full flex items-center justify-center"
+        :title="'Camera enabled'">
+        <PhCamera class="w-3 h-3 text-theme-text-on-accent" />
+      </div>
+    </div>
 
     <!-- Context Menu -->
     <UserContextMenu ref="contextMenuRef" :user-id="userId" :room-id="roomId" />
@@ -468,15 +393,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick, useTemplateRef } from "vue"
-import {
-  PhMicrophoneSlash,
-  PhMonitorPlay,
-  PhCamera,
-  PhHeadphones,
-  PhMonitor,
-  PhPlay,
-} from "@phosphor-icons/vue"
+import { ref, computed, useTemplateRef } from "vue"
+import { PhMicrophoneSlash, PhMonitorPlay, PhCamera, PhHeadphones } from "@phosphor-icons/vue"
 import {
   useRoomStore,
   useUserProfileStore,
@@ -488,61 +406,30 @@ import {
 import UserAvatar from "@/components/UserAvatar.vue"
 import UserContextMenu from "@/components/UserContextMenu.vue"
 import { useUserContextMenu } from "@/composables/useUserContextMenu"
-import type { ScreenShareQuality, ConnectionStats } from "@/types"
+import type { ConnectionStats } from "@/types"
 
-import type { RemoteVideoTrack, LocalVideoTrack } from "livekit-client"
-
+// Avatar card for a call participant. Video lives in the call layout's tiles, never here.
 interface Props {
   userId: string
   userNickname: string
   roomId: string
-  screenShareStream: MediaStream | null
-  cameraStream?: MediaStream | null // Camera video stream
-  // LiveKit tracks for sidebar attachment (preferred over MediaStream)
-  screenShareTrack?: RemoteVideoTrack | LocalVideoTrack | null
-  cameraTrack?: RemoteVideoTrack | LocalVideoTrack | null
-  initialVolume?: number
-  isDeafened?: boolean
   isScreenSharing?: boolean
   isCameraEnabled?: boolean
-  screenShareQuality?: ScreenShareQuality
   isCurrentUser?: boolean
   stats?: ConnectionStats
-  // Mode control
-  forceAudioMode?: boolean // If true, always show audio mode even when screen sharing
-  isViewing?: boolean // If true, show "Viewing" overlay instead of video (stream is shown in main area)
-  isCompact?: boolean // If true, show compact layout for sidebar
-  // View state from store - true = camera in main view, false = screen share in main view
-  showCameraAsMain?: boolean // true = camera is main, false = screen is main
-  // Available screen share (not subscribed yet)
-  hasAvailableScreenShare?: boolean // If true, show "View Screen Share" prompt
+  // Small card for the call strip
+  isCompact?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  cameraStream: null,
-  screenShareTrack: null,
-  cameraTrack: null,
-  initialVolume: 80,
-  isDeafened: false,
   isScreenSharing: false,
   isCameraEnabled: false,
-  screenShareQuality: "adaptive",
   isCurrentUser: false,
   stats: () => ({
     ping: 0,
   }),
-  forceAudioMode: false,
-  isViewing: false,
   isCompact: false,
-  showCameraAsMain: false,
-  hasAvailableScreenShare: false,
 })
-
-const emit = defineEmits<{
-  "card-click": [userId: string]
-  "toggle-view": [userId: string]
-  "subscribe-screen-share": [userId: string]
-}>()
 
 // Store
 const roomStore = useRoomStore()
@@ -556,8 +443,6 @@ const soundboardStore = useSoundboardStore()
 const nameStyle = computed(() => permissionsStore.nameStyleOf(props.userId))
 
 // Refs
-const screenVideoElement = useTemplateRef<HTMLVideoElement>("screenVideoElement")
-const cameraVideoElement = useTemplateRef<HTMLVideoElement>("cameraVideoElement")
 const tooltipElement = useTemplateRef<HTMLDivElement>("tooltipElement")
 const contextMenuRef = useTemplateRef<InstanceType<typeof UserContextMenu>>("contextMenuRef")
 
@@ -580,51 +465,6 @@ const showStats = computed(() => (isUserContextMenuOpen.value ? false : showStat
 const mousePosition = ref({ x: 0, y: 0 })
 const tooltipOffset = { x: 16, y: 16 }
 
-// Camera/Screen share toggle state comes from prop (which gets value from room store)
-const showCameraAsMain = computed(() => props.showCameraAsMain)
-
-// Computed for whether video mode is active
-const isVideoMode = computed(
-  () =>
-    !props.isCurrentUser &&
-    !props.isViewing &&
-    ((props.isScreenSharing && props.screenShareStream) ||
-      (props.isCameraEnabled && props.cameraStream)) &&
-    !props.forceAudioMode,
-)
-
-// Watch for video mode becoming active, then setup streams
-watch(isVideoMode, (isActive) => {
-  if (isActive) {
-    void nextTick(() => {
-      setTimeout(() => {
-        setupAllVideoStreams()
-      }, 50)
-    })
-  }
-})
-
-// Watch for video element ref appearing
-watch(
-  screenVideoElement,
-  (el) => {
-    if (el && isVideoMode.value && props.screenShareStream) {
-      setupVideoStream(el, props.screenShareStream, props.screenShareTrack || undefined)
-    }
-  },
-  { immediate: true },
-)
-
-watch(
-  cameraVideoElement,
-  (el) => {
-    if (el && isVideoMode.value && props.cameraStream) {
-      setupVideoStream(el, props.cameraStream, props.cameraTrack || undefined)
-    }
-  },
-  { immediate: true },
-)
-
 // Computed
 const isSpeaking = computed(() => presenceStore.isUserSpeaking(props.userId))
 
@@ -632,30 +472,21 @@ const isSpeaking = computed(() => presenceStore.isUserSpeaking(props.userId))
 const isPlayingSoundboard = computed(() => soundboardStore.isUserPlayingSound(props.userId))
 
 const cardClasses = computed(() => {
-  const classes: string[] = []
-
-  // Aspect ratio
-  if (isVideoMode.value) {
-    classes.push("aspect-video bg-theme-bg-primary")
-  } else {
-    classes.push("aspect-square")
-  }
-
-  const showSpeakingBorder = !props.isScreenSharing || props.forceAudioMode
+  const classes: string[] = ["aspect-square"]
+  if (props.isCompact) classes.push("participant-card-compact")
 
   // Background and border. The soundboard highlight wins over the usual
   // background so the card takes the soundboard color for as long as the clip plays.
   if (isPlayingSoundboard.value) {
-    if (!isVideoMode.value) classes.push("bg-theme-soundboard/25")
-    classes.push("border-theme-soundboard soundboard-playing")
-  } else if (props.isCurrentUser && (!props.isScreenSharing || props.forceAudioMode)) {
+    classes.push("bg-theme-soundboard/25 border-theme-soundboard soundboard-playing")
+  } else if (props.isCurrentUser) {
     classes.push("bg-theme-accent/30 border-theme-accent")
-  } else if (!props.isScreenSharing || props.forceAudioMode) {
+  } else {
     classes.push("bg-theme-bg-secondary border-theme-border")
   }
 
   // Speaking border (the soundboard border takes precedence)
-  if (!isPlayingSoundboard.value && isSpeaking.value && showSpeakingBorder) {
+  if (!isPlayingSoundboard.value && isSpeaking.value) {
     classes.push(props.isCurrentUser ? "border-theme-accent" : "border-theme-speaking")
   }
 
@@ -749,19 +580,6 @@ const handleContextMenu = (event: MouseEvent) => {
   contextMenuRef.value?.show(event)
 }
 
-const handleCardClick = () => {
-  // If both screen share and camera are active, emit toggle to let parent handle
-  if (
-    props.isScreenSharing &&
-    props.screenShareStream &&
-    props.isCameraEnabled &&
-    props.cameraStream
-  ) {
-    emit("toggle-view", props.userId)
-  }
-  emit("card-click", props.userId)
-}
-
 const handleMouseMove = (event: MouseEvent) => {
   mousePosition.value = { x: event.clientX, y: event.clientY }
 }
@@ -769,107 +587,15 @@ const handleMouseMove = (event: MouseEvent) => {
 const handleMouseLeave = () => {
   showStatsInternal.value = false
 }
-
-const onScreenVideoLoaded = () => {
-  // Video loaded successfully
-}
-
-const onCameraVideoLoaded = () => {
-  // Video loaded successfully
-}
-
-const setupVideoStream = (
-  element: HTMLVideoElement | null,
-  stream: MediaStream | null,
-  lkTrack?: RemoteVideoTrack | LocalVideoTrack | null,
-) => {
-  if (!element) return
-
-  // Use LiveKit's attach for proper streaming
-  if (lkTrack) {
-    try {
-      lkTrack.attach(element)
-    } catch (e) {
-      console.warn(`[ParticipantCard] LiveKit attach failed:`, e)
-    }
-    return
-  }
-
-  // Fallback to MediaStream
-  if (!stream) return
-
-  // Check if stream has video tracks and they're active
-  const videoTracks = stream.getVideoTracks()
-  if (videoTracks.length === 0 || !videoTracks[0].enabled) return
-
-  // Only set srcObject if different to avoid disrupting playing video
-  if (element.srcObject !== stream) {
-    element.srcObject = stream
-  }
-
-  // Play if paused
-  if (element.paused) {
-    element.play().catch(() => {})
-  }
-}
-
-const setupAllVideoStreams = () => {
-  if (props.screenShareStream && screenVideoElement.value) {
-    setupVideoStream(
-      screenVideoElement.value,
-      props.screenShareStream,
-      props.screenShareTrack || undefined,
-    )
-  }
-
-  if (props.cameraStream && cameraVideoElement.value) {
-    setupVideoStream(cameraVideoElement.value, props.cameraStream, props.cameraTrack || undefined)
-  }
-}
-
-// Watchers
-
-watch(
-  () => props.screenShareStream,
-  (newStream, oldStream) => {
-    if (newStream && newStream !== oldStream && isVideoMode.value) {
-      setTimeout(() => {
-        void nextTick(() => {
-          setupAllVideoStreams()
-        })
-      }, 100)
-    }
-  },
-  { immediate: true },
-)
-
-watch(
-  () => props.cameraStream,
-  (newStream, oldStream) => {
-    if (newStream && newStream !== oldStream && isVideoMode.value) {
-      setTimeout(() => {
-        void nextTick(() => {
-          setupAllVideoStreams()
-        })
-      }, 100)
-    }
-  },
-  { immediate: true },
-)
-
-// Lifecycle
-onMounted(() => {
-  void nextTick(() => {
-    setTimeout(() => {
-      setupAllVideoStreams()
-    }, 50)
-  })
-})
 </script>
 
 <style scoped>
 .participant-card {
   min-height: 100px;
+}
+
+.participant-card-compact {
+  min-height: 0;
 }
 
 @keyframes breathe {

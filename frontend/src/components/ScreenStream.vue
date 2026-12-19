@@ -1,7 +1,7 @@
 <template>
   <div
     class="screen-stream relative bg-theme-bg-primary rounded-lg overflow-hidden border border-theme-border flex flex-col"
-    :class="{ 'border-theme-accent ring-2 ring-theme-accent/50': isFocused, 'w-full h-full': fill }"
+    :class="{ 'w-full h-full': fill }"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave">
     <!-- Video Container - maintains actual stream aspect ratio within available space -->
@@ -19,12 +19,20 @@
         autoplay
         playsinline
         controlsList="nofullscreen nodownload nomedia"
-        @dblclick="toggleFullscreen"
         @loadedmetadata="handleVideoMetadata"
         @resize="handleVideoMetadata" />
 
+      <!-- Thumbnail in the strip: name only -->
+      <div
+        v-if="thumb"
+        class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-2 py-1 flex items-center gap-1 min-w-0">
+        <PhMonitorPlay class="w-3 h-3 flex-shrink-0 text-theme-text-secondary" />
+        <span class="text-theme-text-primary text-xs font-medium truncate">{{ userNickname }}</span>
+      </div>
+
       <!-- User Info Overlay -->
       <div
+        v-else
         class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-4 py-3 transition-opacity duration-300"
         :class="{ 'opacity-0': isFullscreen && !fullscreenControlsVisible }">
         <div class="flex items-center justify-between">
@@ -72,18 +80,20 @@
 
       <!-- Controls Overlay -->
       <div
-        v-show="!isFullscreen"
+        v-show="!isFullscreen && !thumb"
         class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-4 py-3 transition-opacity duration-200"
         :class="{ 'opacity-100': isHovered, 'opacity-0': !isHovered }">
         <div class="flex items-center justify-between">
-          <!-- Left: Make Focus Button (only when not focused in multi-stream mode) -->
-          <div v-if="!isFocused && showFocusButton">
+          <!-- Left: focus / leave focus (clicking the tile does the same) -->
+          <div v-if="focusAction">
             <button
               type="button"
               class="orb-button orb-button-secondary px-3 py-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary text-sm flex items-center transition-colors"
-              @click="$emit('make-focused')">
-              <PhArrowsOut class="w-4 h-4 mr-1" />
-              Focus
+              :title="focusAction === 'focus' ? 'Focus this stream' : 'Back to all streams (Esc)'"
+              @click="$emit('toggle-focus')">
+              <PhCornersOut v-if="focusAction === 'focus'" class="w-4 h-4 mr-1" />
+              <PhCornersIn v-else class="w-4 h-4 mr-1" />
+              {{ focusAction === "focus" ? "Focus" : "Exit focus" }}
             </button>
           </div>
 
@@ -120,7 +130,7 @@
               v-if="isSelfView && showHideButton"
               type="button"
               class="orb-button orb-button-secondary p-2 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary transition-colors"
-              title="Hide your stream"
+              title="Move your stream to the bottom bar"
               @click="$emit('hide-self')">
               <PhEyeSlash class="w-4 h-4" />
             </button>
@@ -266,7 +276,8 @@
       <div
         v-if="isPausedComputed"
         class="absolute inset-0 flex items-center justify-center bg-black/80 z-10">
-        <div class="text-center">
+        <PhPause v-if="thumb" class="w-5 h-5 text-theme-text-muted" />
+        <div v-else class="text-center">
           <PhPause class="w-12 h-12 text-theme-text-muted mx-auto mb-3" />
 
           <span class="text-theme-text-secondary text-lg font-medium">Paused</span>
@@ -293,6 +304,8 @@ import {
   PhMonitorPlay,
   PhArrowsOut,
   PhArrowsIn,
+  PhCornersIn,
+  PhCornersOut,
   PhPictureInPicture,
   PhSpinner,
   PhPause,
@@ -323,9 +336,11 @@ interface Props {
   audioTrack: RemoteAudioTrack | LocalAudioTrack | null
   quality: ScreenShareQuality
   connectionState?: string
-  isFocused?: boolean
-  showFocusButton?: boolean
-  // Own stream only: show a button that collapses it out of the grid
+  // Focus button in the controls: focus this stream, or leave focus (null: no button)
+  focusAction?: "focus" | "unfocus" | null
+  // Small thumbnail in the call strip: name only, no controls
+  thumb?: boolean
+  // Own stream only: show a button that moves it out of the stage into the strip
   showHideButton?: boolean
   isSelfView?: boolean
   volume?: number
@@ -336,8 +351,8 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   connectionState: "connecting",
-  isFocused: false,
-  showFocusButton: false,
+  focusAction: null,
+  thumb: false,
   showHideButton: false,
   isSelfView: false,
   volume: 80,
@@ -346,7 +361,9 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-  "make-focused": []
+  "toggle-focus": []
+  // About to go fullscreen on fullscreenHost: the host should show this stream
+  "enter-fullscreen": []
   "hide-self": []
   "aspect-ratio": [ratio: number]
   "volume-change": [volume: number, isScreenShare: boolean]
@@ -536,6 +553,7 @@ const toggleFullscreen = async () => {
 
   try {
     if (!document.fullscreenElement) {
+      if (props.fullscreenHost) emit("enter-fullscreen")
       await target.requestFullscreen()
       isFullscreen.value = true
       showFullscreenControls()
@@ -683,8 +701,8 @@ onMounted(() => {
   videoElement.value?.addEventListener("leavepictureinpicture", handlePiPChange)
 })
 
-// Leave fullscreen if our own container is fullscreen (grid layout). When a host element is
-// fullscreen instead, ScreenShareArea decides, so a focus switch doesn't drop fullscreen.
+// Leave fullscreen if our own container is fullscreen. When a host element is fullscreen
+// instead, CallLayout decides, so a focus switch doesn't drop fullscreen.
 onBeforeUnmount(() => {
   const el = document.fullscreenElement
   if (el && el === videoContainerRef.value) {

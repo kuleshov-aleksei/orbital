@@ -136,3 +136,100 @@ export function computeStreamGrid(
 
   return { tiles, contentHeight, scroll }
 }
+
+// Unified call layout: a stage of video tiles above a strip that holds stream thumbnails
+// (streams pushed off the stage by focus) and the avatar cards of everyone without a tile.
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface CallLayoutInput {
+  width: number
+  height: number
+  /** Aspect ratios of the tiles on the stage (one when a stream is focused) */
+  stageRatios: number[]
+  /** Aspect ratios of the streams shown as thumbnails in the strip */
+  thumbRatios: number[]
+  /** Avatar cards also live in the strip */
+  hasCards: boolean
+  stripCollapsed: boolean
+  /** The layout fills the screen: stage only, no strip */
+  fullscreen: boolean
+  /** Phone-sized strip */
+  compact?: boolean
+  gap?: number
+}
+
+export interface CallLayout {
+  stage: Rect
+  /** Same order as stageRatios */
+  stageTiles: GridTile[]
+  strip: Rect
+  /** Same order as thumbRatios; null when the strip hides them (collapsed, fullscreen) */
+  thumbs: (GridTile | null)[]
+  /** Strip space to the right of the thumbnails, for the avatar cards */
+  cardsArea: Rect
+}
+
+export const STRIP_HEIGHT = 104
+export const STRIP_HEIGHT_COMPACT = 80
+export const STRIP_COLLAPSED_HEIGHT = 40
+// Vertical padding inside the expanded strip, around thumbnails and cards
+export const STRIP_PADDING = 8
+// Thumbnails may take at most this share of the strip width while there are also cards
+const THUMBS_MAX_SHARE = 0.6
+// The strip's own control (collapse button) on its right end
+export const STRIP_CONTROL_WIDTH = 32
+
+export function computeCallLayout(input: CallLayoutInput): CallLayout {
+  const { width, height, stageRatios, thumbRatios, hasCards, stripCollapsed, fullscreen } = input
+  const gap = input.gap ?? 16
+  const hasStripContent = hasCards || thumbRatios.length > 0
+
+  let stripH = 0
+  if (!fullscreen && hasStripContent) {
+    if (stripCollapsed) stripH = STRIP_COLLAPSED_HEIGHT
+    else stripH = input.compact ? STRIP_HEIGHT_COMPACT : STRIP_HEIGHT
+  }
+  const stageH = Math.max(0, height - (stripH > 0 ? stripH + gap : 0))
+  const stage: Rect = { x: 0, y: 0, w: Math.max(0, width), h: stageH }
+  const strip: Rect = { x: 0, y: height - stripH, w: Math.max(0, width), h: stripH }
+
+  // The stage always fits: no scrolling, tiles just get smaller
+  const stageTiles = computeStreamGrid(stageRatios, stage.w, stage.h, gap, 0).tiles
+
+  const thumbs: (GridTile | null)[] = thumbRatios.map(() => null)
+  let cardsX = 0
+  const showThumbs = stripH > 0 && !stripCollapsed && thumbRatios.length > 0 && width > 0
+  if (showThumbs) {
+    const innerW = Math.max(0, width - STRIP_CONTROL_WIDTH - gap / 2)
+    const maxW = hasCards ? Math.floor(innerW * THUMBS_MAX_SHARE) : innerW
+    const thumbGap = gap / 2
+    const ratios = thumbRatios.map((r) => (Number.isFinite(r) && r > 0 ? r : 16 / 9))
+    const ratioSum = ratios.reduce((a, b) => a + b, 0)
+    const fullH = stripH - 2 * STRIP_PADDING
+    const fitH = (maxW - (ratios.length - 1) * thumbGap) / ratioSum
+    const h = Math.max(1, Math.floor(Math.min(fullH, fitH)))
+    const y = strip.y + Math.floor((stripH - h) / 2)
+    let x = 0
+    ratios.forEach((r, i) => {
+      const w = Math.max(1, Math.floor(r * h))
+      thumbs[i] = { x, y, w, h }
+      x += w + thumbGap
+    })
+    cardsX = x - thumbGap + gap
+  }
+
+  const cardsArea: Rect = {
+    x: cardsX,
+    y: strip.y,
+    w: Math.max(0, width - cardsX),
+    h: stripH,
+  }
+
+  return { stage, stageTiles, strip, thumbs, cardsArea }
+}

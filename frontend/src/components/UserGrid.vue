@@ -8,14 +8,9 @@
           :user-id="user.id"
           :user-nickname="usersStore.nameOf(user.id, user.nickname || 'Unknown')"
           :room-id="currentRoomId"
-          :screen-share-stream="null"
-          :initial-volume="remoteStreamVolumes.get(user.id) || 80"
-          :is-deafened="isDeafened"
           :is-screen-sharing="userScreenShareStates.get(user.id)?.isSharing || false"
-          :screen-share-quality="userScreenShareStates.get(user.id)?.quality"
           :is-current-user="user.id === currentUserId"
-          :stats="getParticipantStats?.(user.id)"
-          :force-audio-mode="true" />
+          :stats="getParticipantStats?.(user.id)" />
       </div>
     </div>
 
@@ -29,16 +24,11 @@ import { computed } from "vue"
 import ParticipantCard from "@/components/ParticipantCard.vue"
 import EmptyState from "@/components/EmptyState.vue"
 import { useUserStore, useRoomStore, useUsersStore } from "@/stores"
-import type { User } from "@/types"
-import type { ScreenShareQuality } from "@/types"
-
-import type { ConnectionStats } from "@/types"
+import type { User, ScreenShareQuality, ConnectionStats } from "@/types"
 
 interface Props {
   users: User[]
-  remoteStreamVolumes: Map<string, number>
   userScreenShareStates: Map<string, { isSharing: boolean; quality?: ScreenShareQuality }>
-  isDeafened: boolean
   isVisible: boolean
   getParticipantStats?: (userId: string) => ConnectionStats
 }

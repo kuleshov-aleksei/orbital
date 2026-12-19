@@ -32,37 +32,6 @@
       </div>
 
       <div class="flex items-center space-x-2">
-        <!-- Screen Share Layout Toggle (when sharing active) -->
-        <template v-if="screenShareCount > 0 || cameraCount > 0">
-          <div class="flex bg-theme-bg-tertiary rounded-lg p-0.5">
-            <button
-              type="button"
-              class="px-2 py-1.5 rounded-md text-xs transition-colors flex items-center"
-              :class="[
-                screenShareLayout === 'grid'
-                  ? 'bg-theme-accent text-theme-text-on-accent'
-                  : 'text-theme-text-muted hover:text-theme-text-primary',
-              ]"
-              @click="$emit('update:screenShareLayout', 'grid')">
-              <PhGridFour class="w-5 h-5" />
-              Grid
-            </button>
-
-            <button
-              type="button"
-              class="px-2 py-1.5 rounded-md text-xs transition-colors flex items-center"
-              :class="[
-                screenShareLayout === 'focus'
-                  ? 'bg-theme-accent text-theme-text-on-accent'
-                  : 'text-theme-text-muted hover:text-theme-text-primary',
-              ]"
-              @click="$emit('update:screenShareLayout', 'focus')">
-              <PhArrowsOut class="w-5 h-5" />
-              Focus
-            </button>
-          </div>
-        </template>
-
         <!-- Slot for additional header actions (e.g., chat toggle) -->
         <slot name="actions" />
 
@@ -81,28 +50,23 @@
 
 <script setup lang="ts">
 import EmojiText from "@/components/common/EmojiText.vue"
-import { PhArrowLeft, PhUsers, PhGridFour, PhArrowsOut } from "@phosphor-icons/vue"
+import { PhArrowLeft, PhUsers } from "@phosphor-icons/vue"
 import { useChatStore } from "@/stores"
 
 withDefaults(defineProps<Props>(), {
   isMobile: false,
-  cameraCount: 0,
 })
 
 defineEmits<{
   "leave-room": []
   "show-room-list": []
   "toggle-user-sidebar": []
-  "update:screenShareLayout": [value: "grid" | "focus"]
 }>()
 
 const chatStore = useChatStore()
 
 interface Props {
   roomName: string
-  screenShareCount: number
-  cameraCount?: number
-  screenShareLayout: "grid" | "focus"
   isMobile?: boolean
 }
 </script>

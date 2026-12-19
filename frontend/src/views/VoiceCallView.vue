@@ -12,10 +12,7 @@
     <div class="flex-1 flex flex-col min-h-0 relative">
       <!-- Room Header -->
       <RoomHeader
-        v-model:screen-share-layout="screenShareLayout"
         :room-name="currentRoom?.name || 'Voice Room'"
-        :screen-share-count="screenShareData.length"
-        :camera-count="cameraData.length"
         :is-mobile="isMobile"
         @leave-room="$emit('leave-room')"
         @show-room-list="$emit('show-room-list')"
@@ -98,57 +95,31 @@
 
       <!-- Main Call Area -->
       <div class="relative flex flex-1 flex-col min-h-0 overflow-hidden pb-20">
-        <!-- Use v-show instead of v-if to keep both components mounted and preserve audio elements -->
-        <!-- Screen Share Area - Shows users in side panel when screen sharing or camera is active -->
-        <ScreenShareArea
-          v-show="
-            screenShareData.length > 0 || cameraData.length > 0 || availableScreenShares.length > 0
-          "
+        <!-- One layout for every call: avatar cards while nobody has video, otherwise a stage of
+             streams over a strip of thumbnails and cards. Always mounted (it holds the streams). -->
+        <CallLayout
           :screen-shares="screenShareData"
           :available-screen-shares="availableScreenShares"
           :camera-streams="cameraData"
-          :layout="screenShareLayout"
           :users="users"
           :remote-stream-volumes="props.remoteStreamVolumes"
           :user-screen-share-states="userScreenShareStates"
           :user-camera-states="userCameraStates"
-          :is-deafened="isDeafened"
           :current-user-id="currentUserId"
           :current-user-is-sharing="isScreenSharing"
           :current-user-camera-enabled="isCameraEnabled"
           :room-id="currentRoom.id"
           :get-participant-stats="getParticipantStats"
-          class="m-4"
+          :is-mobile="isMobile"
           :class="{ 'pointer-events-none': !isConnected }"
-          @update:layout="screenShareLayout = $event"
           @subscribe-screen-share="subscribeToScreenShare"
           @unsubscribe-screen-share="unsubscribeFromScreenShare"
-          @stop-own-screen-share="handleStopOwnScreenShare" />
-
-        <!-- User Grid - Only shown when no screen shares or cameras (audio-only mode) -->
-        <UserGrid
-          v-show="
-            screenShareData.length === 0 &&
-            cameraData.length === 0 &&
-            availableScreenShares.length === 0
-          "
-          :users="users"
-          :remote-stream-volumes="props.remoteStreamVolumes"
-          :user-screen-share-states="userScreenShareStates"
-          :user-camera-states="userCameraStates"
-          :is-deafened="isDeafened"
-          :is-visible="
-            screenShareData.length === 0 &&
-            cameraData.length === 0 &&
-            availableScreenShares.length === 0
-          "
-          :current-user-camera-enabled="isCameraEnabled"
-          :get-participant-stats="getParticipantStats"
-          :class="{ 'pointer-events-none': !isConnected }" />
+          @stop-own-screen-share="handleStopOwnScreenShare"
+          @strip-height="stripHeight = $event" />
 
         <!-- Christmas 2026: my tree on the right (desktop), a button on mobile -->
         <div class="contents" :class="{ 'pointer-events-none': !isConnected }">
-          <TreeOverlay :users="users" :is-mobile="isMobile" />
+          <TreeOverlay :users="users" :is-mobile="isMobile" :bottom-offset="stripHeight" />
         </div>
 
         <!-- Audio Controls: floating pill centered at the bottom on desktop,
@@ -227,8 +198,7 @@ const emit = defineEmits<{
   "request-screen-share": []
 }>()
 const AudioManager = defineAsyncComponent(() => import("@/components/AudioManager.vue"))
-const ScreenShareArea = defineAsyncComponent(() => import("@/components/ScreenShareArea.vue"))
-const UserGrid = defineAsyncComponent(() => import("@/components/UserGrid.vue"))
+const CallLayout = defineAsyncComponent(() => import("@/components/call/CallLayout.vue"))
 
 interface Props {
   roomId: string
@@ -242,8 +212,8 @@ interface Props {
   modelValueCameraEnabled?: boolean
 }
 
-// UI State (layout and display preferences)
-const screenShareLayout = ref<"grid" | "focus">("focus")
+// Height of the call strip, so the in-call tree stands above it
+const stripHeight = ref(0)
 const audioControlsRef = useTemplateRef<InstanceType<typeof AudioControls>>("audioControlsRef")
 
 // Audio settings store

@@ -1,7 +1,7 @@
 <template>
   <div
     class="screen-stream relative bg-theme-bg-primary rounded-lg overflow-hidden border border-theme-border flex flex-col"
-    :class="{ 'border-theme-accent ring-2 ring-theme-accent/50': isFocused, 'w-full h-full': fill }"
+    :class="{ 'w-full h-full': fill }"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave">
     <!-- Video Container - placeholder background -->
@@ -11,8 +11,27 @@
       <!-- Placeholder background pattern -->
       <div class="absolute inset-0 bg-gradient-to-br from-theme-bg-secondary to-theme-bg-primary" />
 
+      <!-- Thumbnail in the call strip: name and a small Watch button -->
+      <template v-if="thumb">
+        <div
+          class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-2 py-1 flex items-center gap-1 min-w-0 z-10">
+          <PhMonitor class="w-3 h-3 flex-shrink-0 text-theme-text-secondary" />
+          <span class="text-theme-text-primary text-xs font-medium truncate">{{
+            userNickname
+          }}</span>
+        </div>
+        <button
+          type="button"
+          class="orb-button orb-button-primary relative z-10 mt-3 px-2 py-1 bg-theme-accent hover:bg-theme-accent-hover rounded-md text-theme-text-on-accent text-xs font-medium flex items-center"
+          @click="$emit('subscribe')">
+          <PhPlay class="w-3 h-3 mr-1" />
+          Watch
+        </button>
+      </template>
+
       <!-- User Info Overlay -->
       <div
+        v-if="!thumb"
         class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-4 py-3 z-10">
         <div class="flex items-center justify-between">
           <div class="flex items-center">
@@ -40,7 +59,7 @@
       </div>
 
       <!-- Center View Button -->
-      <div class="flex flex-col items-center justify-center z-10">
+      <div v-if="!thumb" class="flex flex-col items-center justify-center z-10">
         <button
           type="button"
           class="orb-button orb-button-primary px-6 py-3 bg-theme-accent hover:bg-theme-accent-hover rounded-lg text-theme-text-on-accent text-base font-medium flex items-center transition-colors shadow-lg"
@@ -54,17 +73,18 @@
 
       <!-- Controls Overlay (minimal) -->
       <div
+        v-if="focusAction && !thumb"
         class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-4 py-3 opacity-0 hover:opacity-100 transition-opacity duration-200">
-        <div class="flex items-center justify-center">
-          <div v-if="!isFocused && showFocusButton" class="absolute left-4">
-            <button
-              type="button"
-              class="orb-button orb-button-secondary px-3 py-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary text-sm flex items-center transition-colors"
-              @click="$emit('make-focused')">
-              <PhArrowsOut class="w-4 h-4 mr-1" />
-              Focus
-            </button>
-          </div>
+        <div class="flex items-center">
+          <button
+            type="button"
+            class="orb-button orb-button-secondary px-3 py-1.5 bg-theme-bg-tertiary/80 hover:bg-theme-bg-hover rounded-lg text-theme-text-primary text-sm flex items-center transition-colors"
+            :title="focusAction === 'focus' ? 'Focus this stream' : 'Back to all streams (Esc)'"
+            @click="$emit('toggle-focus')">
+            <PhCornersOut v-if="focusAction === 'focus'" class="w-4 h-4 mr-1" />
+            <PhCornersIn v-else class="w-4 h-4 mr-1" />
+            {{ focusAction === "focus" ? "Focus" : "Exit focus" }}
+          </button>
         </div>
       </div>
     </div>
@@ -73,29 +93,31 @@
 
 <script setup lang="ts">
 import { ref } from "vue"
-import { PhMonitor, PhPlay, PhArrowsOut } from "@phosphor-icons/vue"
+import { PhMonitor, PhPlay, PhCornersIn, PhCornersOut } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 
 interface Props {
   userId: string
   userNickname: string
   quality?: string
-  isFocused?: boolean
-  showFocusButton?: boolean
+  // Focus button: focus this tile, or leave focus (null: no button)
+  focusAction?: "focus" | "unfocus" | null
+  // Small thumbnail in the call strip
+  thumb?: boolean
   // Fill the parent box exactly (grid layout sizes the tile)
   fill?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
   quality: "adaptive",
-  isFocused: false,
-  showFocusButton: false,
+  focusAction: null,
+  thumb: false,
   fill: false,
 })
 
 defineEmits<{
   subscribe: []
-  "make-focused": []
+  "toggle-focus": []
 }>()
 
 const isHovered = ref(false)

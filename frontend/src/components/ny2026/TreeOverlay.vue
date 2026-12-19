@@ -98,6 +98,8 @@ const props = defineProps<{
   /** Everyone in the call (me included). */
   users: User[]
   isMobile?: boolean
+  /** Space taken at the bottom of the call area (the call strip), to stand above it */
+  bottomOffset?: number
 }>()
 
 const ny = useNY2026Store()
@@ -129,6 +131,7 @@ watch(myId, (id) => {
 // it inside the call area at any window size without measuring.
 const rootEl = useTemplateRef<HTMLDivElement>("rootEl")
 const positionStyle = computed(() => ({
+  ...(props.bottomOffset ? { bottom: `calc(6rem + ${props.bottomOffset}px)` } : {}),
   left: `calc(1rem + (100% - 2rem) * ${ny.treeX})`,
   transform: `translateX(calc(-100% * ${ny.treeX}))`,
 }))
