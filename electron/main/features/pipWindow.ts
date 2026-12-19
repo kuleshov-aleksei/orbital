@@ -1,6 +1,7 @@
-import type { BrowserWindow, BrowserWindowConstructorOptions, WebContents } from "electron"
+import { app, type BrowserWindow, type BrowserWindowConstructorOptions, type WebContents } from "electron"
 import log from "electron-log"
 import { isWayland } from "../platform"
+import { keepAboveOn } from "./kwinKeepAbove"
 import {
   fitInside,
   fitToRatio,
@@ -23,6 +24,9 @@ import {
  * and at the video's aspect ratio.
  */
 export const PIP_FRAME_NAME = "orbital-pip"
+
+/** Fixed window title: the KWin keep-above script finds the window by it. */
+const PIP_WINDOW_TITLE = "Orbital — Picture-in-picture"
 
 const SNAP_DELAY_MS = 250
 
@@ -148,6 +152,16 @@ function onResize() {
   }, SNAP_DELAY_MS)
 }
 
+/** KWin keep-above scripts loaded (or loading) for open PiP windows. */
+const pendingReleases = new Set<Promise<() => Promise<void>>>()
+
+// Best effort, without holding up the quit: a script left behind only matches
+// windows of this process and is unloaded on the next launch (same plugin name).
+app.on("will-quit", () => {
+  for (const keepAbove of pendingReleases) void keepAbove.then((release) => release())
+  pendingReleases.clear()
+})
+
 /** Takes over a newly created popup if it is the PiP window (did-create-window). */
 export function adoptPipWindow(child: BrowserWindow, frameName: string, opener: WebContents) {
   if (frameName !== PIP_FRAME_NAME) return
@@ -156,6 +170,17 @@ export function adoptPipWindow(child: BrowserWindow, frameName: string, opener: 
   // "floating" keeps it above full-screen apps on macOS.
   child.setAlwaysOnTop(true, "floating")
   child.setMenuBarVisibility(false)
+  // The page sets document.title to the stream's label; keep the fixed title.
+  child.setTitle(PIP_WINDOW_TITLE)
+  child.webContents.on("page-title-updated", (event, title) => {
+    event.preventDefault()
+    // Don't trust that preventDefault kept the window title: set it again.
+    if (!child.isDestroyed() && child.getTitle() !== PIP_WINDOW_TITLE) child.setTitle(PIP_WINDOW_TITLE)
+    log.info(`[PiP] page title "${title}" ignored, window title "${child.getTitle()}"`)
+  })
+  // setAlwaysOnTop does nothing on Wayland; KWin can do it through a script.
+  const keepAbove = isWayland ? keepAboveOn(PIP_WINDOW_TITLE) : null
+  if (keepAbove) pendingReleases.add(keepAbove)
   child.on("resize", onResize)
   log.info(`[PiP] window opened (${isWayland ? "Wayland" : process.platform})`)
   // The renderer may have sent the ratio before this window was created.
@@ -170,6 +195,10 @@ export function adoptPipWindow(child: BrowserWindow, frameName: string, opener: 
   opener.on("did-start-navigation", onOpenerNavigate)
 
   child.once("closed", () => {
+    if (keepAbove) {
+      pendingReleases.delete(keepAbove)
+      void keepAbove.then((release) => release())
+    }
     if (!opener.isDestroyed()) opener.off("did-start-navigation", onOpenerNavigate)
     if (snapTimer) clearTimeout(snapTimer)
     snapTimer = null
