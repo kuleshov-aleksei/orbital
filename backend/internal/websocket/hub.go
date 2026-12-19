@@ -81,6 +81,48 @@ type Client struct {
 	// session (hidden, unfocused or idle); see presence.go.
 	inactive bool
 	mu       sync.RWMutex
+
+	// done is closed (once, by close) when the connection goes away; it
+	// stops writePump. send itself is never closed, so a send that races
+	// with a disconnect can't panic.
+	done      chan struct{}
+	closeOnce sync.Once
+}
+
+// close ends the connection: it stops writePump and closes the socket, so
+// readPump fails and runs the usual cleanup. Safe to call more than once
+// and from any goroutine.
+func (c *Client) close() {
+	c.closeOnce.Do(func() {
+		if c.done != nil {
+			close(c.done)
+		}
+		if c.conn != nil {
+			_ = c.conn.Close()
+		}
+	})
+}
+
+// evict drops clients whose send buffer is full (the peer stopped reading)
+// and closes their connections. Call it without holding h.mu: broadcasts
+// collect slow clients under the read lock and evict them afterwards,
+// because the maps may only change under the write lock.
+func (h *Hub) evict(clients []*Client) {
+	if len(clients) == 0 {
+		return
+	}
+	h.mu.Lock()
+	for _, c := range clients {
+		delete(h.clients, c)
+		if h.roomClients[c.roomID] != nil {
+			delete(h.roomClients[c.roomID], c)
+		}
+	}
+	h.mu.Unlock()
+	for _, c := range clients {
+		log.Printf("[WebSocket] Dropping client of user %s: send buffer full", c.userID)
+		c.close()
+	}
 }
 
 // NewHub creates a new WebSocket hub
@@ -202,6 +244,7 @@ func (h *Hub) HandleWebSocket(roomID string, w http.ResponseWriter, r *http.Requ
 		hub:          h,
 		conn:         conn,
 		send:         make(chan []byte, 256),
+		done:         make(chan struct{}),
 		roomID:       roomID,
 		clientID:     r.URL.Query().Get("client"),
 		lastPingTime: time.Now(),
@@ -347,29 +390,7 @@ func (h *Hub) HandleGlobalWebSocket(w http.ResponseWriter, r *http.Request) {
 
 // BroadcastToRoom sends a message to all clients in a room
 func (h *Hub) BroadcastToRoom(roomID string, message interface{}) {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	if clients, exists := h.roomClients[roomID]; exists {
-		data, err := json.Marshal(message)
-		if err != nil {
-			log.Printf("Error marshaling message: %v", err)
-			return
-		}
-
-		for client := range clients {
-			if client == nil {
-				continue
-			}
-			select {
-			case client.send <- data:
-			default:
-				close(client.send)
-				delete(h.clients, client)
-				delete(h.roomClients[roomID], client)
-			}
-		}
-	}
+	h.BroadcastToRoomExcluding(roomID, nil, message)
 }
 
 // BroadcastToAll sends a message to all connected clients
@@ -387,24 +408,19 @@ func (h *Hub) BroadcastToAll(message interface{}) {
 	log.Printf("[WebSocket] Broadcasting message to %d clients", clientCount)
 
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-
 	successCount := 0
-	failCount := 0
+	var slow []*Client
 	for client := range h.clients {
 		select {
 		case client.send <- data:
 			successCount++
 		default:
-			failCount++
-			close(client.send)
-			delete(h.clients, client)
-			// Remove from room clients if present
-			if h.roomClients[client.roomID] != nil {
-				delete(h.roomClients[client.roomID], client)
-			}
+			slow = append(slow, client)
 		}
 	}
+	h.mu.RUnlock()
+	h.evict(slow)
+	failCount := len(slow)
 
 	if failCount > 0 {
 		log.Printf("[WebSocket] Broadcast complete: %d sent, %d failed (channel blocked)", successCount, failCount)
@@ -454,29 +470,28 @@ func (h *Hub) BroadcastAvatarChange(userID string, avatarURL string) {
 }
 
 // BroadcastToRoomExcluding sends a message to all clients in a room except the specified client
+// (nil excludes no one).
 func (h *Hub) BroadcastToRoomExcluding(roomID string, excludeClient *Client, message interface{}) {
+	data, err := json.Marshal(message)
+	if err != nil {
+		log.Printf("Error marshaling message: %v", err)
+		return
+	}
+
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	if clients, exists := h.roomClients[roomID]; exists {
-		data, err := json.Marshal(message)
-		if err != nil {
-			log.Printf("Error marshaling message: %v", err)
-			return
+	var slow []*Client
+	for client := range h.roomClients[roomID] {
+		if client == nil || client == excludeClient {
+			continue
 		}
-
-		for client := range clients {
-			if client != excludeClient {
-				select {
-				case client.send <- data:
-				default:
-					close(client.send)
-					delete(h.clients, client)
-					delete(h.roomClients[roomID], client)
-				}
-			}
+		select {
+		case client.send <- data:
+		default:
+			slow = append(slow, client)
 		}
 	}
+	h.mu.RUnlock()
+	h.evict(slow)
 }
 
 // SendToUser sends a message to a specific user in a room
@@ -666,7 +681,7 @@ func (c *Client) readPump() {
 			}
 		}
 
-		_ = c.conn.Close()
+		c.close() // also stops writePump
 	}()
 
 	for {
@@ -696,16 +711,19 @@ func (c *Client) readPump() {
 
 // writePump handles sending messages to the WebSocket connection
 func (c *Client) writePump() {
-	defer func() { _ = c.conn.Close() }()
+	defer c.close()
 
-	for message := range c.send {
-		if err := c.conn.WriteMessage(websocket.TextMessage, message); err != nil {
-			log.Printf("WebSocket write error: %v", err)
+	for {
+		select {
+		case message := <-c.send:
+			if err := c.conn.WriteMessage(websocket.TextMessage, message); err != nil {
+				log.Printf("WebSocket write error: %v", err)
+				return
+			}
+		case <-c.done:
 			return
 		}
 	}
-
-	_ = c.conn.WriteMessage(websocket.CloseMessage, []byte{})
 }
 
 // handleMessage processes incoming WebSocket messages
@@ -1334,13 +1352,11 @@ func (h *Hub) checkGlobalPingTimeouts(timeout time.Duration) {
 
 	// Remove timed-out clients
 	for _, client := range timedOutClients {
-		// Clean up client connection
-		close(client.send)
 		delete(h.clients, client)
 		if h.roomClients[client.roomID] != nil {
 			delete(h.roomClients[client.roomID], client)
 		}
-		_ = client.conn.Close()
+		client.close()
 	}
 }
 

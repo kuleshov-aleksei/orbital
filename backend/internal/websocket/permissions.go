@@ -102,10 +102,6 @@ func (h *Hub) BroadcastRoomOrder(orders map[string]int) {
 
 // trySend queues data on a client without blocking.
 func (h *Hub) trySend(client *Client, data []byte) {
-	defer func() {
-		// The channel may have been closed concurrently by another broadcast.
-		_ = recover()
-	}()
 	select {
 	case client.send <- data:
 	default:
