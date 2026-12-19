@@ -7,6 +7,8 @@ import (
 	"errors"
 	"log"
 	"time"
+
+	"github.com/kuleshov-aleksei/orbital/internal/metrics"
 )
 
 // Device push formats (push_devices.format).
@@ -222,10 +224,13 @@ func (s *Service) send(userID string, batches []batch) {
 	for _, b := range batches {
 		var invalid []string
 		var err error
+		start := time.Now()
 		if b.web != nil {
 			invalid, err = s.web.Send(ctx, b.web, b.note)
+			metrics.Observe(metrics.ServicePushWebPush, start, err)
 		} else {
 			invalid, err = s.sender.Send(ctx, b.tokens, b.note)
+			metrics.Observe(metrics.ServicePushFCM, start, err)
 		}
 		if err != nil {
 			log.Printf("[Push] Failed to notify %s: %v", userID, err)

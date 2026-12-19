@@ -70,6 +70,26 @@ func TestLoadRateLimitEnvOverrides(t *testing.T) {
 	}
 }
 
+func TestMetricsAddr(t *testing.T) {
+	t.Setenv("METRICS_ADDR", "")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Server.MetricsAddr != "" {
+		t.Fatalf("metrics must be off by default, got %q", cfg.Server.MetricsAddr)
+	}
+
+	t.Setenv("METRICS_ADDR", ":9090")
+	cfg, err = Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Server.MetricsAddr != ":9090" {
+		t.Fatalf("METRICS_ADDR not applied: %q", cfg.Server.MetricsAddr)
+	}
+}
+
 func TestRateLimitValidateRejectsNonPositive(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.RateLimit.AuthPerMinute = 0

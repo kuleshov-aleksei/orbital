@@ -19,6 +19,7 @@ services:
     environment:
       - SERVER_MODE=production
       - SERVER_PORT=8080
+      - METRICS_ADDR=0.0.0.0:9090
       - RELEASES_URL=${RELEASES_URL:-https://orbital-updates.encamy.com}
       - LIVEKIT_URL=${LIVEKIT_URL:-ws://localhost:7880}
       - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-dev_key}

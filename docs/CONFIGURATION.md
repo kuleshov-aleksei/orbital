@@ -94,6 +94,7 @@ All configuration values can be overridden via environment variables:
 | `JWT_SECRET` | JWT secret for token signing | change-this-in-production |
 | `LOG_LEVEL` | Log level (debug, info, warn, error) | info |
 | `LOG_REQUESTS` | Enable request logging | true |
+| `METRICS_ADDR` | Listen address of the Prometheus endpoint (`/metrics`), e.g. `:9090`. See [Metrics](#metrics-prometheus) | unset (off) |
 | `DATABASE_PATH` | SQLite database path | ./data/orbital.db |
 | `DATA_DIR` | Uploaded files (avatars, audio, soundboard, emojis, badges, debug logs) | data |
 | `NY2026_ENABLED` | Christmas 2026 advent calendar and trees. `false` reports the season inactive (no popup, no trees) and refuses opening days and decorating; test servers set it | true |
@@ -199,6 +200,40 @@ OCR and CLIP embeddings for image attachments come from an Immich machine-learni
 | `CHAT_ML_TIMEOUT_SECONDS` | Per request timeout (the first one may wait for a model download) | 120 |
 
 Never expose Immich ML publicly. In production, attach the backend to Immich's network or publish port 3003 on a private interface.
+
+## Metrics (Prometheus)
+
+Set `METRICS_ADDR` (YAML: `server.metrics_addr`), e.g. `:9090`, to serve Prometheus metrics at `http://<backend>:9090/metrics`. It is a separate listener on purpose: nginx forwards all of `/api` to the backend, and this port is never proxied. Don't publish it beyond the network Prometheus scrapes from. Code: `backend/internal/metrics`.
+
+| Metric | Labels | Meaning |
+|--------|--------|---------|
+| `orbital_http_requests_total` | `method`, `route`, `code` | Requests served. `route` is the mux template (`/api/rooms/{id}`), never a raw path |
+| `orbital_http_request_duration_seconds` | `method`, `route` | Latency histogram |
+| `orbital_http_requests_in_flight` | | Requests being served now |
+| `orbital_websocket_clients` / `orbital_websocket_room_clients` | | Connected WebSocket clients / those subscribed to a room |
+| `orbital_external_requests_total` | `service` | Calls to outside services |
+| `orbital_external_errors_total` | `service`, `reason` | Failed calls |
+| `orbital_external_request_duration_seconds` | `service` | Latency histogram of outside calls |
+| `orbital_build_info` | `version` | Always 1 |
+| `go_*`, `process_*` | | Go runtime and process |
+
+`service` is `link_preview` (link previews and theme image copies), `ml` (Immich ML predict), `email` (SMTP), `push_fcm` or `push_webpush`. `reason` is `timeout`, `canceled`, `proxy` (the outbound proxy refused or is down), `dns`, `tls`, `network`, `http_4xx`, `http_5xx` or `other`. Link previews of dead or private pages show up as `http_4xx`/`dns`, so alert on the ratio and on `proxy`/`timeout`, not on every error. GIF search (KLIPY/Giphy) runs in the browser and is not measured.
+
+Example scrape config:
+
+```yaml
+scrape_configs:
+  - job_name: orbital
+    static_configs:
+      - targets: ["orbital-backend:9090"]
+```
+
+Example alert expression (more than 20% of link previews failing because of the proxy or timeouts):
+
+```promql
+sum(rate(orbital_external_errors_total{service="link_preview",reason=~"proxy|timeout"}[10m]))
+  / sum(rate(orbital_external_requests_total{service="link_preview"}[10m])) > 0.2
+```
 
 ## Usage
 

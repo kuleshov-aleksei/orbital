@@ -19,6 +19,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/kuleshov-aleksei/orbital/internal/metrics"
 )
 
 // ErrUnavailable marks failures that say nothing about the input: the
@@ -179,6 +181,14 @@ func (c *Client) predict(ctx context.Context, entries map[string]any, image []by
 		return err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
+	start := time.Now()
+	err = c.post(req, out)
+	metrics.Observe(metrics.ServiceML, start, err)
+	return err
+}
+
+// post sends a predict request and decodes the answer into out.
+func (c *Client) post(req *http.Request, out any) error {
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		return errors.Join(ErrUnavailable, err)
@@ -189,10 +199,10 @@ func (c *Client) predict(ctx context.Context, entries map[string]any, image []by
 		return errors.Join(ErrUnavailable, err)
 	}
 	if resp.StatusCode >= 500 {
-		return fmt.Errorf("%w: predict returned %d: %s", ErrUnavailable, resp.StatusCode, snippet(data))
+		return fmt.Errorf("%w: predict returned %w: %s", ErrUnavailable, metrics.StatusError{Code: resp.StatusCode}, snippet(data))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("immich ml: predict returned %d: %s", resp.StatusCode, snippet(data))
+		return fmt.Errorf("immich ml: predict returned %w: %s", metrics.StatusError{Code: resp.StatusCode}, snippet(data))
 	}
 	if err := json.Unmarshal(data, out); err != nil {
 		return fmt.Errorf("immich ml: bad predict response: %w", err)

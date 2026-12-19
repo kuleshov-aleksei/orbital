@@ -12,6 +12,7 @@ import (
 	texttemplate "text/template"
 	"time"
 
+	"github.com/kuleshov-aleksei/orbital/internal/metrics"
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 )
 
@@ -138,7 +139,9 @@ func (m *Mailer) SendNow(ctx context.Context, userID, to, purpose string, data D
 	if err != nil {
 		return err
 	}
+	start := time.Now()
 	sendErr := m.sender.Send(ctx, msg)
+	metrics.Observe(metrics.ServiceEmail, start, sendErr)
 
 	entry := &models.EmailLogEntry{
 		UserID:    userID,

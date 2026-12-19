@@ -300,6 +300,10 @@ type ServerConfig struct {
 	// Electron artifacts and latest.yml. Used to resolve the newest desktop
 	// release for the download page.
 	ReleasesURL string `yaml:"releases_url"`
+	// MetricsAddr is the listen address of the Prometheus endpoint
+	// (/metrics), e.g. ":9090". Empty turns it off. It is a separate
+	// listener so the public reverse proxy never exposes it.
+	MetricsAddr string `yaml:"metrics_addr"`
 }
 
 // RoomSettings holds room-related configuration
@@ -447,6 +451,9 @@ func (c *Config) loadFromEnv() {
 	}
 	if v := os.Getenv("SERVER_MODE"); v != "" {
 		c.Server.Mode = v
+	}
+	if v := os.Getenv("METRICS_ADDR"); v != "" {
+		c.Server.MetricsAddr = v
 	}
 	if v := os.Getenv("SERVER_CORS_ORIGINS"); v != "" {
 		c.Server.CORSOrigins = splitEnvList(v)

@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kuleshov-aleksei/orbital/internal/metrics"
 	"github.com/kuleshov-aleksei/orbital/internal/service/outbound"
 )
 
@@ -166,14 +167,22 @@ func (f *Fetcher) get(ctx context.Context, rawURL, accept string) (*response, er
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", accept)
 	req.Header.Set("Accept-Language", "en,ru;q=0.8,*;q=0.5")
+	start := time.Now()
 	resp, err := f.client.Do(req)
 	if err != nil {
+		// A refused private address is our own guard, not an outside failure.
+		if !errors.Is(err, errBlockedAddress) {
+			metrics.Observe(metrics.ServiceLinkPreview, start, err)
+		}
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, fmt.Errorf("status %d", resp.StatusCode)
+		err := metrics.StatusError{Code: resp.StatusCode}
+		metrics.Observe(metrics.ServiceLinkPreview, start, err)
+		return nil, err
 	}
+	metrics.Observe(metrics.ServiceLinkPreview, start, nil)
 	mt, params, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	out := &response{finalURL: resp.Request.URL, contentType: strings.ToLower(mt), charset: params["charset"]}
 

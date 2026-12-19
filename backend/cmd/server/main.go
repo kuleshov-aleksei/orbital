@@ -18,6 +18,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/kuleshov-aleksei/orbital/internal/config"
 	"github.com/kuleshov-aleksei/orbital/internal/handlers"
+	"github.com/kuleshov-aleksei/orbital/internal/metrics"
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/ratelimit"
@@ -468,6 +469,8 @@ func main() {
 
 	// Setup router
 	r := mux.NewRouter()
+	// First, so every matched route is counted, 426s included.
+	r.Use(metrics.HTTPMiddleware)
 
 	limiter := ratelimit.New()
 	clientIPKey := func(r *http.Request) string {
@@ -840,6 +843,8 @@ func main() {
 	// Setup CORS middleware with configured origins
 	handler := corsMiddleware(r, cfg.GetCORSOrigins())
 
+	startMetricsServer(cfg.Server.MetricsAddr, wsHub)
+
 	// Start server
 	addr := cfg.GetAddress()
 	log.Printf("Server listening on %s", addr)
@@ -928,6 +933,30 @@ func corsMiddleware(next http.Handler, allowedOrigins []string) http.Handler {
 }
 
 // requestLoggingMiddleware logs all HTTP requests
+// startMetricsServer serves Prometheus metrics on their own listener, so the
+// public reverse proxy (which forwards /api) never exposes them. An empty
+// addr turns metrics off.
+func startMetricsServer(addr string, hub *websocket.Hub) {
+	if addr == "" {
+		return
+	}
+	metrics.SetWebSocketStats(hub.ConnectionStats)
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", metrics.Handler())
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      30 * time.Second,
+	}
+	log.Printf("Prometheus metrics listening on %s/metrics", addr)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil {
+			log.Printf("Metrics server stopped: %v", err)
+		}
+	}()
+}
+
 func requestLoggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

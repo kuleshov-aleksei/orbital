@@ -108,6 +108,18 @@ func NewHub(roomService *service.RoomService, authService *service.AuthService, 
 	return hub
 }
 
+// ConnectionStats returns the number of connected (authenticated) clients
+// and how many of them are subscribed to a room. Metrics read it on every
+// scrape (metrics.SetWebSocketStats).
+func (h *Hub) ConnectionStats() (clients, inRoom int) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, rc := range h.roomClients {
+		inRoom += len(rc)
+	}
+	return len(h.clients), inRoom
+}
+
 // checkOrigin limits WebSocket upgrades to the configured frontend origins.
 // Non-browser clients that omit Origin are allowed, and so are the packaged
 // apps (config.IsAppOrigin: Electron and Android).
