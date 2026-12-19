@@ -23,18 +23,32 @@ interface StoredDraft extends ComposerDraft {
   at: number
 }
 
-type Entries = Record<string, StoredDraft>
+// Only unflushed changes are cached. Other tabs' writes are read on demand.
+const pending = new Map<string, StoredDraft | null>()
+let owner = ""
+let timer: ReturnType<typeof setTimeout> | undefined
 
-let state: { userId: string; entries: Entries } | null = null
-let saveTimer: ReturnType<typeof setTimeout> | undefined
-let dirty = false
-
-function currentUserId(): string {
+function currentUserId(): string | undefined {
   try {
     return localStorage.getItem(USER_ID_KEY) ?? ""
   } catch {
-    return ""
+    return undefined
   }
+}
+
+function reset() {
+  clearTimeout(timer)
+  pending.clear()
+  owner = ""
+}
+
+function selectUser(userId: string) {
+  if (!userId || userId !== (currentUserId() ?? userId)) return false
+  if (owner !== userId) {
+    reset()
+    owner = userId
+  }
+  return true
 }
 
 function isDraft(value: unknown): value is StoredDraft {
@@ -50,117 +64,147 @@ function isDraft(value: unknown): value is StoredDraft {
   )
 }
 
-function readEntries(userId: string): Entries {
-  if (!userId) return {}
+function parse(raw: string | null): StoredDraft | null {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(KEY_PREFIX + userId) ?? "{}")
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
-    const entries: Entries = {}
-    for (const [roomId, draft] of Object.entries(parsed)) {
-      if (isDraft(draft)) entries[roomId] = draft
-    }
-    return entries
+    const value: unknown = JSON.parse(raw ?? "null")
+    return isDraft(value) ? value : null
   } catch {
-    return {}
+    return null
   }
 }
 
-/** The signed-in user's drafts; switching accounts writes out the old ones first. */
-function entries(): Entries {
-  const userId = currentUserId()
-  if (state?.userId !== userId) {
-    if (state) flushDrafts()
-    state = { userId, entries: readEntries(userId) }
+function prefix() {
+  return KEY_PREFIX + owner + ":"
+}
+
+function keys(start: string) {
+  const result: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (key?.startsWith(start)) result.push(key)
   }
-  return state.entries
+  return result
 }
 
-/** Newest first, nothing older than DRAFT_MAX_AGE_MS, at most DRAFT_MAX_ROOMS. */
-function pruned(all: Entries, now: number): Entries {
-  const kept = Object.entries(all)
-    .filter(([, d]) => now - d.at <= DRAFT_MAX_AGE_MS)
-    .sort(([, a], [, b]) => b.at - a.at)
-    .slice(0, DRAFT_MAX_ROOMS)
-  return Object.fromEntries(kept)
+function expired(d: StoredDraft) {
+  return Date.now() - d.at > DRAFT_MAX_AGE_MS
 }
 
-/** The stored draft for a channel, or null. */
-export function loadDraft(roomId: string): ComposerDraft | null {
-  const draft = entries()[roomId]
-  if (!draft) return null
-  return { text: draft.text, mentions: draft.mentions.map(([l, t]) => [l, t]) }
+// Retry interrupted migrations without replacing rooms already written.
+function migrate() {
+  const key = KEY_PREFIX + owner
+  const raw = localStorage.getItem(key)
+  if (!raw) return
+  let legacy
+  try {
+    legacy = JSON.parse(raw)
+  } catch {
+    legacy = null
+  }
+  for (const [room, d] of Object.entries(legacy ?? {})) {
+    if (!isDraft(d) || expired(d)) continue
+    const target = prefix() + room
+    if (localStorage.getItem(target) === null) localStorage.setItem(target, JSON.stringify(d))
+  }
+  localStorage.removeItem(key)
 }
 
-/**
- * Remembers the channel's draft. The write to storage is debounced; an empty
- * draft (sent or cleared) is removed at once, so a reload right after sending
- * can't bring the sent text back.
- */
+function prune() {
+  const rooms = keys(prefix()).flatMap((key) => {
+    const d = parse(localStorage.getItem(key))
+    if (d && !expired(d)) return [{ key, at: d.at }]
+    localStorage.removeItem(key)
+    return []
+  })
+  rooms.sort((a, b) => b.at - a.at)
+  for (const { key } of rooms.slice(DRAFT_MAX_ROOMS)) localStorage.removeItem(key)
+}
+
+export function loadDraft(room: string, userId = currentUserId() ?? owner): ComposerDraft | null {
+  if (!selectUser(userId)) return null
+  let d = pending.get(room)
+  try {
+    migrate()
+    prune()
+    if (d === undefined) d = parse(localStorage.getItem(prefix() + room))
+  } catch {
+    // A full store may prevent migration. Keep the original readable.
+    try {
+      const legacy = JSON.parse(localStorage.getItem(KEY_PREFIX + owner) ?? "{}")
+      if (d === undefined) d = parse(localStorage.getItem(prefix() + room)) ?? legacy[room]
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  if (!isDraft(d) || expired(d)) return null
+  return { text: d.text, mentions: d.mentions.map(([l, t]) => [l, t]) }
+}
+
 export function saveDraft(
-  roomId: string,
+  room: string,
   text: string,
   mentions: ReadonlyMap<string, string> = new Map(),
-): void {
-  const all = entries()
-  if (!text.trim()) {
-    if (!(roomId in all)) return
-    delete all[roomId]
-    dirty = true
-    flushDrafts()
-    return
-  }
+  userId = currentUserId() ?? owner,
+) {
+  if (!selectUser(userId)) return
   const capped = text.slice(0, DRAFT_MAX_CHARS)
-  const prev = all[roomId]
-  const kept = [...mentions].filter(([label]) => capped.includes(label))
-  if (prev && prev.text === capped && JSON.stringify(prev.mentions) === JSON.stringify(kept)) {
-    return
-  }
-  all[roomId] = { text: capped, mentions: kept, at: Date.now() }
-  dirty = true
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(flushDrafts, DRAFT_SAVE_DEBOUNCE_MS)
+  pending.set(
+    room,
+    capped.trim()
+      ? {
+          text: capped,
+          at: Date.now(),
+          mentions: [...mentions].filter(([label]) => capped.includes(label)),
+        }
+      : null,
+  )
+  clearTimeout(timer)
+  if (!capped.trim()) flushDrafts()
+  else timer = setTimeout(flushDrafts, DRAFT_SAVE_DEBOUNCE_MS)
 }
 
-/** Writes pending changes now (page hide, unmount, channel switch). */
-export function flushDrafts(): void {
-  clearTimeout(saveTimer)
-  saveTimer = undefined
-  if (!dirty || !state) return
-  dirty = false
-  if (!state.userId) return // not signed in: keep them for this session only
-  const key = KEY_PREFIX + state.userId
-  state.entries = pruned(state.entries, Date.now())
+export function flushDrafts() {
+  clearTimeout(timer)
+  if (!pending.size) return
+  const active = currentUserId()
+  if (active === undefined) return
+  if (owner !== active) return reset()
   try {
-    if (Object.keys(state.entries).length) {
-      localStorage.setItem(key, JSON.stringify(state.entries))
-    } else {
-      localStorage.removeItem(key)
+    migrate()
+    for (const [room, d] of pending) {
+      const key = prefix() + room
+      const existing = parse(localStorage.getItem(key))
+      if (!d) localStorage.removeItem(key)
+      else if (!existing || existing.at <= d.at) localStorage.setItem(key, JSON.stringify(d))
+      pending.delete(room)
     }
+    prune()
   } catch {
-    // Storage full or unavailable: the drafts stay in memory for this session.
+    // Retry on the next flush, keeping unsaved text available in memory.
   }
 }
 
-/** Sign out / account deletion: drafts must not outlive the session. */
-export function clearAllDrafts(): void {
-  clearTimeout(saveTimer)
-  saveTimer = undefined
-  dirty = false
-  state = null
+export function clearAllDrafts() {
+  reset()
   try {
-    const keys: string[] = []
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key?.startsWith(KEY_PREFIX)) keys.push(key)
-    }
-    for (const key of keys) localStorage.removeItem(key)
+    for (const key of keys(KEY_PREFIX)) localStorage.removeItem(key)
   } catch {
-    // ignore
+    /* storage unavailable */
   }
+}
+
+export function onDraftStorage(event: Pick<StorageEvent, "key" | "newValue">) {
+  if (event.key === null || event.key === USER_ID_KEY) return reset()
+  if (!owner || !event.key.startsWith(prefix())) return
+  const room = event.key.slice(prefix().length)
+  const local = pending.get(room)
+  const remote = parse(event.newValue)
+  if (local && (!event.newValue || (remote && remote.at > local.at))) pending.delete(room)
 }
 
 // A reload or OTA apply inside the debounce window must still save the text.
 if (typeof window !== "undefined") {
+  window.addEventListener("storage", onDraftStorage)
   window.addEventListener("pagehide", flushDrafts)
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushDrafts()

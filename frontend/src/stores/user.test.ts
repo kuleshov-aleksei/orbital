@@ -168,11 +168,15 @@ describe("logout", () => {
     user.setUser(session({ id: "qkUrdzLDoqslx8EEy2cM7Q==" }), "token-1")
     saveDraft("20261110145113MiTbtB", "half-written")
     flushDrafts()
-    expect(localStorage.getItem("orbital_drafts:qkUrdzLDoqslx8EEy2cM7Q==")).not.toBeNull()
+    expect(
+      localStorage.getItem("orbital_drafts:qkUrdzLDoqslx8EEy2cM7Q==:20261110145113MiTbtB"),
+    ).not.toBeNull()
 
     await user.logout()
 
-    expect(localStorage.getItem("orbital_drafts:qkUrdzLDoqslx8EEy2cM7Q==")).toBeNull()
+    expect(
+      localStorage.getItem("orbital_drafts:qkUrdzLDoqslx8EEy2cM7Q==:20261110145113MiTbtB"),
+    ).toBeNull()
     expect(loadDraft("20261110145113MiTbtB")).toBeNull()
   })
 })

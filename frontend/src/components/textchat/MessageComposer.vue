@@ -395,6 +395,7 @@ import ComposerUploads from "./ComposerUploads.vue"
 import ComposerPlusMenu from "./ComposerPlusMenu.vue"
 import ComposerSendMenu, { type SendMenuItem } from "./ComposerSendMenu.vue"
 import { buildEdit, editDraftFor, MESSAGE_MAX_LENGTH } from "./editText"
+import { useUserStore } from "@/stores/user"
 import { flushDrafts, loadDraft, saveDraft } from "@/services/composerDrafts"
 import CreatePollModal from "./polls/CreatePollModal.vue"
 import { COMMUNITY_MAX_LENGTH } from "@/composables/useCollabEdit"
@@ -686,53 +687,47 @@ watch(composerPanel, (panel, prev) => {
 
 // Drafts survive switching channels and reloads (composerDrafts: saved on
 // this device, per user, cleared on sign out).
+const draftUser = useUserStore()
+let draftMentions: MentionMap = new Map()
+let lastDraft = ""
 function restoreDraft(roomId: string): string {
-  const saved = loadDraft(roomId)
+  const saved = loadDraft(roomId, draftUser.userId)
   // "@Name" in a restored draft must still send as a mention.
-  if (saved && !mentionMaps.has(roomId)) mentionMaps.set(roomId, new Map(saved.mentions))
-  return saved?.text ?? ""
+  draftMentions = new Map(saved?.mentions)
+  lastDraft = saved?.text ?? ""
+  return lastDraft
 }
 function storeDraft(roomId: string, text: string) {
-  saveDraft(roomId, text, mentionMaps.get(roomId))
+  if (text === lastDraft) return
+  lastDraft = text
+  saveDraft(roomId, text, draftMentions, draftUser.userId)
 }
 const draft = ref(restoreDraft(props.roomId))
-watch(
-  () => props.roomId,
-  async (roomId, previous) => {
-    // An edit belongs to its channel: drop it and keep the draft it replaced.
-    const stash = editStash
-    if (stash) {
-      editStash = null
-      finishComposerEdit()
-      textChatStore.cancelEdit()
-    }
-    if (previous) {
-      storeDraft(previous, stash?.roomId === previous ? stash.draft : draft.value)
-      flushDrafts()
-    }
-    draft.value = restoreDraft(roomId)
-    // A picked GIF belongs to the channel it was picked in.
-    textChatStore.pendingGif = null
-    isGifPickerOpen.value = false
-    closeComposerPanel()
-    closeSuggestions()
-    await nextTick()
-    autosize()
-    // No autofocus on phones (Android app, mobile browsers, the installed web
-    // app): it would pop up the on-screen keyboard.
-    if (!isCapacitor() && !isMobileBrowser()) focus()
-  },
-)
+watch([() => props.roomId, () => draftUser.userId], async ([roomId]) => {
+  // An edit belongs to its channel: drop it and keep the draft it replaced.
+  const stash = editStash
+  if (stash) {
+    editStash = null
+    finishComposerEdit()
+    textChatStore.cancelEdit()
+  }
+  flushDrafts()
+  draft.value = restoreDraft(roomId)
+  // A picked GIF belongs to the channel it was picked in.
+  textChatStore.pendingGif = null
+  isGifPickerOpen.value = false
+  closeComposerPanel()
+  closeSuggestions()
+  await nextTick()
+  autosize()
+  // No autofocus on phones (Android app, mobile browsers, the installed web
+  // app): it would pop up the on-screen keyboard.
+  if (!isCapacitor() && !isMobileBrowser()) focus()
+})
 
 /** "@Name" texts picked from the autocomplete in this channel's draft. */
 function mentionMap(): MentionMap {
-  if (editMentions) return editMentions
-  let map = mentionMaps.get(props.roomId)
-  if (!map) {
-    map = new Map()
-    mentionMaps.set(props.roomId, map)
-  }
-  return map
+  return editMentions ?? draftMentions
 }
 // "Edit & retry" on a refused command (its private reply) puts the text back,
 // with its mentions readable again, like editing a message in the composer.
@@ -974,8 +969,6 @@ onBeforeUnmount(() => {
   window.removeEventListener("orientationchange", onDockResize)
   stopDockBackHandler?.()
   stopDockBackHandler = null
-  // Unmounting mid-edit (leaving the channel view): keep the real draft.
-  if (editStash) storeDraft(editStash.roomId, editStash.draft)
   flushDrafts()
   stopEditBack?.()
   stopEditBack = null
@@ -1425,8 +1418,6 @@ function finishComposerEdit() {
   if (stash.roomId === props.roomId) {
     draft.value = stash.draft
     void nextTick(autosize)
-  } else {
-    storeDraft(stash.roomId, stash.draft)
   }
 }
 
@@ -1479,10 +1470,6 @@ async function saveComposerEdit() {
 }
 
 defineExpose({ focus })
-</script>
-
-<script lang="ts">
-const mentionMaps = new Map<string, Map<string, string>>()
 </script>
 
 <style scoped>
