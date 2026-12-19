@@ -128,6 +128,43 @@
       </div>
     </SettingsSection>
 
+    <!-- Trusted sites: links that skip the "Leaving Orbital" prompt (services/linkTrust.ts) -->
+    <SettingsSection
+      id="trusted-sites"
+      title="Trusted sites"
+      description="Links to these sites open without asking, on this device. Popular sites such as YouTube, Twitch and Steam are always trusted.">
+      <div class="py-2" data-testid="trusted-sites">
+        <p
+          v-if="appSettingsStore.trustedDomains.length === 0"
+          class="py-3 text-[13px] text-theme-text-muted"
+          data-testid="trusted-sites-empty">
+          No sites yet. Tick “Always trust” when opening a link to add one.
+        </p>
+        <ul
+          v-else
+          class="divide-y divide-theme-border/60 rounded-lg border border-theme-border bg-theme-bg-secondary/60">
+          <li
+            v-for="domain in appSettingsStore.trustedDomains"
+            :key="domain"
+            class="flex items-center gap-3 px-3 py-2"
+            data-testid="trusted-site">
+            <PhGlobe class="w-4 h-4 flex-shrink-0 text-theme-text-muted" />
+            <span class="min-w-0 flex-1 truncate text-sm text-theme-text-primary">{{
+              domain
+            }}</span>
+            <SettingsButton
+              variant="ghost"
+              :aria-label="`Stop trusting ${domain}`"
+              data-testid="trusted-site-remove"
+              @click="appSettingsStore.untrustDomain(domain)">
+              <PhTrash class="w-4 h-4" />
+              Remove
+            </SettingsButton>
+          </li>
+        </ul>
+      </div>
+    </SettingsSection>
+
     <!-- Delete account -->
     <SettingsSection
       v-if="userStore.isAuthenticated"
@@ -205,6 +242,7 @@ import {
   PhTrash,
 } from "@phosphor-icons/vue"
 import { useConnectionStore, useModalStore, useUserStore } from "@/stores"
+import { useAppSettingsStore } from "@/stores/appSettings"
 import { apiService, type AuthSessionInfo } from "@/services/api"
 import QRScanModal from "@/components/auth/QRScanModal.vue"
 import PasswordChangeCard from "./PasswordChangeCard.vue"
@@ -217,6 +255,7 @@ const modalStore = useModalStore()
 
 const userStore = useUserStore()
 const connectionStore = useConnectionStore()
+const appSettingsStore = useAppSettingsStore()
 const showScanner = ref(false)
 
 const sessions = ref<AuthSessionInfo[]>([])

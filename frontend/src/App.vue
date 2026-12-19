@@ -14,6 +14,8 @@
       :key="textChatStore.reminderEditor.messageId"
       :target="textChatStore.reminderEditor"
       :confirm-cancel="textChatStore.reminderEditor.confirmCancel" />
+    <!-- "Leaving Orbital" confirmation for user-posted links (stores/externalLink.ts). -->
+    <ExternalLinkModal v-if="externalLinkStore.pending" />
     <!-- Profile card for any avatar or name (stores/userProfile.ts). -->
     <UserProfilePopover
       :user-id="userProfileStore.userId"
@@ -46,6 +48,7 @@ import {
   useAppStore,
   useAppUpdateStore,
   useCustomEmojisStore,
+  useExternalLinkStore,
   useOtaStore,
   useRoomStore,
   useTextChatStore,
@@ -58,6 +61,7 @@ import {
 import CustomEmojiUploadModal from "@/components/emoji/CustomEmojiUploadModal.vue"
 import MuteChannelModal from "@/components/textchat/MuteChannelModal.vue"
 import EditReminderModal from "@/components/textchat/commands/EditReminderModal.vue"
+import ExternalLinkModal from "@/components/common/ExternalLinkModal.vue"
 import UserProfilePopover from "@/components/UserProfilePopover.vue"
 import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
@@ -99,6 +103,7 @@ const textChatStore = useTextChatStore()
 const appUpdateStore = useAppUpdateStore()
 const otaStore = useOtaStore()
 const userProfileStore = useUserProfileStore()
+const externalLinkStore = useExternalLinkStore()
 
 // Signing out closes the floating theme editor (unsaved edits go with it).
 watch(

@@ -25,7 +25,8 @@
       target="_blank"
       rel="noopener noreferrer nofollow"
       class="text-theme-accent hover:underline break-all"
-      @click="openLinkExternally($event, node.href)"
+      @click="handleExternalLinkClick($event, node.href)"
+      @auxclick="handleExternalLinkClick($event, node.href)"
       >{{ node.text }}</a
     >
     <a
@@ -36,7 +37,8 @@
       rel="noopener noreferrer nofollow"
       class="text-theme-accent hover:underline"
       data-testid="message-masked-link"
-      @click="openLinkExternally($event, node.href)"
+      @click="handleExternalLinkClick($event, node.href, true)"
+      @auxclick="handleExternalLinkClick($event, node.href, true)"
       ><MessageNodes :nodes="node.children" :emoji-size="emojiSize"
     /></a>
     <code
@@ -126,7 +128,7 @@
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import SpoilerText from "./SpoilerText.vue"
 import { codeToPlain, type MarkupNode } from "@/utils/messageMarkup"
-import { openLinkExternally } from "@/utils/externalLink"
+import { handleExternalLinkClick } from "@/utils/externalLink"
 import { usePermissionsStore, useUserProfileStore, useUsersStore } from "@/stores"
 
 withDefaults(defineProps<{ nodes: MarkupNode[]; emojiSize?: number }>(), { emojiSize: 22 })

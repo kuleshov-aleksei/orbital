@@ -1,5 +1,6 @@
 import { defineStore } from "pinia"
 import { ref, computed } from "vue"
+import { normalizeHost } from "@/services/linkTrust"
 
 const APP_SETTINGS_STORAGE_KEY = "orbital_app_settings"
 
@@ -34,6 +35,8 @@ export interface AppSettings {
   seasonalSnow: boolean
   // Data saver: chat images, GIFs, link previews and videos wait for a tap
   dataSaver: DataSaverMode
+  // Sites whose links open without the "Leaving Orbital" prompt (services/linkTrust.ts), on this device
+  trustedDomains: string[]
 }
 
 /**
@@ -64,6 +67,7 @@ const defaultSettings: AppSettings = {
   mentionTaskbarFlash: true,
   seasonalSnow: true,
   dataSaver: "off",
+  trustedDomains: [],
 }
 
 export const useAppSettingsStore = defineStore("appSettings", () => {
@@ -148,6 +152,24 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
     saveSettings()
   }
 
+  const trustedDomains = computed<string[]>(() => {
+    const list: unknown = settings.value.trustedDomains
+    return Array.isArray(list) ? list.filter((d): d is string => typeof d === "string") : []
+  })
+
+  const trustDomain = (domain: string): void => {
+    const d = normalizeHost(domain)
+    if (!d || trustedDomains.value.includes(d)) return
+    settings.value.trustedDomains = [...trustedDomains.value, d]
+    saveSettings()
+  }
+
+  const untrustDomain = (domain: string): void => {
+    const d = normalizeHost(domain)
+    settings.value.trustedDomains = trustedDomains.value.filter((x) => x !== d)
+    saveSettings()
+  }
+
   const setMentionSoundVolume = (value: number): void => {
     settings.value.mentionSoundVolume = Math.min(1, Math.max(0, value))
     saveSettings()
@@ -197,6 +219,9 @@ export const useAppSettingsStore = defineStore("appSettings", () => {
     setSeasonalSnow,
     dataSaver,
     setDataSaver,
+    trustedDomains,
+    trustDomain,
+    untrustDomain,
     loadSettings,
     saveSettings,
     setCloseToTray,

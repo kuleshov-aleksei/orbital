@@ -9,7 +9,8 @@
     :style="largeBox"
     :title="embed.url"
     data-testid="link-embed"
-    @click="openLinkExternally($event, embed.url)">
+    @click="handleExternalLinkClick($event, embed.url)"
+    @auxclick="handleExternalLinkClick($event, embed.url)">
     <MediaHoldCover v-if="held" @load="release" />
     <img
       v-else
@@ -36,7 +37,8 @@
         target="_blank"
         rel="noopener noreferrer nofollow"
         class="font-semibold text-theme-accent hover:underline break-words line-clamp-2"
-        @click="openLinkExternally($event, embed.url)"
+        @click="handleExternalLinkClick($event, embed.url)"
+        @auxclick="handleExternalLinkClick($event, embed.url)"
         >{{ embed.title }}</a
       >
       <p
@@ -86,7 +88,8 @@
         class="relative mt-1 block overflow-hidden rounded-md bg-theme-bg-tertiary"
         :style="{ aspectRatio: aspect }"
         tabindex="-1"
-        @click="openLinkExternally($event, embed.url)">
+        @click="handleExternalLinkClick($event, embed.url)"
+        @auxclick="handleExternalLinkClick($event, embed.url)">
         <MediaHoldCover v-if="held" @load="release" />
         <img
           v-else
@@ -108,7 +111,8 @@
       rel="noopener noreferrer nofollow"
       class="relative shrink-0 h-20 w-20 overflow-hidden rounded-md bg-theme-bg-tertiary"
       tabindex="-1"
-      @click="openLinkExternally($event, embed.url)">
+      @click="handleExternalLinkClick($event, embed.url)"
+      @auxclick="handleExternalLinkClick($event, embed.url)">
       <MediaHoldCover v-if="held" compact @load="release" />
       <img
         v-else
@@ -125,7 +129,7 @@
 import { computed, ref } from "vue"
 import { PhPlay } from "@phosphor-icons/vue"
 import { resolveUrl } from "@/services/api"
-import { openLinkExternally } from "@/utils/externalLink"
+import { handleExternalLinkClick } from "@/utils/externalLink"
 import { useMediaHold } from "@/composables/useDataSaver"
 import MediaHoldCover from "../MediaHoldCover.vue"
 import type { TextEmbed } from "@/types/textChat"

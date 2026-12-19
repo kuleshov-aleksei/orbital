@@ -88,6 +88,7 @@ export const SETTINGS_PAGES: SettingsPageMeta[] = [
       { id: "password", label: "Password" },
       { id: "email", label: "Email" },
       { id: "sessions", label: "Active sessions" },
+      { id: "trusted-sites", label: "Trusted sites" },
       { id: "delete-account", label: "Delete account" },
     ],
   },
@@ -276,6 +277,13 @@ export const SETTINGS_ITEMS: SettingsSearchItem[] = [
     label: "Active sessions",
     description: "Sign out other devices",
     keywords: ["devices", "sign out", "logout", "revoke"],
+  },
+  {
+    page: "security",
+    section: "trusted-sites",
+    label: "Trusted sites",
+    description: "Sites whose links open without asking",
+    keywords: ["links", "urls", "external", "domains", "allowlist", "leaving"],
   },
   {
     page: "security",
