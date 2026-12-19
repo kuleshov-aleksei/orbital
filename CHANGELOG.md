@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.16.0 — 2026-12-19
+
+### Voice and video
+
+- Redesigned the call layout. Streams fill one stage, and a bar along the bottom holds stream thumbnails and the avatars of people without a camera. Click a stream to focus it and move the others into the bar. You can collapse the bar, and the app remembers your choice.
+- You can move your own screen share into the bottom bar so it doesn't take up the stage.
+- Fullscreen now shows one stream, with your own camera in a small window on top that you can drag.
+- The desktop app has its own picture-in-picture window. It always keeps the video's shape, stays on top, and you resize it from the corners. On KDE Plasma Wayland it also stays on top. Other Wayland desktops (GNOME, Sway, Hyprland) need a window rule for that.
+- Fixed picture-in-picture freezing in the desktop app when the main window was minimized or hidden.
+
+### Chat
+
+- Unsent messages are now saved as drafts on your device, for each channel. They stay for 30 days and are deleted when you sign out.
+- Links to other websites now ask you to confirm before they open. Popular sites such as YouTube, Twitch, Steam and GitHub open right away. Tick "Always trust" to skip the question for a site, and remove sites in Settings → Security → Trusted sites.
+- Added a data saver mode in Settings → Data usage. It can be off, on for mobile data only, or always on. While it is on, images, GIFs, videos and link preview images load only when you tap them.
+
+### Other
+
+- The desktop and Android apps now install updates automatically, without asking. They wait until the app is in the background or you have been away for 2 minutes. They never update during a call or while the theme editor has unsaved changes.
+- QR code sign-in is now available on phones and in mobile browsers too.
+- Server owners can turn on Prometheus metrics with `METRICS_ADDR` (e.g. `:9090`). The metrics include request counts and timings, connected clients, and errors from outside services such as link previews, email and push. See the configuration docs.
+- Fixed a rare server bug in how live updates are sent to connected users.
+
+### Theming
+
+- New `orb-voice-stage` hook on the area that holds the call's video tiles. In fullscreen, this area is the element that goes fullscreen.
+- New `orb-voice-strip` hook on the call's bottom bar, with `data-collapsed` when it is collapsed. The avatar cards inside it use `orb-voice-tile`.
+
+[Compare with 3.15.3](https://github.com/kuleshov-aleksei/orbital/compare/3.15.3...3.16.0)
+
 ## 3.15.3 — 2026-12-18
 
 ### Themes
