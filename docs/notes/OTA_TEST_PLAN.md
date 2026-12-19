@@ -155,7 +155,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
 - [ ] The update overlay appears and ends in an error (there is no `latest-linux.yml`).
 - [ ] After dismissing the error ("Try Again" / reload) the app works normally.
 
-### A2. Stage and apply a bundle with the toast
+### A2. Stage a bundle and apply it automatically
 
 1. Create v1.0.1 and launch:
    ```bash
@@ -169,8 +169,9 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
      `Staged 1.0.1: K of N files downloaded`, with K about 7 and N about 250.
    - [ ] `grep -c 'GET /ota/electron/files/' ~/ota-test/feed.log` prints the same K.
    - [ ] `cat ~/.config/orbital-desktop/ota/state.json` shows `"pending": "1.0.1"`.
-   - [ ] The "Orbital 1.0.1 is ready. Reload to update." toast appears at the bottom.
-3. Click **Reload**.
+   - [ ] No prompt appears (OTA bundles apply without asking).
+3. Minimize the window (or leave it untouched for 2 min).
+   - [ ] The app reloads by itself.
    - [ ] The red **OTA 1.0.1** banner is visible.
    - [ ] `grep -E 'Applying|booted' ~/.config/orbital-desktop/logs/main.log` shows
      `[OTA] Applying 1.0.1`, then `[OTA] Bundle 1.0.1 booted`.
@@ -185,7 +186,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
    - [ ] `cat ~/.config/orbital-desktop/ota/state.json` shows `"active": "1.0.1"`.
    - [ ] `grep '\[OTA\] Latest' ~/.config/orbital-desktop/logs/main.log` shows `nothing to do (up to date)`.
 
-### A3. "Later" applies on the next launch
+### A3. A busy user gets it on the next launch
 
 1. Create v1.0.2 and launch:
    ```bash
@@ -194,8 +195,10 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
    : > ~/ota-test/feed.log; : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
-2. When the toast appears, click **Later**.
-   - [ ] The toast hides, and the app still shows **OTA 1.0.1**.
+2. Keep the window focused and keep clicking or typing (under 2 min between
+   inputs) until `grep '\[OTA\] Staged 1.0.2' ~/.config/orbital-desktop/logs/main.log`
+   shows the line.
+   - [ ] The app still shows **OTA 1.0.1** and nothing reloaded.
    - [ ] `grep -c 'GET /ota/electron/files/' ~/ota-test/feed.log` prints about 7,
      the K in `grep '\[OTA\] Staged 1.0.2' ~/.config/orbital-desktop/logs/main.log`
      (everything else reused from bundle 1.0.1).
@@ -214,16 +217,13 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
    ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.3 https://orb.encamy.com "OTA 1.0.3"
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
-2. **Join a voice room right away**, before the toast appears (the check runs at
-   startup).
-   - [ ] No toast while in the call.
+2. **Join a voice room right away**, before the bundle is staged (the check runs at
+   startup). Minimize the window while in the call.
+   - [ ] Nothing reloads while in the call.
    - [ ] `grep '\[OTA\] Staged 1.0.3' ~/.config/orbital-desktop/logs/main.log` shows the
      line, and the call was not interrupted.
-3. Leave the call.
-   - [ ] The toast appears, and **Reload** switches to **OTA 1.0.3**.
-
-Optional, slow: leave the app untouched for 30 minutes (or hidden in the tray for
-10). It applies by itself, but never while you're in a call.
+3. Leave the call, then minimize the window (or leave it untouched for 2 min).
+   - [ ] Within ~15 s the app reloads into **OTA 1.0.3**.
 
 ### A5. A newer shell needs the native update
 
@@ -274,7 +274,7 @@ pkill -f 'Orbital-.*\.AppImage'; : > ~/.config/orbital-desktop/logs/main.log
    ```
    - [ ] `grep '\[OTA\] Staging' ~/.config/orbital-desktop/logs/main.log` shows
      `Staging 1.0.7 failed: ... checksum mismatch for index.html`.
-   - [ ] No toast, and `cat ~/.config/orbital-desktop/ota/state.json` has no `"pending": "1.0.7"`.
+   - [ ] Nothing reloads, and `cat ~/.config/orbital-desktop/ota/state.json` has no `"pending": "1.0.7"`.
    - [ ] After another relaunch, `ls ~/.config/orbital-desktop/ota/bundles/` shows no `*.tmp` folder.
 4. **Invalid manifest:**
    ```bash
@@ -293,7 +293,7 @@ pkill -f 'Orbital-.*\.AppImage'; : > ~/.config/orbital-desktop/logs/main.log
    : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
-2. Click **Reload** on the toast.
+2. Once it's staged, minimize the window (or wait 2 min) so it applies.
    - [ ] The window shows "broken 1.1.0".
    - [ ] Within **30 s** it goes back by itself to the **built-in** bundle (no banner).
    - [ ] `grep 'failed to boot' ~/.config/orbital-desktop/logs/main.log` shows
@@ -351,7 +351,7 @@ back to the full installer download.
    ```
    - [ ] `grep -E 'Removed unused bundle|Staged 1.0.1' ~/.config/orbital-desktop/logs/main.log`
      shows `Removed unused bundle 1.0.1.tmp` **and** a later `Staged 1.0.1`.
-   - [ ] The toast appears; nothing is written to `latest-linux.yml`'s updater path
+   - [ ] Nothing prompts; nothing is written to `latest-linux.yml`'s updater path
      (`grep -c 'Checking for update' …/main.log` prints `0`).
 2. A file that 404s must retry and must **not** start the installer:
    ```bash
@@ -368,7 +368,8 @@ back to the full installer download.
      `0` — **no 200 MB installer download** (the old build printed `1`).
    - [ ] `grep 'Retrying the bundle' …/main.log` shows the 60 s retry; move the
      blob back (`mv ~/ota-test/feed/$SHA.away ~/ota-test/feed/ota/electron/files/$SHA`)
-     and within ~60 s `[OTA] Staged 1.0.3` appears and the toast shows.
+     and within ~60 s `[OTA] Staged 1.0.3` appears (and applies once the window is
+     minimized or idle).
 
 ---
 
@@ -426,7 +427,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    - [ ] `adb shell curl -sI http://100.111.0.8:8765/latest.yml | head -1` prints
      `HTTP/1.0 200 OK` (or open the URL in the phone's browser).
 
-### B2. Stage and apply with the toast instead of the APK prompt
+### B2. Stage and apply automatically instead of the APK prompt
 
 1. Create v1.0.1, then open the app:
    ```bash
@@ -436,11 +437,12 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    ```
 2. Sign in.
    - [ ] **No** "Update available / Download" APK prompt appears.
-   - [ ] The "Orbital 1.0.1 is ready" toast appears instead.
+   - [ ] No "is ready" prompt either.
    - [ ] `adb logcat -d -s OtaBundle` shows `Staged 1.0.1: K of N files downloaded`,
      with K about 7 and N about 220.
    - [ ] `grep -c 'GET /ota/android/files/' ~/ota-test/feed.log` prints the same K.
-3. `adb logcat -c`, then tap **Reload**.
+3. `adb logcat -c`, then press Home (`adb shell input keyevent KEYCODE_HOME`) or
+   leave the app untouched for 2 min, and reopen it.
    - [ ] The red **OTA 1.0.1** banner shows.
    - [ ] **No** "Update available" APK prompt appears after the reload. If it says
      "You have 1.0.0", the bundle was made with an old helper: see 0.2.
@@ -469,14 +471,15 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    adb logcat -c; adb shell input keyevent KEYCODE_HOME
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
-   - [ ] The toast appears.
    - [ ] `adb logcat -d -s OtaBundle` shows `Staged 1.0.2`.
-3. Tap **Later**, then restart the app:
+3. Background the app again and bring it back:
    ```bash
-   adb shell am force-stop app.orbital.dev
+   adb shell input keyevent KEYCODE_HOME
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
-   - [ ] The app shows **OTA 1.0.2**.
+   - [ ] The app shows **OTA 1.0.2** (applied while it was in the background).
+4. Optional, busy user: with a newer bundle staged the same way, keep tapping (under 2 min
+   between taps) and force-stop before backgrounding it; the next launch shows the new bundle.
 
 ### B4. A newer shell gets the APK prompt
 
@@ -493,7 +496,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    : > ~/ota-test/feed.log; adb logcat -c; adb shell am force-stop app.orbital.dev
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
-   - [ ] No "is ready" toast.
+   - [ ] Nothing reloads by itself.
    - [ ] The usual **APK prompt** ("Update available", "Orbital 1.0.3 is out")
      appears, saying "You have 1.0.2".
    - [ ] `adb logcat -d -s OtaBundle | grep Staged` shows nothing.
@@ -507,20 +510,22 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.1.0 https://orb-dev.encamy.com x broken
    echo 'version: 1.1.0' > ~/ota-test/feed/latest.yml
    ```
-2. Restart the app, then tap **Reload** on the toast:
+2. Restart the app, wait for `Staged 1.1.0`, then press Home and reopen it:
    ```bash
    adb logcat -c; adb shell am force-stop app.orbital.dev
+   adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
+   adb shell input keyevent KEYCODE_HOME   # once staged
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
    - [ ] "broken 1.1.0" shows.
    - [ ] Within **30 s** the app goes back to the built-in bundle by itself.
    - [ ] `adb logcat -d -s OtaBundle` shows `Bundle 1.1.0 didn't confirm its boot, falling back`.
 3. Variant, killed before it confirms: create another broken version, restart the
-   backend, restart the app, tap **Reload**, and force-stop within 30 s:
+   backend, restart the app, background it once staged, and force-stop within 30 s:
    ```bash
    ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.1.1 https://orb-dev.encamy.com x broken
    echo 'version: 1.1.1' > ~/ota-test/feed/latest.yml
-   # restart the backend, restart the app, tap Reload, then right away:
+   # restart the backend, restart the app, press Home once staged, then right away:
    adb shell am force-stop app.orbital.dev
    adb logcat -c; adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
@@ -531,13 +536,13 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    : > ~/ota-test/feed.log; adb logcat -c; adb shell am force-stop app.orbital.dev
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
-   - [ ] No toast, and `grep -c 'GET /ota/android/files/' ~/ota-test/feed.log` prints `0`.
+   - [ ] Nothing is staged: `grep -c 'GET /ota/android/files/' ~/ota-test/feed.log` prints `0`.
    - [ ] With debug logs on, `adb logcat -d | grep '\[OTA\]'` shows
      `stage 1.1.1: none (bundle failed to boot before)`.
 
 ### B6. A new APK resets to its own bundle
 
-1. Make an OTA bundle active (repeat B2 with version `1.0.9`, tap Reload). Then
+1. Make an OTA bundle active (repeat B2 with version `1.0.9`, background the app to apply it). Then
    build and install a 1.2.0 APK:
    ```bash
    cd ~/github/orbital
@@ -555,7 +560,8 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
 
 ### B7. Minimum version and OTA together
 
-1. Stage v1.3.0, but don't reload:
+1. Stage v1.3.0, but keep it from applying (stay in the app and keep tapping,
+   under 2 min between taps):
    ```bash
    ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.3.0 https://orb-dev.encamy.com "OTA 1.3.0"
    echo 'version: 1.3.0' > ~/ota-test/feed/latest.yml
@@ -563,7 +569,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    adb logcat -c; adb shell am force-stop app.orbital.dev
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
-   - [ ] The "Orbital 1.3.0 is ready" toast shows. Leave it.
+   - [ ] `adb logcat -d -s OtaBundle` shows `Staged 1.3.0`, and the app hasn't reloaded.
 2. In Admin → App versions, set the Android minimum to `1.3.0`.
    - [ ] The app shows the blocking "Update required" screen.
    - [ ] Tapping **Check again** switches to the staged bundle: the **OTA 1.3.0**
@@ -606,7 +612,7 @@ is a guard against future reordering — check it stays green:
      with no `Staging failed` / `No such file or directory` lines.
    - [ ] `adb logcat -d -s OtaBundle | grep -c 'Staged'` prints `1` (a single,
      complete stage — no retry storm).
-   - [ ] The 1.4.0 toast appears; the app never offers the APK prompt.
+   - [ ] The app never offers the APK prompt; 1.4.0 applies once the app is backgrounded.
 
 ---
 

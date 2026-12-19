@@ -181,8 +181,9 @@ The installer/APK update runs only when the **shell** changed.
   `GET /api/releases/latest` (`android_ota_manifest_url`). Bundles go to
   `files/ota/bundles/<version>/` and are served through Capacitor's
   `setServerBasePath`. Capacitor drops that path itself when a new APK is installed.
-- **Applying**: a "Reload" toast (`OtaReadyToast`), applied automatically after
-  10 min hidden or 30 min idle, or on the next launch. It is never applied during a call.
+- **Applying**: automatic, with no prompt (`stores/ota.ts`): as soon as the app is
+  hidden, after 2 min without input, or on the next launch. It is never applied
+  during a call or over unsaved theme edits.
 - **Rollback**: the web app calls `confirmBoot` on mount. A bundle that doesn't
   confirm within 30 s, crashes the renderer, or fails to load is marked bad, and
   the app goes back to the bundle inside the installer/APK.

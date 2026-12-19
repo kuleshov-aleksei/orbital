@@ -58,7 +58,7 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
       !!latestVersion.value &&
       !!downloadUrl.value &&
       latestVersion.value !== dismissedVersion.value &&
-      // Already downloaded over the air: OtaReadyToast offers it instead.
+      // Already downloaded over the air: applies by itself (stores/ota.ts).
       latestVersion.value !== otaStore.readyVersion &&
       compareVersions(currentVersion, latestVersion.value) === -1,
   )

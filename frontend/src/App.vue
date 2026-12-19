@@ -24,14 +24,6 @@
     <!-- Android app updates (stores/appUpdate.ts); the prompt waits until no call is active. -->
     <AppOutdatedScreen v-if="appUpdateStore.required" />
     <AppUpdatePrompt v-else-if="appUpdateStore.updateAvailable && !roomStore.isInRoom" />
-    <!-- Over-the-air frontend update downloaded by the shell (stores/ota.ts). -->
-    <OtaReadyToast
-      v-if="
-        otaStore.readyVersion &&
-        otaStore.readyVersion !== otaStore.dismissedVersion &&
-        !appUpdateStore.required &&
-        !roomStore.isInRoom
-      " />
     <!-- Browser / installed web app: the service worker has a newer build (services/pwa.ts). -->
     <WebUpdateToast
       v-if="pwaUpdateAvailable && !webUpdateDismissed && !roomStore.isInRoom"
@@ -70,7 +62,6 @@ import UserProfilePopover from "@/components/UserProfilePopover.vue"
 import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"
-import OtaReadyToast from "@/components/appupdate/OtaReadyToast.vue"
 import ThemeKeepDialog from "@/components/themes/ThemeKeepDialog.vue"
 import FloatingThemeEditor from "@/components/themes/FloatingThemeEditor.vue"
 import WebUpdateToast from "@/components/appupdate/WebUpdateToast.vue"

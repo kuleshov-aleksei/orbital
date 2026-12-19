@@ -11,7 +11,7 @@ import { debugLog, debugWarn } from "@/utils/debug"
  * installer. This facade hides which shell does it. A web browser always loads
  * the live frontend and has nothing to do here.
  *
- * Bundles are only applied when the user reloads, when the app is idle (stores/ota.ts)
+ * Bundles are applied automatically when the app is hidden or idle (stores/ota.ts)
  * or on the next launch, never in the middle of a call.
  */
 
