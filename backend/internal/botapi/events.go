@@ -10,7 +10,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
-// Message events (spec §3.4, §8.1). The hub (websocket.BotEvents) decides
+// Message events. The hub (websocket.BotEvents) decides
 // which bots a new message pings; the gateway delivers to connected bots
 // with the pings intent. message_update and message_delete reach a bot
 // only for messages it received as a ping on this connection, or wrote.

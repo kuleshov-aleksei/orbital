@@ -346,7 +346,7 @@ const nonMembers = computed(() => {
   const memberIds = new Set(members.value.map((m) => m.id))
   return (
     usersStore.allUsers
-      // Only the owner may give a bot another role (docs/specs/BOTS.md §7).
+      // Only the owner may give a bot another role.
       .filter(
         (u) =>
           !memberIds.has(u.id) && u.role !== "super_admin" && (!u.is_bot || userStore.isSuperAdmin),

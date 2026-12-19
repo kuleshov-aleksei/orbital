@@ -23,7 +23,7 @@ type UsersHandler struct {
 	emojis   EmojiLookup
 	perms    *service.PermissionService
 	// unlisted returns accounts kept out of the user list: bots that were
-	// never approved (docs/specs/BOTS.md §8.8). nil = none.
+	// never approved. nil = none.
 	unlisted func() map[string]bool
 }
 

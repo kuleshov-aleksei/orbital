@@ -557,7 +557,7 @@ export function useWebSocketHandlers() {
     wsService.onGlobal("user_updated", onUserUpdated)
     onCleanup(() => wsService.offGlobal("user_updated", onUserUpdated))
 
-    // Developer portal (docs/specs/BOTS.md §9): a bot of yours was reviewed,
+    // Developer portal: a bot of yours was reviewed,
     // deleted or transferred, or someone offered you one.
     const onBotEvent: MessageCallback = () => developerStore.onServerEvent()
     for (const type of [

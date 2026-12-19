@@ -15,7 +15,7 @@ const (
 	// AuthProviderDeleted marks the tombstone of a deleted account; no login
 	// path matches it.
 	AuthProviderDeleted AuthProvider = "deleted"
-	// AuthProviderBot marks a bot account (docs/specs/BOTS.md). It never
+	// AuthProviderBot marks a bot account. It never
 	// signs in: bots authenticate to the bot API with their own token.
 	AuthProviderBot AuthProvider = "bot"
 )
@@ -67,7 +67,7 @@ type User struct {
 	// reset). nil for unverified and OAuth/guest accounts.
 	EmailVerifiedAt *time.Time `json:"-"`
 	EmailVerified   bool       `json:"email_verified"`
-	// IsBot marks a bot account (docs/specs/BOTS.md): no JWT, no session,
+	// IsBot marks a bot account: no JWT, no session,
 	// no voice; it acts only through the bot API.
 	IsBot bool `json:"is_bot,omitempty"`
 }
@@ -105,7 +105,7 @@ type PublicUser struct {
 	// app (see websocket/presence.go); omitted otherwise.
 	Mobile    bool      `json:"mobile,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
-	// IsBot shows the BOT badge (docs/specs/BOTS.md).
+	// IsBot shows the BOT badge.
 	IsBot bool `json:"is_bot,omitempty"`
 }
 
@@ -344,8 +344,8 @@ type Role struct {
 	// role's allow/deny wins. Always 0 for @everyone.
 	DenyPermissions uint64    `json:"deny_permissions"`
 	SystemKey       string    `json:"system_key,omitempty"`
-	// ManagedBy is the bot user id whose permissions this role holds
-	// (docs/specs/BOTS.md §7). A managed role can't be deleted, renamed,
+	// ManagedBy is the bot user id whose permissions this role holds.
+	// A managed role can't be deleted, renamed,
 	// assigned or have its permissions edited through the roles API.
 	ManagedBy string    `json:"managed_by,omitempty"`
 	CreatedAt time.Time `json:"created_at"`

@@ -5,7 +5,7 @@ import type { Bot, BotInput } from "@/types/bots"
 import { useUserStore } from "./user"
 
 /**
- * The developer portal (Settings → Developer, docs/specs/BOTS.md §9): the
+ * The developer portal (Settings → Developer): the
  * signed-in user's bots and the bots offered to them. Memory only (never
  * cached on the device); cleared when another account signs in.
  */

@@ -13,9 +13,8 @@ import (
 )
 
 // BotHandler serves the developer portal (/api/developers/...: a user's own
-// bots) and the super admin's bot review (/api/admin/bots/...), see
-// docs/specs/BOTS.md §9. The service checks ownership; guests are refused
-// here and again in the service.
+// bots) and the super admin's bot review (/api/admin/bots/...). The service
+// checks ownership; guests are refused here and again in the service.
 type BotHandler struct {
 	bots *service.BotService
 }

@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-// Bot review states (docs/specs/BOTS.md §9). Only an approved bot may
+// Bot review states. Only an approved bot may
 // connect to the gateway.
 const (
 	BotStatusPending   = "pending"
@@ -11,7 +11,7 @@ const (
 	BotStatusSuspended = "suspended"
 )
 
-// Bot intents: event families a bot opts into (docs/specs/BOTS.md §3.4).
+// Bot intents: event families a bot opts into.
 // A new event family always comes with a new intent.
 const (
 	BotIntentPings        = "pings"

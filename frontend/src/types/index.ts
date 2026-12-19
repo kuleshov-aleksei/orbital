@@ -50,7 +50,7 @@ export interface PublicUser {
   status?: "away"
   // true: online, and every session is the mobile app
   mobile?: boolean
-  // A bot account (docs/specs/BOTS.md): shown with a BOT badge
+  // A bot account: shown with a BOT badge
   is_bot?: boolean
 }
 

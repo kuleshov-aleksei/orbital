@@ -372,7 +372,7 @@ func main() {
 		roomHandler.SetThemeAssets(themeService.AssetsEnabled())
 	}
 
-	// Bots (docs/specs/BOTS.md): accounts owned by users, approved by the
+	// Bots: accounts owned by users, approved by the
 	// super admin, connected through the bot gateway.
 	var botService *service.BotService
 	var botGateway *botapi.Gateway
@@ -391,7 +391,7 @@ func main() {
 		botService.OnKick(botGateway.Kick)
 		botService.OnAccessChanged(botGateway.AccessChanged)
 		permissionService.Subscribe(func(service.PermissionChange) { botGateway.PermissionsChanged() })
-		// Message pings and updates reach bots through the gateway (§8.1).
+		// Message pings and updates reach bots through the gateway.
 		botGateway.SetUsers(userLookup)
 		wsHub.SetBotEvents(botGateway)
 	}
@@ -813,7 +813,7 @@ func main() {
 	}
 
 	// Admin management routes (super_admin only)
-	// Developer portal (docs/specs/BOTS.md §9): a user's own bots. Guests
+	// Developer portal: a user's own bots. Guests
 	// are refused in the handler; ownership is checked in the service.
 	if botService != nil {
 		botHandler := handlers.NewBotHandler(botService)
@@ -895,11 +895,11 @@ func main() {
 		wsHub.HandleWebSocket(roomID, w, r)
 	})
 
-	// Bot gateway (docs/specs/BOTS.md §3): bots authenticate with their own
+	// Bot gateway: bots authenticate with their own
 	// token, never a user JWT.
 	if botGateway != nil {
 		r.Handle("/api/bot/v1/gateway", botGateway)
-		// REST API v1 (§4): the same checks as users, with the bot's subject.
+		// REST API v1: the same checks as users, with the bot's subject.
 		botapi.NewREST(botapi.RESTDeps{
 			Bots: botService, Chat: wsHub, Perms: permissionService, DMs: dmService, Users: userLookup,
 		}).Register(r)

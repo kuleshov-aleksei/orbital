@@ -1,10 +1,10 @@
-// Package botapi is the bot API (docs/specs/BOTS.md): the WebSocket gateway
+// Package botapi is the bot API: the WebSocket gateway
 // bots receive events on, and (from phase 2) the REST API they act through.
 //
 // Everything in this file is the public contract of API version 1. Within
 // a version it only grows: new optional fields, new events behind new
-// intents. Never rename or remove a field, or change its type or meaning
-// (spec §5). These types are separate from the internal models on purpose:
+// intents. Never rename or remove a field, or change its type or meaning.
+// These types are separate from the internal models on purpose:
 // internal changes must never reach bots by accident. The golden files in
 // testdata/ pin their JSON shape.
 package botapi
@@ -12,7 +12,7 @@ package botapi
 // APIVersion is the bot API version this server speaks.
 const APIVersion = 1
 
-// Gateway ops (spec §3.1).
+// Gateway ops.
 const (
 	OpHello        = "hello"
 	OpIdentify     = "identify"
@@ -23,7 +23,7 @@ const (
 	OpReconnect    = "reconnect"
 )
 
-// Gateway close codes (spec §3.3). Stable contract.
+// Gateway close codes. Stable contract.
 const (
 	CloseUnknownError       = 4000
 	CloseAuthFailed         = 4001
@@ -39,12 +39,12 @@ const (
 	CloseDeleted            = 4012
 )
 
-// Events always sent, whatever the intents (spec §3.4).
+// Events always sent, whatever the intents.
 const (
 	EventBotPermissionsUpdate = "bot_permissions_update"
 )
 
-// Events of the pings intent (spec §3.4).
+// Events of the pings intent.
 const (
 	EventMessageCreate = "message_create"
 	EventMessageUpdate = "message_update"

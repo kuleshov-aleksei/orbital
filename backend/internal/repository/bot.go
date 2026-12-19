@@ -10,7 +10,7 @@ import (
 )
 
 // BotRepository stores the bot-only part of bot accounts (bots table) and
-// pending ownership transfers (docs/specs/BOTS.md §6). The account itself
+// pending ownership transfers. The account itself
 // is a users row (UserRepository) and its managed role a roles row.
 type BotRepository struct {
 	db *storage.DB

@@ -295,7 +295,7 @@ var eraseStatements = []string{
 	// dm_rooms is kept on purpose: the other member keeps the conversation
 	// (Privacy Policy, direct messages).
 
-	// Bots (docs/specs/BOTS.md §10). For a bot account: its bots row, its
+	// Bots: for a bot account, its bots row, its
 	// managed role (with the role's overwrites) and a pending transfer. For
 	// any account: transfers offered to it. Bots the user owns are erased
 	// one by one before this (service.AccountService.Erase).

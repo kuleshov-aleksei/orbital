@@ -4,7 +4,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 )
 
-// Bot presence (docs/specs/BOTS.md §8.8). Bots never open a user socket:
+// Bot presence. Bots never open a user socket:
 // the bot gateway (internal/botapi) reports their connection here, and the
 // member list shows them like any user. Heartbeats call BotHeartbeat well
 // inside the 30 s online window (isUserOnlineLocked).

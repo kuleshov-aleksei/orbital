@@ -64,7 +64,7 @@ import { BOT_INTENTS, type BotIntent } from "@/types/bots"
 import { Permission, PERMISSION_INFO } from "@/types/permissions"
 
 /**
- * Picks a bot's permissions and event access (docs/specs/BOTS.md §7). With
+ * Picks a bot's permissions and event access. With
  * `approvedPermissions` / `approvedIntents` it marks what will wait for the
  * super admin ("Needs review") and what goes away ("Removed").
  */

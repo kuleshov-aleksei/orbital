@@ -333,7 +333,7 @@ import SettingsButton from "./ui/SettingsButton.vue"
 import SettingsCard from "./ui/SettingsCard.vue"
 import SettingsCallout from "./ui/SettingsCallout.vue"
 
-/** Settings → Developer: the bots you own (docs/specs/BOTS.md §9). */
+/** Settings → Developer: the bots you own. */
 const store = useDeveloperStore()
 const userStore = useUserStore()
 const usersStore = useUsersStore()

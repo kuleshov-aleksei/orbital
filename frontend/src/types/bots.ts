@@ -1,5 +1,5 @@
 /**
- * Bots (docs/specs/BOTS.md). Types coming from the backend keep snake_case;
+ * Bots. Types coming from the backend keep snake_case;
  * BotInput is camelCase and converted in services/api.ts.
  */
 
@@ -7,7 +7,7 @@ export type BotStatus = "pending" | "approved" | "rejected" | "suspended"
 
 export type BotIntent = "pings" | "interactions" | "voice_states" | "members" | "rooms"
 
-/** Event families a bot may ask for, in display order (spec §3.4). */
+/** Event families a bot may ask for, in display order. */
 export const BOT_INTENTS: { id: BotIntent; label: string; description: string }[] = [
   {
     id: "pings",

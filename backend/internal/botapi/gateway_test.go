@@ -212,7 +212,7 @@ func TestGatewayHelloIdentifyReadyHeartbeat(t *testing.T) {
 	if ack := read(t, ws); ack.Op != OpHeartbeatAck {
 		t.Fatalf("want heartbeat_ack, got %q", ack.Op)
 	}
-	// Unknown ops are ignored (newer libraries, spec §5).
+	// Unknown ops are ignored (newer libraries).
 	send(t, ws, "something_new", nil)
 	send(t, ws, OpHeartbeat, nil)
 	if ack := read(t, ws); ack.Op != OpHeartbeatAck {

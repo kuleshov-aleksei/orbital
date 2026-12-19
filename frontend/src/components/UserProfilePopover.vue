@@ -484,7 +484,7 @@ const user = computed<PublicUser | null>(() => {
   return isSelf.value ? { ...found, nickname: userStore.nickname } : found
 })
 
-// A bot's description and links (docs/specs/BOTS.md §8.8), fetched on open.
+// A bot's description and links, fetched on open.
 const botProfile = ref<BotProfile | null>(null)
 watch(
   () => (user.value?.is_bot ? user.value.id : ""),
@@ -524,7 +524,7 @@ const canEditRoles = computed(
 const addableRoles = computed(() => {
   const held = new Set(assignedRoles.value.map((r) => r.id))
   // A bot's own role belongs to that bot only, and only the owner gives a
-  // bot another role (docs/specs/BOTS.md §7).
+  // bot another role.
   if (user.value?.is_bot && !userStore.isSuperAdmin) return []
   return permissionsStore.customRoles.filter((r) => !held.has(r.id) && !r.managed_by)
 })

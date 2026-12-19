@@ -948,7 +948,7 @@ UPDATE roles SET deny_permissions = deny_permissions | %d WHERE id = 'guest';`,
 	{
 		Version: 73,
 		Name:    "create_bots",
-		// Bot accounts (docs/specs/BOTS.md §6). A bot is a users row with
+		// Bot accounts. A bot is a users row with
 		// is_bot = 1; bots holds what only bots have. Its approved
 		// permissions live on its managed role (roles.managed_by).
 		// Timestamps are unix ms. Commands come with phase 3.

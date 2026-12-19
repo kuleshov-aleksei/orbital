@@ -21,7 +21,7 @@ import (
 var ErrSessionRevoked = errors.New("session has been revoked")
 
 // ErrBotAccount: bot accounts never sign in or hold a session; they use the
-// bot API with their own token (docs/specs/BOTS.md §6).
+// bot API with their own token.
 var ErrBotAccount = errors.New("bot accounts cannot sign in")
 
 // SessionMeta describes the device behind a request.

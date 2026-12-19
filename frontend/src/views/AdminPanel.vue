@@ -271,7 +271,7 @@
           <ThemeAdmin />
         </div>
 
-        <!-- Bot review (owner only, docs/specs/BOTS.md) -->
+        <!-- Bot review (owner only) -->
         <div v-if="activeTab === 'bots' && isSuperAdmin">
           <BotAdmin />
         </div>

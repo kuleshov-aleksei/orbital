@@ -51,7 +51,7 @@ import { onMounted, ref, useTemplateRef } from "vue"
 import { PhCheck, PhCopy } from "@phosphor-icons/vue"
 
 /**
- * Shows a bot token once (docs/specs/BOTS.md §6). The token lives only in
+ * Shows a bot token once. The token lives only in
  * the parent's memory while this is open; it is never stored.
  */
 const props = defineProps<{ botName: string; token: string }>()

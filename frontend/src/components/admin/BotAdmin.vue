@@ -173,7 +173,7 @@ import SettingsButton from "@/components/settings/ui/SettingsButton.vue"
 import BotAccessPicker from "@/components/developer/BotAccessPicker.vue"
 import BotSummary from "./BotSummary.vue"
 
-/** Admin → Bots: review and manage every bot (super admin; docs/specs/BOTS.md §5). */
+/** Admin → Bots: review and manage every bot (super admin). */
 const connectionStore = useConnectionStore()
 
 const bots = ref<Bot[]>([])

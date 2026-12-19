@@ -19,7 +19,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 )
 
-// Gateway timings and limits (spec §3).
+// Gateway timings and limits.
 const (
 	DefaultHeartbeatInterval = 15 * time.Second
 	identifyTimeout          = 10 * time.Second
@@ -50,7 +50,7 @@ type Rooms interface {
 }
 
 // Gateway serves GET /api/bot/v1/gateway: one connection per bot, events
-// out, heartbeats in (spec §3).
+// out, heartbeats in.
 type Gateway struct {
 	bots     Bots
 	perms    *service.PermissionService
@@ -420,7 +420,7 @@ func (c *conn) readLoop() {
 			return
 		default:
 			// Unknown ops are ignored: newer libraries may send ops this
-			// server doesn't know yet (spec §5).
+			// server doesn't know yet.
 		}
 	}
 }

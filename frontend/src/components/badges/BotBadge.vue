@@ -13,7 +13,7 @@ import { computed } from "vue"
 import { useUsersStore } from "@/stores"
 
 /**
- * The "BOT" tag next to a bot's name (docs/specs/BOTS.md §8.8). Renders
+ * The "BOT" tag next to a bot's name. Renders
  * nothing for people, so it can sit beside any name. `orb-bot-badge` is a
  * theme hook: keep the class.
  */

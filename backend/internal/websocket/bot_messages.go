@@ -13,14 +13,14 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
-// Messages and bots (docs/specs/BOTS.md §8.1).
+// Messages and bots.
 //
 // Bots have no socket on this hub. They act through the bot REST API
 // (internal/botapi), which calls the *As methods below: the same checks as
 // the socket handlers, with the bot's permission subject. They hear about
 // messages through BotEvents, and only about messages that ping them.
 
-// Ping reasons, in the order they are chosen (spec §3.4).
+// Ping reasons, in the order they are chosen.
 const (
 	PingMention = "mention"
 	PingRole    = "role"

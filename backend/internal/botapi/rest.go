@@ -21,7 +21,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
-// REST API v1 (spec §4): /api/bot/v1/..., authenticated with
+// REST API v1: /api/bot/v1/..., authenticated with
 // "Authorization: Bot <token>". Handlers are thin: every action goes
 // through the hub's *As methods, which run the users' permission checks
 // with the bot's subject.
@@ -29,7 +29,7 @@ import (
 // Base is the path prefix of API v1.
 const Base = "/api/bot/v1"
 
-// Limits (spec §4).
+// Limits.
 const (
 	globalLimit     = 50
 	globalWindow    = time.Second
@@ -104,7 +104,7 @@ func (a *REST) Register(r *mux.Router) {
 
 // ---- errors ----------------------------------------------------------------
 
-// Error is the body of every error response (spec §4).
+// Error is the body of every error response.
 type Error struct {
 	Code         string            `json:"code"`
 	Message      string            `json:"message"`
@@ -216,7 +216,7 @@ func (a *REST) authed(fn func(w http.ResponseWriter, r *http.Request, bot *authe
 	})
 }
 
-// decode reads a JSON body (unknown fields are ignored, spec §5).
+// decode reads a JSON body (unknown fields are ignored).
 func decode(w http.ResponseWriter, r *http.Request, out any) bool {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBody)).Decode(out); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", "the body must be a JSON object")
@@ -248,7 +248,7 @@ func (a *REST) user(w http.ResponseWriter, r *http.Request, _ *authed) {
 
 // ---- messages --------------------------------------------------------------
 
-// PollCreate is a new poll (spec §8.5; the rules of CHAT_SYSTEM.md §7.18).
+// PollCreate is a new poll.
 type PollCreate struct {
 	Question    string   `json:"question"`
 	Options     []string `json:"options"`

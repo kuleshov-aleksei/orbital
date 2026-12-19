@@ -30,7 +30,7 @@ type Subject struct {
 	UserID  string
 	IsOwner bool // the single super admin
 	IsGuest bool
-	// IsBot marks a bot account (docs/specs/BOTS.md). It changes no
+	// IsBot marks a bot account. It changes no
 	// permission: bots are checked like everyone else.
 	IsBot bool
 }
@@ -762,7 +762,7 @@ func (ps *PermissionService) UpdateRole(actor Subject, roleID string, in RoleInp
 	}
 	// A bot's managed role: its name follows the bot, and its permissions
 	// are the bot's approved ones, which only the super admin may change
-	// here (docs/specs/BOTS.md §7). Its colour is free.
+	// here. Its colour is free.
 	if role.ManagedBy != "" {
 		if in.Name != nil && *in.Name != role.Name {
 			ps.mu.Unlock()
@@ -977,7 +977,7 @@ func (ps *PermissionService) SetUserRoles(actor Subject, targetUserID string, ro
 		have[id] = true
 	}
 	// A bot's managed role is never assigned or removed by hand: it stays
-	// on its bot whatever the request says (docs/specs/BOTS.md §7).
+	// on its bot whatever the request says.
 	for id := range want {
 		if ps.roles[id].ManagedBy != "" && !have[id] {
 			ps.mu.Unlock()
@@ -1285,7 +1285,7 @@ func (ps *PermissionService) ForgetUser(userID string) {
 	}
 }
 
-// ---- bots' managed roles (docs/specs/BOTS.md §7) -------------------------
+// ---- bots' managed roles -------------------------
 //
 // These skip the actor checks of the roles API: the bot service calls them
 // after its own checks (bot owner, super admin review).

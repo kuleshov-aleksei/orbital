@@ -2009,7 +2009,7 @@ export const apiService = {
     })
   },
 
-  // Bots: developer portal (docs/specs/BOTS.md §9)
+  // Bots: developer portal
   async listMyBots(): Promise<{ bots: Bot[]; transfers: Bot[] }> {
     return apiRequest<{ bots: Bot[]; transfers: Bot[] }>("/developers/bots")
   },

@@ -91,7 +91,7 @@ import SettingsButton from "@/components/settings/ui/SettingsButton.vue"
 import BotAccessPicker from "./BotAccessPicker.vue"
 
 /**
- * Create or edit a bot (docs/specs/BOTS.md §9). The permissions and intents
+ * Create or edit a bot. The permissions and intents
  * shown are what the owner wants: approved plus waiting for review.
  */
 const props = defineProps<{ bot?: Bot; saving?: boolean; error?: string }>()

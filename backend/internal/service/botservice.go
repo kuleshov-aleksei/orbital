@@ -33,7 +33,7 @@ var (
 func botInvalid(msg string) error  { return fmt.Errorf("%w: %s", ErrBotInvalid, msg) }
 func botConflict(msg string) error { return fmt.Errorf("%w: %s", ErrBotConflict, msg) }
 
-// Bot field limits (docs/specs/BOTS.md §9).
+// Bot field limits.
 const (
 	BotNameMinRunes        = 2
 	BotNameMaxRunes        = 32
@@ -68,7 +68,7 @@ type BotView struct {
 
 // BotInput is the owner's create/edit request. Permissions and Intents are
 // the whole set the owner wants: anything removed applies at once, anything
-// added waits for the super admin (docs/specs/BOTS.md §7).
+// added waits for the super admin.
 type BotInput struct {
 	Name        *string
 	Description *string
@@ -86,8 +86,8 @@ type BotReview struct {
 	Reason      string
 }
 
-// Close codes the gateway sends when the service ends a bot's connection
-// (docs/specs/BOTS.md §3.3). Kept here so the service decides them.
+// Close codes the gateway sends when the service ends a bot's connection.
+// Kept here so the service decides them.
 const (
 	BotCloseNotApproved      = 4002
 	BotCloseSuspended        = 4003
@@ -97,7 +97,7 @@ const (
 )
 
 // BotService owns the bot lifecycle: creation, editing, tokens, the super
-// admin's review, ownership transfers and deletion (docs/specs/BOTS.md).
+// admin's review, ownership transfers and deletion.
 type BotService struct {
 	repo   *repository.BotRepository
 	users  *repository.UserRepository
@@ -1076,8 +1076,8 @@ func (s *BotService) Lookup(botID string) (*models.Bot, *models.User, error) {
 	return s.load(botID)
 }
 
-// BotProfile is what every member sees about a listed bot on its profile
-// (docs/specs/BOTS.md §8.8). The owner, token and access stay private.
+// BotProfile is what every member sees about a listed bot on its profile.
+// The owner, token and access stay private.
 type BotProfile struct {
 	ID          string `json:"id"`
 	Description string `json:"description"`
