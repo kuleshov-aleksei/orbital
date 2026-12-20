@@ -1,0 +1,190 @@
+# Orbital Bot API v1
+
+> How to build a bot for an Orbital server (a self-hosted voice and text chat app). This file is written for AI coding agents and the people who work with them: it is complete enough to write a working bot from, and links to the exact schemas for everything else. Every Orbital server serves these docs for the API version it runs, at `<server>/api/bot/v1/docs/`. Links below are relative to this file.
+
+## Files
+
+- [llms.txt](llms.txt): this guide. Read it first, completely.
+- [openapi.yaml](openapi.yaml): the REST API (OpenAPI 3.1): every endpoint, the checks it runs, its errors.
+- [gateway.schema.json](gateway.schema.json): the gateway (JSON Schema 2020-12): frames, events per intent, close codes.
+- [schemas.json](schemas.json): every request, response and event body (JSON Schema 2020-12 `$defs`), generated from the server's own types.
+- [examples/orbital-bot.mjs](examples/orbital-bot.mjs): a complete client in ~200 lines, Node >= 22, no dependencies: gateway, heartbeats, reconnects, REST with rate-limit retries. Copy it, or port it to another language.
+- [examples/dice-bot.mjs](examples/dice-bot.mjs): an example bot built on it: a `/roll` slash command with a button, a form, a reply to pings.
+- [README.md](README.md): the same overview for people.
+
+## Ground rules
+
+1. **The token is a password.** Read it from the environment (`ORBITAL_BOT_TOKEN`). Never print it, log it, commit it, put it in a URL or a query string, or send it anywhere but the gateway `identify` frame and the `Authorization: Bot <token>` header to the bot's own server. If it leaks, the owner makes a new one in Settings → Developer (the old one stops at once and the live connection closes with `4011`).
+2. **A bot only hears what concerns it.** It never receives all messages: only messages that ping it (a mention, a mention of its role, a reply to it, a DM), its slash commands and button clicks, and the event families ("intents") the server owner approved. Design around that: to talk to the bot, people ping it or use its commands.
+3. **A bot is a member.** It has its own role holding the permissions the owner approved, and every action runs the checks a member would get. A room it can't view answers `404`. It can't join voice.
+4. **Ignore what you don't know.** v1 only grows: new optional fields, new enum values, new events and ops. Never fail on an unknown field, event, op or enum value (each type in `schemas.json` says how to treat unknown values).
+5. **Missed events are lost.** No resume, no replay. After a reconnect, re-read what you need from `ready`, `GET /rooms`, `GET /members`.
+6. **Don't answer bots.** Skip messages whose `author.is_bot` is true unless you mean to, or two bots can loop.
+
+## Getting a bot running
+
+1. The owner creates the bot in Orbital: Settings → Developer → New bot, with the permissions and intents it needs. The token is shown once.
+2. The server owner reviews it. Until it is approved, the gateway closes with `4002`. Asking for more permissions or intents later goes to review again; removing them applies at once.
+3. Run the bot with `ORBITAL_URL=https://the.server ORBITAL_BOT_TOKEN=... node bot.mjs`. One running copy per bot: a second connection takes over and closes the first with `4005`.
+
+## Gateway (events)
+
+One WebSocket per bot: `wss://<server>/api/bot/v1/gateway?v=1`. Every frame is a JSON text frame `{"op", "t"?, "s"?, "d"?}`. Frames are at most 16 KiB.
+
+1. Server → `{"op":"hello","d":{"heartbeat_interval_ms":30000,"api_version":1}}` (use the value it sends).
+2. Bot → within 10 s: `{"op":"identify","d":{"token":"<token>","intents":["pings","interactions"],"client":{"name":"my-bot","version":"1.0"}}}`. The token may instead go in the upgrade's `Authorization: Bot <token>` header (browsers and Node's built-in WebSocket can't set headers, so the frame is the usual way). Every intent must be approved for the bot, or the connection closes with `4004`. At most one identify per 5 s (`4008`).
+3. Server → `{"op":"ready","d":{session_id, bot_user, server:{rooms, roles}, commands, granted_intents, warnings}}`. `bot_user.permissions` are the bot's server permissions; each room carries the bot's effective `permissions` in it.
+4. Bot → `{"op":"heartbeat"}` every `heartbeat_interval_ms`; server → `{"op":"heartbeat_ack"}`. Two and a half intervals without a heartbeat close the connection (`4007`).
+5. Server → events: `{"op":"dispatch","t":"message_create","s":7,"d":{...}}`. `s` counts the connection's dispatches from 1 (for logs; not resumable).
+6. Server → `{"op":"reconnect","d":{"reason":"..."}}`: close and connect again.
+
+Close codes. Don't reconnect after these (fix the cause first):
+
+| Code | Meaning |
+|---|---|
+| 4001 | Bad or missing token |
+| 4002 | Not approved (pending or rejected review) |
+| 4003 | Suspended by the server owner |
+| 4004 | An intent is unknown or not approved |
+| 4010 | Unsupported `?v=` version |
+| 4011 | The token was regenerated |
+| 4012 | The bot was deleted |
+
+Any other close (`4000` unknown error, `4005` another connection took over, `4006` identify timeout, `4007` heartbeat timeout, `4008` identify rate limit, network errors): reconnect with backoff, waiting at least 5.5 s between identifies and up to ~30 s.
+
+### Intents and events
+
+| Intent | Events (`t`) | Payload (`schemas.json#/$defs/...`) |
+|---|---|---|
+| `pings` | `message_create` | `MessageCreate`: a `Message` plus `ping_reason`: `mention`, `role`, `reply` or `dm` |
+| `pings` | `message_update`, `message_delete` | `Message`; `MessageDelete {id, room_id}`. Only for messages that pinged the bot on this connection, or that it wrote |
+| `interactions` | `interaction_create` | `Interaction`: a slash command, a button click or a form submit |
+| `voice_states` | `voice_state_update` | `VoiceStateUpdate {user_id, room_id, prev_room_id}`: a join (`room_id` set) or a leave (`room_id` null). A move arrives as a leave then a join |
+| `members` | `member_add`, `member_update`, `member_remove` | `Member {user, role_ids}`; `MemberRemove {user_id}` (the account was deleted). Also allows `GET /members` |
+| `rooms` | `room_create`, `room_update`, `room_delete` | `Room` (only rooms the bot can view; a room it stops seeing arrives as `room_delete`) |
+| always | `bot_permissions_update` | `PermissionsUpdate {permissions, intents}`: the owner or server owner changed what the bot may do. Applies at once |
+
+Edits that add a mention of the bot don't count as a ping.
+
+## REST (actions)
+
+Base URL `https://<server>/api/bot/v1`, header `Authorization: Bot <token>`, JSON bodies (`Content-Type: application/json`, at most 64 KiB) unless noted. Ids are opaque strings; user ids are padded URL-safe base64 such as `qkUrdzLDoqslx8EEy2cM7Q==`, so URL-encode every id in a path. Times are Unix milliseconds.
+
+| Method and path | What it does | Needs |
+|---|---|---|
+| `GET /me` | The bot's account and server permissions | |
+| `GET /users/{id}` | A user's public profile | |
+| `POST /rooms/{id}/messages` | Send a message (`CreateMessage`) | `send_messages` in the room |
+| `POST /rooms/{id}/attachments` | Upload a file (multipart, field `file`) for a later message in the same room; returns `upload_id` | `attach_files` |
+| `GET /messages/{id}` | Read a message | `view_room` |
+| `PATCH /messages/{id}` | Edit one of the bot's messages (`EditMessage`: missing fields stay; `components: []` removes them) | |
+| `DELETE /messages/{id}` | Delete a message | own message, or `manage_messages` |
+| `PUT` / `DELETE /messages/{id}/reactions/{emoji}` | React / unreact (idempotent); `emoji` is a URL-encoded unicode emoji or `custom:<id>` | `add_reactions` |
+| `POST /messages/{id}/poll/close` | Close one of the bot's polls | |
+| `POST /dms` | Open (or find) a DM with a user (`{"user_id"}`); send into the returned room | `send_direct_messages` |
+| `GET` / `PUT /commands` | Read / replace the whole slash command set | `interactions` intent to receive them |
+| `POST /interactions/{id}/{token}/callback` | Answer an interaction, within 3 s | |
+| `POST /interactions/{token}/followups` | Follow-up after a callback (15 min) | |
+| `PATCH` / `DELETE /interactions/{token}/followups/{message_id}` | Edit / delete a follow-up or the reply | |
+| `GET /roles`, `POST /roles`, `PATCH` / `DELETE /roles/{id}` | Roles; only below the bot's top role, only with bits the bot holds, never its own role | `manage_roles` |
+| `GET /members`, `GET /members/{user_id}` | Members with their roles | `members` intent for the list |
+| `PUT` / `DELETE /members/{user_id}/roles/{role_id}` | Give / take a role (idempotent) | `manage_roles`, role below the bot's |
+| `GET /categories` | Room categories | |
+| `GET /rooms`, `GET /rooms/{id}` | Rooms the bot can view (no DMs) | |
+| `POST /rooms`, `PATCH` / `DELETE /rooms/{id}` | Create (`voice` or `text`), edit, delete a room | `manage_rooms` |
+| `GET /rooms/{id}/overwrites`, `PUT` / `DELETE /rooms/{id}/overwrites/{subject_type}/{subject_id}` | Per-room permission overwrites for a `role` or `user` | `manage_rooms` (and `manage_roles` to set) |
+| `GET /rooms/{id}/voice-states` | Who is in a voice room | `view_room` |
+| `GET /docs/{file}` | These docs (no token) | |
+
+Errors are `{"code","message","errors"?,"retry_after_ms"?}` with the HTTP status (400 `invalid`, 401 `auth_failed`, 403 `forbidden` / `missing_intent`, 404 `not_found`, 409, 413, 429 `rate_limited`, 503). `errors` maps field names to problems on a 400.
+
+**Rate limits:** 50 requests/s per bot, and 5 sends per 5 s per channel (messages, like members). On `429`, wait `retry_after_ms` (also `Retry-After`), then retry. Every response has `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+
+**Idempotency:** send `Idempotency-Key: <uuid>` (at most 64 characters) on every POST you may retry. The same key on the same method and path within 24 h replays the first answer (`Idempotent-Replayed: true`).
+
+## Messages
+
+`CreateMessage`: `{"content", "reply_to_id"?, "reply_ping"?, "upload_ids"?, "spoiler_ids"?, "poll"?, "components"?}`.
+
+- `content`: Markdown, at most 2000 characters. Mention a user with `<@user_id>` and a role with `<@&role_id>`; those ping like a member's mention.
+- Reply with `reply_to_id`; `reply_ping: false` keeps the reply from pinging the author.
+- Files: upload first (`POST /rooms/{id}/attachments`), then send the `upload_id`s in the same room.
+- Polls: `poll` is a `PollCreate` (`question`, `options`, ...; see `schemas.json`).
+
+## Slash commands
+
+Register the full set with `PUT /commands` after **every** `ready` (it replaces the set; sending the same set again is a no-op). Commands of a bot that stays offline for 12 h are removed, so re-registering on ready keeps them.
+
+```json
+[{"name": "roll", "description": "Roll a die", "default_permission": 0,
+  "options": [{"name": "sides", "type": "integer", "description": "How many sides", "required": false, "min_value": 2, "max_value": 1000}]}]
+```
+
+- `name`: `^[a-z0-9_-]{1,32}$`, unique; names of the app's built-in commands are refused. At most 50 commands, 25 options each, 25 `choices` per option, descriptions up to 100 characters.
+- Option `type`: `string`, `integer`, `number`, `boolean`, `user`, `channel`, `role` (the last three carry an id). `choices`, `min_value` / `max_value`, `min_length` / `max_length` constrain input; the app validates before sending.
+- `default_permission`: permission bits the user needs in the channel (0: anyone who may send messages there).
+
+## Interactions
+
+`interaction_create` (needs the `interactions` intent) carries `{id, token, type, room_id, user, ...}`:
+
+- `type: "command"`: `command` and `options: [{name, type, value}]`.
+- `type: "component"`: a button click; `custom_id`, `message_id`, and `message` (or `message_ephemeral: true` when it was an ephemeral answer).
+- `type: "modal_submit"`: a form; `custom_id` of the modal, `values` by text input `custom_id`.
+- Unknown types: leave them unanswered.
+
+Answer **within 3 s** with `POST /interactions/{id}/{token}/callback` and `InteractionCallback {type, ...}`:
+
+| `type` | Effect |
+|---|---|
+| `reply` | Post an answer: `content`, `components`, `poll`, `upload_ids`; `ephemeral: true` shows it only to the user (never stored) |
+| `defer` | Show "thinking..."; then send the answer with `POST /interactions/{token}/followups` within 15 minutes |
+| `update_message` | Button clicks only: replace the clicked message's `content` / `components` |
+| `defer_update` | Button clicks only: acknowledge without a visible change |
+| `modal` | Open a form: `custom_id`, `title`, `components` of `text_input` |
+
+Without an answer in 3 s the user sees "the bot didn't respond". Slow work: `defer` first, then follow up. An interaction can be answered once (`404 unknown_interaction` afterwards).
+
+## Components
+
+Messages can carry `components` (a tree), always together with a plain-text `content` that older apps and notifications show. Types:
+
+- `container` (`children`, `accent_color` as `0xRRGGBB` integer), `row` (`children`: buttons), `text` (`content`, Markdown), `separator` (`spacing`: `small` / `large`, `divider`).
+- `button`: `style` `primary` / `secondary` / `success` / `danger` with a `custom_id` (a click sends an interaction), or `link` with a `url` (a public https URL); `label`, `emoji`, `disabled`.
+- `media_gallery`: `items: [{attachment_id, description?, spoiler?}]`, files uploaded for the same message (`upload_ids`).
+- `text_input` (modals only): `custom_id`, `label`, `style` `short` / `paragraph`, `required`, `min_length`, `max_length`, `placeholder`, `value`.
+
+Limits: 40 components, nesting depth 3, 5 buttons per row, `custom_id` up to 100 characters, button labels up to 80, 10 gallery items. Put state you need on a click into the `custom_id` (for example `roll:20`); the bot gets it back.
+
+## Permission bits
+
+`permissions`, `default_permission`, role and overwrite bits are a `uint64` bit set:
+
+| Bit | Name | | Bit | Name |
+|---|---|---|---|---|
+| 1 << 0 | `administrator` | | 1 << 12 | `screenshare` |
+| 1 << 1 | `manage_roles` | | 1 << 13 | `send_messages` |
+| 1 << 2 | `manage_rooms` | | 1 << 14 | `use_boombox` |
+| 1 << 3 | `manage_audio` | | 1 << 15 | `kick_members` |
+| 1 << 4 | `upload_sounds` | | 1 << 16 | `mute_members` |
+| 1 << 5 | `manage_soundboard` | | 1 << 17 | `move_members` |
+| 1 << 6 | `upload_emojis` | | 1 << 18 | `use_soundboard` |
+| 1 << 7 | `manage_emojis` | | 1 << 19 | `manage_messages` |
+| 1 << 8 | `view_room` | | 1 << 20 | `attach_files` |
+| 1 << 9 | `connect` | | 1 << 21 | `send_direct_messages` |
+| 1 << 10 | `speak` | | 1 << 22 | `add_reactions` |
+| 1 << 11 | `video` | | 1 << 23 | `submit_themes` |
+
+Treat unknown bits as permissions you don't need to understand.
+
+## Checklist for a correct bot
+
+- [ ] Token and server URL come from the environment; nothing prints the token.
+- [ ] Identify asks only for approved intents (`ready.granted_intents` confirms them).
+- [ ] Heartbeats follow `heartbeat_interval_ms`; `reconnect` frames and closes reconnect with backoff; the fatal codes above stop the bot with a clear message.
+- [ ] `PUT /commands` runs after every `ready`.
+- [ ] Every interaction gets a callback within 3 s (`defer` for slow work); errors still answer (for example an ephemeral "Something went wrong").
+- [ ] `429` waits `retry_after_ms`; retried POSTs carry an `Idempotency-Key`.
+- [ ] Unknown events, ops, fields and enum values are ignored.
+- [ ] Messages from bots are ignored unless meant otherwise.
+- [ ] Messages with components also have meaningful `content`.

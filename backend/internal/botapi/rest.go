@@ -119,6 +119,7 @@ func (a *REST) Register(r *mux.Router) {
 	s.Handle("/interactions/{token}/followups/{message_id}", h(a.editFollowup)).Methods(http.MethodPatch)
 	s.Handle("/interactions/{token}/followups/{message_id}", h(a.deleteFollowup)).Methods(http.MethodDelete)
 	a.registerManage(s, h)
+	registerDocs(s)
 	s.PathPrefix("/").Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "unknown endpoint")
 	}))

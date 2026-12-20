@@ -1,9 +1,12 @@
 # Orbital Bot API v1
 
-What a bot developer needs to build a bot for an Orbital server. The design, the rules and the server internals are in [`../specs/BOTS.md`](../specs/BOTS.md).
+What a bot developer needs to build a bot for an Orbital server. Every server serves these files for the API version it runs at `https://<server>/api/bot/v1/docs/` (no token needed).
+
+**Building with an AI agent?** Point it at [`llms.txt`](llms.txt): a complete guide written for agents. Settings → Developer has a ready prompt for each bot.
 
 | File | What it is |
 |---|---|
+| [`llms.txt`](llms.txt) | The guide for AI agents (and people): protocol, endpoints, limits, permission bits, a checklist |
 | [`openapi.yaml`](openapi.yaml) | REST API (OpenAPI 3.1): every endpoint, its checks and errors |
 | [`gateway.schema.json`](gateway.schema.json) | Gateway frames (JSON Schema 2020-12): ops, events by intent, close codes |
 | [`schemas.json`](schemas.json) | Every request, response and event type. **Generated** from the server's Go types; don't edit |
@@ -14,7 +17,7 @@ What a bot developer needs to build a bot for an Orbital server. The design, the
 
 1. **Create the bot:** Settings → Developer → New bot. Pick the permissions and **intents** (event families) it needs. Copy the token: it is shown once.
 2. **Wait for review:** the server owner approves it (possibly with fewer permissions). Until then the gateway closes with `4002`.
-3. **Run it:** `ORBITAL_URL=https://your.server ORBITAL_BOT_TOKEN=… node examples/dice-bot.mjs`.
+3. **Run it:** download `examples/orbital-bot.mjs` and `examples/dice-bot.mjs` into one folder, then `ORBITAL_URL=https://your.server ORBITAL_BOT_TOKEN=… node dice-bot.mjs`.
 
 ## How it works
 
@@ -47,4 +50,4 @@ What a bot developer needs to build a bot for an Orbital server. The design, the
 
 v1 only grows: new optional fields, new enum values, new events behind new intents. **Ignore what you don't know** (fields, events, ops, enum values; each type says how to treat unknown values). A breaking change would be v2, with v1 kept for at least 6 months.
 
-For server developers: `go test ./internal/botapi/ -run TestContract` pins the JSON of every type (`backend/internal/botapi/testdata/`), keeps `schemas.json` in step with the Go types, and fails when a route or event is missing from these docs. Regenerate after an additive change with `-update` and review the diff. `make e2e-bots` runs scripted bots and this folder's example bot against a throwaway server.
+For Orbital server developers: these files live in `backend/internal/botapi/devdocs/` and are built into the server binary. The design is in `docs/specs/BOTS.md`. `go test ./internal/botapi/ -run TestContract` pins the JSON of every type (`backend/internal/botapi/testdata/`), keeps `schemas.json` in step with the Go types, and fails when a route, event or permission bit is missing from these docs. Regenerate after an additive change with `-update` and review the diff. `make e2e-bots` runs scripted bots and this folder's example bot against a throwaway server.

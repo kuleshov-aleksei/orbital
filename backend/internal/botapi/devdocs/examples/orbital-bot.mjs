@@ -1,7 +1,7 @@
 // A minimal Orbital Bot API v1 client: the gateway (events) and REST
 // (actions). Node >= 22, no dependencies (global WebSocket and fetch).
 // Copy it into your bot, or read it as the reference of the protocol:
-// docs/bot-api/README.md, gateway.schema.json, openapi.yaml.
+// llms.txt, gateway.schema.json, openapi.yaml (served at /api/bot/v1/docs/).
 //
 //   import { OrbitalBot } from "./orbital-bot.mjs"
 //   const bot = new OrbitalBot({ baseUrl, token: process.env.ORBITAL_BOT_TOKEN, intents: ["pings"] })

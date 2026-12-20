@@ -22,7 +22,7 @@ import (
 // Contract tests: the JSON shape of API v1 is pinned. Every exported type
 // of this package with JSON fields needs an example below, with every
 // field set; its JSON must match testdata/<Type>.json. The published
-// schema (docs/bot-api/schemas.json) is generated from the same types and
+// schema (devdocs/schemas.json) is generated from the same types and
 // their doc comments, and the hand-written OpenAPI and gateway files may
 // only reference types that exist there and must list every route and
 // event.
@@ -33,9 +33,9 @@ import (
 //
 // and review the diff: a changed or removed line is a breaking change.
 
-var update = flag.Bool("update", false, "rewrite the golden files and docs/bot-api/schemas.json")
+var update = flag.Bool("update", false, "rewrite the golden files and devdocs/schemas.json")
 
-const docsDir = "../../../docs/bot-api"
+const docsDir = "devdocs"
 
 func ip(i int) *int           { return &i }
 func i64p(i int64) *int64     { return &i }
@@ -423,7 +423,8 @@ func TestContractDocs(t *testing.T) {
 		if err != nil || merr != nil || !strings.HasPrefix(path, Base+"/") {
 			return nil
 		}
-		path = strings.TrimPrefix(path, Base)
+		// "{file:.+}" is documented as "{file}".
+		path = routeVar.ReplaceAllString(strings.TrimPrefix(path, Base), "{$1}")
 		block := openapiPath(openapi, path)
 		if block == "" {
 			t.Errorf("openapi.yaml: path %s is missing", path)
@@ -446,6 +447,8 @@ func TestContractDocs(t *testing.T) {
 		}
 	}
 }
+
+var routeVar = regexp.MustCompile(`\{(\w+):[^}]+\}`)
 
 // openapiPath returns the block of a path in openapi.yaml ("  /path:" up
 // to the next path).

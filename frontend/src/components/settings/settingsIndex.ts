@@ -218,6 +218,13 @@ export const SETTINGS_ITEMS: SettingsSearchItem[] = [
     description: "Make a bot account and get its token",
     keywords: ["bot", "api", "token", "integration", "automation"],
   },
+  {
+    page: "developer",
+    section: "bots",
+    label: "Build a bot with an AI agent",
+    description: "Copy a prompt for your coding agent and open the bot API docs",
+    keywords: ["ai", "agent", "prompt", "docs", "documentation", "llm", "claude", "codex"],
+  },
   // Profile
   {
     page: "profile",

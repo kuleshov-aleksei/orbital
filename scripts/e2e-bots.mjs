@@ -2,7 +2,7 @@
 // developer portal and review, the gateway, pings, slash commands,
 // ephemeral replies and buttons, management with live permission changes,
 // voice/room/member events, token regeneration, and the example dice bot
-// (docs/bot-api/examples) run as its own process.
+// (backend/internal/botapi/devdocs/examples) run as its own process.
 // Run through `make e2e-bots`, which starts a throwaway backend with its
 // own database and index and cleans up after.
 //
@@ -11,7 +11,7 @@
 // Never prints a bot token.
 import { execFileSync, spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import { OrbitalBot, ApiError } from "../docs/bot-api/examples/orbital-bot.mjs"
+import { OrbitalBot, ApiError } from "../backend/internal/botapi/devdocs/examples/orbital-bot.mjs"
 
 const [BASE, DB] = process.argv.slice(2)
 if (!BASE || !DB) {
@@ -168,6 +168,17 @@ try {
   check("gateway: pending bot refused (4002)", (await rawGatewayClose(token)) === 4002)
   check("gateway: bad token refused (4001)", (await rawGatewayClose(`${botId}.not-the-secret`)) === 4001)
   check("rest: no token is 401", (await botRest(null, "GET", "/me")).status === 401)
+  {
+    // The developer docs are public and built into the binary.
+    const guide = await fetch(`${BASE}/api/bot/v1/docs`)
+    const guideText = await guide.text()
+    const client = await fetch(`${BASE}/api/bot/v1/docs/examples/orbital-bot.mjs`)
+    check(
+      "docs: guide and examples served without a token",
+      guide.status === 200 && guideText.startsWith("# Orbital Bot API v1") && client.status === 200,
+      `${guide.status} ${client.status}`,
+    )
+  }
 
   const approved = await api("POST", `/api/admin/bots/${encodeURIComponent(botId)}/approve`, owner.token, {})
   check("review: super admin approves", approved.json?.status === "approved", approved.text)
@@ -326,7 +337,7 @@ try {
   const diceRoom = await api("POST", "/api/rooms", owner.token, { name: "dice-e2e", type: "text", max_users: 10 })
   const diceRoomId = diceRoom.json?.id
   await api("POST", `/api/admin/bots/${encodeURIComponent(diceId)}/approve`, owner.token, {})
-  const example = fileURLToPath(new URL("../docs/bot-api/examples/dice-bot.mjs", import.meta.url))
+  const example = fileURLToPath(new URL("../backend/internal/botapi/devdocs/examples/dice-bot.mjs", import.meta.url))
   const child = spawn(process.execPath, [example], {
     env: { ...process.env, ORBITAL_URL: BASE, ORBITAL_BOT_TOKEN: dice.json?.token },
     stdio: ["ignore", "pipe", "pipe"],

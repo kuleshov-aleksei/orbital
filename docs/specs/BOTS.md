@@ -141,7 +141,7 @@ Conventions:
 3. Bots must ignore unknown fields, events and ops. The server ignores unknown request fields.
 4. Within a version, never rename or remove a field, change its type or meaning, or tighten the validation of an existing input.
 5. A breaking change makes `v2`. `v1` keeps working for at least 6 months after `v2` ships; deprecation is announced in `ready.warnings` and in `Deprecation` / `Sunset` response headers.
-6. **Contract tests:** golden JSON fixtures for every type and event in `backend/internal/botapi/testdata/`; changing a shape fails CI. The published schema lives in `docs/bot-api/` (OpenAPI for REST, JSON Schema for gateway frames).
+6. **Contract tests:** golden JSON fixtures for every type and event in `backend/internal/botapi/testdata/`; changing a shape fails CI. The published docs live in `backend/internal/botapi/devdocs/` (the agent guide `llms.txt`, OpenAPI for REST, JSON Schema for gateway frames and types, example bots); they are embedded in the binary and served publicly at `/api/bot/v1/docs/` (`/docs` is `llms.txt`), so every server documents the API it runs.
 7. A message with components always carries a plain-text `content` too. Pushes and older OTA clients use it; clients show an unknown component type as "This message needs a newer version of the app".
 
 ## 6. Data model
@@ -312,6 +312,8 @@ Settings → Developer (`frontend/src/components/settings/DeveloperSettings.vue`
 
 API: `/api/developers/bots` (`GET`, `POST`), `/api/developers/bots/{id}` (`GET`, `PATCH`, `DELETE`), `.../token` (`POST`), `.../transfer` (`POST`, `DELETE`), `/api/developers/transfers/{bot_id}/accept|decline` (`POST`). Guests get `403` on all of them. Only the owner may change a bot: checked in the handler (`bots.owner_id`), not only in the UI.
 
+**Docs and AI agents:** the page links the server's own Bot API docs (`/api/bot/v1/docs/llms.txt`, public, no token). Each bot's panel has a "Build it with an AI agent" card: the owner describes what the bot should do (starts from the description, not saved) and copies a prompt for their coding agent (`services/botAgentPrompt.ts`). The prompt names the server, the docs URL, the bot's id, status, approved intents and permissions (wire names) and anything waiting for review, and tells the agent to read the token from `ORBITAL_BOT_TOKEN`. It never contains the token.
+
 **Super admin review:** a "Bots" tab in the Admin panel (super admin only): the pending queue with the owner and requested permissions/intents, approve (optionally with fewer) or reject with a reason, pending permission increases, suspend / unsuspend (closes the gateway with `4003` and removes the commands), edit permissions, delete.
 
 ## 10. Deletion
@@ -333,8 +335,8 @@ Bots send user data to third parties (the bot operators): the content of message
 | 3 | Slash command registry and 12 h janitor, typed options in the composer, interactions (callback, defer, follow-ups), ephemeral replies. **Done 2026-12-19** (§8.2, §8.3). `command_registry_update` is not sent yet: commands are only removed while a bot is offline, suspended or deleted |
 | 4 | Components: validation, renderer, buttons, media gallery, modals with text inputs. **Done 2026-12-20** (§8.4) |
 | 5 | Roles, rooms and overwrites; `voice_states`, `members` and `rooms` intents; live permission changes. **Done 2026-12-20** (§3.4, §4, §8.6, §8.7) |
-| 6 | Contract golden tests, `docs/bot-api/` schemas, an example bot, `scripts/e2e-bots.mjs`. **Done 2026-12-20**: `botapi/contract_test.go` (goldens in `testdata/`, generates `docs/bot-api/schemas.json`, checks `openapi.yaml` and `gateway.schema.json` list every route and event), `docs/bot-api/examples/`, `make e2e-bots` |
-| 7 | AI-first external developer documentation - copy-paste prompt for developer's agent inside bot configuration page |
+| 6 | Contract golden tests, bot API schemas, an example bot, `scripts/e2e-bots.mjs`. **Done 2026-12-20**: `botapi/contract_test.go` (goldens in `testdata/`, generates `devdocs/schemas.json`, checks `openapi.yaml` and `gateway.schema.json` list every route and event), `devdocs/examples/`, `make e2e-bots` |
+| 7 | AI-first external developer documentation, copy-paste prompt for the developer's agent on the bot's page. **Done 2026-12-20**: docs moved to `backend/internal/botapi/devdocs/` and served at `/api/bot/v1/docs/` (§9); `llms.txt` guide, checked by `devdocs_test.go` against every intent, event, callback type, fatal close code and permission bit; "Build it with an AI agent" card and a docs link in the portal |
 
 Code layout: `backend/internal/botapi/` (gateway, REST router, types, dispatcher, golden tests), `backend/internal/service/botservice.go`, `backend/internal/repository/bot.go`, wiring in `backend/cmd/server/main.go`. Frontend: `components/settings/DeveloperSettings.vue`, `components/developer/`, `components/admin/BotAdmin.vue`, `components/badges/BotBadge.vue`, `stores/developer.ts`, `services/api.ts`, `types/index.ts`, the Admin panel tab, the composer command picker, `MessageComponents.vue`, the badge, `EphemeralMessage.vue`.
 

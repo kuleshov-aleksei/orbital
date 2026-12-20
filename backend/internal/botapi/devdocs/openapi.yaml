@@ -513,3 +513,45 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "./schemas.json#/$defs/VoiceState" } }
         default: { $ref: "#/components/responses/Error" }
+
+  /docs:
+    get:
+      summary: The developer guide (llms.txt), no token needed
+      description: |
+        The guide for people and their AI agents: everything needed to build
+        a bot, with links to this file, the schemas and the example bots.
+        `/docs/` serves the same file.
+      security: []
+      responses:
+        "200":
+          description: Markdown.
+          content:
+            text/plain: { schema: { type: string } }
+
+  /docs/:
+    get:
+      summary: Same as /docs
+      security: []
+      responses:
+        "200":
+          description: Markdown.
+          content:
+            text/plain: { schema: { type: string } }
+
+  /docs/{file}:
+    get:
+      summary: A file of the developer docs, no token needed
+      description: |
+        `llms.txt`, `README.md`, `openapi.yaml`, `gateway.schema.json`,
+        `schemas.json`, `examples/orbital-bot.mjs`, `examples/dice-bot.mjs`.
+        The server serves the docs of the API version it runs.
+      security: []
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The file.
+        default: { $ref: "#/components/responses/Error" }

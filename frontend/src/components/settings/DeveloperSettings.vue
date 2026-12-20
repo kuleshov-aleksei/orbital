@@ -31,12 +31,20 @@
 
         <SettingRow
           label="Gateway URL"
-          description="Your bot connects here and sends its token in the Authorization header as “Bot &lt;token&gt;”.">
+          description="Your bot connects here and sends its token in the identify frame (or the Authorization header as “Bot &lt;token&gt;”).">
           <code
             class="rounded px-2 py-1 bg-theme-bg-tertiary text-xs text-theme-text-primary break-all"
             data-testid="bot-gateway-url">
             {{ gatewayUrl }}
           </code>
+        </SettingRow>
+        <SettingRow
+          label="Bot API docs"
+          description="The guide, REST and gateway schemas and example bots, written so an AI coding agent can follow them too.">
+          <SettingsButton data-testid="bot-docs" @click="openExternal(botDocsUrl(origin))">
+            <PhArrowSquareOut class="w-4 h-4" />
+            Open
+          </SettingsButton>
         </SettingRow>
 
         <div v-if="store.loading && !store.loaded" class="py-3 text-sm text-theme-text-muted">
@@ -243,6 +251,8 @@
                   <dt class="text-theme-text-muted">Event access</dt>
                   <dd class="text-theme-text-primary">{{ intentLabels(bot.intents) }}</dd>
                 </dl>
+
+                <BotAgentPrompt :bot="bot" />
               </template>
             </div>
           </li>
@@ -312,6 +322,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from "vue"
 import {
+  PhArrowSquareOut,
   PhArrowsLeftRight,
   PhCaretDown,
   PhKey,
@@ -322,9 +333,12 @@ import {
 import { useConnectionStore, useUserStore, useUsersStore } from "@/stores"
 import { useDeveloperStore } from "@/stores/developer"
 import { BACKEND_BASE } from "@/services/api"
+import { openExternal } from "@/services/platform"
+import { botDocsUrl } from "@/services/botAgentPrompt"
 import { BOT_INTENTS, type Bot, type BotInput, type BotIntent } from "@/types/bots"
 import UserAvatar from "@/components/UserAvatar.vue"
 import AvatarCropModal from "@/components/AvatarCropModal.vue"
+import BotAgentPrompt from "@/components/developer/BotAgentPrompt.vue"
 import BotEditor from "@/components/developer/BotEditor.vue"
 import BotTokenModal from "@/components/developer/BotTokenModal.vue"
 import SettingsSection from "./ui/SettingsSection.vue"
@@ -354,8 +368,8 @@ const confirm = ref<{ kind: "token" | "delete"; botId: string } | null>(null)
 /** The token being shown once; dropped when the dialog closes. */
 const revealed = ref<{ name: string; token: string } | null>(null)
 
+const origin = BACKEND_BASE || window.location.origin
 const gatewayUrl = computed(() => {
-  const origin = BACKEND_BASE || window.location.origin
   return `${origin.replace(/^http/, "ws")}/api/bot/v1/gateway?v=1`
 })
 

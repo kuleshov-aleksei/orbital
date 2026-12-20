@@ -302,7 +302,7 @@ e2e-textchat: meili-up garage-up
 
 # Live Bot API check (scripts/e2e-bots.mjs) on the same throwaway backend:
 # scripted bots through the gateway and REST, and the example bot in
-# docs/bot-api/examples. Run it after bot API or gateway changes.
+# backend/internal/botapi/devdocs/examples. Run it after bot API or gateway changes.
 e2e-bots: meili-up
 	@MEILI_URL=$(MEILI_TEST_URL) MEILI_KEY=$(MEILI_TEST_KEY) E2E_SCRIPT=e2e-bots.mjs bash scripts/e2e-textchat.sh
 
