@@ -1,0 +1,10 @@
+{
+  "id": "20261110145113RoleAB",
+  "name": "DJ",
+  "color": "#ff0000",
+  "position": 2,
+  "permissions": 8,
+  "deny_permissions": 16,
+  "managed_by": "rORQp22BVaxvX-tulyD9-Q==",
+  "system": "everyone"
+}

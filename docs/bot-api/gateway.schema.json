@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orbital.local/bot-api/v1/gateway.schema.json",
+  "title": "Orbital Bot API v1 gateway frames",
+  "description": "Every WebSocket text frame on GET /api/bot/v1/gateway is one Frame. Flow: server sends hello; the bot sends identify within 10 s (with the token in it, or in the upgrade's Authorization: Bot <token> header); the server answers ready; the bot sends heartbeat every heartbeat_interval_ms and gets heartbeat_ack; events arrive as dispatch frames. Missed events are lost: a reconnect gets a fresh ready snapshot, nothing is replayed. Ignore unknown ops, events and fields. Types are in schemas.json.",
+  "type": "object",
+  "required": ["op"],
+  "oneOf": [
+    { "$ref": "#/$defs/hello" },
+    { "$ref": "#/$defs/identify" },
+    { "$ref": "#/$defs/ready" },
+    { "$ref": "#/$defs/heartbeat" },
+    { "$ref": "#/$defs/heartbeat_ack" },
+    { "$ref": "#/$defs/reconnect" },
+    { "$ref": "#/$defs/dispatch" }
+  ],
+  "$defs": {
+    "hello": {
+      "description": "Server → bot, first frame after the upgrade.",
+      "properties": { "op": { "const": "hello" }, "d": { "$ref": "./schemas.json#/$defs/Hello" } },
+      "required": ["op", "d"]
+    },
+    "identify": {
+      "description": "Bot → server, within 10 s of hello. Every requested intent must be approved for the bot, or the connection closes with 4004. At most one identify per 5 s per bot (4008).",
+      "properties": { "op": { "const": "identify" }, "d": { "$ref": "./schemas.json#/$defs/Identify" } },
+      "required": ["op", "d"]
+    },
+    "ready": {
+      "description": "Server → bot after a successful identify: the bot, the rooms it can view (its DMs included), every role, its commands and the granted intents.",
+      "properties": { "op": { "const": "ready" }, "d": { "$ref": "./schemas.json#/$defs/Ready" } },
+      "required": ["op", "d"]
+    },
+    "heartbeat": {
+      "description": "Bot → server every heartbeat_interval_ms (also allowed before identify). Two and a half intervals without one close the connection with 4007.",
+      "properties": { "op": { "const": "heartbeat" }, "d": { "type": "object" } },
+      "required": ["op"]
+    },
+    "heartbeat_ack": {
+      "description": "Server → bot, the answer to a heartbeat.",
+      "properties": { "op": { "const": "heartbeat_ack" } },
+      "required": ["op"]
+    },
+    "reconnect": {
+      "description": "Server → bot: reconnect (deploy, permissions rebuilt).",
+      "properties": { "op": { "const": "reconnect" }, "d": { "$ref": "./schemas.json#/$defs/Reconnect" } },
+      "required": ["op"]
+    },
+    "dispatch": {
+      "description": "Server → bot: an event. s numbers the dispatches of this connection from 1 (for logs and ordering; it can't resume). Events of an intent arrive only when the bot asked for it in identify and it is still approved; bot_permissions_update always arrives.",
+      "properties": {
+        "op": { "const": "dispatch" },
+        "t": { "type": "string" },
+        "s": { "type": "integer", "minimum": 1 },
+        "d": {}
+      },
+      "required": ["op", "t", "s", "d"],
+      "allOf": [
+        { "$ref": "#/$defs/event_bot_permissions_update" },
+        { "$ref": "#/$defs/event_message_create" },
+        { "$ref": "#/$defs/event_message_update" },
+        { "$ref": "#/$defs/event_message_delete" },
+        { "$ref": "#/$defs/event_interaction_create" },
+        { "$ref": "#/$defs/event_voice_state_update" },
+        { "$ref": "#/$defs/event_member_add" },
+        { "$ref": "#/$defs/event_member_update" },
+        { "$ref": "#/$defs/event_member_remove" },
+        { "$ref": "#/$defs/event_room_create" },
+        { "$ref": "#/$defs/event_room_update" },
+        { "$ref": "#/$defs/event_room_delete" }
+      ]
+    },
+
+    "event_bot_permissions_update": {
+      "description": "Always sent: the bot's server permissions or approved intents changed. An intent taken away stops at once; a new one needs a reconnect.",
+      "if": { "properties": { "t": { "const": "bot_permissions_update" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/PermissionsUpdate" } } }
+    },
+    "event_message_create": {
+      "description": "Intent pings: a new message that pings the bot (mention, its role, a reply with ping, a DM). Edits that add a mention are not pings.",
+      "if": { "properties": { "t": { "const": "message_create" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/MessageCreate" } } }
+    },
+    "event_message_update": {
+      "description": "Intent pings: a message the bot wrote, or got as a ping on this connection, was edited.",
+      "if": { "properties": { "t": { "const": "message_update" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/Message" } } }
+    },
+    "event_message_delete": {
+      "description": "Intent pings: such a message was deleted.",
+      "if": { "properties": { "t": { "const": "message_delete" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/MessageDelete" } } }
+    },
+    "event_interaction_create": {
+      "description": "Intent interactions: a slash command, button click or form submit. Answer within 3 s (POST /interactions/{id}/{token}/callback), or the user sees \"didn't respond\".",
+      "if": { "properties": { "t": { "const": "interaction_create" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/Interaction" } } }
+    },
+    "event_voice_state_update": {
+      "description": "Intent voice_states: a member joined or left a voice room the bot can view. A move is a leave, then a join.",
+      "if": { "properties": { "t": { "const": "voice_state_update" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/VoiceStateUpdate" } } }
+    },
+    "event_member_add": {
+      "description": "Intent members: a new account (or a newly approved bot).",
+      "if": { "properties": { "t": { "const": "member_add" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/Member" } } }
+    },
+    "event_member_update": {
+      "description": "Intent members: a member's name, avatar or roles changed.",
+      "if": { "properties": { "t": { "const": "member_update" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/Member" } } }
+    },
+    "event_member_remove": {
+      "description": "Intent members: the account was deleted.",
+      "if": { "properties": { "t": { "const": "member_remove" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/MemberRemove" } } }
+    },
+    "event_room_create": {
+      "description": "Intent rooms: a room was created, or the bot can now view it. Never for DMs.",
+      "if": { "properties": { "t": { "const": "room_create" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/Room" } } }
+    },
+    "event_room_update": {
+      "description": "Intent rooms: a room the bot views changed (name, category, position, size, or the bot's permissions in it).",
+      "if": { "properties": { "t": { "const": "room_update" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/Room" } } }
+    },
+    "event_room_delete": {
+      "description": "Intent rooms: a room was deleted, or the bot can no longer view it. d is the room as last seen.",
+      "if": { "properties": { "t": { "const": "room_delete" } } },
+      "then": { "properties": { "d": { "$ref": "./schemas.json#/$defs/Room" } } }
+    }
+  },
+  "x-intents": {
+    "pings": ["message_create", "message_update", "message_delete"],
+    "interactions": ["interaction_create"],
+    "voice_states": ["voice_state_update"],
+    "members": ["member_add", "member_update", "member_remove"],
+    "rooms": ["room_create", "room_update", "room_delete"]
+  },
+  "x-close-codes": {
+    "4000": "unknown_error: reconnect with backoff",
+    "4001": "auth_failed: bad or missing token; don't retry",
+    "4002": "not_approved: pending or rejected review; don't retry",
+    "4003": "suspended: don't retry",
+    "4004": "invalid_intents: unknown or unapproved intent",
+    "4005": "already_connected: another connection of this bot took over",
+    "4006": "identify_timeout",
+    "4007": "heartbeat_timeout",
+    "4008": "rate_limited: at most one identify per 5 s",
+    "4010": "unsupported_version: the ?v= version is not served",
+    "4011": "token_regenerated: don't retry with the old token",
+    "4012": "deleted: the bot was deleted"
+  }
+}

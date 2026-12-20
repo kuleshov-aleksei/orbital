@@ -333,7 +333,7 @@ Bots send user data to third parties (the bot operators): the content of message
 | 3 | Slash command registry and 12 h janitor, typed options in the composer, interactions (callback, defer, follow-ups), ephemeral replies. **Done 2026-12-19** (§8.2, §8.3). `command_registry_update` is not sent yet: commands are only removed while a bot is offline, suspended or deleted |
 | 4 | Components: validation, renderer, buttons, media gallery, modals with text inputs. **Done 2026-12-20** (§8.4) |
 | 5 | Roles, rooms and overwrites; `voice_states`, `members` and `rooms` intents; live permission changes. **Done 2026-12-20** (§3.4, §4, §8.6, §8.7) |
-| 6 | Contract golden tests, `docs/bot-api/` schemas, an example bot, `scripts/e2e-bots.mjs` |
+| 6 | Contract golden tests, `docs/bot-api/` schemas, an example bot, `scripts/e2e-bots.mjs`. **Done 2026-12-20**: `botapi/contract_test.go` (goldens in `testdata/`, generates `docs/bot-api/schemas.json`, checks `openapi.yaml` and `gateway.schema.json` list every route and event), `docs/bot-api/examples/`, `make e2e-bots` |
 | 7 | AI-first external developer documentation - copy-paste prompt for developer's agent inside bot configuration page |
 
 Code layout: `backend/internal/botapi/` (gateway, REST router, types, dispatcher, golden tests), `backend/internal/service/botservice.go`, `backend/internal/repository/bot.go`, wiring in `backend/cmd/server/main.go`. Frontend: `components/settings/DeveloperSettings.vue`, `components/developer/`, `components/admin/BotAdmin.vue`, `components/badges/BotBadge.vue`, `stores/developer.ts`, `services/api.ts`, `types/index.ts`, the Admin panel tab, the composer command picker, `MessageComponents.vue`, the badge, `EphemeralMessage.vue`.

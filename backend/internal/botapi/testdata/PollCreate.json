@@ -1,0 +1,11 @@
+{
+  "question": "Lunch?",
+  "options": [
+    "Pizza",
+    "Soup"
+  ],
+  "multiple": true,
+  "anonymous": true,
+  "allow_change": true,
+  "closes_at_ts": 1766400000000
+}

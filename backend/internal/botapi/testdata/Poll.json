@@ -1,0 +1,19 @@
+{
+  "question": "Lunch?",
+  "options": [
+    {
+      "id": "a",
+      "text": "Pizza",
+      "count": 2,
+      "user_ids": [
+        "qkUrdzLDoqslx8EEy2cM7Q=="
+      ]
+    }
+  ],
+  "multiple": true,
+  "anonymous": true,
+  "allow_change": true,
+  "closes_at_ts": 1766400000000,
+  "closed": true,
+  "voter_count": 2
+}

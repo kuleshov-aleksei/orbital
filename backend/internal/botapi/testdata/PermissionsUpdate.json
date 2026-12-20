@@ -1,0 +1,6 @@
+{
+  "permissions": 1,
+  "intents": [
+    "pings"
+  ]
+}

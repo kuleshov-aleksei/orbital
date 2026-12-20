@@ -1,0 +1,515 @@
+openapi: 3.1.0
+info:
+  title: Orbital Bot API
+  version: "1"
+  description: |
+    REST half of the Orbital Bot API v1. Events arrive over the gateway
+    (`gateway.schema.json`); actions go through these endpoints.
+
+    - **Auth:** `Authorization: Bot <token>` on every request. Never put the
+      token in a URL or a log.
+    - **Types:** request and response bodies are defined in `schemas.json`,
+      generated from the server's Go types. Objects only grow within v1:
+      ignore fields you don't know; enum-like strings may gain values
+      (each type says how to treat unknown ones).
+    - **Errors:** `{code, message, errors?, retry_after_ms?}` (`Error`) with the
+      HTTP status: 400 `invalid` / `invalid_body`, 401 `auth_failed`,
+      403 `forbidden` / `not_approved` / `suspended` / `missing_intent`,
+      404 `not_found`, 409, 413, 415, 429 `rate_limited`, 503 `unavailable`.
+    - **Rate limits:** 50 requests/s per bot, plus 5 messages per 5 s per
+      channel (as for users). Every response has `X-RateLimit-Limit`,
+      `X-RateLimit-Remaining`, `X-RateLimit-Reset` (seconds); a 429 has
+      `Retry-After` and `retry_after_ms`.
+    - **Idempotency:** every POST takes `Idempotency-Key` (≤ 64 chars). The
+      same key on the same method and path within 24 h replays the first
+      answer with `Idempotent-Replayed: true`; a retry while the first still
+      runs gets 409 `idempotency_key_in_use`. 5xx and 429 answers aren't kept.
+    - **Permissions:** every action runs the same checks as for a member,
+      with the bot's role. A room the bot can't view answers 404.
+    - **Ids:** user ids are padded URL-safe base64 (`qkUrdzLDoqslx8EEy2cM7Q==`):
+      URL-encode them in paths. Times are Unix milliseconds.
+servers:
+  - url: "{origin}/api/bot/v1"
+    variables:
+      origin:
+        default: https://orbital.example.com
+security:
+  - botToken: []
+
+components:
+  securitySchemes:
+    botToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: '"Bot <token>"'
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    userId:
+      name: user_id
+      in: path
+      required: true
+      schema: { type: string }
+    roleId:
+      name: role_id
+      in: path
+      required: true
+      schema: { type: string }
+    token:
+      name: token
+      in: path
+      required: true
+      description: The interaction token (valid 15 minutes).
+      schema: { type: string }
+    messageId:
+      name: message_id
+      in: path
+      required: true
+      schema: { type: string }
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, maxLength: 64 }
+  responses:
+    Error:
+      description: An error (see the status and `code`).
+      content:
+        application/json:
+          schema: { $ref: "./schemas.json#/$defs/Error" }
+    NoContent:
+      description: Done.
+    Message:
+      description: The message as the bot sees it.
+      content:
+        application/json:
+          schema: { $ref: "./schemas.json#/$defs/Message" }
+    Room:
+      description: The room, with the bot's permissions in it.
+      content:
+        application/json:
+          schema: { $ref: "./schemas.json#/$defs/Room" }
+    Role:
+      description: The role.
+      content:
+        application/json:
+          schema: { $ref: "./schemas.json#/$defs/Role" }
+
+paths:
+  /me:
+    get:
+      summary: The bot's own account and server permissions
+      responses:
+        "200":
+          description: The bot.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/BotUser" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /users/{id}:
+    get:
+      summary: A user's public profile
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/User" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /rooms/{id}/messages:
+    post:
+      summary: Send a message to a text channel or DM
+      description: |
+        Needs `send_messages` (and `attach_files` with uploads). Content ≤ 2000
+        characters; it is required with components (the plain-text fallback).
+        A message starting with `/` is posted as it is.
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/CreateMessage" }
+      responses:
+        "201": { $ref: "#/components/responses/Message" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /rooms/{id}/attachments:
+    post:
+      summary: Upload a file for a later message in this channel
+      description: Send the returned `upload_id` in `upload_ids` (or a media gallery) of a message in the same channel.
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: The upload.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/Upload" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /messages/{id}:
+    get:
+      summary: Read a message the bot may read
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Edit one of the bot's messages
+      description: A missing field stays; `components` [] removes them. Changing only components doesn't mark the message edited.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/EditMessage" }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a message (same rules as for a member)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /messages/{id}/reactions/{emoji}:
+    put:
+      summary: React (idempotent)
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { name: emoji, in: path, required: true, description: "URL-encoded unicode emoji or custom:<id>", schema: { type: string } }
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove the bot's reaction (idempotent)
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { name: emoji, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /messages/{id}/poll/close:
+    post:
+      summary: Close one of the bot's polls
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/idempotencyKey" }]
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /dms:
+    post:
+      summary: Open (or find) a direct message with a user
+      description: Same rules as for members (`send_direct_messages`, the user accepts DMs, no block).
+      parameters: [{ $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/OpenDM" }
+      responses:
+        "200":
+          description: The DM channel.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/DM" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /commands:
+    get:
+      summary: The bot's slash commands
+      responses:
+        "200":
+          description: The commands.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/Command" } }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      summary: Replace the whole command set (idempotent)
+      description: |
+        Call it on every connect: commands of a bot offline for 12 h are removed.
+        Names `[a-z0-9_-]{1,32}`, unique on the server; built-in names are
+        reserved. 409 `command_name_taken` when another bot has the name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { $ref: "./schemas.json#/$defs/Command" } }
+      responses:
+        "200":
+          description: The stored commands.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/Command" } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /interactions/{id}/{token}/callback:
+    post:
+      summary: Answer an interaction (within 3 s)
+      description: |
+        `type`: `reply` (content/components/poll, `ephemeral` for only the user),
+        `defer` (shows "thinking…", answer with a follow-up within 15 min),
+        `update_message` and `defer_update` (button clicks only: change the
+        clicked message, or acknowledge silently), `modal` (open a form of
+        `text_input` components, with `custom_id` and `title`).
+        404 `unknown_interaction` when answered, expired or not the bot's.
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { $ref: "#/components/parameters/token" }
+        - { $ref: "#/components/parameters/idempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/InteractionCallback" }
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /interactions/{token}/followups:
+    post:
+      summary: Send a follow-up (after the callback)
+      parameters: [{ $ref: "#/components/parameters/token" }, { $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/Followup" }
+      responses:
+        "201":
+          description: The follow-up (`ephemeral` set when only the user sees it).
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/Message" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /interactions/{token}/followups/{message_id}:
+    patch:
+      summary: Edit a follow-up or the reply
+      parameters: [{ $ref: "#/components/parameters/token" }, { $ref: "#/components/parameters/messageId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/EditMessage" }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a follow-up or the reply
+      parameters: [{ $ref: "#/components/parameters/token" }, { $ref: "#/components/parameters/messageId" }]
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /roles:
+    get:
+      summary: Every role
+      responses:
+        "200":
+          description: The roles.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/Role" } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Create a role (manage_roles; only bits the bot holds)
+      parameters: [{ $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/RoleCreate" }
+      responses:
+        "201": { $ref: "#/components/responses/Role" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /roles/{id}:
+    patch:
+      summary: Edit a role below the bot's top role
+      description: The bot's own role can't be changed (403).
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/RoleEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/Role" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a role below the bot's top role
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /members:
+    get:
+      summary: Every member (needs the approved members intent)
+      responses:
+        "200":
+          description: The members, by id.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/Member" } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /members/{user_id}:
+    get:
+      summary: One member with their roles
+      parameters: [{ $ref: "#/components/parameters/userId" }]
+      responses:
+        "200":
+          description: The member.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/Member" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /members/{user_id}/roles/{role_id}:
+    put:
+      summary: Give a member a role (idempotent)
+      description: Roles below the bot's top role only. Only the server owner gives a bot a role.
+      parameters: [{ $ref: "#/components/parameters/userId" }, { $ref: "#/components/parameters/roleId" }]
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Take a role from a member (idempotent)
+      parameters: [{ $ref: "#/components/parameters/userId" }, { $ref: "#/components/parameters/roleId" }]
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /categories:
+    get:
+      summary: The room categories the bot can see
+      responses:
+        "200":
+          description: The categories.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/Category" } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /rooms:
+    get:
+      summary: The rooms the bot can view (no DMs)
+      responses:
+        "200":
+          description: The rooms.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/Room" } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Create a voice room or text channel (manage_rooms in the category)
+      parameters: [{ $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/RoomCreate" }
+      responses:
+        "201": { $ref: "#/components/responses/Room" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /rooms/{id}:
+    get:
+      summary: One room the bot can view
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Room" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Rename, move or resize a room (manage_rooms)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/RoomEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/Room" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a room and everything in it (manage_rooms)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /rooms/{id}/overwrites:
+    get:
+      summary: A room's permission overwrites (manage_rooms)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: The overwrites.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/Overwrite" } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /rooms/{id}/overwrites/{subject_type}/{subject_id}:
+    put:
+      summary: Set an overwrite (manage_roles and manage_rooms)
+      description: |
+        Only bits the bot holds in the room. Never on the bot or its own role
+        (403). An `@everyone` deny applies to the bot too.
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { name: subject_type, in: path, required: true, schema: { type: string, enum: [role, user] } }
+        - { name: subject_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/OverwriteSet" }
+      responses:
+        "200":
+          description: The overwrite.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/Overwrite" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove an overwrite
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { name: subject_type, in: path, required: true, schema: { type: string, enum: [role, user] } }
+        - { name: subject_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /rooms/{id}/voice-states:
+    get:
+      summary: Who is in a voice room
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: The members in the room (empty for text channels).
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "./schemas.json#/$defs/VoiceState" } }
+        default: { $ref: "#/components/responses/Error" }
