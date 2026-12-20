@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	orbitalbot "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go"
+	orbitalbot "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3"
 )
 
 const (

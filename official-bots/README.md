@@ -8,15 +8,15 @@ Bots we write, ship and run with Orbital itself. They use the public Bot API (`/
 
 Shared code:
 
-- [`orbitalbot-go`](orbitalbot-go/): the Go client (gateway with heartbeats, dead-link detection and reconnects; REST with 429 retries and idempotency keys; `RegisterCommands`, which retries temporary failures). A port of `devdocs/examples/orbital-bot.mjs`.
+- [`orbitalbot-go`](orbitalbot-go/): the Go client (gateway with heartbeats, dead-link detection and reconnects; REST with 429 retries and idempotency keys; `RegisterCommands`, which retries temporary failures). A port of `devdocs/examples/orbital-bot.mjs`. Outside bots use it too: they pin a server release by its tag (`go get …/orbitalbot-go/v3@3.17.0`, a pseudo-version), and the bot builder prompt pins the server's own version. Its module path ends in the server's major version (`…/orbitalbot-go/v3`): before releasing a new major, rename the module and update every bot's `require`/`replace` and imports, or `go get` at that release fails. Changes to it must stay backward compatible within a major.
 
 ## Rules
 
 1. **One directory per bot**, `official-bots/<name>/`, a short lowercase name. It is its own module (`go.mod` with module `github.com/kuleshov-aleksei/orbital/official-bots/<name>`, or `package.json`, …), so its dependencies never touch the backend's. A Go bot imports the shared client with a `replace` directive:
 
    ```
-   require github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go v0.0.0
-   replace github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go => ../orbitalbot-go
+   require github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3 v3.0.0
+   replace github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3 => ../orbitalbot-go
    ```
 
    Keep the `go` line at the minor release (`go 1.27.0`) and put the current patch in `toolchain go1.27.x`: the builder image runs with `GOTOOLCHAIN=local`, so a `go 1.27.4` line fails on a host whose cached `golang:1.27-alpine` is older.

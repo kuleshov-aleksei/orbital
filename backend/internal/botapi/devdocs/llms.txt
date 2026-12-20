@@ -8,6 +8,7 @@
 - [openapi.yaml](openapi.yaml): the REST API (OpenAPI 3.1): every endpoint, the checks it runs, its errors.
 - [gateway.schema.json](gateway.schema.json): the gateway (JSON Schema 2020-12): frames, events per intent, close codes.
 - [schemas.json](schemas.json): every request, response and event body (JSON Schema 2020-12 `$defs`), generated from the server's own types.
+- Go client library `orbitalbot` (https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go), used by the official bots: gateway with heartbeats and reconnects, REST with rate-limit retries, `RegisterCommands`. Pin the version this server runs: see "Porting the client" below.
 - [examples/orbital-bot.mjs](examples/orbital-bot.mjs): a complete client in ~200 lines, Node >= 22, no dependencies: gateway, heartbeats, reconnects, REST with rate-limit retries. Copy it, or port it to another language.
 - [examples/dice-bot.mjs](examples/dice-bot.mjs): an example bot built on it: a `/roll` slash command with a button, a form, a reply to pings.
 - [README.md](README.md): the same overview for people.
@@ -25,7 +26,7 @@
 
 1. The owner creates the bot in Orbital: Settings → Developer → New bot, with the permissions and intents it needs. The token is shown once.
 2. The server owner reviews it. Until it is approved, the gateway closes with `4002`. Asking for more permissions or intents later goes to review again; removing them applies at once.
-3. Run the bot with `ORBITAL_URL=https://the.server ORBITAL_BOT_TOKEN=... node bot.mjs`. One running copy per bot: a second connection takes over and closes the first with `4005`.
+3. Run the bot with `ORBITAL_URL=https://the.server ORBITAL_BOT_TOKEN=... go run .` (Go) or `... node bot.mjs` (Node). One running copy per bot: a second connection takes over and closes the first with `4005`.
 
 `<server>` below is the server's public `https://` URL. A bot running next to the server on a private network (say, a container on the server's Docker network) may use the backend's plain `http://host:port` instead; the gateway URL is then `ws://`. The gateway accepts any `Origin`.
 
@@ -193,7 +194,13 @@ Limits: 40 components, nesting depth 3, 5 buttons per row, `custom_id` up to 100
 - Treat the fatal close codes above as final; reconnect after anything else, never sooner than 5.5 s after the last identify, backing off to ~30 s, and reset the backoff after a `ready`.
 - REST: retry `429` after `retry_after_ms`, reusing the same `Idempotency-Key`; URL-encode ids in paths.
 
-A Go port, used by the official bots, is at https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go.
+For Go, don't port: use the client library the official bots use, package `orbitalbot` (https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go, Go >= 1.27). Pin the server's release: read its version from `GET <server>/api/version` (`{"version":"3.17.0-816skays"}`, drop the `-<commit>` suffix) and fetch the client at that release tag:
+
+```
+go get github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3@3.17.0
+```
+
+Go resolves the tag to its commit and records a pseudo-version (`v3.0.0-<date>-<commit>`) in `go.mod`. The module path ends in the major version (`/v3` for 3.x). `New`, `OnReady`, `OnInteraction`, `On`, `Run`, `RegisterCommands` (call it from `OnReady`), `SendMessage`, `Callback`, `Followup` and `Do` (any other REST call) cover the API; the package comment in `client.go` has a minimal bot.
 
 ## Running a bot
 

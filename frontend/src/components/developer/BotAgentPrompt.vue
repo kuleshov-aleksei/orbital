@@ -58,6 +58,7 @@ import type { Bot } from "@/types/bots"
 import { BACKEND_BASE } from "@/services/api"
 import { openExternal } from "@/services/platform"
 import { botDocsUrl, buildBotAgentPrompt } from "@/services/botAgentPrompt"
+import { appVersion } from "@/services/appVersion"
 import SettingsButton from "@/components/settings/ui/SettingsButton.vue"
 
 /** The copy-paste prompt for the owner's AI coding agent. */
@@ -70,7 +71,7 @@ const goal = ref(props.bot.description)
 const copied = ref(false)
 const copyError = ref("")
 
-const prompt = computed(() => buildBotAgentPrompt(props.bot, origin, goal.value))
+const prompt = computed(() => buildBotAgentPrompt(props.bot, origin, goal.value, appVersion()))
 
 watch(prompt, () => {
   copied.value = false

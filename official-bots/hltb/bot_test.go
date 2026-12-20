@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	orbitalbot "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go"
+	orbitalbot "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3"
 )
 
 const testToken = "qkUrdzLDoqslx8EEy2cM7Q.N2Y5ZmQ0YjctMGIwNS00ZDM3LWEyZjYtYzE5YjdhOWQ"

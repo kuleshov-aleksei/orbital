@@ -20,7 +20,7 @@ import (
 	"syscall"
 	"time"
 
-	orbitalbot "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go"
+	orbitalbot "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3"
 )
 
 // version is set at build time (-ldflags "-X main.version=...").

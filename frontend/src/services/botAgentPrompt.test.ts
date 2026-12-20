@@ -5,6 +5,7 @@ import {
   BOT_GOAL_PLACEHOLDER,
   botDocsUrl,
   buildBotAgentPrompt,
+  goClientRef,
   permissionWireNames,
 } from "./botAgentPrompt"
 
@@ -68,6 +69,36 @@ describe("botAgentPrompt", () => {
     expect(buildBotAgentPrompt(bot(), "https://a.b", "x")).not.toContain("Waiting for review")
     expect(buildBotAgentPrompt(bot({ status: "pending" }), "https://a.b", "x")).toContain("4002")
     expect(buildBotAgentPrompt(bot({ status: "suspended" }), "https://a.b", "x")).toContain("4003")
+  })
+
+  it("defaults to the Go client library and keeps Node.js as the alternative", () => {
+    const p = buildBotAgentPrompt(bot(), "https://a.b", "x", "3.17.0-816skays")
+    expect(p).toContain("use Go 1.27 or later with the orbitalbot-go client library")
+    expect(p).toContain(
+      "`go get github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3@3.17.0`",
+    )
+    expect(p).toContain(
+      "https://github.com/kuleshov-aleksei/orbital/tree/3.17.0/official-bots/orbitalbot-go",
+    )
+    expect(p).toContain("`New`, `OnReady`")
+    expect(p).toContain("If I ask for Node.js")
+    expect(p).toContain("examples/orbital-bot.mjs")
+  })
+
+  it("pins the Go client to the server's release version, or main on dev builds", () => {
+    expect(goClientRef("3.17.2-0a1b2c3d")).toMatchObject({
+      module: "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3",
+      version: "3.17.2",
+    })
+    expect(goClientRef("v4.0.0").module).toMatch(/orbitalbot-go\/v4$/)
+    for (const dev of ["", "dev-unknown", "0.0.0-unknown"]) {
+      expect(goClientRef(dev)).toEqual({
+        module: "github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3",
+        version: "main",
+        sourceUrl:
+          "https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go",
+      })
+    }
   })
 
   it("asks for a goal when none is given and keeps the token out", () => {

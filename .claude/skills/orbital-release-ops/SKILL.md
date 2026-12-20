@@ -31,6 +31,7 @@ description: Use when changing Electron builds, auto-update feeds, S3/Garage art
 - A feed URL change requires a rebuild; old clients keep their baked URL.
 - OTA frontend manifests (`ota-electron.json`, `ota-android.json`) are staged and promoted together with `latest.yml`; never promote one without the other. Shell code changes need a `shell-api.json` bump (AGENTS.md).
 - Manifests must be reachable where the provider expects them.
+- Outside Go bots pin the client library (`official-bots/orbitalbot-go`) by release tag (`@3.17.0`). A new major release needs the module path renamed to `/vN` first (`official-bots/README.md`). Never delete or move release tags.
 - Never attach installers, APKs or manifests to a GitHub release. Pre-2.55.0
   clients have the GitHub provider baked in and will fail their update check
   (`ERR_UPDATER_CHANNEL_FILE_NOT_FOUND`); that is accepted, see

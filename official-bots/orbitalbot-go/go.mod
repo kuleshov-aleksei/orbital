@@ -1,4 +1,4 @@
-module github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go
+module github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3
 
 go 1.27.0
 

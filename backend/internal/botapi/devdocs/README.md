@@ -21,7 +21,9 @@ What a bot developer needs to build a bot for an Orbital server. Every server se
 
 The server URL is its public `https://` address. A bot that runs next to the server on a private network (a container on its Docker network) can use the backend's plain `http://host:port`; the gateway is then `ws://`.
 
-**Another language?** Port `examples/orbital-bot.mjs`: `llms.txt` ("Porting the client") lists what a port must get right. A Go port lives in the Orbital repository, [`official-bots/orbitalbot-go`](https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go), together with the official bots built on it.
+**Go?** Use the client library the official bots are built on, [`official-bots/orbitalbot-go`](https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go) (package `orbitalbot`, Go ≥ 1.27). Pin the version your server runs (`GET <server>/api/version`, without the `-<commit>` suffix): `go get github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3@3.17.0` (Go records it as a pseudo-version of that release's commit). In Orbital, Settings → Developer → a bot → "Build it with an AI agent" fills in the exact command.
+
+**Another language?** Port `examples/orbital-bot.mjs`: `llms.txt` ("Porting the client") lists what a port must get right.
 
 ## How it works
 

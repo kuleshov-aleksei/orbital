@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/forbiddencoding/howlongtobeat v0.0.0-20261017173411-e9446045bef0
-	github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go v0.0.0
+	github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3 v3.0.0
 )
 
 require (
@@ -14,4 +14,4 @@ require (
 	golang.org/x/net v0.26.0 // indirect
 )
 
-replace github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go => ../orbitalbot-go
+replace github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3 => ../orbitalbot-go
