@@ -225,6 +225,19 @@ try {
   }
   check("commands: built-in name refused", reserved === 400 || reserved === 409, reserved)
 
+  // ---- custom status ---------------------------------------------------------
+  const status = await bot.rest("PATCH", "/me", { custom_status: "Rolling dice", custom_status_emoji: "🎲" })
+  const statusSeen = await waitFor(() =>
+    wsAlice.take("custom_status_change", (d) => d.user_id === botId && d.custom_status === "Rolling dice"),
+  )
+  check(
+    "me: custom status set and seen by members",
+    status?.custom_status === "Rolling dice" && status?.custom_status_emoji === "🎲" && !!statusSeen,
+    JSON.stringify(status),
+  )
+  const tooLong = await botRest(token, "PATCH", "/me", { custom_status: "x".repeat(129) })
+  check("me: overlong status refused", tooLong.status === 400, tooLong.status)
+
   // ---- pings ---------------------------------------------------------------
   wsAlice.send("text_message_send", { room_id: roomId, content: "no ping here", nonce: "p0" })
   wsAlice.send("text_message_send", { room_id: roomId, content: `hey <@${botId}> weather?`, nonce: "p1" })

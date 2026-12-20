@@ -25,6 +25,8 @@ type fakeBots struct {
 	mu       sync.Mutex
 	bot      *models.Bot
 	commands []models.BotCommand
+	// The bot account's custom status (fakeProfile writes it).
+	status, statusEmoji string
 }
 
 func (f *fakeBots) Commands(string) ([]models.BotCommand, error) {
@@ -75,7 +77,7 @@ func (f *fakeBots) Lookup(string) (*models.Bot, *models.User, error) {
 	defer f.mu.Unlock()
 	b := *f.bot
 	b.ApprovedIntents = append([]string{}, f.bot.ApprovedIntents...)
-	return &b, &models.User{ID: testBotID, Nickname: "Helper Bot", IsBot: true}, nil
+	return &b, &models.User{ID: testBotID, Nickname: "Helper Bot", IsBot: true, CustomStatus: f.status, CustomStatusEmoji: f.statusEmoji}, nil
 }
 
 func (f *fakeBots) TouchOnline(string) {}

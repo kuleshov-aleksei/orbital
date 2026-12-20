@@ -44,9 +44,15 @@
       "type": "object"
     },
     "BotUser": {
-      "description": "BotUser is the bot's own account.",
+      "description": "BotUser is the bot's own account. CustomStatus and CustomStatusEmoji are what members see under its name (PATCH /me).",
       "properties": {
         "avatar_url": {
+          "type": "string"
+        },
+        "custom_status": {
+          "type": "string"
+        },
+        "custom_status_emoji": {
           "type": "string"
         },
         "id": {
@@ -327,6 +333,32 @@
         "created",
         "room_id"
       ],
+      "type": "object"
+    },
+    "EditMe": {
+      "description": "EditMe is the body of PATCH /me: a missing field stays as it is; \"\" clears it. The custom status is at most 128 characters; the emoji is one unicode emoji or \"custom:\u003cid\u003e\" of a custom emoji of the server.",
+      "properties": {
+        "custom_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "custom_status_emoji": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
       "type": "object"
     },
     "EditMessage": {

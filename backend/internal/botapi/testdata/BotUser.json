@@ -3,5 +3,7 @@
   "name": "Helper Bot",
   "avatar_url": "/a.webp",
   "role_id": "20261110145113RoleAB",
-  "permissions": 1
+  "permissions": 1,
+  "custom_status": "Rolling dice",
+  "custom_status_emoji": "🎲"
 }

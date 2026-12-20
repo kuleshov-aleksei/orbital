@@ -91,7 +91,7 @@ Base path `/api/bot/v1`. The API has its **own types** (`botapi/types.go`, `rest
 
 | Area | Endpoints |
 |---|---|
-| Self | `GET /me` |
+| Self | `GET /me`, `PATCH /me {custom_status?, custom_status_emoji?}` (same rules as a member's custom status, `UsersHandler.SetCustomStatus`; a missing field stays, `""` clears; members see it live) |
 | Messages | `POST /rooms/{id}/messages {content, reply_to_id?, reply_ping?, components?, poll?, upload_ids?, spoiler_ids?}`, `GET /messages/{id}` (only messages it may read), `PATCH /messages/{id} {content?, components?}` (own), `DELETE /messages/{id}`, `PUT` / `DELETE /messages/{id}/reactions/{emoji}` |
 | Attachments | `POST /rooms/{id}/attachments` |
 | Interactions | `POST /interactions/{id}/{token}/callback`; `POST /interactions/{token}/followups`, `PATCH` / `DELETE /interactions/{token}/followups/{message_id}` |

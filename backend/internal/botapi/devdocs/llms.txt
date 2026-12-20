@@ -73,6 +73,7 @@ Base URL `https://<server>/api/bot/v1`, header `Authorization: Bot <token>`, JSO
 | Method and path | What it does | Needs |
 |---|---|---|
 | `GET /me` | The bot's account and server permissions | |
+| `PATCH /me` | Set the bot's custom status shown under its name (`EditMe {custom_status?, custom_status_emoji?}`: up to 128 characters, one unicode emoji or `custom:<id>`; a missing field stays, `""` clears) | |
 | `GET /users/{id}` | A user's public profile | |
 | `POST /rooms/{id}/messages` | Send a message (`CreateMessage`) | `send_messages` in the room |
 | `POST /rooms/{id}/attachments` | Upload a file (multipart, field `file`) for a later message in the same room; returns `upload_id` | `attach_files` |

@@ -115,13 +115,16 @@ type Ready struct {
 	Warnings       []string       `json:"warnings"`
 }
 
-// BotUser is the bot's own account.
+// BotUser is the bot's own account. CustomStatus and CustomStatusEmoji
+// are what members see under its name (PATCH /me).
 type BotUser struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	AvatarURL   string `json:"avatar_url,omitempty"`
-	RoleID      string `json:"role_id,omitempty"`
-	Permissions uint64 `json:"permissions"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	AvatarURL         string `json:"avatar_url,omitempty"`
+	RoleID            string `json:"role_id,omitempty"`
+	Permissions       uint64 `json:"permissions"`
+	CustomStatus      string `json:"custom_status,omitempty"`
+	CustomStatusEmoji string `json:"custom_status_emoji,omitempty"`
 }
 
 // ServerSnapshot lists the rooms the bot can view and every role.

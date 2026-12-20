@@ -110,6 +110,25 @@ paths:
             application/json:
               schema: { $ref: "./schemas.json#/$defs/BotUser" }
         default: { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Set the bot's custom status (shown under its name)
+      description: |
+        Same rules as a member's custom status: the text is at most 128
+        characters (line breaks become spaces), the emoji is one unicode
+        emoji or `custom:<id>` of a custom emoji of the server. A missing
+        field stays as it is; `""` clears it. Members see the change live.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/EditMe" }
+      responses:
+        "200":
+          description: The bot, with the new status.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/BotUser" }
+        default: { $ref: "#/components/responses/Error" }
 
   /users/{id}:
     get:

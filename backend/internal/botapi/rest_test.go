@@ -16,6 +16,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
@@ -109,9 +110,28 @@ func (f *fakeChat) sent() int {
 }
 
 type restFixture struct {
-	bots *fakeBots
-	chat *fakeChat
-	srv  *httptest.Server
+	bots    *fakeBots
+	chat    *fakeChat
+	profile *fakeProfile
+	srv     *httptest.Server
+}
+
+// fakeProfile stands in for handlers.UsersHandler.SetCustomStatus: it
+// refuses an overlong status and stores the rest on the fake bot account.
+type fakeProfile struct {
+	bots  *fakeBots
+	calls int
+}
+
+func (p *fakeProfile) SetCustomStatus(userID, status, emoji string) (models.CustomStatusResponse, error) {
+	p.calls++
+	if len([]rune(status)) > models.MaxCustomStatusLength {
+		return models.CustomStatusResponse{}, fmt.Errorf("%w: %s", service.ErrRBACInvalid, "Custom status is too long")
+	}
+	p.bots.mu.Lock()
+	p.bots.status, p.bots.statusEmoji = status, emoji
+	p.bots.mu.Unlock()
+	return models.CustomStatusResponse{UserID: userID, CustomStatus: status, CustomStatusEmoji: emoji}, nil
 }
 
 func newRESTFixture(t *testing.T, status string) *restFixture {
@@ -120,8 +140,9 @@ func newRESTFixture(t *testing.T, status string) *restFixture {
 		bots: &fakeBots{bot: &models.Bot{UserID: testBotID, Status: status}},
 		chat: &fakeChat{},
 	}
+	f.profile = &fakeProfile{bots: f.bots}
 	r := mux.NewRouter()
-	NewREST(RESTDeps{Bots: f.bots, Chat: f.chat, Users: func(id string) *models.User {
+	NewREST(RESTDeps{Bots: f.bots, Chat: f.chat, Profile: f.profile, Users: func(id string) *models.User {
 		if id == testBotID {
 			return &models.User{ID: testBotID, Nickname: "Helper Bot", IsBot: true}
 		}
@@ -202,6 +223,48 @@ func TestRESTAuth(t *testing.T) {
 	resp, body = f.do(t, "GET", "/nothing/here", "", nil)
 	if resp.StatusCode != http.StatusNotFound || errCode(t, body) != "not_found" {
 		t.Fatalf("unknown endpoint: %d %s", resp.StatusCode, body)
+	}
+}
+
+func TestRESTEditMe(t *testing.T) {
+	f := newRESTFixture(t, models.BotStatusPending)
+	resp, body := f.do(t, "PATCH", "/me", `{"custom_status":"hi"}`, nil)
+	if resp.StatusCode != http.StatusForbidden || errCode(t, body) != "not_approved" || f.profile.calls != 0 {
+		t.Fatalf("pending bot: %d %s", resp.StatusCode, body)
+	}
+	f.bots.set(func(b *models.Bot) { b.Status = models.BotStatusApproved })
+
+	long := strings.Repeat("a", models.MaxCustomStatusLength+1)
+	resp, body = f.do(t, "PATCH", "/me", `{"custom_status":"`+long+`"}`, nil)
+	if resp.StatusCode != http.StatusBadRequest || errCode(t, body) != "invalid" {
+		t.Fatalf("too long: %d %s", resp.StatusCode, body)
+	}
+	resp, body = f.do(t, "PATCH", "/me", `{"custom_status":`, nil)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("bad JSON: %d %s", resp.StatusCode, body)
+	}
+
+	me := func(method, body string) BotUser {
+		t.Helper()
+		resp, raw := f.do(t, method, "/me", body, nil)
+		var u BotUser
+		if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &u) != nil {
+			t.Fatalf("%s /me %s: %d %s", method, body, resp.StatusCode, raw)
+		}
+		return u
+	}
+	if u := me("PATCH", `{"custom_status":"Rolling dice","custom_status_emoji":"🎲"}`); u.CustomStatus != "Rolling dice" || u.CustomStatusEmoji != "🎲" || u.ID != testBotID {
+		t.Fatalf("set: %+v", u)
+	}
+	if u := me("GET", ""); u.CustomStatus != "Rolling dice" || u.CustomStatusEmoji != "🎲" {
+		t.Fatalf("GET after set: %+v", u)
+	}
+	// A missing field stays; "" clears.
+	if u := me("PATCH", `{"custom_status_emoji":"🎯"}`); u.CustomStatus != "Rolling dice" || u.CustomStatusEmoji != "🎯" {
+		t.Fatalf("emoji only: %+v", u)
+	}
+	if u := me("PATCH", `{"custom_status":""}`); u.CustomStatus != "" || u.CustomStatusEmoji != "🎯" {
+		t.Fatalf("clear text: %+v", u)
 	}
 }
 

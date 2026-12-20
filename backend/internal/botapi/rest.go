@@ -80,6 +80,14 @@ type RESTDeps struct {
 	RoomState   RoomState
 	Categories  Categories
 	Members     MemberList
+	// Profile sets the bot's custom status (handlers.UsersHandler). May be
+	// nil: PATCH /me then answers 503.
+	Profile Profile
+}
+
+// Profile changes an account's profile with the user rules.
+type Profile interface {
+	SetCustomStatus(userID, status, emoji string) (models.CustomStatusResponse, error)
 }
 
 // REST serves the bot REST API.
@@ -102,6 +110,7 @@ func (a *REST) Register(r *mux.Router) {
 		return a.authed(fn)
 	}
 	s.Handle("/me", h(a.me)).Methods(http.MethodGet)
+	s.Handle("/me", h(a.editMe)).Methods(http.MethodPatch)
 	s.Handle("/users/{id}", h(a.user)).Methods(http.MethodGet)
 	s.Handle("/rooms/{id}/messages", h(a.createMessage)).Methods(http.MethodPost)
 	s.Handle("/rooms/{id}/attachments", h(a.upload)).Methods(http.MethodPost)
@@ -259,8 +268,50 @@ func (a *REST) me(w http.ResponseWriter, _ *http.Request, b *authed) {
 	if a.deps.Perms != nil {
 		perms = uint64(a.deps.Perms.ServerPerms(service.SubjectFromUser(b.user)))
 	}
-	writeJSON(w, http.StatusOK, BotUser{ID: b.user.ID, Name: b.user.Nickname, AvatarURL: b.user.AvatarURL,
-		RoleID: b.bot.RoleID, Permissions: perms})
+	writeJSON(w, http.StatusOK, botUserOf(b.user, b.bot, perms))
+}
+
+func botUserOf(user *models.User, bot *models.Bot, perms uint64) BotUser {
+	return BotUser{ID: user.ID, Name: user.Nickname, AvatarURL: user.AvatarURL, RoleID: bot.RoleID,
+		Permissions: perms, CustomStatus: user.CustomStatus, CustomStatusEmoji: user.CustomStatusEmoji}
+}
+
+// EditMe is the body of PATCH /me: a missing field stays as it is; "" clears
+// it. The custom status is at most 128 characters; the emoji is one unicode
+// emoji or "custom:<id>" of a custom emoji of the server.
+type EditMe struct {
+	CustomStatus      *string `json:"custom_status"`
+	CustomStatusEmoji *string `json:"custom_status_emoji"`
+}
+
+func (a *REST) editMe(w http.ResponseWriter, r *http.Request, b *authed) {
+	var req EditMe
+	if !decode(w, r, &req) {
+		return
+	}
+	if a.deps.Profile == nil {
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "temporarily unavailable, retry later")
+		return
+	}
+	status, emoji := b.user.CustomStatus, b.user.CustomStatusEmoji
+	if req.CustomStatus != nil {
+		status = *req.CustomStatus
+	}
+	if req.CustomStatusEmoji != nil {
+		emoji = *req.CustomStatusEmoji
+	}
+	res, err := a.deps.Profile.SetCustomStatus(b.user.ID, status, emoji)
+	if err != nil {
+		writeRBACError(w, err)
+		return
+	}
+	user := *b.user
+	user.CustomStatus, user.CustomStatusEmoji = res.CustomStatus, res.CustomStatusEmoji
+	var perms uint64
+	if a.deps.Perms != nil {
+		perms = uint64(a.deps.Perms.ServerPerms(service.SubjectFromUser(&user)))
+	}
+	writeJSON(w, http.StatusOK, botUserOf(&user, b.bot, perms))
 }
 
 func (a *REST) user(w http.ResponseWriter, r *http.Request, _ *authed) {

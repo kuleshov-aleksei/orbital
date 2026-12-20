@@ -917,6 +917,7 @@ func main() {
 		botapi.NewREST(botapi.RESTDeps{
 			Bots: botService, Chat: wsHub, Perms: permissionService, DMs: dmService, Users: userLookup,
 			RoomActions: roomHandler, RoomState: roomService, Categories: categoryService, Members: botGateway,
+			Profile: usersHandler,
 		}).Register(r)
 	}
 

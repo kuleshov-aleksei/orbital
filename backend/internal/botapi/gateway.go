@@ -454,9 +454,8 @@ func (c *conn) readLoop() {
 // ready builds the snapshot sent after identify.
 func (g *Gateway) ready(c *conn, bot *models.Bot, user *models.User) Ready {
 	return Ready{
-		SessionID: c.sessionID,
-		BotUser: BotUser{ID: user.ID, Name: user.Nickname, AvatarURL: user.AvatarURL, RoleID: bot.RoleID,
-			Permissions: g.serverPerms(user)},
+		SessionID:      c.sessionID,
+		BotUser:        botUserOf(user, bot, g.serverPerms(user)),
 		Server:         g.snapshot(user),
 		Commands:       g.commands(bot.UserID),
 		GrantedIntents: c.intents,
