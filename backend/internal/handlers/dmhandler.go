@@ -8,7 +8,6 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/kuleshov-aleksei/orbital/internal/models"
-	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
@@ -82,45 +81,30 @@ func (h *DMHandler) Open(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
-	if req.UserID == sub.UserID {
-		http.Error(w, service.ErrDMSelf.Error(), http.StatusBadRequest)
+	roomID, created, err := h.dms.Open(h.permissions, sub, req.UserID, h.userLookup)
+	switch {
+	case errors.Is(err, service.ErrDMSelf):
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
-	}
-	// An existing DM is always reopened (to read it), whatever changed since.
-	if roomID := h.dms.RoomFor(sub.UserID, req.UserID); roomID != "" {
-		if h.permissions.CanInRoom(sub, roomID, permissions.ViewRoom) {
-			writeJSON(w, map[string]any{"room_id": roomID, "other_user_id": req.UserID, "created": false})
-			return
-		}
-	}
-	target := h.userLookup(req.UserID)
-	if target == nil {
+	case errors.Is(err, service.ErrDMUserNotFound):
 		http.Error(w, "User not found", http.StatusNotFound)
 		return
-	}
-	if !h.permissions.CanServer(sub, permissions.SendDirectMessages) {
+	case errors.Is(err, service.ErrDMNoPermission):
 		http.Error(w, "Missing permission", http.StatusForbidden)
 		return
-	}
-	if !h.permissions.CanServer(service.SubjectFromUser(target), permissions.SendDirectMessages) {
-		http.Error(w, "This user can't receive direct messages", http.StatusForbidden)
+	case errors.Is(err, service.ErrDMCantReceive), errors.Is(err, service.ErrDMBlocked):
+		http.Error(w, err.Error(), http.StatusForbidden)
 		return
-	}
-	if h.dms.Blocked(sub.UserID, req.UserID) {
-		http.Error(w, "Direct messages with this user are blocked", http.StatusForbidden)
-		return
-	}
-	room, created, err := h.dms.GetOrCreate(sub.UserID, req.UserID)
-	if err != nil {
+	case err != nil:
 		log.Printf("[DM] Failed to open a direct message %s → %s: %v", sub.UserID, req.UserID, err)
 		http.Error(w, "Failed to open direct message", http.StatusInternalServerError)
 		return
 	}
 	if created && h.events != nil {
-		h.events.SendTextToUser(sub.UserID, dmCreatedEvent(room.ID, req.UserID))
-		h.events.SendTextToUser(req.UserID, dmCreatedEvent(room.ID, sub.UserID))
+		h.events.SendTextToUser(sub.UserID, dmCreatedEvent(roomID, req.UserID))
+		h.events.SendTextToUser(req.UserID, dmCreatedEvent(roomID, sub.UserID))
 	}
-	writeJSON(w, map[string]any{"room_id": room.ID, "other_user_id": req.UserID, "created": created})
+	writeJSON(w, map[string]any{"room_id": roomID, "other_user_id": req.UserID, "created": created})
 }
 
 func dmCreatedEvent(roomID, otherID string) models.WebSocketMessage {

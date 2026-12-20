@@ -1,6 +1,7 @@
 import type { Component } from "vue"
 import {
   PhBug,
+  PhCode,
   PhCellSignalHigh,
   PhDesktop,
   PhDeviceMobile,
@@ -24,6 +25,7 @@ import DataUsageSettings from "./DataUsageSettings.vue"
 import KeybindSettings from "./KeybindSettings.vue"
 import DesktopAppSettings from "./DesktopAppSettings.vue"
 import WebAppSettings from "./WebAppSettings.vue"
+import DeveloperSettings from "./DeveloperSettings.vue"
 import DebugSettings from "./DebugSettings.vue"
 import AboutSettings from "./AboutSettings.vue"
 
@@ -39,6 +41,7 @@ export const PAGE_COMPONENTS: Record<SettingsPageId, Component> = {
   keybinds: KeybindSettings,
   app: DesktopAppSettings,
   webapp: WebAppSettings,
+  developer: DeveloperSettings,
   debug: DebugSettings,
   about: AboutSettings,
 }
@@ -54,6 +57,7 @@ export const PAGE_ICONS: Record<SettingsPageId, Component> = {
   keybinds: PhKeyboard,
   app: PhDesktop,
   webapp: PhDeviceMobile,
+  developer: PhCode,
   debug: PhBug,
   about: PhInfo,
 }

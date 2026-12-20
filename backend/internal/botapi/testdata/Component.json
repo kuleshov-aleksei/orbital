@@ -1,0 +1,35 @@
+{
+  "type": "container",
+  "children": [
+    {
+      "type": "button",
+      "style": "primary",
+      "label": "Roll",
+      "emoji": "🎲",
+      "custom_id": "roll",
+      "disabled": true
+    }
+  ],
+  "accent_color": 5793266,
+  "content": "**Hello**",
+  "spacing": "small",
+  "divider": true,
+  "style": "primary",
+  "label": "Roll",
+  "emoji": "🎲",
+  "custom_id": "roll",
+  "url": "https://example.com",
+  "disabled": true,
+  "items": [
+    {
+      "attachment_id": "20261220101010abcdEF",
+      "description": "A dot",
+      "spoiler": true
+    }
+  ],
+  "required": true,
+  "min_length": 1,
+  "max_length": 100,
+  "placeholder": "Your name",
+  "value": "Alice"
+}

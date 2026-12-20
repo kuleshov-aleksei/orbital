@@ -11,12 +11,13 @@ import (
 
 // HTTPMiddleware counts and times requests by method, route template and
 // status code. Use it with mux's Router.Use, so the matched route is known.
-// WebSocket routes (/ws...) are skipped: they live for hours and are
-// counted by orbital_websocket_clients instead.
+// WebSocket routes are skipped: they live for hours. User sockets (/ws...)
+// are counted by orbital_websocket_clients instead; the bot gateway is not
+// counted.
 func HTTPMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		route := routeTemplate(r)
-		if route == "/ws" || strings.HasPrefix(route, "/ws/") {
+		if route == "/ws" || strings.HasPrefix(route, "/ws/") || route == "/api/bot/v1/gateway" {
 			next.ServeHTTP(w, r)
 			return
 		}

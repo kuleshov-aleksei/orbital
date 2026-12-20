@@ -55,6 +55,13 @@ type Hub struct {
 	textLimiter *ratelimit.Limiter
 	// Messages created per (user, nonce), so outbox resends don't duplicate.
 	textNonces *sentNonces
+	// botEvents receives the message events bots get (the bot gateway);
+	// nil without bots.
+	botEvents BotEvents
+	// botCommands finds bot slash commands; interactions holds the live
+	// ones (bot_interactions.go).
+	botCommands  BotCommandLookup
+	interactions *interactionRegistry
 	// Per (user, channel) push cooldown (see textchat_push.go).
 	textPushes *pushThrottle
 	// Live co-editing sessions of community posts (textchat_collab.go).
@@ -141,6 +148,7 @@ func NewHub(roomService *service.RoomService, authService *service.AuthService, 
 		statsAdminSubs:    make(map[string]map[*Client]bool),
 		statsRoomData:     make(map[string]map[string]models.ClientStatsBatch),
 		pendingAdminSubs:  make(map[string]map[string]bool),
+		interactions:      newInteractionRegistry(),
 	}
 	hub.upgrader = websocket.Upgrader{CheckOrigin: hub.checkOrigin}
 
@@ -790,6 +798,12 @@ func (c *Client) handleMessage(message models.WebSocketMessage) {
 		c.handleTextCollabLeave(message.Data)
 	case "text_typing":
 		c.handleTextTyping(message.Data)
+	case "text_interaction_invoke":
+		c.handleTextInteractionInvoke(message.Data)
+	case "text_interaction_component":
+		c.handleTextInteractionComponent(message.Data)
+	case "text_interaction_modal":
+		c.handleTextInteractionModal(message.Data)
 	case "client_state":
 		c.handleClientState(message.Data)
 	default:

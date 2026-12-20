@@ -1,0 +1,9 @@
+{
+  "id": "20261110145113MiTbtB",
+  "name": "general",
+  "type": "voice",
+  "category_id": "20261110145113CatABC",
+  "position": 1,
+  "max_users": 10,
+  "permissions": 1024
+}

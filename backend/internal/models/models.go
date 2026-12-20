@@ -15,6 +15,9 @@ const (
 	// AuthProviderDeleted marks the tombstone of a deleted account; no login
 	// path matches it.
 	AuthProviderDeleted AuthProvider = "deleted"
+	// AuthProviderBot marks a bot account. It never
+	// signs in: bots authenticate to the bot API with their own token.
+	AuthProviderBot AuthProvider = "bot"
 )
 
 // Account kind constants stored in users.role. Authorization beyond "is the
@@ -64,6 +67,12 @@ type User struct {
 	// reset). nil for unverified and OAuth/guest accounts.
 	EmailVerifiedAt *time.Time `json:"-"`
 	EmailVerified   bool       `json:"email_verified"`
+	// IsBot marks a bot account: no JWT, no session,
+	// no voice; it acts only through the bot API.
+	IsBot bool `json:"is_bot,omitempty"`
+	// IsOfficialBot is bots.official, read with the user (never written
+	// through the users table): the checkmark in the BOT badge.
+	IsOfficialBot bool `json:"is_official_bot,omitempty"`
 }
 
 // EmailLogEntry is one sent (or failed) email, as shown to super admins.
@@ -99,6 +108,10 @@ type PublicUser struct {
 	// app (see websocket/presence.go); omitted otherwise.
 	Mobile    bool      `json:"mobile,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	// IsBot shows the BOT badge.
+	IsBot bool `json:"is_bot,omitempty"`
+	// IsOfficialBot adds the checkmark to it.
+	IsOfficialBot bool `json:"is_official_bot,omitempty"`
 }
 
 // NewPublicUser builds the public projection of a user.
@@ -119,6 +132,8 @@ func NewPublicUser(user *User, isOnline bool) PublicUser {
 		CustomStatusEmoji: user.CustomStatusEmoji,
 		TypingPhrases:     user.TypingPhrases,
 		CreatedAt:         user.CreatedAt,
+		IsBot:             user.IsBot,
+		IsOfficialBot:     user.IsOfficialBot,
 	}
 }
 
@@ -210,9 +225,12 @@ type UpdateMediaStateRequest struct {
 type CreateRoomRequest struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
-	MaxUsers int    `json:"max_users"`
-	Type     string `json:"type"`
-	World    string `json:"world,omitempty"`
+	// CategoryID picks an existing category by id instead of Category's
+	// name (which creates the category when missing).
+	CategoryID string `json:"category_id,omitempty"`
+	MaxUsers   int    `json:"max_users"`
+	Type       string `json:"type"`
+	World      string `json:"world,omitempty"`
 }
 
 // UpdateRoomRequest represents a request to update a room
@@ -333,9 +351,13 @@ type Role struct {
 	// DenyPermissions revokes bits granted by lower roles. Roles apply from
 	// lowest to highest position (Guest right above @everyone), so a higher
 	// role's allow/deny wins. Always 0 for @everyone.
-	DenyPermissions uint64    `json:"deny_permissions"`
-	SystemKey       string    `json:"system_key,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
+	DenyPermissions uint64 `json:"deny_permissions"`
+	SystemKey       string `json:"system_key,omitempty"`
+	// ManagedBy is the bot user id whose permissions this role holds.
+	// A managed role can't be deleted, renamed,
+	// assigned or have its permissions edited through the roles API.
+	ManagedBy string    `json:"managed_by,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // PermissionOverwrite is an allow/deny pair for a role or user on a room or category.

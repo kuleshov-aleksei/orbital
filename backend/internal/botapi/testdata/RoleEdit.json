@@ -1,0 +1,6 @@
+{
+  "name": "DJ",
+  "color": "#ff0000",
+  "permissions": 8,
+  "deny_permissions": 16
+}

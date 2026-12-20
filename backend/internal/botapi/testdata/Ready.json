@@ -1,0 +1,68 @@
+{
+  "session_id": "0f3c",
+  "bot_user": {
+    "id": "rORQp22BVaxvX-tulyD9-Q==",
+    "name": "Helper Bot",
+    "avatar_url": "/a.webp",
+    "role_id": "20261110145113RoleAB",
+    "permissions": 1,
+    "custom_status": "Rolling dice",
+    "custom_status_emoji": "🎲"
+  },
+  "server": {
+    "rooms": [
+      {
+        "id": "20261110145113MiTbtB",
+        "name": "general",
+        "type": "voice",
+        "category_id": "20261110145113CatABC",
+        "position": 1,
+        "max_users": 10,
+        "permissions": 1024
+      }
+    ],
+    "roles": [
+      {
+        "id": "20261110145113RoleAB",
+        "name": "DJ",
+        "color": "#ff0000",
+        "position": 2,
+        "permissions": 8,
+        "deny_permissions": 16,
+        "managed_by": "rORQp22BVaxvX-tulyD9-Q==",
+        "system": "everyone"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "name": "roll",
+      "description": "Roll a die",
+      "default_permission": 2048,
+      "options": [
+        {
+          "name": "sides",
+          "type": "integer",
+          "description": "Sides of the die",
+          "required": true,
+          "choices": [
+            {
+              "name": "d6",
+              "value": 6
+            }
+          ],
+          "min_value": 2,
+          "max_value": 100,
+          "min_length": 1,
+          "max_length": 3
+        }
+      ]
+    }
+  ],
+  "granted_intents": [
+    "pings"
+  ],
+  "warnings": [
+    "v1 is deprecated"
+  ]
+}

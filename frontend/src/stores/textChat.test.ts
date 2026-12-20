@@ -389,4 +389,63 @@ describe("ephemeral replies", () => {
     store.dismissEphemeral(ROOM, nonce)
     expect(ephemeralLines(store)).toHaveLength(0)
   })
+
+  it("runs a bot command and follows its lines by the invoke nonce", () => {
+    vi.useFakeTimers()
+    const store = useTextChatStore()
+    const BOT = "Rb0tdzLDoqslx8EEy2cM7Q=="
+    store.invokeBotCommand(ROOM, { bot_id: BOT, name: "weather" }, { city: "Oslo" })
+    const call = ws.sendGlobalMessage.mock.calls.find(
+      ([type]) => type === "text_interaction_invoke",
+    )
+    const sent = call?.[1] as { nonce: string; options: unknown; bot_id: string }
+    expect(sent.bot_id).toBe(BOT)
+    expect(sent.options).toEqual({ city: "Oslo" })
+    const status = () => {
+      const [line] = ephemeralLines(store)
+      return line?.kind === "ephemeral" && line.ephemeral.kind === "bot_status"
+        ? line.ephemeral.status
+        : line?.kind === "ephemeral"
+          ? line.ephemeral.kind
+          : null
+    }
+    expect(status()).toBe("sending")
+
+    // The server's answer replaces the line; a public answer dismisses it.
+    const base = {
+      id: sent.nonce,
+      room_id: ROOM,
+      created_at_ts: Date.now(),
+      bot_id: BOT,
+      command: "weather",
+    }
+    store.onEphemeral({
+      room_id: ROOM,
+      ephemeral: { ...base, kind: "bot_status", status: "thinking" },
+    })
+    expect(status()).toBe("thinking")
+    store.onEphemeral({ room_id: ROOM, ephemeral: { ...base, kind: "bot", content: "Sunny" } })
+    expect(status()).toBe("bot")
+    expect(ephemeralLines(store)).toHaveLength(1)
+    store.onEphemeralDismiss({ room_id: ROOM, id: sent.nonce })
+    expect(ephemeralLines(store)).toHaveLength(0)
+
+    // Never answered at all: it turns into a failure.
+    store.invokeBotCommand(ROOM, { bot_id: BOT, name: "weather" }, {})
+    vi.advanceTimersByTime(11_000)
+    expect(status()).toBe("failed")
+    vi.useRealTimers()
+  })
+
+  it("refuses a bot command while offline", () => {
+    ws.isGlobalConnected.mockReturnValueOnce(false)
+    const store = useTextChatStore()
+    ws.sendGlobalMessage.mockClear()
+    store.invokeBotCommand(ROOM, { bot_id: "Rb0tdzLDoqslx8EEy2cM7Q==", name: "weather" }, {})
+    expect(ws.sendGlobalMessage).not.toHaveBeenCalled()
+    const [line] = ephemeralLines(store)
+    expect(
+      line?.kind === "ephemeral" && line.ephemeral.kind === "bot_status" && line.ephemeral.status,
+    ).toBe("failed")
+  })
 })

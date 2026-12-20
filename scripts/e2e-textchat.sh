@@ -3,9 +3,11 @@
 # backend with its own SQLite database and Meilisearch index, runs
 # scripts/e2e-textchat.mjs against it, then removes everything it created.
 # The dev database and the dev index are never touched.
+# E2E_SCRIPT runs another check on the same setup (make e2e-bots:
+# scripts/e2e-bots.mjs).
 #
 # Needs: Meilisearch up (make meili-up), Garage for attachments (make garage-up), node >= 22 (global WebSocket), sqlite3.
-# Env: E2E_PORT (default 8091), MEILI_URL, MEILI_KEY.
+# Env: E2E_PORT (default 8091), MEILI_URL, MEILI_KEY, E2E_SCRIPT (default e2e-textchat.mjs).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,12 +15,14 @@ PORT="${E2E_PORT:-8091}"
 MEILI_URL="${MEILI_URL:-http://127.0.0.1:7700}"
 MEILI_KEY="${MEILI_KEY:-orbital-dev-meili-key}"
 INDEX="text_messages_e2e_$$"
+SCRIPT="${E2E_SCRIPT:-e2e-textchat.mjs}"
+NAME="${SCRIPT%.mjs}"
 
 for bin in node sqlite3 curl go; do
-  command -v "$bin" >/dev/null || { echo "e2e-textchat: '$bin' is required" >&2; exit 2; }
+  command -v "$bin" >/dev/null || { echo "$NAME: '$bin' is required" >&2; exit 2; }
 done
 if curl -fsS "http://localhost:$PORT/api/health" >/dev/null 2>&1; then
-  echo "e2e-textchat: port $PORT is already in use (set E2E_PORT)" >&2
+  echo "$NAME: port $PORT is already in use (set E2E_PORT)" >&2
   exit 2
 fi
 
@@ -69,20 +73,20 @@ for _ in $(seq 1 120); do
     break
   fi
   if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-    echo "e2e-textchat: backend exited early:" >&2
+    echo "$NAME: backend exited early:" >&2
     tail -20 "$WORK/server.log" >&2
     exit 1
   fi
   sleep 0.5
 done
 if ! curl -fsS "http://localhost:$PORT/api/health" 2>/dev/null | grep -q '"text_channels":"ok"'; then
-  echo "e2e-textchat: backend did not become ready:" >&2
+  echo "$NAME: backend did not become ready:" >&2
   tail -20 "$WORK/server.log" >&2
   exit 1
 fi
 
 status=0
-E2E_ML="${CHAT_ML_URL:+1}" node "$ROOT/scripts/e2e-textchat.mjs" "http://localhost:$PORT" "$WORK/e2e.db" || status=$?
+E2E_ML="${CHAT_ML_URL:+1}" node "$ROOT/scripts/$SCRIPT" "http://localhost:$PORT" "$WORK/e2e.db" || status=$?
 if [ "$status" -ne 0 ]; then
   echo "--- backend log (last 30 lines) ---" >&2
   tail -30 "$WORK/server.log" >&2

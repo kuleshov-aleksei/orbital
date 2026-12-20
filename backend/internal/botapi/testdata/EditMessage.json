@@ -1,0 +1,13 @@
+{
+  "content": "Hello again",
+  "components": [
+    {
+      "type": "button",
+      "style": "primary",
+      "label": "Roll",
+      "emoji": "🎲",
+      "custom_id": "roll",
+      "disabled": true
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "code": "rate_limited",
+  "message": "too many requests",
+  "errors": {
+    "content": "too long"
+  },
+  "retry_after_ms": 1200
+}

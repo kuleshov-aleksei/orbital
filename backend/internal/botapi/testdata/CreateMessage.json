@@ -1,0 +1,32 @@
+{
+  "content": "Hello",
+  "reply_to_id": "20261220101010msgABC",
+  "reply_ping": false,
+  "upload_ids": [
+    "20261220101010abcdEF"
+  ],
+  "spoiler_ids": [
+    "20261220101010abcdEF"
+  ],
+  "poll": {
+    "question": "Lunch?",
+    "options": [
+      "Pizza",
+      "Soup"
+    ],
+    "multiple": true,
+    "anonymous": true,
+    "allow_change": true,
+    "closes_at_ts": 1766400000000
+  },
+  "components": [
+    {
+      "type": "button",
+      "style": "primary",
+      "label": "Roll",
+      "emoji": "🎲",
+      "custom_id": "roll",
+      "disabled": true
+    }
+  ]
+}

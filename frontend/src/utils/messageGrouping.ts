@@ -14,6 +14,8 @@ export interface GroupableMessage {
   reply_to_id: string | null
   /** Community posts (§7.19) stand alone: never grouped either way. */
   community?: boolean
+  /** A bot's answer to a slash command shows who ran it: never compact. */
+  interaction?: unknown
 }
 
 /** A client-rendered line placed by time (e.g. "X pinned a message"). */
@@ -41,10 +43,11 @@ export function isSameLocalDay(a: number, b: number): boolean {
 /**
  * A message is compact (no avatar, name or timestamp) when it follows a
  * message by the same author, less than 7 minutes later, on the same local
- * day, and is not a reply. Community posts never group with anything.
+ * day, and is not a reply or a bot's answer to a command. Community posts
+ * never group with anything.
  */
 export function isCompact(prev: GroupableMessage | undefined, cur: GroupableMessage): boolean {
-  if (!prev || cur.reply_to_id || cur.community || prev.community) return false
+  if (!prev || cur.reply_to_id || cur.interaction || cur.community || prev.community) return false
   if (prev.sender_id !== cur.sender_id) return false
   const gap = cur.created_at_ts - prev.created_at_ts
   if (gap < 0 || gap >= GROUP_WINDOW_MS) return false

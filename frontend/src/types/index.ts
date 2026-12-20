@@ -50,6 +50,10 @@ export interface PublicUser {
   status?: "away"
   // true: online, and every session is the mobile app
   mobile?: boolean
+  // A bot account: shown with a BOT badge
+  is_bot?: boolean
+  // An official bot (super admin's mark): a checkmark in the BOT badge
+  is_official_bot?: boolean
 }
 
 // Screen sharing quality options
@@ -136,6 +140,9 @@ export type WebSocketMessageType =
   | "text_collab_commit"
   | "text_collab_leave"
   | "text_typing"
+  | "text_interaction_invoke"
+  | "text_interaction_component"
+  | "text_interaction_modal"
   | "client_state"
 
 export interface WebSocketMessage {

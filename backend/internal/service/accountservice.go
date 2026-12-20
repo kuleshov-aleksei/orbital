@@ -30,6 +30,13 @@ type AccountLive interface {
 	AccountDeleted(userID string)
 }
 
+// AccountBots handles bots on account deletion (BotService): a deleted
+// owner's bots go with them, and a deleted bot's connection is closed.
+type AccountBots interface {
+	DeleteOwnedBy(ownerID string) error
+	ForgetBot(botID string)
+}
+
 // AccountService is the single path that deletes an account: in-app
 // "Delete my account" and the admin panel both go through Erase.
 type AccountService struct {
@@ -38,6 +45,7 @@ type AccountService struct {
 	avatars    *AvatarService
 	media      AccountMedia
 	themes     *ThemeService
+	bots       AccountBots
 	live       AccountLive
 	forgetPerm func(userID string)
 	now        func() time.Time
@@ -54,6 +62,9 @@ func (s *AccountService) SetMedia(media AccountMedia) { s.media = media }
 
 // SetThemes deletes the user's theme images on erase.
 func (s *AccountService) SetThemes(themes *ThemeService) { s.themes = themes }
+
+// SetBots sets the bot hooks (nil when bots are off).
+func (s *AccountService) SetBots(bots AccountBots) { s.bots = bots }
 
 // SetLive sets the live-state hook (websocket.Hub).
 func (s *AccountService) SetLive(live AccountLive) { s.live = live }
@@ -90,6 +101,14 @@ func (s *AccountService) Erase(userID string) error {
 	}
 	if user.Role == models.RoleSuperAdmin {
 		return ErrCannotDeleteOwner
+	}
+	if s.bots != nil {
+		if user.IsBot {
+			s.bots.ForgetBot(userID)
+		} else if err := s.bots.DeleteOwnedBy(userID); err != nil {
+			// Bots first: a failure leaves the owner's account intact.
+			return fmt.Errorf("failed to delete the user's bots: %w", err)
+		}
 	}
 
 	if s.debugLogs != nil {

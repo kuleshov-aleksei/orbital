@@ -75,6 +75,34 @@ services:
     networks:
       - orbital-network
 
+  # Official bots (official-bots/README.md). Each one reaches the backend over
+  # the internal network only, publishes no port, runs read-only as nobody and
+  # is capped at 512 MB / 1 CPU. It gets its own token and nothing else: never
+  # env_file: .env (that would hand it every secret of the stack).
+  # HowLongToBeat bot: /hltb, /howlongtobeat. Set HLTB_BOT_TOKEN in .env (the
+  # token of the approved bot, Settings → Developer); without it the bot idles.
+  bot-hltb:
+    image: orbital-bot-hltb:${VERSION}
+    restart: unless-stopped
+    environment:
+      - ORBITAL_URL=http://backend:8080
+      - ORBITAL_BOT_TOKEN=${HLTB_BOT_TOKEN:-}
+    depends_on:
+      - backend
+    networks:
+      - orbital-network
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+          pids: 64
+
   # LiveKit uses host networking for optimal WebRTC performance
   # Media traffic (UDP 62000-65535, TCP 7881, UDP 3478) goes directly to host
   # Signaling (TCP 7880) can be routed through Traefik for SSL termination

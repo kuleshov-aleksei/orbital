@@ -40,6 +40,24 @@
       <PhArrowBendUpLeft class="w-4 h-4" weight="bold" />
     </div>
     <div :style="replyBodyStyle">
+      <!-- A bot's answer to a slash command: who ran it -->
+      <div
+        v-if="message.interaction"
+        class="flex items-center gap-1.5 ml-[52px] mb-0.5 text-xs text-theme-text-muted min-w-0"
+        data-testid="message-interaction">
+        <UserAvatar :user-id="message.interaction.user_id" :size="16" :show-status="false" />
+        <span class="truncate"
+          ><span
+            class="font-medium"
+            :style="permissionsStore.nameStyleOf(message.interaction.user_id)"
+            >{{ nameOf(message.interaction.user_id) }}</span
+          >
+          used
+          <span class="font-medium text-theme-text-secondary"
+            >/{{ message.interaction.command }}</span
+          ></span
+        >
+      </div>
       <!-- Reply quote -->
       <div
         v-if="message.reply_to_id"
@@ -110,6 +128,7 @@
               @click.stop="userProfileStore.openFromEvent(message.sender_id, $event)">
               {{ nameOf(message.sender_id) }}
             </button>
+            <BotBadge v-if="!isSystem" class="self-center" :user-id="message.sender_id" />
             <span
               v-if="usersStore.aliasOf(message.sender_id)"
               class="text-xs text-theme-text-muted truncate -ml-1 min-w-0"
@@ -202,9 +221,13 @@
             :can-end="isOwn || canManage"
             :pending="!!pendingStatus"
             @show-voters="$emit('show-voters')" />
+          <MessageComponents
+            v-if="message.components?.length && !editing"
+            :components="message.components"
+            :ctx="componentCtx" />
           <MessageAttachments
-            v-if="message.attachments.length"
-            :attachments="message.attachments"
+            v-if="plainAttachments.length"
+            :attachments="plainAttachments"
             :is-own="isOwn"
             :can-manage="canManage"
             :pending="!!pendingStatus" />
@@ -405,11 +428,14 @@ import {
   PhUsersThree,
 } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
+import BotBadge from "@/components/badges/BotBadge.vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import MessageContent from "./MessageContent.vue"
 import MessageGif from "./MessageGif.vue"
 import ReactionBar from "./ReactionBar.vue"
 import MessageAttachments from "./attachments/MessageAttachments.vue"
+import MessageComponents from "./components/MessageComponents.vue"
+import { galleryAttachmentIds, type BotComponentContext } from "./components/context"
 import MessageEmbeds from "./embeds/MessageEmbeds.vue"
 import ThemeLinkCard from "@/components/themes/ThemeLinkCard.vue"
 import { isThemeLink, themeLinkIds } from "@/services/theme/links"
@@ -609,6 +635,25 @@ function onClickCapture(e: MouseEvent) {
   longPress.onClickCapture(e)
   swipe.onClickCapture(e)
 }
+
+// --- Bot components ---------------------------------------------------------
+// Files a media gallery shows leave the plain file list.
+const plainAttachments = computed(() => {
+  const shown = galleryAttachmentIds(props.message.components)
+  return shown.size
+    ? props.message.attachments.filter((a) => !shown.has(a.id))
+    : props.message.attachments
+})
+const componentCtx = computed<BotComponentContext>(() => ({
+  roomId: props.message.room_id,
+  messageId: props.message.id,
+  botId: props.message.sender_id,
+  ephemeral: false,
+  attachments: props.message.attachments,
+  isOwn: props.isOwn,
+  canManage: props.canManage,
+  pending: !!props.pendingStatus,
+}))
 
 // --- Desktop double-click to reply ----------------------------------------
 const NO_DBLCLICK_REPLY =

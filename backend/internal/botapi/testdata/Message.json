@@ -1,0 +1,76 @@
+{
+  "id": "20261220101010msgABC",
+  "room_id": "20261110145113MiTbtB",
+  "author": {
+    "id": "qkUrdzLDoqslx8EEy2cM7Q==",
+    "name": "Alice",
+    "avatar_url": "/api/avatars/alice.webp",
+    "is_bot": true
+  },
+  "content": "Hi \u003c@rORQp22BVaxvX-tulyD9-Q==\u003e",
+  "created_at_ts": 1766225410000,
+  "edited_at_ts": 1766225420000,
+  "reply_to_id": "20261220101000msgXYZ",
+  "mention_user_ids": [
+    "rORQp22BVaxvX-tulyD9-Q=="
+  ],
+  "mention_role_ids": [
+    "20261110145113RoleAB"
+  ],
+  "attachments": [
+    {
+      "id": "20261220101010abcdEF",
+      "kind": "image",
+      "mime": "image/webp",
+      "size": 2048,
+      "filename": "dot.webp",
+      "width": 640,
+      "height": 480,
+      "duration_ms": 1500,
+      "spoiler": true,
+      "removed": "deleted"
+    }
+  ],
+  "reactions": [
+    {
+      "emoji": "👍",
+      "count": 2,
+      "me": true
+    }
+  ],
+  "poll": {
+    "question": "Lunch?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Pizza",
+        "count": 2,
+        "user_ids": [
+          "qkUrdzLDoqslx8EEy2cM7Q=="
+        ]
+      }
+    ],
+    "multiple": true,
+    "anonymous": true,
+    "allow_change": true,
+    "closes_at_ts": 1766400000000,
+    "closed": true,
+    "voter_count": 2
+  },
+  "pinned": true,
+  "interaction": {
+    "command": "roll",
+    "user_id": "qkUrdzLDoqslx8EEy2cM7Q=="
+  },
+  "components": [
+    {
+      "type": "button",
+      "style": "primary",
+      "label": "Roll",
+      "emoji": "🎲",
+      "custom_id": "roll",
+      "disabled": true
+    }
+  ],
+  "ephemeral": true
+}

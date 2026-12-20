@@ -26,6 +26,9 @@ import type {
 } from "@/services/websocket"
 import { apiService, type ServerTheme } from "@/services/api"
 import { useThemeGalleryStore } from "@/stores/themeGallery"
+import { useDeveloperStore } from "@/stores/developer"
+import { useBotCommandsStore } from "@/stores/botCommands"
+import { useBotInteractionsStore } from "@/stores/botInteractions"
 import { buildLogReport } from "@/services/systemInfo"
 import { debugLog, debugError } from "@/utils/debug"
 import type {
@@ -41,8 +44,10 @@ import type {
 } from "@/types"
 
 import type {
+  TextEphemeralDismissEvent,
   TextEphemeralEvent,
   TextErrorEvent,
+  TextModalOpenEvent,
   TextMessageDeletedEvent,
   TextMessageNewEvent,
   DirectMessageCreatedEvent,
@@ -62,6 +67,9 @@ export function useWebSocketHandlers() {
   const categoryStore = useCategoryStore()
   const appStore = useAppStore()
   const usersStore = useUsersStore()
+  const developerStore = useDeveloperStore()
+  const botCommandsStore = useBotCommandsStore()
+  const botInteractionsStore = useBotInteractionsStore()
   const userStore = useUserStore()
   const soundPackStore = useSoundPackStore()
   const chatStore = useChatStore()
@@ -195,6 +203,8 @@ export function useWebSocketHandlers() {
     // room/category lists. The backend has already enforced the change.
     let permissionsRefresh: Promise<void> | null = null
     const onPermissionsUpdated: MessageCallback = () => {
+      // Who may run which bot command depends on permissions.
+      botCommandsStore.invalidate()
       if (permissionsRefresh) return
       permissionsRefresh = (async () => {
         try {
@@ -443,8 +453,37 @@ export function useWebSocketHandlers() {
         },
       ],
       ["text_read_state", (m) => textChatStore.onReadState(m.data as TextReadStateEvent)],
-      ["text_error", (m) => textChatStore.onError(m.data as TextErrorEvent)],
-      ["text_ephemeral", (m) => textChatStore.onEphemeral(m.data as TextEphemeralEvent)],
+      [
+        "text_error",
+        (m) => {
+          const data = m.data as TextErrorEvent
+          // A refused bot form keeps the form open with the reason.
+          if (!botInteractionsStore.onError(data)) textChatStore.onError(data)
+        },
+      ],
+      [
+        "text_ephemeral",
+        (m) => {
+          const data = m.data as TextEphemeralEvent
+          // Lines about a button click or a form carry its nonce as id.
+          botInteractionsStore.settle(data.ephemeral.id)
+          textChatStore.onEphemeral(data)
+        },
+      ],
+      [
+        "text_ephemeral_dismiss",
+        (m) => {
+          const data = m.data as TextEphemeralDismissEvent
+          botInteractionsStore.settle(data.id)
+          textChatStore.onEphemeralDismiss(data)
+        },
+      ],
+      [
+        "text_interaction_modal_open",
+        (m) => botInteractionsStore.onModalOpen(m.data as TextModalOpenEvent),
+      ],
+      // A bot registered, replaced or lost commands: composers load again.
+      ["bot_commands_changed", () => botCommandsStore.invalidate()],
       ["text_typing", (m) => textChatStore.onTyping(m.data as TextTypingEvent)],
       ["text_mention", (m) => textNotifyStore.onMention(m.data as TextMentionEvent)],
       [
@@ -497,6 +536,8 @@ export function useWebSocketHandlers() {
         custom_status_emoji?: string
         typing_phrases?: string[]
         created_at?: string
+        is_bot?: boolean
+        is_official_bot?: boolean
       }
       debugLog(
         "[WebSocket] User came online:",
@@ -524,6 +565,8 @@ export function useWebSocketHandlers() {
           custom_status_emoji: data.custom_status_emoji,
           typing_phrases: data.typing_phrases,
           created_at: data.created_at,
+          is_bot: data.is_bot,
+          is_official_bot: data.is_official_bot,
         })
       }
     }
@@ -536,6 +579,38 @@ export function useWebSocketHandlers() {
     }
     wsService.onGlobal("user_offline", onUserOffline)
     onCleanup(() => wsService.offGlobal("user_offline", onUserOffline))
+
+    // A profile changed while its owner may be offline (a bot renamed or
+    // given an avatar by its owner, or listed once approved): the full public
+    // user, merged in place. Presence keeps coming from user_online/offline.
+    const onUserUpdated: MessageCallback = (message) => {
+      const data = message.data as PublicUser
+      if (!data?.id) return
+      const current = usersStore.allUsers.find((u) => u.id === data.id)
+      usersStore.updateUser({
+        ...current,
+        ...data,
+        is_online: current?.is_online ?? data.is_online,
+        // data is the full public user, and the backend omits false: an
+        // official mark taken away arrives as a missing field.
+        is_official_bot: !!data.is_official_bot,
+      })
+    }
+    wsService.onGlobal("user_updated", onUserUpdated)
+    onCleanup(() => wsService.offGlobal("user_updated", onUserUpdated))
+
+    // Developer portal: a bot of yours was reviewed,
+    // deleted or transferred, or someone offered you one.
+    const onBotEvent: MessageCallback = () => developerStore.onServerEvent()
+    for (const type of [
+      "bot_updated",
+      "bot_removed",
+      "bot_transfer_offered",
+      "bot_transfer_withdrawn",
+    ]) {
+      wsService.onGlobal(type, onBotEvent)
+      onCleanup(() => wsService.offGlobal(type, onBotEvent))
+    }
 
     const onOnlineUsers: MessageCallback = (message) => {
       const data = message.data as {
@@ -551,6 +626,8 @@ export function useWebSocketHandlers() {
           created_at?: string
           status?: "away"
           mobile?: boolean
+          is_bot?: boolean
+          is_official_bot?: boolean
         }>
       }
 
@@ -569,6 +646,8 @@ export function useWebSocketHandlers() {
           created_at: user.created_at,
           status: user.status,
           mobile: user.mobile,
+          is_bot: user.is_bot,
+          is_official_bot: user.is_official_bot,
         })
       })
 

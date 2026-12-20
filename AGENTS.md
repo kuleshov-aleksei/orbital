@@ -38,11 +38,13 @@ A simple, blazingly fast voice chat app for 5–10 people (LiveKit SFU), with Di
 - **Frontend** (`frontend/`): Vue 3 Composition API + TypeScript + Tailwind CSS, Pinia stores, LiveKit Client SDK. `src/components`, `src/composables` (`useLiveKit`, …), `src/services` (API, WebSocket, LiveKit, Electron), `src/stores`.
 - **Backend** (`backend/`): Go, standard layout (`cmd/`, `internal/`, `pkg/`), gorilla/mux + gorilla/websocket, SQLite.
 - **Shells**: Electron (`electron/`), Android via Capacitor (`mobile/android`), installable web app (PWA).
+- **Official bots** (`official-bots/`): bots we ship, each its own module and container, using only the public Bot API.
 - Other: `docker/`, `livekit/`, `scripts/`, `Makefile`. Docs: `docs/` (specs in `docs/specs/`, ops notes in `docs/notes/`).
 
 ## Development guidelines
 
 - **External dependencies**: read third-party docs through context7 first; don't explore library source or write scripts to test it unless the docs fail.
+- **Icons**: use `@phosphor-icons/vue` (`import { PhCheck } from "@phosphor-icons/vue"`, sized with classes, `weight="bold"` on small accent chips), never hand-written inline SVG.
 - **Shell**: the shell safety check rejects commands it can't parse (long chains mixing heredocs, `$(...)` and pipes). Make file edits with the Edit tool and keep Bash calls to one simple command or pipeline. The shell is **zsh**: an unquoted glob that matches nothing is an error, so quote patterns (`--include='*.go'`).
 - **Lint**: run `make lint` before finishing. It covers changed and untracked files (`make lint-full` lints all frontend sources) and runs ESLint with `--fix`, so it can rewrite files: re-read a file after linting before editing it again. It also typechecks the whole frontend and Electron projects (`vue-tsc` / `tsc`).
 - **Tests**:
@@ -98,6 +100,10 @@ A change that collects new personal data, stores it longer, or sends it to a new
 
 Popovers such as `UserProfilePopover` close on any `pointerdown` outside themselves, and a modal teleported to `<body>` counts as outside, so it is torn down on the first click. Mount such modals at the app root (`frontend/src/App.vue`) and open them through store state (see `customEmojisStore.isUploadOpen` / `CustomEmojiUploadModal`).
 
+### New public user fields
+
+A field added to `models.PublicUser` must also be copied in `frontend/src/composables/useWebSocketHandlers.ts`: `user_online` and the presence list build each entry field by field (`updateUser` replaces the whole entry), so a missing field silently vanishes after the next presence update. `user_updated` merges onto the old entry, and the backend omits `omitempty` booleans when false: reset such a flag explicitly (`is_official_bot: !!data.is_official_bot`), or a cleared flag stays on screen until a reload.
+
 ### Emoji in plain-text fields
 
 Plain-text fields (room names) embed custom emojis as `<:shortcode:id>` tokens (`frontend/src/services/emoji/inlineText.ts`).
@@ -116,6 +122,8 @@ Read the linked doc before working in an area. The right column is what must nev
 | Text channels, DMs, posts, polls, link previews, slash commands, outbound proxy | [specs/CHAT_DEV_NOTES.md](docs/specs/CHAT_DEV_NOTES.md), [specs/CHAT_SYSTEM.md](docs/specs/CHAT_SYSTEM.md) | Messages live only in Meilisearch. Only the two members may read a DM, Administrator and owner included. Polls go out per viewer (`PublicFor`). Ephemeral replies are never stored or broadcast. Every send carries a `nonce`. New outbound HTTP clients use `outbound.Proxy.Func()`. Run `make e2e-textchat` after chat backend changes. |
 | Offline behaviour | [specs/OFFLINE.md](docs/specs/OFFLINE.md) | Check `connectionStore.isOnline`, never `navigator.onLine`. Every network await behind a spinner/overlay has a deadline. No new `localStorage` keys for server data. |
 | User settings (pages, search, deep links) | [specs/SETTINGS.md](docs/specs/SETTINGS.md) | Build rows from `components/settings/ui/`, never copy switch/select markup. Every section and searchable item is registered in `settingsIndex.ts`. Anything inside settings that handles Escape calls `preventDefault()`. |
+| Bots (developer portal, review, gateway, Bot API) | [specs/BOTS.md](docs/specs/BOTS.md) | A bot never receives all traffic: only pings, interactions and the intents it was approved for. Every bot action and event goes through `PermissionService` with the bot's `Subject`, no shortcut. Bot accounts never get a session (`CheckSession` / `StartSession` refuse `is_bot`). `/api/bot/v1` and the gateway are additive-only: new fields, events behind a new intent, never a rename or removal. Never log a bot token or put it in a URL. A change to a bot API type needs `go test ./internal/botapi/ -run TestContract -update` and a review of the diff (additive only). The public developer docs (`backend/internal/botapi/devdocs/`, served at `/api/bot/v1/docs/`) are the only external documentation: update `llms.txt` with any new endpoint, event or limit. Run `make e2e-bots` after bot changes. |
+| Official bots (`official-bots/`) | [official-bots/README.md](official-bots/README.md) | Each bot is its own module; it uses only the public Bot API (missing API → add it to the API and `llms.txt` first). Compose: no `ports`, never `env_file: .env` (only its own `<NAME>_BOT_TOKEN`), backend at `http://backend:8080`, read-only, 512 MB / 1 CPU. Only the intents and permissions it uses. A missing token or fatal close code parks the bot, never exits. A new outside service updates the Privacy Policy. Tests never call the real upstream. `make test-official-bots`. |
 | Soundboard | [specs/SOUNDBOARD.md](docs/specs/SOUNDBOARD.md) | The server owns the cooldown; the client guard is only optimistic. |
 | Themes, colors, CSP | [specs/THEMES.md](docs/specs/THEMES.md) | Use `theme-*` utilities, never hard-coded `gray-*`/`indigo-*`/`red-*` or `text-white` on themed surfaces (`make lint` runs `scripts/check-theme-colors.sh`; exceptions go in `scripts/theme-colors-allow.txt` with a reason). Never rename or remove an `orb-*` hook (published themes use them). Theme CSS reaches the page only through `services/theme/apply.ts`, after the strict CSP. Outside images go through the backend or the CSP allowlist (`RoomHandler.cspConfig`), never a bare `https:`. |
 | Electron (hotkeys, UI scale, venmic) | [specs/ELECTRON.md](docs/specs/ELECTRON.md) | Code forked with `utilityProcess` is a self-contained CJS bundle. Never call venmic on the main thread. |
@@ -141,7 +149,8 @@ Full notes, including FCM push, the gallery dock, on-device dev testing and rele
 - `make lint` / `make lint-full`
 - `make test` (Playwright e2e in Docker), `make test-headed`, `make test-backend` (Go unit tests, what PR CI runs), `make test-unit` (frontend Vitest; one file: `cd frontend && pnpm exec vitest run src/path/file.test.ts`)
 - `make test-integration` (starts Meilisearch). One test: `make test-integration RUN=TestMeiliEngineIntegration PKG=./internal/service/chatstore/ V=1`
-- `make e2e-textchat` (live text channel check on a throwaway backend), `make test-ota`
+- `make e2e-textchat` (live text channel check on a throwaway backend), `make e2e-bots` (live Bot API check, same setup), `make test-ota`
+- `make test-official-bots`, `make bots-up` / `make bots-down` (official bots in Docker against `make dev`; tokens from `.env`)
 - `make screenshots-seed` (seeded demo server on :3090; Ctrl+C deletes it)
 - Local services: `make meili-up`, `make garage-up`, `make ml-up`, `make mail-up`
 - `make docker-build` / `make docker-up` / `make run-built` (production build locally: nginx + binary)

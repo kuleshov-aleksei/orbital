@@ -1,0 +1,34 @@
+{
+  "type": "reply",
+  "content": "Rolled 4",
+  "ephemeral": true,
+  "poll": {
+    "question": "Lunch?",
+    "options": [
+      "Pizza",
+      "Soup"
+    ],
+    "multiple": true,
+    "anonymous": true,
+    "allow_change": true,
+    "closes_at_ts": 1766400000000
+  },
+  "upload_ids": [
+    "20261220101010abcdEF"
+  ],
+  "spoiler_ids": [
+    "20261220101010abcdEF"
+  ],
+  "components": [
+    {
+      "type": "button",
+      "style": "primary",
+      "label": "Roll",
+      "emoji": "🎲",
+      "custom_id": "roll",
+      "disabled": true
+    }
+  ],
+  "custom_id": "form",
+  "title": "Your name"
+}

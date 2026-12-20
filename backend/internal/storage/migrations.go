@@ -945,6 +945,69 @@ ALTER TABLE push_devices ADD COLUMN web_auth TEXT NOT NULL DEFAULT '';`,
 UPDATE roles SET deny_permissions = deny_permissions | %d WHERE id = 'guest';`,
 			permissions.SubmitThemes, permissions.SubmitThemes),
 	},
+	{
+		Version: 73,
+		Name:    "create_bots",
+		// Bot accounts. A bot is a users row with
+		// is_bot = 1; bots holds what only bots have. Its approved
+		// permissions live on its managed role (roles.managed_by).
+		// Timestamps are unix ms.
+		SQL: `ALTER TABLE users ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE roles ADD COLUMN managed_by TEXT;
+CREATE TABLE IF NOT EXISTS bots (
+			user_id TEXT PRIMARY KEY,
+			owner_id TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			privacy_url TEXT NOT NULL DEFAULT '',
+			tos_url TEXT NOT NULL DEFAULT '',
+			token_hash BLOB NOT NULL,
+			token_created_at INTEGER NOT NULL,
+			status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','suspended')),
+			status_reason TEXT NOT NULL DEFAULT '',
+			reviewed_by TEXT NOT NULL DEFAULT '',
+			reviewed_at INTEGER,
+			requested_permissions INTEGER NOT NULL DEFAULT 0,
+			requested_intents TEXT NOT NULL DEFAULT '[]',
+			approved_intents TEXT NOT NULL DEFAULT '[]',
+			role_id TEXT NOT NULL,
+			last_online_at INTEGER,
+			created_at INTEGER NOT NULL
+		);
+CREATE INDEX IF NOT EXISTS idx_bots_owner ON bots(owner_id);
+CREATE INDEX IF NOT EXISTS idx_bots_status ON bots(status);
+CREATE TABLE IF NOT EXISTS bot_ownership_transfers (
+			bot_id TEXT PRIMARY KEY,
+			from_id TEXT NOT NULL,
+			to_id TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		);
+CREATE INDEX IF NOT EXISTS idx_bot_transfers_to ON bot_ownership_transfers(to_id);`,
+	},
+	{
+		Version: 74,
+		Name:    "create_bot_commands",
+		// Bots' slash commands. A name is unique on the server; options is
+		// the JSON list of typed options. updated_at (unix ms) is the last
+		// PUT /commands: with bots.last_online_at it decides when the
+		// janitor drops the commands of a bot that stays away for 12 h.
+		SQL: `CREATE TABLE IF NOT EXISTS bot_commands (
+			bot_id TEXT NOT NULL,
+			name TEXT NOT NULL,
+			description TEXT NOT NULL,
+			options TEXT NOT NULL DEFAULT '[]',
+			default_permission INTEGER NOT NULL DEFAULT 0,
+			updated_at INTEGER NOT NULL,
+			PRIMARY KEY (bot_id, name)
+		);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bot_commands_name ON bot_commands(name);`,
+	},
+	{
+		Version: 75,
+		Name:    "bots_official",
+		// Official bots (official-bots/ in the repo) get a checkmark in
+		// their BOT badge. Only the super admin sets it; a transfer clears it.
+		SQL: `ALTER TABLE bots ADD COLUMN official INTEGER NOT NULL DEFAULT 0;`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

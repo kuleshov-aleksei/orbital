@@ -1,0 +1,25 @@
+{
+  "rooms": [
+    {
+      "id": "20261110145113MiTbtB",
+      "name": "general",
+      "type": "voice",
+      "category_id": "20261110145113CatABC",
+      "position": 1,
+      "max_users": 10,
+      "permissions": 1024
+    }
+  ],
+  "roles": [
+    {
+      "id": "20261110145113RoleAB",
+      "name": "DJ",
+      "color": "#ff0000",
+      "position": 2,
+      "permissions": 8,
+      "deny_permissions": 16,
+      "managed_by": "rORQp22BVaxvX-tulyD9-Q==",
+      "system": "everyone"
+    }
+  ]
+}

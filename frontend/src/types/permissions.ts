@@ -179,6 +179,8 @@ export interface Role {
   permissions: number
   deny_permissions: number
   system_key?: "everyone" | "guest" | "owner"
+  /** A bot's own role: can't be deleted, renamed or assigned. */
+  managed_by?: string
   created_at: string
 }
 

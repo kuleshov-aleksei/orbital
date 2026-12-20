@@ -46,6 +46,10 @@
               v-if="!permissionsStore.canManageRole(role)"
               class="w-3.5 h-3.5 text-theme-text-faint flex-shrink-0"
               title="Above your highest role" />
+            <PhRobot
+              v-else-if="role.managed_by"
+              class="w-3.5 h-3.5 text-theme-text-faint flex-shrink-0"
+              title="A bot's own role" />
           </button>
           <template v-if="!role.system_key">
             <button
@@ -86,7 +90,7 @@
                 data-testid="role-name"
                 type="text"
                 maxlength="32"
-                :disabled="!isCustomisable || !editable"
+                :disabled="!isCustomisable || !editable || isManaged"
                 class="orb-input w-full px-3 py-2 bg-theme-bg-primary border border-theme-border-subtle rounded text-theme-text-primary text-sm disabled:opacity-60" />
             </label>
             <label v-if="isCustomisable">
@@ -106,7 +110,17 @@
             :color="draft.color"
             :nickname="previewNickname" />
 
-          <p v-if="isOwnerRole" class="text-sm text-theme-text-muted">
+          <p v-if="isManaged" class="text-sm text-theme-text-muted" data-testid="role-managed-note">
+            This role belongs to the bot it is named after and holds what the bot was approved for.
+            It can't be renamed, deleted or given to anyone else. You can move it and change its
+            colour;
+            {{
+              userStore.isSuperAdmin
+                ? "as the owner you can also change its permissions here."
+                : "only the server owner can change its permissions."
+            }}
+          </p>
+          <p v-else-if="isOwnerRole" class="text-sm text-theme-text-muted">
             Held automatically by the server owner and always shown on top. The owner bypasses every
             permission, so only the name and colour can be changed.
           </p>
@@ -145,8 +159,8 @@
           </div>
         </fieldset>
 
-        <!-- Members -->
-        <div v-if="!selected.system_key">
+        <!-- Members (a bot's role is never assigned by hand) -->
+        <div v-if="!selected.system_key && !isManaged">
           <h3 class="text-xs font-medium uppercase tracking-wide text-theme-text-muted mb-2">
             Members ({{ members.length }})
           </h3>
@@ -193,7 +207,7 @@
         <div
           class="flex items-center justify-between gap-3 pt-2 border-t border-theme-border-subtle">
           <button
-            v-if="!selected.system_key"
+            v-if="!selected.system_key && !isManaged"
             type="button"
             class="px-3 py-1.5 text-sm text-theme-danger hover:text-theme-danger disabled:opacity-40"
             :disabled="!editable || busy"
@@ -223,7 +237,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue"
-import { PhLock, PhCaretUp, PhCaretDown } from "@phosphor-icons/vue"
+import { PhLock, PhCaretUp, PhCaretDown, PhRobot } from "@phosphor-icons/vue"
 import { usePermissionsStore, useUsersStore, useUserStore } from "@/stores"
 import PermissionTriState, { type TriState } from "@/components/PermissionTriState.vue"
 import NicknameColorPreview from "@/components/admin/NicknameColorPreview.vue"
@@ -299,7 +313,12 @@ const groups = computed(() => {
 const grantable = computed(() => permissionsStore.grantable())
 
 // You can only toggle permissions you hold yourself (backend enforces the same).
-const isToggleable = (bit: number) => editable.value && hasPermission(grantable.value, bit)
+// A bot's role holds what the super admin approved: only the owner edits its bits.
+const isManaged = computed(() => !!selected.value?.managed_by)
+const isToggleable = (bit: number) =>
+  editable.value &&
+  hasPermission(grantable.value, bit) &&
+  (!isManaged.value || userStore.isSuperAdmin)
 
 const dirty = computed(() => {
   if (!selected.value || !draft.value) return false
@@ -325,9 +344,15 @@ const previewNickname = computed(
 
 const nonMembers = computed(() => {
   const memberIds = new Set(members.value.map((m) => m.id))
-  return usersStore.allUsers
-    .filter((u) => !memberIds.has(u.id) && u.role !== "super_admin")
-    .sort((a, b) => a.nickname.localeCompare(b.nickname))
+  return (
+    usersStore.allUsers
+      // Only the owner may give a bot another role.
+      .filter(
+        (u) =>
+          !memberIds.has(u.id) && u.role !== "super_admin" && (!u.is_bot || userStore.isSuperAdmin),
+      )
+      .sort((a, b) => a.nickname.localeCompare(b.nickname))
+  )
 })
 
 const resetDraft = () => {

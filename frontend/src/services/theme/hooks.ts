@@ -44,6 +44,16 @@ export const HOOKS: readonly HookInfo[] = [
   { name: "orb-chat", description: "The scrolling message list of a text channel or DM." },
   { name: "orb-message", description: "One message.", attributes: ["data-mention"] },
   { name: "orb-reaction", description: "A reaction chip under a message." },
+  { name: "orb-bot-components", description: "A bot message's buttons, panels and galleries." },
+  {
+    name: "orb-bot-container",
+    description: "A panel inside a bot message (the bot may colour its left edge).",
+  },
+  {
+    name: "orb-bot-button",
+    description: "A button on a bot message (also has orb-button and a style hook).",
+    attributes: ["data-style"],
+  },
   { name: "orb-composer", description: "The message input bar." },
   {
     name: "orb-typing",

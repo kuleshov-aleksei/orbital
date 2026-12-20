@@ -138,6 +138,13 @@ export default defineConfig({
         }
       : undefined,
     proxy: {
+      // Bot gateway: a WebSocket under /api, so it
+      // comes before the plain /api entry.
+      "/api/bot/v1/gateway": {
+        target: backendWsUrl,
+        ws: true,
+        secure: !isHttps,
+      },
       "/api": {
         target: backendUrl,
         changeOrigin: true,

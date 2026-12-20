@@ -39,11 +39,11 @@ export function inVoiceUserIds(rooms: readonly Room[]): Set<string> {
   return ids
 }
 
-/** Online users that are not in any room, excluding the current user. */
+/** Online users that are not in any room, excluding the current user and bots. */
 export function onlineIdleUsers(
   users: readonly PublicUser[],
   inVoice: ReadonlySet<string>,
   selfId: string,
 ): PublicUser[] {
-  return users.filter((u) => u.is_online && u.id !== selfId && !inVoice.has(u.id))
+  return users.filter((u) => u.is_online && !u.is_bot && u.id !== selfId && !inVoice.has(u.id))
 }

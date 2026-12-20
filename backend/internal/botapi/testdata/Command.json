@@ -1,0 +1,23 @@
+{
+  "name": "roll",
+  "description": "Roll a die",
+  "default_permission": 2048,
+  "options": [
+    {
+      "name": "sides",
+      "type": "integer",
+      "description": "Sides of the die",
+      "required": true,
+      "choices": [
+        {
+          "name": "d6",
+          "value": 6
+        }
+      ],
+      "min_value": 2,
+      "max_value": 100,
+      "min_length": 1,
+      "max_length": 3
+    }
+  ]
+}

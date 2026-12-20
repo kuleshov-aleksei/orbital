@@ -44,6 +44,27 @@
             >
           </div>
         </div>
+        <div class="orb-message">
+          <span class="font-semibold text-theme-text-primary">Helper</span>
+          <div class="orb-bot-components mt-0.5">
+            <div
+              class="orb-bot-container rounded border border-theme-border bg-theme-bg-secondary px-1.5 py-0.5"
+              style="border-left: 3px solid var(--orb-accent)">
+              <div class="flex gap-1">
+                <span
+                  class="orb-button orb-bot-button orb-button-primary rounded bg-theme-accent px-1.5 text-theme-text-on-accent"
+                  data-style="primary"
+                  >Join</span
+                >
+                <span
+                  class="orb-button orb-bot-button orb-button-secondary rounded bg-theme-bg-tertiary px-1.5 text-theme-text-primary"
+                  data-style="secondary"
+                  >Later</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       <!-- Scrollbars are drawn by the browser; this stands in for one. -->
       <div

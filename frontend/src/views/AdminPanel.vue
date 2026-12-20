@@ -157,7 +157,9 @@
                   <span v-else>Delete</span>
                 </button>
 
-                <span v-else class="text-xs px-2 py-1 bg-theme-accent/20 text-theme-text-link rounded">
+                <span
+                  v-else
+                  class="text-xs px-2 py-1 bg-theme-accent/20 text-theme-text-link rounded">
                   Owner
                 </span>
               </div>
@@ -267,6 +269,11 @@
         <!-- Theme review (owner only, docs/specs/THEMES.md) -->
         <div v-if="activeTab === 'themes' && isSuperAdmin">
           <ThemeAdmin />
+        </div>
+
+        <!-- Bot review (owner only) -->
+        <div v-if="activeTab === 'bots' && isSuperAdmin">
+          <BotAdmin />
         </div>
 
         <!-- Badges Section (owner only) -->
@@ -631,6 +638,7 @@ import SoundboardAdmin from "@/components/admin/SoundboardAdmin.vue"
 import EmojiAdmin from "@/components/admin/EmojiAdmin.vue"
 import ThemeAdmin from "@/components/admin/ThemeAdmin.vue"
 import BadgeAdmin from "@/components/admin/BadgeAdmin.vue"
+import BotAdmin from "@/components/admin/BotAdmin.vue"
 import { apiService } from "@/services/api"
 import { useAdminStats } from "@/composables/useAdminStats"
 import StatsMap from "@/components/admin/StatsMap.vue"
@@ -660,6 +668,7 @@ import {
   PhSpeakerHigh,
   PhSmiley,
   PhMedal,
+  PhRobot,
   PhChartBar,
   PhPaintBrush,
   PhChartLine,
@@ -698,6 +707,7 @@ type AdminTab =
   | "themes"
   | "stats"
   | "analytics"
+  | "bots"
 
 interface AdminTabDef {
   id: AdminTab
@@ -730,6 +740,13 @@ const tabs = computed<AdminTabDef[]>(() => {
       id: "badges",
       label: "Badges",
       icon: PhMedal,
+      group: "Members",
+      visible: owner,
+    },
+    {
+      id: "bots",
+      label: "Bots",
+      icon: PhRobot,
       group: "Members",
       visible: owner,
     },

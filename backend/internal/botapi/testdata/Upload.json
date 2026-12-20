@@ -1,0 +1,15 @@
+{
+  "upload_id": "20261220101010abcdEF",
+  "attachment": {
+    "id": "20261220101010abcdEF",
+    "kind": "image",
+    "mime": "image/webp",
+    "size": 2048,
+    "filename": "dot.webp",
+    "width": 640,
+    "height": 480,
+    "duration_ms": 1500,
+    "spoiler": true,
+    "removed": "deleted"
+  }
+}

@@ -20,6 +20,10 @@ import (
 // match the user.
 var ErrSessionRevoked = errors.New("session has been revoked")
 
+// ErrBotAccount: bot accounts never sign in or hold a session; they use the
+// bot API with their own token.
+var ErrBotAccount = errors.New("bot accounts cannot sign in")
+
 // SessionMeta describes the device behind a request.
 type SessionMeta struct {
 	UserAgent string
@@ -48,6 +52,9 @@ func (s *AuthService) SetSessionRepository(repo *repository.AuthSessionRepositor
 
 // StartSession records a new signed-in device and issues its token.
 func (s *AuthService) StartSession(user *models.User, meta SessionMeta) (string, time.Time, error) {
+	if user.IsBot {
+		return "", time.Time{}, ErrBotAccount
+	}
 	if s.sessions == nil {
 		return s.GenerateJWT(user)
 	}
@@ -95,6 +102,11 @@ func (s *AuthService) RefreshSession(claims *models.JWTClaims, user *models.User
 func (s *AuthService) CheckSession(claims *models.JWTClaims, user *models.User) error {
 	if user.DeletedAt != nil {
 		return ErrSessionRevoked
+	}
+	// The REST middleware and the user WebSocket both come through here, so
+	// this keeps bots off every user path: REST, /ws, voice, LiveKit.
+	if user.IsBot {
+		return ErrBotAccount
 	}
 	if claims.SessionID == "" || s.sessions == nil {
 		if claims.TokenVersion != user.TokenVersion {

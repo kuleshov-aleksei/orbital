@@ -5,7 +5,7 @@
  * the software.
  */
 export const LEGAL = {
-  lastUpdated: "14 December 2026",
+  lastUpdated: "20 December 2026",
   serviceUrl: "https://orb.encamy.com",
   contactEmail: "admin@encamy.com",
   securityEmail: "orb-security@encamy.com",

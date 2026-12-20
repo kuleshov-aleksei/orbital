@@ -19,7 +19,7 @@ func NewRBACRepository(db *storage.DB) *RBACRepository {
 
 // GetRoles returns every role ordered by position (highest first).
 func (r *RBACRepository) GetRoles() ([]*models.Role, error) {
-	rows, err := r.db.Query(`SELECT id, name, color, position, permissions, deny_permissions, system_key, created_at FROM roles ORDER BY position DESC, created_at ASC`)
+	rows, err := r.db.Query(`SELECT id, name, color, position, permissions, deny_permissions, system_key, managed_by, created_at FROM roles ORDER BY position DESC, created_at ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -28,25 +28,37 @@ func (r *RBACRepository) GetRoles() ([]*models.Role, error) {
 	var roles []*models.Role
 	for rows.Next() {
 		role := &models.Role{}
-		var systemKey sql.NullString
+		var systemKey, managedBy sql.NullString
 		var perms, deny int64
-		if err := rows.Scan(&role.ID, &role.Name, &role.Color, &role.Position, &perms, &deny, &systemKey, &role.CreatedAt); err != nil {
+		if err := rows.Scan(&role.ID, &role.Name, &role.Color, &role.Position, &perms, &deny, &systemKey, &managedBy, &role.CreatedAt); err != nil {
 			return nil, err
 		}
 		role.Permissions = uint64(perms)
 		role.DenyPermissions = uint64(deny)
 		role.SystemKey = systemKey.String
+		role.ManagedBy = managedBy.String
 		roles = append(roles, role)
 	}
 	return roles, rows.Err()
 }
 
-// CreateRole inserts a new (non-system) role.
+// CreateRole inserts a new (non-system) role. A bot's managed role carries
+// the bot id in ManagedBy.
 func (r *RBACRepository) CreateRole(role *models.Role) error {
+	var managedBy interface{}
+	if role.ManagedBy != "" {
+		managedBy = role.ManagedBy
+	}
 	_, err := r.db.Exec(
-		`INSERT INTO roles (id, name, color, position, permissions, deny_permissions, system_key, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
-		role.ID, role.Name, role.Color, role.Position, int64(role.Permissions), int64(role.DenyPermissions), role.CreatedAt,
+		`INSERT INTO roles (id, name, color, position, permissions, deny_permissions, system_key, managed_by, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+		role.ID, role.Name, role.Color, role.Position, int64(role.Permissions), int64(role.DenyPermissions), managedBy, role.CreatedAt,
 	)
+	return err
+}
+
+// AddUserRole assigns one role to a user (no-op when already held).
+func (r *RBACRepository) AddUserRole(userID, roleID string) error {
+	_, err := r.db.Exec(`INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)`, userID, roleID)
 	return err
 }
 

@@ -1,0 +1,8 @@
+{
+  "op": "dispatch",
+  "t": "message_create",
+  "s": 42,
+  "d": {
+    "id": "…"
+  }
+}

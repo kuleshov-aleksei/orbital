@@ -16,6 +16,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/joho/godotenv"
+	"github.com/kuleshov-aleksei/orbital/internal/botapi"
 	"github.com/kuleshov-aleksei/orbital/internal/config"
 	"github.com/kuleshov-aleksei/orbital/internal/handlers"
 	"github.com/kuleshov-aleksei/orbital/internal/metrics"
@@ -371,6 +372,43 @@ func main() {
 		roomHandler.SetThemeAssets(themeService.AssetsEnabled())
 	}
 
+	// Bots: accounts owned by users, approved by the
+	// super admin, connected through the bot gateway.
+	var botService *service.BotService
+	var botGateway *botapi.Gateway
+	if appDB != nil && userRepo != nil {
+		botService = service.NewBotService(repository.NewBotRepository(appDB), userRepo, permissionService, avatarService)
+		botService.SetPresence(wsHub.IsUserOnline)
+		botService.SetNotifier(func(userID, eventType string, data interface{}) {
+			wsHub.SendToUserEverywhere(userID, models.WebSocketMessage{Type: eventType, Data: data})
+		})
+		botGateway = botapi.NewGateway(botService, permissionService, roomService, wsHub)
+		botService.SetUserChanged(func(u *models.User) {
+			if !botService.UnlistedIDs()[u.ID] {
+				wsHub.BotProfileChanged(u)
+			}
+			// Approval lists a bot, deletion and rejection unlist it.
+			botGateway.MemberChanged(u.ID)
+		})
+		botService.OnKick(botGateway.Kick)
+		botService.OnAccessChanged(botGateway.AccessChanged)
+		permissionService.Subscribe(func(service.PermissionChange) { botGateway.PermissionsChanged() })
+		// Message pings and updates reach bots through the gateway.
+		botGateway.SetUsers(userLookup)
+		wsHub.SetBotEvents(botGateway)
+		// Voice, room and member events: the sources report every change,
+		// the gateway works out what each bot may see.
+		roomService.SetObserver(botGateway)
+		userRepo.SetOnChange(botGateway.MemberChanged)
+		botGateway.SetMembers(userRepo.GetAll, botService.UnlistedIDs)
+		// Slash commands: the hub runs invocations, clients refetch the
+		// list when it changes, the janitor drops commands of absent bots.
+		botService.SetConnected(botGateway.Connected)
+		wsHub.SetBotCommands(botService)
+		botService.OnCommandsChanged(wsHub.BroadcastBotCommandsChanged)
+		go botService.RunCommandJanitor(make(chan struct{}))
+	}
+
 	// Account deletion: one erase path for "Delete my account" and the admin panel.
 	if userRepo != nil {
 		accountService := service.NewAccountService(userRepo, debugLogService, avatarService)
@@ -381,6 +419,10 @@ func main() {
 			accountService.SetThemes(themeService)
 		}
 		accountService.SetLive(wsHub)
+		if botService != nil {
+			accountService.SetBots(botService)
+			botService.SetEraser(accountService.Erase)
+		}
 		accountService.SetPermissionForget(func(userID string) {
 			permissionService.ForgetUser(userID)
 			dmService.ForgetUser(userID)
@@ -415,6 +457,9 @@ func main() {
 	securityHandler := handlers.NewSecurityHandler(cfg)
 	usersHandler := handlers.NewUsersHandler(userRepo, wsHub)
 	usersHandler.SetPermissionService(permissionService)
+	if botService != nil {
+		usersHandler.SetUnlisted(botService.UnlistedIDs)
+	}
 	livekitHandler := handlers.NewLiveKitHandler(livekitService, roomService, permissionService)
 	rbacHandler := handlers.NewRBACHandler(permissionService)
 	rbacHandler.SetBroadcaster(wsHub.BroadcastToAll)
@@ -781,6 +826,26 @@ func main() {
 	}
 
 	// Admin management routes (super_admin only)
+	// Developer portal: a user's own bots. Guests
+	// are refused in the handler; ownership is checked in the service.
+	if botService != nil {
+		botHandler := handlers.NewBotHandler(botService)
+		botPath := "/api/developers/bots/" + handlers.BotIDPattern
+		r.Handle("/api/developers/bots", auth(http.HandlerFunc(botHandler.List))).Methods("GET")
+		r.Handle("/api/developers/bots", auth(withRateLimit("bot-create", 10, 24*time.Hour, userOrIPKey, http.HandlerFunc(botHandler.Create)))).Methods("POST")
+		r.Handle(botPath, auth(http.HandlerFunc(botHandler.Get))).Methods("GET")
+		r.Handle("/api/bots/"+handlers.BotIDPattern+"/profile", auth(http.HandlerFunc(botHandler.Profile))).Methods("GET")
+		r.Handle("/api/rooms/{id}/bot-commands", auth(http.HandlerFunc(botHandler.RoomCommands))).Methods("GET")
+		r.Handle(botPath, auth(http.HandlerFunc(botHandler.Update))).Methods("PATCH")
+		r.Handle(botPath, auth(http.HandlerFunc(botHandler.Delete))).Methods("DELETE")
+		r.Handle(botPath+"/token", auth(withRateLimit("bot-token", 10, time.Hour, userOrIPKey, http.HandlerFunc(botHandler.RegenerateToken)))).Methods("POST")
+		r.Handle(botPath+"/avatar", auth(withRateLimit("bot-avatar", 20, time.Hour, userOrIPKey, http.HandlerFunc(botHandler.UploadAvatar)))).Methods("POST")
+		r.Handle(botPath+"/transfer", auth(http.HandlerFunc(botHandler.OfferTransfer))).Methods("POST")
+		r.Handle(botPath+"/transfer", auth(http.HandlerFunc(botHandler.CancelTransfer))).Methods("DELETE")
+		r.Handle("/api/developers/transfers/"+handlers.BotIDPattern+"/accept", auth(botHandler.AnswerTransfer(true))).Methods("POST")
+		r.Handle("/api/developers/transfers/"+handlers.BotIDPattern+"/decline", auth(botHandler.AnswerTransfer(false))).Methods("POST")
+	}
+
 	superAdminRouter := r.PathPrefix("/api/admin").Subrouter()
 	superAdminRouter.Use(authHandler.AuthMiddleware)
 	superAdminRouter.Use(authHandler.RequireSuperAdmin)
@@ -806,6 +871,15 @@ func main() {
 		}
 	}
 	superAdminRouter.HandleFunc("/logs/{id}", adminHandler.DeleteDebugLog).Methods("DELETE")
+	if botService != nil {
+		botAdmin := handlers.NewBotHandler(botService)
+		superAdminRouter.HandleFunc("/bots", botAdmin.AdminList).Methods("GET")
+		superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminUpdate).Methods("PATCH")
+		superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminDelete).Methods("DELETE")
+		for _, action := range []string{"approve", "reject", "suspend", "unsuspend", "official", "unofficial"} {
+			superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern+"/"+action, botAdmin.AdminAction(action)).Methods("POST")
+		}
+	}
 	if badgeHandler != nil {
 		badgeUploadHandler := limiter.Middleware("badge-upload", emojiUploadLimit, userOrIPKey, http.HandlerFunc(badgeHandler.UploadBadge))
 		superAdminRouter.Handle("/badges", badgeUploadHandler).Methods("POST")
@@ -834,6 +908,18 @@ func main() {
 		roomID := vars["roomId"]
 		wsHub.HandleWebSocket(roomID, w, r)
 	})
+
+	// Bot gateway: bots authenticate with their own
+	// token, never a user JWT.
+	if botGateway != nil {
+		r.Handle("/api/bot/v1/gateway", botGateway)
+		// REST API v1: the same checks as users, with the bot's subject.
+		botapi.NewREST(botapi.RESTDeps{
+			Bots: botService, Chat: wsHub, Perms: permissionService, DMs: dmService, Users: userLookup,
+			RoomActions: roomHandler, RoomState: roomService, Categories: categoryService, Members: botGateway,
+			Profile: usersHandler,
+		}).Register(r)
+	}
 
 	// Global WebSocket endpoint for receiving broadcasts (like room creation)
 	r.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {

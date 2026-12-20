@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"unicode"
@@ -22,6 +23,9 @@ type UsersHandler struct {
 	hub      *websocket.Hub
 	emojis   EmojiLookup
 	perms    *service.PermissionService
+	// unlisted returns accounts kept out of the user list: bots that were
+	// never approved. nil = none.
+	unlisted func() map[string]bool
 }
 
 // NewUsersHandler creates a new users handler
@@ -37,6 +41,9 @@ func (h *UsersHandler) SetEmojiLookup(l EmojiLookup) { h.emojis = l }
 
 // SetPermissionService enables GET /api/rooms/{id}/viewers.
 func (h *UsersHandler) SetPermissionService(ps *service.PermissionService) { h.perms = ps }
+
+// SetUnlisted sets which accounts stay out of the user list.
+func (h *UsersHandler) SetUnlisted(fn func() map[string]bool) { h.unlisted = fn }
 
 // GetRoomViewers returns the IDs of the users who can see a room; the user
 // list shows only them while a text channel is open.
@@ -66,8 +73,15 @@ func (h *UsersHandler) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 
 	// Convert to PublicUser to avoid exposing sensitive data
 	// Include online status from WebSocket hub
+	var hidden map[string]bool
+	if h.unlisted != nil {
+		hidden = h.unlisted()
+	}
 	publicUsers := make([]models.PublicUser, 0, len(users))
 	for _, user := range users {
+		if hidden[user.ID] {
+			continue
+		}
 		isOnline := false
 		if h.hub != nil {
 			isOnline = h.hub.IsUserOnline(user.ID)
@@ -135,34 +149,40 @@ func (h *UsersHandler) UpdateCustomStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	customStatus := normalizeCustomStatus(req.CustomStatus)
-	if utf8.RuneCountInString(customStatus) > models.MaxCustomStatusLength {
-		http.Error(w, "Custom status is too long", http.StatusBadRequest)
+	result, err := h.SetCustomStatus(claims.UserID, req.CustomStatus, req.CustomStatusEmoji)
+	if errors.Is(err, service.ErrRBACInvalid) {
+		http.Error(w, strings.TrimPrefix(err.Error(), service.ErrRBACInvalid.Error()+": "), http.StatusBadRequest)
 		return
 	}
-
-	emoji := strings.TrimSpace(req.CustomStatusEmoji)
-	if err := validateEmojiRef(emoji, h.emojis); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	if err := h.userRepo.UpdateCustomStatus(claims.UserID, customStatus, emoji); err != nil {
+	if err != nil {
 		http.Error(w, "Failed to update custom status", http.StatusInternalServerError)
 		return
 	}
 
-	result := models.CustomStatusResponse{
-		UserID:            claims.UserID,
-		CustomStatus:      customStatus,
-		CustomStatusEmoji: emoji,
+	w.Header().Set("Content-Type", "application/json")
+	writeJSON(w, result)
+}
+
+// SetCustomStatus checks, stores and broadcasts a custom status. Shared by
+// the user API and the bot API (PATCH /api/bot/v1/me). Invalid input
+// wraps service.ErrRBACInvalid.
+func (h *UsersHandler) SetCustomStatus(userID, status, emoji string) (models.CustomStatusResponse, error) {
+	status = normalizeCustomStatus(status)
+	if utf8.RuneCountInString(status) > models.MaxCustomStatusLength {
+		return models.CustomStatusResponse{}, fmt.Errorf("%w: %s", service.ErrRBACInvalid, "Custom status is too long")
 	}
+	emoji = strings.TrimSpace(emoji)
+	if err := validateEmojiRef(emoji, h.emojis); err != nil {
+		return models.CustomStatusResponse{}, fmt.Errorf("%w: %s", service.ErrRBACInvalid, err.Error())
+	}
+	if err := h.userRepo.UpdateCustomStatus(userID, status, emoji); err != nil {
+		return models.CustomStatusResponse{}, err
+	}
+	result := models.CustomStatusResponse{UserID: userID, CustomStatus: status, CustomStatusEmoji: emoji}
 	if h.hub != nil {
 		h.hub.BroadcastCustomStatusChange(result)
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	writeJSON(w, result)
+	return result, nil
 }
 
 // UpdateTypingPhrases replaces the current user's typing indicator phrases

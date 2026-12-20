@@ -1,0 +1,1528 @@
+{
+  "$defs": {
+    "Attachment": {
+      "description": "Attachment is a file on a message. Kind is image, video or audio (treat unknown kinds as a plain file). Removed is set once the file is gone.",
+      "properties": {
+        "duration_ms": {
+          "type": "integer"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "removed": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "spoiler": {
+          "type": "boolean"
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "filename",
+        "id",
+        "kind",
+        "mime",
+        "size"
+      ],
+      "type": "object"
+    },
+    "BotUser": {
+      "description": "BotUser is the bot's own account. CustomStatus and CustomStatusEmoji are what members see under its name (PATCH /me).",
+      "properties": {
+        "avatar_url": {
+          "type": "string"
+        },
+        "custom_status": {
+          "type": "string"
+        },
+        "custom_status_emoji": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "permissions": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "role_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "permissions"
+      ],
+      "type": "object"
+    },
+    "Category": {
+      "description": "Category is a room category the bot can see.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "position"
+      ],
+      "type": "object"
+    },
+    "ClientInfo": {
+      "description": "ClientInfo names the bot's library, for logs.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Command": {
+      "description": "Command is a slash command of the bot. DefaultPermission holds the permission bits the invoker needs in the channel (0: anyone who may send messages there).",
+      "properties": {
+        "default_permission": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/CommandOption"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "default_permission",
+        "description",
+        "name",
+        "options"
+      ],
+      "type": "object"
+    },
+    "CommandChoice": {
+      "description": "CommandChoice is a fixed value of an option: a string for string options, a number for integer and number options.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {}
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "CommandOption": {
+      "description": "CommandOption is a typed argument of a slash command. Type is string, integer, number, boolean, user, channel or role (treat unknown types as a string).",
+      "properties": {
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/CommandChoice"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "max_length": {
+          "type": "integer"
+        },
+        "max_value": {
+          "type": "number"
+        },
+        "min_length": {
+          "type": "integer"
+        },
+        "min_value": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "name",
+        "required",
+        "type"
+      ],
+      "type": "object"
+    },
+    "Component": {
+      "description": "Component is one node of a message's components, or a text input of a modal. Type is container, row, text, separator, button, media_gallery or text_input; the fields of other types stay empty. Clients show unknown types as \"needs a newer version of the app\".",
+      "properties": {
+        "accent_color": {
+          "description": "container: 0xRRGGBB",
+          "type": "integer"
+        },
+        "children": {
+          "description": "container, row",
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "type": "array"
+        },
+        "content": {
+          "description": "text",
+          "type": "string"
+        },
+        "custom_id": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "divider": {
+          "type": "boolean"
+        },
+        "emoji": {
+          "type": "string"
+        },
+        "items": {
+          "description": "media_gallery",
+          "items": {
+            "$ref": "#/$defs/GalleryItem"
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "max_length": {
+          "type": "integer"
+        },
+        "min_length": {
+          "type": "integer"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "required": {
+          "description": "text_input",
+          "type": "boolean"
+        },
+        "spacing": {
+          "description": "separator: small or large",
+          "type": "string"
+        },
+        "style": {
+          "description": "button (style primary, secondary, success, danger, link) and text_input (style short, paragraph)",
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "CreateMessage": {
+      "description": "CreateMessage is the body of POST /rooms/{id}/messages. ReplyPing defaults to true, as for users.",
+      "properties": {
+        "components": {
+          "description": "Components: layout, buttons and media galleries. Content stays the plain-text fallback and is required with them.",
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "type": "array"
+        },
+        "content": {
+          "type": "string"
+        },
+        "poll": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PollCreate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reply_ping": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reply_to_id": {
+          "type": "string"
+        },
+        "spoiler_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "upload_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "DM": {
+      "description": "DM is the answer to POST /dms.",
+      "properties": {
+        "created": {
+          "type": "boolean"
+        },
+        "room_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "created",
+        "room_id"
+      ],
+      "type": "object"
+    },
+    "EditMe": {
+      "description": "EditMe is the body of PATCH /me: a missing field stays as it is; \"\" clears it. The custom status is at most 128 characters; the emoji is one unicode emoji or \"custom:\u003cid\u003e\" of a custom emoji of the server.",
+      "properties": {
+        "custom_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "custom_status_emoji": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "EditMessage": {
+      "description": "EditMessage is the body of PATCH /messages/{id}: a missing field stays as it is; components [] removes them.",
+      "properties": {
+        "components": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Component"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Error": {
+      "description": "Error is the body of every error response.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "errors": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retry_after_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Followup": {
+      "description": "Followup is the body of POST /interactions/{token}/followups. Ephemeral defaults to the defer's.",
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "type": "array"
+        },
+        "content": {
+          "type": "string"
+        },
+        "ephemeral": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "poll": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PollCreate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spoiler_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "upload_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Frame": {
+      "description": "Frame is one gateway message.",
+      "properties": {
+        "d": {},
+        "op": {
+          "type": "string"
+        },
+        "s": {
+          "description": "S numbers the dispatches of a connection from 1 (not resumable).",
+          "type": "integer"
+        },
+        "t": {
+          "description": "T is the event name of a dispatch.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "GalleryItem": {
+      "description": "GalleryItem is one file of a media gallery: an upload of the bot's, sent in the same message (its id is the attachment's id).",
+      "properties": {
+        "attachment_id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "spoiler": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attachment_id"
+      ],
+      "type": "object"
+    },
+    "Hello": {
+      "description": "Hello is the first frame after the upgrade.",
+      "properties": {
+        "api_version": {
+          "type": "integer"
+        },
+        "heartbeat_interval_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "api_version",
+        "heartbeat_interval_ms"
+      ],
+      "type": "object"
+    },
+    "Identify": {
+      "description": "Identify authenticates the connection and picks intents.",
+      "properties": {
+        "client": {
+          "$ref": "#/$defs/ClientInfo"
+        },
+        "intents": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "token": {
+          "description": "Token is needed only when the upgrade had no Authorization header.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "intents"
+      ],
+      "type": "object"
+    },
+    "Interaction": {
+      "description": "Interaction is the interaction_create event. Type is \"command\", \"component\" (a button click) or \"modal_submit\" (treat unknown types as not supported and leave them unanswered). Answer with POST /interactions/{id}/{token}/callback within 3 s; the token then allows follow-ups for 15 minutes.",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "created_at_ts": {
+          "type": "integer"
+        },
+        "custom_id": {
+          "description": "CustomID is the clicked button's (component) or the modal's (modal_submit).",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "message": {
+          "$ref": "#/$defs/Message"
+        },
+        "message_ephemeral": {
+          "type": "boolean"
+        },
+        "message_id": {
+          "description": "MessageID is the message whose button was clicked (component, and a modal submit opened from a click). MessageEphemeral: it is an ephemeral answer of the bot's, only the user sees it; Message is set otherwise.",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/InteractionOption"
+          },
+          "type": "array"
+        },
+        "room_id": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "user": {
+          "$ref": "#/$defs/User"
+        },
+        "values": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Values are the modal's answers by text input custom_id.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "command",
+        "created_at_ts",
+        "id",
+        "options",
+        "room_id",
+        "token",
+        "type",
+        "user"
+      ],
+      "type": "object"
+    },
+    "InteractionCallback": {
+      "description": "InteractionCallback is the body of POST /interactions/{id}/{token}/callback. - reply answers at once (ephemeral: only the user sees it, no files or polls); - defer shows \"\u003cbot\u003e is thinking…\" until the first follow-up; - update_message changes the clicked message (content and/or components; clicks only); - defer_update acknowledges a click without a visible change; - modal opens a form: custom_id, title, and text_input components.",
+      "properties": {
+        "components": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Component"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "custom_id": {
+          "type": "string"
+        },
+        "ephemeral": {
+          "type": "boolean"
+        },
+        "poll": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PollCreate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spoiler_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "upload_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "InteractionOption": {
+      "description": "InteractionOption is one option value of an invocation: a string, number, boolean, or an id for user, channel and role options.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "value": {}
+      },
+      "required": [
+        "name",
+        "type",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Member": {
+      "description": "Member is an account of the server with its roles (custom roles and bot roles; everyone has @everyone). Sent as member_add and member_update.",
+      "properties": {
+        "role_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "user": {
+          "$ref": "#/$defs/User"
+        }
+      },
+      "required": [
+        "role_ids",
+        "user"
+      ],
+      "type": "object"
+    },
+    "MemberRemove": {
+      "description": "MemberRemove: the account was deleted.",
+      "properties": {
+        "user_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id"
+      ],
+      "type": "object"
+    },
+    "Message": {
+      "description": "Message is a text channel or DM message. Times are Unix milliseconds. MentionUserIDs includes the author of the replied message when the reply pinged them.",
+      "properties": {
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          },
+          "type": "array"
+        },
+        "author": {
+          "$ref": "#/$defs/User"
+        },
+        "components": {
+          "description": "Components are the message's layout, buttons and media galleries.",
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "type": "array"
+        },
+        "content": {
+          "type": "string"
+        },
+        "created_at_ts": {
+          "type": "integer"
+        },
+        "edited_at_ts": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ephemeral": {
+          "description": "Ephemeral: an answer only the invoking user sees. It is never stored: it can't be fetched, reacted to or replied to.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "interaction": {
+          "$ref": "#/$defs/MessageInteraction",
+          "description": "Interaction is set on a public answer to a slash command."
+        },
+        "mention_role_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mention_user_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "poll": {
+          "$ref": "#/$defs/Poll"
+        },
+        "reactions": {
+          "items": {
+            "$ref": "#/$defs/Reaction"
+          },
+          "type": "array"
+        },
+        "reply_to_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "room_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attachments",
+        "author",
+        "content",
+        "created_at_ts",
+        "edited_at_ts",
+        "id",
+        "mention_role_ids",
+        "mention_user_ids",
+        "pinned",
+        "reactions",
+        "reply_to_id",
+        "room_id"
+      ],
+      "type": "object"
+    },
+    "MessageCreate": {
+      "description": "MessageCreate is the message_create event: a new message that pings the bot. PingReason is mention, role, reply or dm (treat unknown values as a ping of an unknown kind).",
+      "properties": {
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          },
+          "type": "array"
+        },
+        "author": {
+          "$ref": "#/$defs/User"
+        },
+        "components": {
+          "description": "Components are the message's layout, buttons and media galleries.",
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "type": "array"
+        },
+        "content": {
+          "type": "string"
+        },
+        "created_at_ts": {
+          "type": "integer"
+        },
+        "edited_at_ts": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ephemeral": {
+          "description": "Ephemeral: an answer only the invoking user sees. It is never stored: it can't be fetched, reacted to or replied to.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "interaction": {
+          "$ref": "#/$defs/MessageInteraction",
+          "description": "Interaction is set on a public answer to a slash command."
+        },
+        "mention_role_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mention_user_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ping_reason": {
+          "type": "string"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "poll": {
+          "$ref": "#/$defs/Poll"
+        },
+        "reactions": {
+          "items": {
+            "$ref": "#/$defs/Reaction"
+          },
+          "type": "array"
+        },
+        "reply_to_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "room_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attachments",
+        "author",
+        "content",
+        "created_at_ts",
+        "edited_at_ts",
+        "id",
+        "mention_role_ids",
+        "mention_user_ids",
+        "ping_reason",
+        "pinned",
+        "reactions",
+        "reply_to_id",
+        "room_id"
+      ],
+      "type": "object"
+    },
+    "MessageDelete": {
+      "description": "MessageDelete is the message_delete event.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "room_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "room_id"
+      ],
+      "type": "object"
+    },
+    "MessageInteraction": {
+      "description": "MessageInteraction names the command a message answers and who ran it.",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "user_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "user_id"
+      ],
+      "type": "object"
+    },
+    "OpenDM": {
+      "description": "OpenDM is the body of POST /dms.",
+      "properties": {
+        "user_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id"
+      ],
+      "type": "object"
+    },
+    "Overwrite": {
+      "description": "Overwrite is a room permission overwrite. SubjectType is role or user.",
+      "properties": {
+        "allow": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deny": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_id": {
+          "type": "string"
+        },
+        "subject_type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "allow",
+        "deny",
+        "subject_id",
+        "subject_type"
+      ],
+      "type": "object"
+    },
+    "OverwriteSet": {
+      "description": "OverwriteSet is the body of PUT /rooms/{id}/overwrites/{type}/{id}.",
+      "properties": {
+        "allow": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deny": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "PermissionsUpdate": {
+      "description": "PermissionsUpdate is the bot_permissions_update event.",
+      "properties": {
+        "intents": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "permissions": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "intents",
+        "permissions"
+      ],
+      "type": "object"
+    },
+    "Poll": {
+      "description": "Poll is a poll as the bot sees it.",
+      "properties": {
+        "allow_change": {
+          "type": "boolean"
+        },
+        "anonymous": {
+          "type": "boolean"
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "closes_at_ts": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/PollOption"
+          },
+          "type": "array"
+        },
+        "question": {
+          "type": "string"
+        },
+        "voter_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "allow_change",
+        "anonymous",
+        "closed",
+        "closes_at_ts",
+        "multiple",
+        "options",
+        "question",
+        "voter_count"
+      ],
+      "type": "object"
+    },
+    "PollCreate": {
+      "description": "PollCreate is a new poll.",
+      "properties": {
+        "allow_change": {
+          "type": "boolean"
+        },
+        "anonymous": {
+          "type": "boolean"
+        },
+        "closes_at_ts": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "options",
+        "question"
+      ],
+      "type": "object"
+    },
+    "PollOption": {
+      "description": "PollOption is a poll answer. Count (and UserIDs, on a public poll) are set only once results are visible to the bot (it voted, or the poll is closed).",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "user_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "type": "object"
+    },
+    "Reaction": {
+      "description": "Reaction is one emoji on a message: a unicode emoji or \"custom:\u003cid\u003e\". Me: the bot reacted with it.",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "emoji": {
+          "type": "string"
+        },
+        "me": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "count",
+        "emoji",
+        "me"
+      ],
+      "type": "object"
+    },
+    "Ready": {
+      "description": "Ready follows a successful identify: a snapshot of what the bot can see.",
+      "properties": {
+        "bot_user": {
+          "$ref": "#/$defs/BotUser"
+        },
+        "commands": {
+          "items": {
+            "$ref": "#/$defs/Command"
+          },
+          "type": "array"
+        },
+        "granted_intents": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "server": {
+          "$ref": "#/$defs/ServerSnapshot"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "bot_user",
+        "commands",
+        "granted_intents",
+        "server",
+        "session_id",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "Reconnect": {
+      "description": "Reconnect asks the bot to reconnect.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "Role is a server role. ManagedBy is set on a bot's own role.",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "deny_permissions": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "managed_by": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "permissions": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "system": {
+          "description": "System is set on built-in roles: everyone, guest, owner (treat unknown values as a role you can't assign).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "permissions",
+        "position"
+      ],
+      "type": "object"
+    },
+    "RoleCreate": {
+      "description": "RoleCreate is the body of POST /roles.",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "deny_permissions": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "permissions": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "RoleEdit": {
+      "description": "RoleEdit is the body of PATCH /roles/{id}: a missing field stays.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deny_permissions": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "permissions": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Room": {
+      "description": "Room is a room or text channel the bot can view. Type is voice, text, dm, … (treat unknown types as a room you can't join). Position orders rooms within a category; MaxUsers is set on voice rooms. Permissions are the bot's own effective permissions in it.",
+      "properties": {
+        "category_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "max_users": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "permissions": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "permissions",
+        "position",
+        "type"
+      ],
+      "type": "object"
+    },
+    "RoomCreate": {
+      "description": "RoomCreate is the body of POST /rooms. Type is voice (the default) or text. Without category_id the room goes to the \"general\" category.",
+      "properties": {
+        "category_id": {
+          "type": "string"
+        },
+        "max_users": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "RoomEdit": {
+      "description": "RoomEdit is the body of PATCH /rooms/{id}: a missing field stays.",
+      "properties": {
+        "category_id": {
+          "type": "string"
+        },
+        "max_users": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ServerSnapshot": {
+      "description": "ServerSnapshot lists the rooms the bot can view and every role.",
+      "properties": {
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/Role"
+          },
+          "type": "array"
+        },
+        "rooms": {
+          "items": {
+            "$ref": "#/$defs/Room"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "roles",
+        "rooms"
+      ],
+      "type": "object"
+    },
+    "Upload": {
+      "description": "Upload is the answer to POST /rooms/{id}/attachments: send UploadID in a message's upload_ids (in this channel) to attach the file.",
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/Attachment"
+        },
+        "upload_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attachment",
+        "upload_id"
+      ],
+      "type": "object"
+    },
+    "User": {
+      "description": "User is a member as bots see it.",
+      "properties": {
+        "avatar_url": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_bot": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "is_bot",
+        "name"
+      ],
+      "type": "object"
+    },
+    "VoiceState": {
+      "description": "VoiceState is a member in a voice room (GET /rooms/{id}/voice-states).",
+      "properties": {
+        "camera": {
+          "type": "boolean"
+        },
+        "deafened": {
+          "type": "boolean"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "room_id": {
+          "type": "string"
+        },
+        "screen_sharing": {
+          "type": "boolean"
+        },
+        "user_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "camera",
+        "deafened",
+        "muted",
+        "room_id",
+        "screen_sharing",
+        "user_id"
+      ],
+      "type": "object"
+    },
+    "VoiceStateUpdate": {
+      "description": "VoiceStateUpdate: a member joined (room_id set) or left (room_id null, prev_room_id set) a voice room.",
+      "properties": {
+        "prev_room_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "room_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "user_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prev_room_id",
+        "room_id",
+        "user_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://orbital.local/bot-api/v1/schemas.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generated from backend/internal/botapi by TestContractSchema; do not edit. Objects may gain new optional fields: ignore unknown ones.",
+  "title": "Orbital Bot API v1 types"
+}

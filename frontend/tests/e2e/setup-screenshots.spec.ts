@@ -6,6 +6,7 @@ import {
   BACKEND_URL,
   BACKEND_WS_URL,
   BADGES,
+  BOTS,
   CATEGORIES,
   FIXTURES_DIR,
   ROLES,
@@ -480,6 +481,58 @@ async function seedChats(
   }
 }
 
+// --- Bots -------------------------------------------------------------------
+
+/** ViewRoom | SendMessages (src/types/permissions.ts). */
+const BOT_PERMISSIONS = (1 << 8) | (1 << 13)
+
+/**
+ * Creates the BOTS (owned by the admin), approves them, marks the official
+ * one and has each post its message in general-chat. A bot that already
+ * exists is left alone: its message was posted when it was created.
+ */
+async function ensureBots(
+  request: APIRequestContext,
+  admin: LoggedInUser,
+  rooms: Array<{ id: string; name: string }>,
+) {
+  const general = rooms.find((r) => r.name === TEXT_ROOMS.general.name)
+  const listRes = await request.get(`${BACKEND_URL}/api/developers/bots`, { headers: auth(admin.token) })
+  await check(listRes, "List bots")
+  const existing = new Set(
+    (((await listRes.json()) as { bots: Array<{ name: string }> | null }).bots ?? []).map((b) => b.name),
+  )
+  for (const def of BOTS) {
+    if (existing.has(def.name)) continue
+    const createRes = await request.post(`${BACKEND_URL}/api/developers/bots`, {
+      headers: auth(admin.token),
+      data: {
+        name: def.name,
+        description: def.description,
+        permissions: BOT_PERMISSIONS,
+        intents: ["interactions"],
+      },
+    })
+    await check(createRes, `Create bot ${def.name}`)
+    const { bot, token } = (await createRes.json()) as { bot: { id: string }; token: string }
+    const path = `${BACKEND_URL}/api/admin/bots/${encodeURIComponent(bot.id)}`
+    await check(await request.post(`${path}/approve`, { headers: auth(admin.token), data: {} }), `Approve ${def.name}`)
+    if (def.official) {
+      await check(await request.post(`${path}/official`, { headers: auth(admin.token), data: {} }), `Mark ${def.name} official`)
+    }
+    if (general) {
+      await check(
+        await request.post(`${BACKEND_URL}/api/bot/v1/rooms/${general.id}/messages`, {
+          headers: { Authorization: `Bot ${token}` },
+          data: { content: def.message, nonce: crypto.randomUUID() },
+        }),
+        `Message from ${def.name}`,
+      )
+    }
+    console.log(`Created bot: ${def.name}${def.official ? " (official)" : ""}`)
+  }
+}
+
 test("setup: seed a demo server for screenshots @screenshot", async ({ request }) => {
   test.setTimeout(180_000)
 
@@ -516,6 +569,7 @@ test("setup: seed a demo server for screenshots @screenshot", async ({ request }
   if (textChannels) {
     await seedChats(request, everyone, rooms, emojis)
   }
+  await ensureBots(request, admin, textChannels ? rooms : [])
 
   console.log("Setup complete!")
 })

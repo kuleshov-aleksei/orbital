@@ -55,6 +55,7 @@
                 :style="permissionsStore.nameStyleOf(user.id)">
                 {{ alias ?? user.nickname }}
               </span>
+              <BotBadge :user-id="user.id" />
               <PhPencilSimple
                 class="w-3.5 h-3.5 flex-shrink-0 text-theme-text-muted opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100 transition-opacity" />
             </button>
@@ -168,6 +169,40 @@
 
           <!-- Stats -->
           <div class="border-t border-theme-border pt-3 space-y-2">
+            <div v-if="botProfile" data-testid="profile-bot-about">
+              <div class="text-[11px] font-semibold uppercase tracking-wide text-theme-text-muted">
+                About this bot
+              </div>
+              <p
+                v-if="botProfile.description"
+                class="text-sm text-theme-text-secondary whitespace-pre-line break-words">
+                {{ botProfile.description }}
+              </p>
+              <div
+                v-if="botProfile.privacy_url || botProfile.tos_url"
+                class="mt-1 flex flex-wrap gap-x-3 text-xs">
+                <a
+                  v-if="botProfile.privacy_url"
+                  :href="botProfile.privacy_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-theme-accent hover:underline"
+                  @click="handleExternalLinkClick($event, botProfile.privacy_url)"
+                  @auxclick="handleExternalLinkClick($event, botProfile.privacy_url)"
+                  >Privacy policy</a
+                >
+                <a
+                  v-if="botProfile.tos_url"
+                  :href="botProfile.tos_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-theme-accent hover:underline"
+                  @click="handleExternalLinkClick($event, botProfile.tos_url)"
+                  @auxclick="handleExternalLinkClick($event, botProfile.tos_url)"
+                  >Terms of service</a
+                >
+              </div>
+            </div>
             <div v-if="hasBadges" data-testid="profile-badges">
               <div class="text-[11px] font-semibold uppercase tracking-wide text-theme-text-muted">
                 Badges
@@ -192,7 +227,12 @@
                   :key="r.id"
                   class="group/role inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded bg-theme-bg-primary border border-theme-border text-xs text-theme-text-secondary">
                   <button
-                    v-if="canEditRoles && !r.system_key && permissionsStore.canManageRole(r)"
+                    v-if="
+                      canEditRoles &&
+                      !r.system_key &&
+                      !r.managed_by &&
+                      permissionsStore.canManageRole(r)
+                    "
                     type="button"
                     class="relative w-2.5 h-2.5 rounded-full flex-shrink-0 flex items-center justify-center"
                     :style="{ backgroundColor: r.color || 'var(--orb-text-muted, #9ca3af)' }"
@@ -333,6 +373,7 @@ import UserAvatar from "@/components/UserAvatar.vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import EmojiPicker from "@/components/EmojiPicker.vue"
 import UserBadges from "@/components/badges/UserBadges.vue"
+import BotBadge from "@/components/badges/BotBadge.vue"
 import type { EmojiRef } from "@/services/emoji"
 import {
   useUserStore,
@@ -349,6 +390,9 @@ import {
 import { PRESENCE_LABELS } from "@/stores/users"
 import { Permission } from "@/types/permissions"
 import type { PublicUser } from "@/types"
+import type { BotProfile } from "@/types/bots"
+import { handleExternalLinkClick } from "@/utils/externalLink"
+import { apiService } from "@/services/api"
 
 const props = defineProps<{
   userId: string | null
@@ -440,6 +484,23 @@ const user = computed<PublicUser | null>(() => {
   return isSelf.value ? { ...found, nickname: userStore.nickname } : found
 })
 
+// A bot's description and links, fetched on open.
+const botProfile = ref<BotProfile | null>(null)
+watch(
+  () => (user.value?.is_bot ? user.value.id : ""),
+  async (id) => {
+    botProfile.value = null
+    if (!id) return
+    try {
+      const profile = await apiService.getBotProfile(id)
+      if (user.value?.id === id) botProfile.value = profile
+    } catch {
+      // Not listed or offline: the popover just shows no "About" block.
+    }
+  },
+  { immediate: true },
+)
+
 const hasStatus = computed(() => !!(user.value?.custom_status || user.value?.custom_status_emoji))
 
 const hasBadges = computed(() => !!user.value && badgesStore.badgesOf(user.value.id).length > 0)
@@ -462,7 +523,10 @@ const canEditRoles = computed(
 )
 const addableRoles = computed(() => {
   const held = new Set(assignedRoles.value.map((r) => r.id))
-  return permissionsStore.customRoles.filter((r) => !held.has(r.id))
+  // A bot's own role belongs to that bot only, and only the owner gives a
+  // bot another role.
+  if (user.value?.is_bot && !userStore.isSuperAdmin) return []
+  return permissionsStore.customRoles.filter((r) => !held.has(r.id) && !r.managed_by)
 })
 const isRolePickerOpen = ref(false)
 const savingRoles = ref(false)

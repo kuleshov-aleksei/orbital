@@ -86,6 +86,12 @@
         confirmation or password reset), without the links in them.
       </li>
       <li>
+        <strong>Bots you make.</strong> In Settings → Developer: each bot's name, avatar,
+        description, the links to its own privacy policy and terms, the access it asked for, and
+        that you own it. Its token is stored only in a form that can't be turned back into the
+        token.
+      </li>
+      <li>
         <strong>Themes you share.</strong> Themes you submit to the gallery, the images you upload
         for them, and copies of any images from other websites that a theme uses (our server
         downloads them when you submit, so viewers never contact those sites). Themes you only keep
@@ -138,6 +144,23 @@
         can delete accounts and content.
       </li>
       <li>
+        <strong>Bots</strong> are programs run by members, or by people they work with, outside our
+        servers. The server owner checks each bot, and what it may do, before it can join. A bot
+        receives a message only when it's addressed to it: you mention the bot or its role, reply to
+        its message with the reply ping on, or write to it in a direct message. It then gets that
+        message, with any file details, and your member ID, nickname and avatar. When you run one of
+        a bot's slash commands, the bot gets the command, what you filled in for it and the channel,
+        with the same details about you. The same goes when you click a button on a bot's message
+        (the bot learns which one) or send a form it showed you (it gets what you typed). Like a
+        member, a bot can also open a message in a channel it can see if it knows the message, and
+        look up members' public profiles. If the server owner allows it, a bot can also learn when
+        you join or leave a voice room it can see, and get the member list (member IDs, nicknames,
+        avatars and roles) with changes to it. What a bot's operator does with this is covered by
+        the bot's own privacy policy, linked from its profile; we don't control it.
+        <strong>Official bots</strong> are the exception: we run them on our own servers, and this
+        policy covers them.
+      </li>
+      <li>
         <strong>Shared themes</strong> are checked by the server owner before they appear in the
         gallery; once approved, every member can see and use them, with your nickname as the author.
       </li>
@@ -168,6 +191,11 @@
         chat.
       </li>
       <li><strong>YouTube</strong>, which serves a video only after you press play.</li>
+      <li>
+        <strong>HowLongToBeat</strong>, which receives the game names you look up with our official
+        HowLongToBeat bot (its /hltb and /howlongtobeat commands). The bot sends only the game name,
+        from our server, so HowLongToBeat doesn't see you.
+      </li>
     </ul>
     <p>
       GIFs and YouTube videos load straight from those companies to your device, so they see your IP
@@ -209,6 +237,11 @@
       <li>
         <strong>Direct messages:</strong> until their author deletes them. They stay for the other
         person after one of you deletes the account.
+      </li>
+      <li>
+        <strong>Bots:</strong> until their owner deletes them or their own account. Their messages
+        stay, like a deleted member's. What a bot received is kept by its operator under the bot's
+        own privacy policy.
       </li>
       <li>
         <strong>Blocked members:</strong> until you unblock them or either account is deleted.
