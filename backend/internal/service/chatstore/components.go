@@ -9,7 +9,7 @@ import (
 )
 
 // Message components: the layout, buttons and media galleries a bot adds
-// to a message (docs/specs/BOTS.md §8.4). Only bots send them; the message
+// to a message. Only bots send them; the message
 // keeps a plain-text content as the fallback for pushes and older clients.
 
 // Component types.

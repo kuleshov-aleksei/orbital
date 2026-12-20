@@ -1,5 +1,5 @@
 <template>
-  <!-- A bot message's components (docs/specs/BOTS.md §8.4). Renders itself
+  <!-- A bot message's components. Renders itself
        for the children of containers and rows. -->
   <div :class="nested ? 'contents' : 'orb-bot-components mt-1.5 flex flex-col gap-2 max-w-[560px]'">
     <template v-for="(c, i) in components" :key="i">

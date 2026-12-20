@@ -636,7 +636,7 @@ function onClickCapture(e: MouseEvent) {
   swipe.onClickCapture(e)
 }
 
-// --- Bot components (docs/specs/BOTS.md §8.4) ------------------------------
+// --- Bot components ---------------------------------------------------------
 // Files a media gallery shows leave the plain file list.
 const plainAttachments = computed(() => {
   const shown = galleryAttachmentIds(props.message.components)

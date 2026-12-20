@@ -1,5 +1,5 @@
 // Package botapi is the bot API: the WebSocket gateway
-// bots receive events on, and (from phase 2) the REST API they act through.
+// bots receive events on, and the REST API they act through.
 //
 // Everything in this file is the public contract of API version 1. Within
 // a version it only grows: new optional fields, new events behind new

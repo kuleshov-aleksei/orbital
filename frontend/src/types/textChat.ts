@@ -49,7 +49,7 @@ export interface TextMessage {
   editor_role_ids?: string[]
   /** A bot's public answer to a slash command: who ran which command. */
   interaction?: TextMessageInteraction
-  /** A bot's layout, buttons and media galleries (docs/specs/BOTS.md §8.4). */
+  /** A bot's layout, buttons and media galleries. */
   components?: TextComponent[]
 }
 

@@ -951,7 +951,7 @@ UPDATE roles SET deny_permissions = deny_permissions | %d WHERE id = 'guest';`,
 		// Bot accounts. A bot is a users row with
 		// is_bot = 1; bots holds what only bots have. Its approved
 		// permissions live on its managed role (roles.managed_by).
-		// Timestamps are unix ms. Commands come with phase 3.
+		// Timestamps are unix ms.
 		SQL: `ALTER TABLE users ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE roles ADD COLUMN managed_by TEXT;
 CREATE TABLE IF NOT EXISTS bots (

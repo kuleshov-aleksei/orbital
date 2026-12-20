@@ -1,5 +1,5 @@
 <template>
-  <!-- A form a bot opened (docs/specs/BOTS.md §8.4); stores/botInteractions.ts. -->
+  <!-- A form a bot opened; stores/botInteractions.ts. -->
   <Teleport to="body">
     <div
       class="orb-modal-backdrop fixed inset-0 bg-theme-backdrop flex items-center justify-center z-50 p-4"

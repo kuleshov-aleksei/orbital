@@ -21,7 +21,7 @@ function newNonce(): string {
 }
 
 /**
- * Clicks on bot buttons and bot forms (docs/specs/BOTS.md §8.4). A click
+ * Clicks on bot buttons and bot forms. A click
  * keeps its button busy until the server answers with a line or a dismiss
  * carrying the click's nonce (or opens a form); a form stays open until its
  * submit is answered the same way, or refused with text_error.
