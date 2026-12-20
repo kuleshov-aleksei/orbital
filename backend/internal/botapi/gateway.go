@@ -25,10 +25,16 @@ const (
 	DefaultHeartbeatInterval = 15 * time.Second
 	identifyTimeout          = 10 * time.Second
 	identifyCooldown         = 5 * time.Second
-	maxFrameBytes            = 16 << 10
-	sendBuffer               = 256
-	writeTimeout             = 10 * time.Second
-	touchOnlineEvery         = time.Minute
+	// maxBotFrameBytes limits frames from bots. Frames to bots may be
+	// larger (ready carries every command): up to MaxServerFrameBytes.
+	maxBotFrameBytes = 16 << 10
+	sendBuffer       = 256
+	writeTimeout     = 10 * time.Second
+	// MaxServerFrameBytes is the documented ceiling of a frame the server
+	// sends (llms.txt): 1 MiB of commands, up to 6× after JSON escaping,
+	// plus the rooms and roles of ready.
+	MaxServerFrameBytes = 8 << 20
+	touchOnlineEvery    = time.Minute
 )
 
 // Presence shows connected bots as online (websocket.Hub).
@@ -134,15 +140,21 @@ type conn struct {
 }
 
 func (c *conn) frame(f Frame) bool {
-	data, ok := encodeFrame(f)
+	data, ok := c.encodeFrame(f)
 	return ok && c.enqueue(data)
 }
 
-func encodeFrame(f Frame) ([]byte, bool) {
+func (c *conn) encodeFrame(f Frame) ([]byte, bool) {
 	data, err := json.Marshal(f)
 	if err != nil {
 		log.Printf("[BotGateway] Failed to encode %s: %v", f.Op, err)
 		return nil, false
+	}
+	if len(data) > MaxServerFrameBytes {
+		// Sent anyway: the documented limit is a promise to bot libraries,
+		// and this means a limit elsewhere no longer keeps it.
+		log.Printf("[BotGateway] %s %s frame to bot %s is %d bytes, over the documented %d",
+			f.Op, f.T, c.botID, len(data), MaxServerFrameBytes)
 	}
 	return data, true
 }
@@ -170,7 +182,7 @@ func (c *conn) dispatch(event string, data any) bool {
 		return c.frame(f)
 	}
 	// Before READY: encode now (data may change later) and hold it back.
-	enc, ok := encodeFrame(f)
+	enc, ok := c.encodeFrame(f)
 	if !ok {
 		return false
 	}
@@ -255,7 +267,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return // the upgrader answered
 	}
-	ws.SetReadLimit(maxFrameBytes)
+	ws.SetReadLimit(maxBotFrameBytes)
 
 	if v := r.URL.Query().Get("v"); v != "" && v != strconv.Itoa(APIVersion) {
 		rejectWith(ws, CloseUnsupportedVersion, "unsupported api version")

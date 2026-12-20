@@ -42,7 +42,7 @@ func commands() []orbitalbot.Command {
 
 // API is the part of the Orbital client the bot uses.
 type API interface {
-	PutCommands(ctx context.Context, cmds []orbitalbot.Command) error
+	RegisterCommands(ctx context.Context, cmds []orbitalbot.Command) error
 	Callback(ctx context.Context, it *orbitalbot.Interaction, cb orbitalbot.InteractionCallback) error
 	Followup(ctx context.Context, it *orbitalbot.Interaction, f orbitalbot.Followup) (*orbitalbot.Message, error)
 }
@@ -55,8 +55,20 @@ type Bot struct {
 }
 
 // OnReady registers the commands: the server drops them after 12 h offline.
+// RegisterCommands retries temporary failures until this connection closes
+// (ctx), so a blip at startup doesn't leave the bot without its commands.
 func (b *Bot) OnReady(ctx context.Context, _ *orbitalbot.Ready) {
-	if err := b.api.PutCommands(ctx, commands()); err != nil {
+	cmds := commands()
+	err := b.api.RegisterCommands(ctx, cmds)
+	var rejected *orbitalbot.CommandsRejectedError
+	switch {
+	case err == nil:
+		b.log.Printf("registered %d commands", len(cmds))
+	case errors.As(err, &rejected):
+		b.log.Printf("commands rejected (fix the command set): %s %s %v", rejected.Code, rejected.Message, rejected.Errors)
+	case ctx.Err() != nil:
+		// The connection closed; the next ready registers again.
+	default:
 		b.log.Printf("registering commands failed: %v", err)
 	}
 }

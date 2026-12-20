@@ -27,9 +27,11 @@ type fakeGateway struct {
 	upgrader websocket.Upgrader
 	// session runs one connection, after hello and identify.
 	session func(n int, ws *websocket.Conn)
-	mu      sync.Mutex
-	auth    []string
-	idents  []map[string]any
+	// intervalMS is the heartbeat interval in hello (default 20).
+	intervalMS int
+	mu         sync.Mutex
+	auth       []string
+	idents     []map[string]any
 }
 
 func (g *fakeGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +45,11 @@ func (g *fakeGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = ws.Close() }()
 	n := int(g.conns.Add(1))
-	_ = ws.WriteJSON(map[string]any{"op": "hello", "d": map[string]any{"heartbeat_interval_ms": 20, "api_version": 1}})
+	interval := g.intervalMS
+	if interval == 0 {
+		interval = 20
+	}
+	_ = ws.WriteJSON(map[string]any{"op": "hello", "d": map[string]any{"heartbeat_interval_ms": interval, "api_version": 1}})
 	var f struct {
 		Op string         `json:"op"`
 		D  map[string]any `json:"d"`
@@ -70,6 +76,38 @@ func ready(ws *websocket.Conn) {
 		"server": map[string]any{}, "commands": []any{}, "granted_intents": []string{"interactions"}, "warnings": []string{},
 		"some_future_field": 1,
 	}})
+}
+
+// ackHeartbeats reads frames until the client closes, answering each
+// heartbeat with heartbeat_ack when ack is set.
+func ackHeartbeats(ws *websocket.Conn, ack bool) {
+	for {
+		var f map[string]any
+		if err := ws.ReadJSON(&f); err != nil {
+			return
+		}
+		if ack && f["op"] == "heartbeat" {
+			_ = ws.WriteJSON(map[string]any{"op": "heartbeat_ack"})
+		}
+	}
+}
+
+// syncBuffer is a log sink safe for the client's goroutines.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
 
 func newTestClient(t *testing.T, srvURL string) *Client {
@@ -102,6 +140,7 @@ func TestGatewayFlow(t *testing.T) {
 				t.Errorf("frame %v, %v; want heartbeat", f, err)
 				return
 			}
+			_ = ws.WriteJSON(map[string]any{"op": "heartbeat_ack"})
 			heartbeats <- struct{}{}
 		}
 		closeWith(ws, 4001, "authentication failed")
@@ -178,11 +217,7 @@ func TestRunStopsWithContext(t *testing.T) {
 	g := &fakeGateway{t: t}
 	g.session = func(_ int, ws *websocket.Conn) {
 		ready(ws)
-		for { // answer heartbeats until the client closes
-			if _, _, err := ws.ReadMessage(); err != nil {
-				return
-			}
-		}
+		ackHeartbeats(ws, true)
 	}
 	srv := httptest.NewServer(g)
 	defer srv.Close()

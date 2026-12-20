@@ -8,7 +8,7 @@ Bots we write, ship and run with Orbital itself. They use the public Bot API (`/
 
 Shared code:
 
-- [`orbitalbot-go`](orbitalbot-go/): the Go client (gateway, heartbeats, reconnects, REST with 429 retries and idempotency keys). A port of `devdocs/examples/orbital-bot.mjs`.
+- [`orbitalbot-go`](orbitalbot-go/): the Go client (gateway with heartbeats, dead-link detection and reconnects; REST with 429 retries and idempotency keys; `RegisterCommands`, which retries temporary failures). A port of `devdocs/examples/orbital-bot.mjs`.
 
 ## Rules
 
@@ -25,11 +25,12 @@ Shared code:
 2. **A `README.md` per bot** lists its commands, the intents and permissions to approve, its environment, the outside services it calls, and how to run it locally. Add it to the table above.
 3. **Least privilege.** Ask only for the intents and permissions the bot uses. Most command bots need the `interactions` intent and `view_room` + `send_messages`. A bot that needs `members`, `manage_*` or `administrator` needs a reason in its README.
 4. **Configuration from the environment.** `ORBITAL_URL` (default `http://backend:8080`) and `ORBITAL_BOT_TOKEN`. Never log the token, never put it in a URL (the Go client sends it only in the `Authorization` header).
-5. **Never exit on a refusal.** On a missing token or a fatal close code (`4001`–`4004`, `4010`–`4012`), log one clear line and wait for SIGTERM. Exiting makes `restart: unless-stopped` loop the bot against the server (and hit the identify limit). Reconnect with backoff on every other close (the shared client does).
-6. **Answer interactions within 3 s.** Anything that calls an outside service sends `defer` first, then a follow-up, with a timeout. Errors and "nothing found" answer ephemerally; never leave the user with "didn't respond".
-7. **Be polite to outside services:** a short cache, bounded concurrency, timeouts. Never log what users typed.
-8. **Privacy.** A bot that sends user data (even a search term) to a new outside service updates `frontend/src/components/legal/PrivacyPolicy.vue` (and `lastUpdated` in `legalInfo.ts`) in the same change.
-9. **Tests never hit the real outside service or a real server:** fake the upstream behind an interface and the Orbital API with `httptest`.
+5. **Register commands in `OnReady` with `RegisterCommands`**, passing the handler's `ctx`: it retries network errors and 5xx until that connection closes, and returns a `*CommandsRejectedError` (log its `Errors`) when the set itself is wrong. A single `PutCommands` that fails leaves the bot online without its commands until the next reconnect.
+6. **Never exit on a refusal.** On a missing token or a fatal close code (`4001`–`4004`, `4010`–`4012`), log one clear line and wait for SIGTERM. Exiting makes `restart: unless-stopped` loop the bot against the server (and hit the identify limit). Reconnect with backoff on every other close (the shared client does).
+7. **Answer interactions within 3 s.** Anything that calls an outside service sends `defer` first, then a follow-up, with a timeout. Errors and "nothing found" answer ephemerally; never leave the user with "didn't respond".
+8. **Be polite to outside services:** a short cache, bounded concurrency, timeouts. Never log what users typed.
+9. **Privacy.** A bot that sends user data (even a search term) to a new outside service updates `frontend/src/components/legal/PrivacyPolicy.vue` (and `lastUpdated` in `legalInfo.ts`) in the same change.
+10. **Tests never hit the real outside service or a real server:** fake the upstream behind an interface and the Orbital API with `httptest`.
 
 ## Container
 

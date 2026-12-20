@@ -5,7 +5,7 @@
 // protocol is described in <server>/api/bot/v1/docs/llms.txt.
 //
 //	bot, err := orbitalbot.New(orbitalbot.Options{BaseURL: url, Token: token, Intents: []string{"interactions"}})
-//	bot.OnReady(func(ctx context.Context, r *orbitalbot.Ready) { _ = bot.PutCommands(ctx, commands) })
+//	bot.OnReady(func(ctx context.Context, r *orbitalbot.Ready) { _ = bot.RegisterCommands(ctx, commands) })
 //	bot.OnInteraction(func(ctx context.Context, it *orbitalbot.Interaction) { ... })
 //	err = bot.Run(ctx) // returns a *FatalCloseError when reconnecting can't help
 //
@@ -61,9 +61,13 @@ type Client struct {
 
 	// backoffBase and backoffMax pace reconnects. The server allows one
 	// identify per 5 s per bot, so the base stays above that.
-	backoffBase time.Duration
-	backoffMax  time.Duration
-	jitter      time.Duration
+	backoffBase  time.Duration
+	backoffMax   time.Duration
+	jitter       time.Duration
+	helloTimeout time.Duration
+	// retryBase and retryMax pace RegisterCommands retries.
+	retryBase time.Duration
+	retryMax  time.Duration
 
 	mu       sync.RWMutex
 	handlers map[string][]func(context.Context, json.RawMessage)
@@ -81,18 +85,21 @@ func New(o Options) (*Client, error) {
 		return nil, errors.New("orbitalbot: Token is empty")
 	}
 	c := &Client{
-		baseURL:     u.String(),
-		api:         u.String() + "/api/bot/v1",
-		token:       strings.TrimSpace(o.Token),
-		intents:     append([]string{}, o.Intents...),
-		info:        o.Client,
-		log:         o.Logger,
-		http:        o.HTTPClient,
-		dialer:      &websocket.Dialer{HandshakeTimeout: 15 * time.Second, Proxy: http.ProxyFromEnvironment},
-		backoffBase: 5500 * time.Millisecond,
-		backoffMax:  30 * time.Second,
-		jitter:      time.Second,
-		handlers:    map[string][]func(context.Context, json.RawMessage){},
+		baseURL:      u.String(),
+		api:          u.String() + "/api/bot/v1",
+		token:        strings.TrimSpace(o.Token),
+		intents:      append([]string{}, o.Intents...),
+		info:         o.Client,
+		log:          o.Logger,
+		http:         o.HTTPClient,
+		dialer:       &websocket.Dialer{HandshakeTimeout: 15 * time.Second, Proxy: http.ProxyFromEnvironment},
+		backoffBase:  5500 * time.Millisecond,
+		backoffMax:   30 * time.Second,
+		jitter:       time.Second,
+		helloTimeout: defaultHelloTimeout,
+		retryBase:    time.Second,
+		retryMax:     time.Minute,
+		handlers:     map[string][]func(context.Context, json.RawMessage){},
 	}
 	if c.log == nil {
 		c.log = log.New(os.Stderr, "[orbitalbot] ", log.LstdFlags)
@@ -120,7 +127,9 @@ func (c *Client) On(event string, fn func(ctx context.Context, d json.RawMessage
 }
 
 // OnReady registers a handler run after every ready (every (re)connect).
-// Register slash commands here: PUT /commands after every ready.
+// Its ctx ends when that connection closes, so work started for one
+// connection never overlaps the next one's. Register slash commands here,
+// with RegisterCommands: the server drops them after 12 h away.
 func (c *Client) OnReady(fn func(ctx context.Context, r *Ready)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

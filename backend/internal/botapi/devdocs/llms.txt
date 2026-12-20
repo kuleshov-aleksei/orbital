@@ -31,12 +31,12 @@
 
 ## Gateway (events)
 
-One WebSocket per bot: `wss://<server>/api/bot/v1/gateway?v=1`. Every frame is a JSON text frame `{"op", "t"?, "s"?, "d"?}`. Frames are at most 16 KiB.
+One WebSocket per bot: `wss://<server>/api/bot/v1/gateway?v=1`. Every frame is a JSON text frame `{"op", "t"?, "s"?, "d"?}`. Frames you send are at most 16 KiB. Frames from the server can be up to 8 MiB (`ready` carries every registered command): allow incoming frames of 8 MiB.
 
 1. Server → `{"op":"hello","d":{"heartbeat_interval_ms":30000,"api_version":1}}` (use the value it sends).
 2. Bot → within 10 s: `{"op":"identify","d":{"token":"<token>","intents":["pings","interactions"],"client":{"name":"my-bot","version":"1.0"}}}`. The token may instead go in the upgrade's `Authorization: Bot <token>` header (browsers and Node's built-in WebSocket can't set headers, so the frame is the usual way). Every intent must be approved for the bot, or the connection closes with `4004`. At most one identify per 5 s (`4008`).
 3. Server → `{"op":"ready","d":{session_id, bot_user, server:{rooms, roles}, commands, granted_intents, warnings}}`. `bot_user.permissions` are the bot's server permissions; each room carries the bot's effective `permissions` in it.
-4. Bot → `{"op":"heartbeat"}` every `heartbeat_interval_ms`; server → `{"op":"heartbeat_ack"}`. Two and a half intervals without a heartbeat close the connection (`4007`).
+4. Bot → `{"op":"heartbeat"}` every `heartbeat_interval_ms`; server → `{"op":"heartbeat_ack"}`. Two and a half intervals without a heartbeat close the connection (`4007`). The other way round too: if nothing (not even the `heartbeat_ack`) has arrived since your last heartbeat when the next is due, the connection is dead: close it and reconnect.
 5. Server → events: `{"op":"dispatch","t":"message_create","s":7,"d":{...}}`. `s` counts the connection's dispatches from 1 (for logs; not resumable).
 6. Server → `{"op":"reconnect","d":{"reason":"..."}}`: close and connect again.
 
@@ -118,7 +118,7 @@ Errors are `{"code","message","errors"?,"retry_after_ms"?}` with the HTTP status
 
 ## Slash commands
 
-Register the full set with `PUT /commands` after **every** `ready` (it replaces the set; sending the same set again is a no-op). Commands of a bot that stays offline for 12 h are removed, so re-registering on ready keeps them.
+Register the full set with `PUT /commands` after **every** `ready` (it replaces the set; sending the same set again is a no-op). Commands of a bot that stays offline for 12 h are removed, so re-registering on ready keeps them. If the call fails with a network error, `408`, `429` or `5xx`, retry it with backoff (not only on the next `ready`), or the bot stays online without its commands; a `400`/`409` means the set itself is wrong: log its `errors` and don't retry.
 
 ```json
 [{"name": "roll", "description": "Roll a die", "default_permission": 0,
@@ -189,7 +189,7 @@ Limits: 40 components, nesting depth 3, 5 buttons per row, `custom_id` up to 100
 
 - A WebSocket client library (no subprotocol). Send the token in the upgrade's `Authorization: Bot <token>` header if the library can set headers, else in `identify`.
 - Start the heartbeat timer on `hello`, with its interval; send `identify` right after it (within 10 s).
-- Allow incoming frames of 16 KiB; ignore ops, events and fields you don't know; decode `value` of command options by their `type`.
+- Allow incoming frames of 8 MiB (your own frames stay under 16 KiB); ignore ops, events and fields you don't know; decode `value` of command options by their `type`.
 - Treat the fatal close codes above as final; reconnect after anything else, never sooner than 5.5 s after the last identify, backing off to ~30 s, and reset the backoff after a `ready`.
 - REST: retry `429` after `retry_after_ms`, reusing the same `Idempotency-Key`; URL-encode ids in paths.
 
@@ -228,7 +228,7 @@ Treat unknown bits as permissions you don't need to understand.
 - [ ] Token and server URL come from the environment; nothing prints the token.
 - [ ] Identify asks only for approved intents (`ready.granted_intents` confirms them).
 - [ ] Heartbeats follow `heartbeat_interval_ms`; `reconnect` frames and closes reconnect with backoff; the fatal codes above stop the bot with a clear message (and it waits instead of exiting).
-- [ ] `PUT /commands` runs after every `ready`.
+- [ ] `PUT /commands` runs after every `ready`, and temporary failures are retried with backoff.
 - [ ] Every interaction gets a callback within 3 s (`defer` for slow work, then a follow-up); errors still answer (for example an ephemeral "Something went wrong").
 - [ ] `429` waits `retry_after_ms`; retried POSTs carry an `Idempotency-Key`.
 - [ ] Unknown events, ops, fields and enum values are ignored.

@@ -5,8 +5,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	mathrand "math/rand/v2"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -101,12 +104,87 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 	}
 }
 
-// PutCommands replaces the bot's slash commands. Call it after every ready.
+// IsTemporary reports whether a REST error may go away on its own: a
+// network failure, a timeout, or a 408, 429, 500, 502, 503 or 504 answer.
+// Validation and permission errors (400, 403, 409, …) are not temporary.
+// A cancelled context is not either: the caller stopped.
+func IsTemporary(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var ae *APIError
+	if errors.As(err, &ae) {
+		switch ae.Status {
+		case http.StatusRequestTimeout, http.StatusTooManyRequests, http.StatusInternalServerError,
+			http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return true
+		}
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return true
+	}
+	var ue *url.Error
+	var ne net.Error
+	return errors.As(err, &ue) || errors.As(err, &ne)
+}
+
+// CommandsRejectedError is returned by RegisterCommands when the server
+// refused the command set itself (invalid fields, a taken name, a bot that
+// isn't approved): retrying the same set can't help. Errors maps field
+// paths such as "0.options.1.name" to what is wrong.
+type CommandsRejectedError struct{ *APIError }
+
+func (e *CommandsRejectedError) Error() string {
+	return "orbitalbot: commands rejected: " + e.APIError.Error()
+}
+
+func (e *CommandsRejectedError) Unwrap() error { return e.APIError }
+
+// PutCommands replaces the bot's slash commands, once. Most bots want
+// RegisterCommands, which retries.
 func (c *Client) PutCommands(ctx context.Context, cmds []Command) error {
 	if cmds == nil {
 		cmds = []Command{}
 	}
 	return c.Do(ctx, http.MethodPut, "/commands", cmds, nil)
+}
+
+// RegisterCommands replaces the bot's slash commands, retrying temporary
+// failures (IsTemporary) with exponential backoff (1 s doubling to 1 min)
+// until it succeeds or ctx ends. Call it from OnReady with the handler's
+// ctx: it then stops when that connection closes, and the next ready
+// starts again. A refused command set comes back as *CommandsRejectedError;
+// a cancelled ctx as ctx.Err().
+func (c *Client) RegisterCommands(ctx context.Context, cmds []Command) error {
+	delay := c.retryBase
+	for attempt := 1; ; attempt++ {
+		err := c.PutCommands(ctx, cmds)
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !IsTemporary(err) {
+			var ae *APIError
+			if errors.As(err, &ae) {
+				return &CommandsRejectedError{APIError: ae}
+			}
+			return err
+		}
+		wait := delay
+		if delay >= 4 {
+			wait += mathrand.N(delay / 4)
+		}
+		c.log.Printf("registering commands failed (attempt %d): %v; retrying in %s", attempt, err, wait.Round(100*time.Millisecond))
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+		delay = min(delay*2, c.retryMax)
+	}
 }
 
 // SendMessage posts a message into a room.

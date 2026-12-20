@@ -108,6 +108,48 @@ func TestRegistersCommandsOnReady(t *testing.T) {
 	}
 }
 
+// A server that fails twice is retried without a gateway reconnect.
+func TestRetriesCommandRegistration(t *testing.T) {
+	var puts int
+	srv := &fakeServer{status: func(string) int {
+		puts++
+		if puts <= 2 {
+			return http.StatusServiceUnavailable
+		}
+		return http.StatusOK
+	}}
+	logs := &strings.Builder{}
+	b := newTestBot(t, srv, &fakeSearcher{})
+	b.log = log.New(logs, "", 0)
+	b.OnReady(context.Background(), &orbitalbot.Ready{})
+	if n := len(srv.recorded()); n != 3 {
+		t.Fatalf("PUT /commands calls = %d, want 3", n)
+	}
+	if !strings.Contains(logs.String(), "registered 2 commands") {
+		t.Errorf("logs = %q", logs.String())
+	}
+}
+
+// A rejected command set is reported once, with its field errors.
+func TestReportsRejectedCommands(t *testing.T) {
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"code":"command_name_taken","message":"taken","errors":{"name":"hltb"}}`)
+	}))
+	t.Cleanup(hs.Close)
+	c, err := orbitalbot.New(orbitalbot.Options{BaseURL: hs.URL, Token: testToken, Logger: log.New(io.Discard, "", 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs := &strings.Builder{}
+	b := &Bot{api: c, search: &fakeSearcher{}, log: log.New(logs, "", 0)}
+	b.OnReady(context.Background(), &orbitalbot.Ready{})
+	if got := logs.String(); !strings.Contains(got, "commands rejected") || !strings.Contains(got, "command_name_taken") ||
+		!strings.Contains(got, "hltb") {
+		t.Errorf("logs = %q", got)
+	}
+}
+
 func TestDefersThenPostsPublicCard(t *testing.T) {
 	srv := &fakeServer{}
 	s := &fakeSearcher{games: []Game{eldenRing}}

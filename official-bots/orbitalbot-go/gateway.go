@@ -6,18 +6,32 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
 )
 
-// maxFrameBytes is the gateway's frame limit (16 KiB).
-const maxFrameBytes = 16 << 10
+// Frame limits differ by direction: the server reads frames of at most
+// 16 KiB, but sends up to 8 MiB (ready carries every registered command).
+const (
+	maxIncomingFrameBytes = 8 << 20
+	maxOutgoingFrameBytes = 16 << 10
+)
 
-const writeTimeout = 10 * time.Second
+const (
+	writeTimeout = 10 * time.Second
+	// defaultHelloTimeout bounds the wait for hello after the upgrade.
+	defaultHelloTimeout = 15 * time.Second
+)
+
+// errHeartbeatNotAcked ends a session whose server stopped acknowledging
+// heartbeats (a half-open connection).
+var errHeartbeatNotAcked = errors.New("heartbeat not acknowledged")
 
 // Close codes after which reconnecting can't help: fix the cause first.
 var fatalCloseCodes = map[int]string{
@@ -97,7 +111,9 @@ type sessionResult struct {
 	ready  bool // the session reached ready
 }
 
-// session runs one gateway connection until it closes.
+// session runs one gateway connection until it closes. It ends early, and
+// Run reconnects, when a heartbeat goes unacknowledged, a heartbeat can't be
+// written, or the server stays silent for two and a half intervals.
 func (c *Client) session(ctx context.Context) sessionResult {
 	wsURL := "ws" + strings.TrimPrefix(c.baseURL, "http") + "/api/bot/v1/gateway?v=1"
 	header := http.Header{"Authorization": {"Bot " + c.token}}
@@ -111,10 +127,31 @@ func (c *Client) session(ctx context.Context) sessionResult {
 		}
 		return sessionResult{err: err}
 	}
-	ws.SetReadLimit(maxFrameBytes)
+	ws.SetReadLimit(maxIncomingFrameBytes)
 
+	// sctx is this connection's lifetime: cancelling it closes the socket,
+	// which ends the read loop below.
 	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	var (
+		failOnce  sync.Once
+		failMu    sync.Mutex
+		failCause error
+	)
+	fail := func(err error) {
+		failOnce.Do(func() {
+			failMu.Lock()
+			failCause = err
+			failMu.Unlock()
+			cancel()
+		})
+	}
+	cause := func() error {
+		failMu.Lock()
+		defer failMu.Unlock()
+		return failCause
+	}
+
 	var wmu sync.Mutex
 	write := func(op string, d any) error {
 		f := map[string]any{"op": op}
@@ -125,12 +162,14 @@ func (c *Client) session(ctx context.Context) sessionResult {
 		if err != nil {
 			return err
 		}
+		if len(b) > maxOutgoingFrameBytes {
+			return fmt.Errorf("orbitalbot: %s frame is %d bytes, over the gateway's %d", op, len(b), maxOutgoingFrameBytes)
+		}
 		wmu.Lock()
 		defer wmu.Unlock()
 		_ = ws.SetWriteDeadline(time.Now().Add(writeTimeout))
 		return ws.WriteMessage(websocket.TextMessage, b)
 	}
-	// Closing the socket ends the read loop below.
 	go func() {
 		<-sctx.Done()
 		if ctx.Err() != nil {
@@ -142,17 +181,40 @@ func (c *Client) session(ctx context.Context) sessionResult {
 		_ = ws.Close()
 	}()
 
+	// Until hello, wait at most helloTimeout; after it, the server sends at
+	// least a heartbeat_ack per interval, so silence means a dead link.
+	_ = ws.SetReadDeadline(time.Now().Add(c.helloTimeout))
+	var silence time.Duration
+	var acked atomic.Bool
+	acked.Store(true) // nothing sent yet
+
 	res := sessionResult{}
 	for {
 		_, data, err := ws.ReadMessage()
 		if err != nil {
 			var ce *websocket.CloseError
-			if errors.As(err, &ce) {
+			var ne net.Error
+			switch {
+			case cause() != nil:
+				res.err = cause()
+			case errors.As(err, &ce):
 				res.code, res.reason = ce.Code, ce.Text
-			} else {
+			case errors.As(err, &ne) && ne.Timeout():
+				if silence == 0 {
+					res.err = fmt.Errorf("no hello within %s", c.helloTimeout)
+				} else {
+					res.err = fmt.Errorf("gateway silent for %s", silence)
+				}
+			default:
 				res.err = err
 			}
 			return res
+		}
+		if silence > 0 {
+			_ = ws.SetReadDeadline(time.Now().Add(silence))
+			// Any frame shows the link is alive: a heartbeat_ack can queue
+			// behind a large ready on a slow link.
+			acked.Store(true)
 		}
 		var f Frame
 		if err := json.Unmarshal(data, &f); err != nil {
@@ -160,16 +222,23 @@ func (c *Client) session(ctx context.Context) sessionResult {
 		}
 		switch f.Op {
 		case OpHello:
+			if silence > 0 {
+				continue // one heartbeat loop per connection
+			}
 			var h Hello
 			_ = json.Unmarshal(f.D, &h)
 			interval := time.Duration(h.HeartbeatIntervalMS) * time.Millisecond
 			if interval <= 0 {
 				interval = 30 * time.Second
 			}
-			go heartbeat(sctx, interval, write)
+			silence = 2*interval + interval/2
+			_ = ws.SetReadDeadline(time.Now().Add(silence))
+			go heartbeat(sctx, interval, &acked, write, fail)
 			if err := write(OpIdentify, identify{Intents: c.intents, Client: c.info}); err != nil {
 				return sessionResult{err: err}
 			}
+		case OpHeartbeatAck:
+			// Counted above, with every frame.
 		case OpReady:
 			var r Ready
 			if err := json.Unmarshal(f.D, &r); err != nil {
@@ -181,7 +250,7 @@ func (c *Client) session(ctx context.Context) sessionResult {
 			for _, w := range r.Warnings {
 				c.log.Printf("server warning: %s", w)
 			}
-			c.emitReady(ctx, &r)
+			c.emitReady(sctx, &r)
 		case OpDispatch:
 			c.emit(ctx, f.T, f.D)
 		case OpReconnect:
@@ -189,12 +258,15 @@ func (c *Client) session(ctx context.Context) sessionResult {
 			res.code = 4000
 			return res
 		default:
-			// heartbeat_ack, and ops newer than this client: ignore.
+			// Ops newer than this client: ignore.
 		}
 	}
 }
 
-func heartbeat(ctx context.Context, every time.Duration, write func(string, any) error) {
+// heartbeat sends a heartbeat every interval. A heartbeat still
+// unacknowledged (no frame at all came since) when the next is due, or one that can't be written, ends
+// the session through fail.
+func heartbeat(ctx context.Context, every time.Duration, acked *atomic.Bool, write func(string, any) error, fail func(error)) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
@@ -202,7 +274,12 @@ func heartbeat(ctx context.Context, every time.Duration, write func(string, any)
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if write(OpHeartbeat, nil) != nil {
+			if !acked.Swap(false) {
+				fail(errHeartbeatNotAcked)
+				return
+			}
+			if err := write(OpHeartbeat, nil); err != nil {
+				fail(fmt.Errorf("heartbeat failed: %w", err))
 				return
 			}
 		}

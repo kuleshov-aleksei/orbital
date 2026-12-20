@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://orbital.local/bot-api/v1/gateway.schema.json",
   "title": "Orbital Bot API v1 gateway frames",
-  "description": "Every WebSocket text frame on GET /api/bot/v1/gateway is one Frame. Flow: server sends hello; the bot sends identify within 10 s (with the token in it, or in the upgrade's Authorization: Bot <token> header); the server answers ready; the bot sends heartbeat every heartbeat_interval_ms and gets heartbeat_ack; events arrive as dispatch frames. Missed events are lost: a reconnect gets a fresh ready snapshot, nothing is replayed. Ignore unknown ops, events and fields. Types are in schemas.json.",
+  "description": "Every WebSocket text frame on GET /api/bot/v1/gateway is one Frame. Flow: server sends hello; the bot sends identify within 10 s (with the token in it, or in the upgrade's Authorization: Bot <token> header); the server answers ready; the bot sends heartbeat every heartbeat_interval_ms and gets heartbeat_ack; events arrive as dispatch frames. Frames the bot sends are at most 16 KiB; frames from the server can be up to 8 MiB (ready carries every registered command). Missed events are lost: a reconnect gets a fresh ready snapshot, nothing is replayed. Ignore unknown ops, events and fields. Types are in schemas.json.",
   "type": "object",
   "required": ["op"],
   "oneOf": [
