@@ -775,7 +775,14 @@ func (s *BotService) AnswerTransfer(userID, botID string, accept bool) (*BotView
 		s.send(t.FromID, "bot_updated", map[string]string{"bot_id": botID})
 		return nil, nil
 	}
-	ok, err := s.repo.AcceptTransfer(botID, userID)
+	// The old owner's token must stop working: replace it with one nobody
+	// holds. The new owner regenerates a token from the portal.
+	_, hash, err := newBotToken(botID)
+	if err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
+	ok, err := s.repo.AcceptTransfer(botID, userID, hash, s.now().UTC())
 	s.mu.Unlock()
 	if err != nil {
 		return nil, fmt.Errorf("failed to transfer bot: %w", err)
@@ -783,6 +790,7 @@ func (s *BotService) AnswerTransfer(userID, botID string, accept bool) (*BotView
 	if !ok {
 		return nil, ErrBotNotFound
 	}
+	s.fireKick(botID, BotCloseTokenRegenerated, "bot transferred")
 	bot, user, err := s.load(botID)
 	if err != nil {
 		return nil, err

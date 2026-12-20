@@ -47,7 +47,7 @@ Close codes. Don't reconnect after these (fix the cause first):
 | 4003 | Suspended by the server owner |
 | 4004 | An intent is unknown or not approved |
 | 4010 | Unsupported `?v=` version |
-| 4011 | The token was regenerated |
+| 4011 | The token was regenerated, or the bot moved to a new owner |
 | 4012 | The bot was deleted |
 
 Any other close (`4000` unknown error, `4005` another connection took over, `4006` identify timeout, `4007` heartbeat timeout, `4008` identify rate limit, network errors): reconnect with backoff, waiting at least 5.5 s between identifies and up to ~30 s.

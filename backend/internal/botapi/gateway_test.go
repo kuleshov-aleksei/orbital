@@ -27,12 +27,19 @@ type fakeBots struct {
 	commands []models.BotCommand
 	// The bot account's custom status (fakeProfile writes it).
 	status, statusEmoji string
+	// onCommands runs when the gateway loads commands for READY.
+	onCommands func()
 }
 
 func (f *fakeBots) Commands(string) ([]models.BotCommand, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	return append([]models.BotCommand{}, f.commands...), nil
+	hook := f.onCommands
+	cmds := append([]models.BotCommand{}, f.commands...)
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return cmds, nil
 }
 
 // SetCommands validates like the service; "taken" is another bot's name.
@@ -405,4 +412,22 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("condition not met in time")
+}
+
+// An event that arrives while READY is being built goes out after READY,
+// numbered from 1.
+func TestGatewayDispatchWaitsForReady(t *testing.T) {
+	f := newGW(t, models.BotStatusApproved)
+	f.bots.mu.Lock()
+	f.bots.onCommands = func() {
+		if c := f.gw.get(testBotID); c != nil {
+			c.dispatch("test_event", map[string]string{"x": "1"})
+		}
+	}
+	f.bots.mu.Unlock()
+	ws, _ := f.connect(t) // fails unless the first frame after hello is READY
+	fr := read(t, ws)
+	if fr.Op != OpDispatch || fr.T != "test_event" || fr.S != 1 {
+		t.Fatalf("held-back dispatch: %+v", fr)
+	}
 }

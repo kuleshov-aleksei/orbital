@@ -349,7 +349,7 @@ func TestBotRegenerateTokenRevokesOld(t *testing.T) {
 
 func TestBotTransferNeedsAcceptance(t *testing.T) {
 	f := newBotFixture(t)
-	v, _ := f.create(t, 0)
+	v, oldToken := f.create(t, 0)
 	if _, err := f.svc.OfferTransfer(botOwnerID, v.ID, botGuestID); !errors.Is(err, ErrBotInvalid) {
 		t.Errorf("offer to a guest: %v", err)
 	}
@@ -379,6 +379,17 @@ func TestBotTransferNeedsAcceptance(t *testing.T) {
 	if _, err := f.svc.GetOwned(botOtherID, v.ID); err != nil {
 		t.Errorf("new owner: %v", err)
 	}
+	// The old owner's token and live connection end with the transfer.
+	if _, _, err := f.svc.Authenticate(oldToken); !errors.Is(err, ErrBotAuth) {
+		t.Errorf("old owner's token still works after transfer: %v", err)
+	}
+	if !f.kicked(v.ID, BotCloseTokenRegenerated) {
+		t.Error("gateway connection not closed on transfer")
+	}
+	_, newToken, err := f.svc.RegenerateToken(botOtherID, v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// Declined: nothing changes.
 	if _, err := f.svc.OfferTransfer(botOtherID, v.ID, botOwnerID); err != nil {
 		t.Fatal(err)
@@ -388,6 +399,9 @@ func TestBotTransferNeedsAcceptance(t *testing.T) {
 	}
 	if _, err := f.svc.GetOwned(botOtherID, v.ID); err != nil {
 		t.Errorf("declined transfer moved the bot: %v", err)
+	}
+	if _, _, err := f.svc.Authenticate(newToken); err != nil {
+		t.Errorf("declined transfer revoked the token: %v", err)
 	}
 }
 

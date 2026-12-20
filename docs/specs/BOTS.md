@@ -61,7 +61,7 @@ Part of the stable contract.
 | 4007 | `heartbeat_timeout` | Two and a half intervals without a heartbeat |
 | 4008 | `rate_limited` | More than one `identify` per 5 s |
 | 4010 | `unsupported_version` | The requested API version is not served |
-| 4011 | `token_regenerated` | The owner made a new token. Don't retry with the old one |
+| 4011 | `token_regenerated` | The owner made a new token, or the bot moved to a new owner. Don't retry with the old one |
 | 4012 | `deleted` | The bot was deleted |
 
 ### 2.4 Intents and events
@@ -258,7 +258,7 @@ Settings → Developer (`frontend/src/components/settings/DeveloperSettings.vue`
 - **Create:** name (the bot's nickname, same rules as users), avatar (the avatar service), description (≤ 400 characters), privacy policy and terms URLs (https), requested permissions and intents. The bot starts `pending`; the token is shown once in a modal with a copy button. There is no limit on how many bots a user owns.
 - **Edit:** all of the above. Requesting more permissions or intents goes to review (§6).
 - **Regenerate token:** shows the new token once and closes the live connection (`4011`).
-- **Transfer ownership:** to a signed-in, non-guest user, who must **accept** it (notification + a pending transfer in their portal). It can be cancelled before then.
+- **Transfer ownership:** to a signed-in, non-guest user, who must **accept** it (notification + a pending transfer in their portal). It can be cancelled before then. Accepting replaces the token (the old owner's stops working) and closes the live gateway with `4011`; the new owner regenerates a token to run the bot.
 - **Delete:** with confirmation (§10).
 - **Docs and AI agents:** the page links the server's Bot API docs (`/api/bot/v1/docs/llms.txt`). Each bot's panel has a "Build it with an AI agent" card: the owner describes what the bot should do (starts from the description, not saved) and copies a prompt for their coding agent (`services/botAgentPrompt.ts`). The prompt names the server, the docs URL, the bot's id, status, approved intents and permissions (wire names) and anything waiting for review, and tells the agent to read the token from `ORBITAL_BOT_TOKEN`. It never contains the token.
 

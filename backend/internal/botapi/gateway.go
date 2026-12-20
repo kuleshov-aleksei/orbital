@@ -113,8 +113,12 @@ type conn struct {
 	roomsMu sync.Mutex
 	rooms   map[string]Room
 
-	seqMu sync.Mutex
-	seq   int64
+	// seqMu guards seq and the dispatches held back until READY is queued
+	// (the connection is registered before its READY snapshot is built).
+	seqMu     sync.Mutex
+	seq       int64
+	readySent bool
+	pending   [][]byte
 
 	// What the bot last heard about its access (ready or
 	// bot_permissions_update), so unchanged access isn't re-sent.
@@ -130,11 +134,20 @@ type conn struct {
 }
 
 func (c *conn) frame(f Frame) bool {
+	data, ok := encodeFrame(f)
+	return ok && c.enqueue(data)
+}
+
+func encodeFrame(f Frame) ([]byte, bool) {
 	data, err := json.Marshal(f)
 	if err != nil {
 		log.Printf("[BotGateway] Failed to encode %s: %v", f.Op, err)
-		return false
+		return nil, false
 	}
+	return data, true
+}
+
+func (c *conn) enqueue(data []byte) bool {
 	select {
 	case c.send <- data:
 		return true
@@ -152,7 +165,39 @@ func (c *conn) dispatch(event string, data any) bool {
 	c.seqMu.Lock()
 	defer c.seqMu.Unlock()
 	c.seq++
-	return c.frame(Frame{Op: OpDispatch, T: event, S: c.seq, D: data})
+	f := Frame{Op: OpDispatch, T: event, S: c.seq, D: data}
+	if c.readySent {
+		return c.frame(f)
+	}
+	// Before READY: encode now (data may change later) and hold it back.
+	enc, ok := encodeFrame(f)
+	if !ok {
+		return false
+	}
+	if len(c.pending) >= sendBuffer {
+		c.closeWith(CloseUnknownError, "send buffer full")
+		return false
+	}
+	c.pending = append(c.pending, enc)
+	return true
+}
+
+// sendReady queues the READY frame, then the dispatches that came in while
+// it was being built, in order.
+func (c *conn) sendReady(ready any) {
+	c.seqMu.Lock()
+	defer c.seqMu.Unlock()
+	if !c.frame(Frame{Op: OpReady, D: ready}) {
+		c.pending = nil
+		return
+	}
+	c.readySent = true
+	for _, data := range c.pending {
+		if !c.enqueue(data) {
+			break
+		}
+	}
+	c.pending = nil
 }
 
 // closeWith sends a close frame with a code and ends the connection. Safe
@@ -277,7 +322,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			c.rooms[r.ID] = r
 		}
 	}
-	c.frame(Frame{Op: OpReady, D: ready})
+	c.sendReady(ready)
 	c.roomsMu.Unlock()
 	if g.presence != nil {
 		g.presence.BotConnected(user)

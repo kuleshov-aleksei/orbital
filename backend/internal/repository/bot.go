@@ -212,10 +212,11 @@ func (r *BotRepository) DeleteTransfer(botID string) error {
 	return err
 }
 
-// AcceptTransfer moves the bot to its new owner and drops the transfer, in
-// one transaction. It reports false when the transfer is gone or was not
-// offered to toID.
-func (r *BotRepository) AcceptTransfer(botID, toID string) (bool, error) {
+// AcceptTransfer moves the bot to its new owner, replaces its token hash
+// (the old owner's token must stop working) and drops the transfer, in one
+// transaction. It reports false when the transfer is gone or was not offered
+// to toID.
+func (r *BotRepository) AcceptTransfer(botID, toID string, tokenHash []byte, tokenCreatedAt time.Time) (bool, error) {
 	ok := false
 	err := r.db.Transaction(func(tx *sql.Tx) error {
 		res, err := tx.Exec(`DELETE FROM bot_ownership_transfers WHERE bot_id = ? AND to_id = ?`, botID, toID)
@@ -225,7 +226,8 @@ func (r *BotRepository) AcceptTransfer(botID, toID string) (bool, error) {
 		if n, _ := res.RowsAffected(); n == 0 {
 			return nil
 		}
-		if _, err := tx.Exec(`UPDATE bots SET owner_id = ? WHERE user_id = ?`, toID, botID); err != nil {
+		if _, err := tx.Exec(`UPDATE bots SET owner_id = ?, token_hash = ?, token_created_at = ? WHERE user_id = ?`,
+			toID, tokenHash, tokenCreatedAt.UnixMilli(), botID); err != nil {
 			return err
 		}
 		ok = true

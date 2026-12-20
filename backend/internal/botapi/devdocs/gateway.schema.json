@@ -149,7 +149,7 @@
     "4007": "heartbeat_timeout",
     "4008": "rate_limited: at most one identify per 5 s",
     "4010": "unsupported_version: the ?v= version is not served",
-    "4011": "token_regenerated: don't retry with the old token",
+    "4011": "token_regenerated (or the bot changed owner): don't retry with the old token",
     "4012": "deleted: the bot was deleted"
   }
 }
