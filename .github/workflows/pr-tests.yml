@@ -49,6 +49,32 @@ jobs:
           CGO_ENABLED: "1"
         run: go test -count=1 ./...
 
+  # Official bots (official-bots/README.md): one entry per Go module. They
+  # never call their real upstream in tests.
+  official-bots:
+    name: Official bots unit tests (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [orbitalbot-go, hltb]
+    defaults:
+      run:
+        working-directory: official-bots/${{ matrix.module }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: official-bots/${{ matrix.module }}/go.mod
+          cache-dependency-path: official-bots/${{ matrix.module }}/go.sum
+
+      - name: Run unit tests
+        run: go test -count=1 -race ./...
+
   frontend:
     name: Frontend unit tests
     runs-on: ubuntu-latest

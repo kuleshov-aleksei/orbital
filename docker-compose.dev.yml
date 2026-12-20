@@ -108,3 +108,33 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+
+  # Official bots (official-bots/README.md), built from source. Profile "bots":
+  # `make bots-up` starts them; a plain `up` doesn't. They talk to the backend
+  # of `make dev` on the host. Same hardening as production: no ports, own
+  # token only (never env_file), read-only, 512 MB / 1 CPU.
+  # HowLongToBeat bot: set HLTB_BOT_TOKEN in .env (see official-bots/hltb/README.md).
+  bot-hltb:
+    build:
+      context: ./official-bots
+      dockerfile: hltb/Dockerfile
+    image: orbital-bot-hltb:dev
+    container_name: orbital-bot-hltb
+    profiles: ["bots"]
+    restart: unless-stopped
+    environment:
+      ORBITAL_URL: ${HLTB_ORBITAL_URL:-http://host.docker.internal:8080}
+      ORBITAL_BOT_TOKEN: ${HLTB_BOT_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+          pids: 64

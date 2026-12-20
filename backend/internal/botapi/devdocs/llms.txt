@@ -27,6 +27,8 @@
 2. The server owner reviews it. Until it is approved, the gateway closes with `4002`. Asking for more permissions or intents later goes to review again; removing them applies at once.
 3. Run the bot with `ORBITAL_URL=https://the.server ORBITAL_BOT_TOKEN=... node bot.mjs`. One running copy per bot: a second connection takes over and closes the first with `4005`.
 
+`<server>` below is the server's public `https://` URL. A bot running next to the server on a private network (say, a container on the server's Docker network) may use the backend's plain `http://host:port` instead; the gateway URL is then `ws://`. The gateway accepts any `Origin`.
+
 ## Gateway (events)
 
 One WebSocket per bot: `wss://<server>/api/bot/v1/gateway?v=1`. Every frame is a JSON text frame `{"op", "t"?, "s"?, "d"?}`. Frames are at most 16 KiB.
@@ -107,7 +109,9 @@ Errors are `{"code","message","errors"?,"retry_after_ms"?}` with the HTTP status
 
 `CreateMessage`: `{"content", "reply_to_id"?, "reply_ping"?, "upload_ids"?, "spoiler_ids"?, "poll"?, "components"?}`.
 
-- `content`: Markdown, at most 2000 characters. Mention a user with `<@user_id>` and a role with `<@&role_id>`; those ping like a member's mention.
+- `content`: at most 2000 characters of Orbital's markup. Inline: `**bold**`, `*italic*` / `_italic_`, `~~strike~~`, `||spoiler||`, `` `code` ``, masked links `[text](https://example.com)` (http and https only), and bare URLs. Blocks (whole lines): fenced code, headings `#` to `###`, quotes `> `, one-level lists `- ` / `1. `, pipe tables. No images or HTML. A backslash escapes a marker (`` \* \_ \~ \| \` \[ \] \< ``; and `# > - .` at the start of a line), so escape names you didn't write. The same markup works in `text` components.
+- Mention a user with `<@user_id>` and a role with `<@&role_id>`; those ping like a member's mention.
+- URLs in `content` (not in components) get a link preview card. `<https://…>` (in angle brackets) or a link inside `||spoiler||` gets none: use it when your components already show the link.
 - Reply with `reply_to_id`; `reply_ping: false` keeps the reply from pinging the author.
 - Files: upload first (`POST /rooms/{id}/attachments`), then send the `upload_id`s in the same room.
 - Polls: `poll` is a `PollCreate` (`question`, `options`, ...; see `schemas.json`).
@@ -124,6 +128,7 @@ Register the full set with `PUT /commands` after **every** `ready` (it replaces 
 - `name`: `^[a-z0-9_-]{1,32}$`, unique; names of the app's built-in commands are refused. At most 50 commands, 25 options each, 25 `choices` per option, descriptions up to 100 characters.
 - Option `type`: `string`, `integer`, `number`, `boolean`, `user`, `channel`, `role` (the last three carry an id). `choices`, `min_value` / `max_value`, `min_length` / `max_length` constrain input; the app validates before sending.
 - `default_permission`: permission bits the user needs in the channel (0: anyone who may send messages there).
+- Typing `/name some text` fills the first `string` option with `some text`, so put the main free-text option first: `/hltb elden ring` works without a form.
 
 ## Interactions
 
@@ -139,12 +144,33 @@ Answer **within 3 s** with `POST /interactions/{id}/{token}/callback` and `Inter
 | `type` | Effect |
 |---|---|
 | `reply` | Post an answer: `content`, `components`, `poll`, `upload_ids`; `ephemeral: true` shows it only to the user (never stored) |
-| `defer` | Show "thinking..."; then send the answer with `POST /interactions/{token}/followups` within 15 minutes |
+| `defer` | Show "thinking..." to the user; then send the answer with `POST /interactions/{token}/followups` within 15 minutes. `ephemeral: true` makes the follow-ups default to ephemeral |
 | `update_message` | Button clicks only: replace the clicked message's `content` / `components` |
 | `defer_update` | Button clicks only: acknowledge without a visible change |
 | `modal` | Open a form: `custom_id`, `title`, `components` of `text_input` |
 
 Without an answer in 3 s the user sees "the bot didn't respond". Slow work: `defer` first, then follow up. An interaction can be answered once (`404 unknown_interaction` afterwards).
+
+Follow-ups (`Followup {content, ephemeral?, components?, poll?, upload_ids?, spoiler_ids?}`, answered with the `Message`) are public or ephemeral as the `defer` chose, unless they set `ephemeral` themselves. The first follow-up replaces the "thinking..." line. So a public `defer` can still end in an ephemeral "nothing found" that only the user sees.
+
+### Example: a command that calls a slow outside service
+
+A `/weather city:Oslo` command, where the weather service can take seconds:
+
+```jsonc
+// 1. dispatch interaction_create
+{"id": "i0Yt3kP9", "token": "tok-RpQ2", "type": "command", "room_id": "20261110145113MiTbtB",
+ "user": {"id": "qkUrdzLDoqslx8EEy2cM7Q==", "name": "Alice", "is_bot": false},
+ "command": "weather", "options": [{"name": "city", "type": "string", "value": "Oslo"}], "created_at_ts": 1797000000000}
+// 2. at once: POST /interactions/i0Yt3kP9/tok-RpQ2/callback  -> 204
+{"type": "defer"}
+// 3a. found: POST /interactions/tok-RpQ2/followups (public, like the defer)  -> 201 Message
+{"content": "Oslo: 4 °C, light rain", "components": [{"type": "container", "children": [{"type": "text", "content": "### Oslo\n**4 °C**, light rain"}]}]}
+// 3b. not found or the service failed: only Alice sees it
+{"content": "No city called “Olso”.", "ephemeral": true}
+```
+
+Give the outside call a timeout (well under the 15 minutes), and always send one of 3a / 3b.
 
 ## Components
 
@@ -156,6 +182,25 @@ Messages can carry `components` (a tree), always together with a plain-text `con
 - `text_input` (modals only): `custom_id`, `label`, `style` `short` / `paragraph`, `required`, `min_length`, `max_length`, `placeholder`, `value`.
 
 Limits: 40 components, nesting depth 3, 5 buttons per row, `custom_id` up to 100 characters, button labels up to 80, 10 gallery items. Put state you need on a click into the `custom_id` (for example `roll:20`); the bot gets it back.
+
+## Porting the client to another language
+
+[examples/orbital-bot.mjs](examples/orbital-bot.mjs) is the reference. What a port must get right:
+
+- A WebSocket client library (no subprotocol). Send the token in the upgrade's `Authorization: Bot <token>` header if the library can set headers, else in `identify`.
+- Start the heartbeat timer on `hello`, with its interval; send `identify` right after it (within 10 s).
+- Allow incoming frames of 16 KiB; ignore ops, events and fields you don't know; decode `value` of command options by their `type`.
+- Treat the fatal close codes above as final; reconnect after anything else, never sooner than 5.5 s after the last identify, backing off to ~30 s, and reset the backoff after a `ready`.
+- REST: retry `429` after `retry_after_ms`, reusing the same `Idempotency-Key`; URL-encode ids in paths.
+
+A Go port, used by the official bots, is at https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go.
+
+## Running a bot
+
+- Run exactly one copy. Pass it only its token and server URL (not your whole environment file).
+- **Don't exit on a fatal close code or a missing token:** log why and wait. Under a restart policy (systemd, `docker restart: unless-stopped`) an exiting bot is restarted in a loop and keeps hitting the identify limit.
+- A bot needs no open port: it only connects out. Cap its memory and CPU; most bots need little.
+- Log errors, not what users typed.
 
 ## Permission bits
 
@@ -182,9 +227,9 @@ Treat unknown bits as permissions you don't need to understand.
 
 - [ ] Token and server URL come from the environment; nothing prints the token.
 - [ ] Identify asks only for approved intents (`ready.granted_intents` confirms them).
-- [ ] Heartbeats follow `heartbeat_interval_ms`; `reconnect` frames and closes reconnect with backoff; the fatal codes above stop the bot with a clear message.
+- [ ] Heartbeats follow `heartbeat_interval_ms`; `reconnect` frames and closes reconnect with backoff; the fatal codes above stop the bot with a clear message (and it waits instead of exiting).
 - [ ] `PUT /commands` runs after every `ready`.
-- [ ] Every interaction gets a callback within 3 s (`defer` for slow work); errors still answer (for example an ephemeral "Something went wrong").
+- [ ] Every interaction gets a callback within 3 s (`defer` for slow work, then a follow-up); errors still answer (for example an ephemeral "Something went wrong").
 - [ ] `429` waits `retry_after_ms`; retried POSTs carry an `Idempotency-Key`.
 - [ ] Unknown events, ops, fields and enum values are ignored.
 - [ ] Messages from bots are ignored unless meant otherwise.

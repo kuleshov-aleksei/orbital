@@ -1,4 +1,4 @@
-.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots screenshots-seed ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
+.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots test-official-bots lint-official-bots bots-up bots-down screenshots-seed ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
 
 # Default target
 help:
@@ -19,6 +19,8 @@ help:
 	@echo "  ota-reset         - Clear local desktop OTA state (bundles, state.json, updater cache)"
 	@echo "  e2e-textchat      - Live text channel check on a throwaway backend + index (starts Meilisearch + Garage)"
 	@echo "  e2e-bots          - Live Bot API check (scripted bots, example dice bot) on a throwaway backend"
+	@echo "  test-official-bots - Unit tests of the official bots (official-bots/)"
+	@echo "  bots-up / bots-down - Build and start / stop the official bots against make dev"
 	@echo "  screenshots-seed  - Seeded demo server for screenshots on a throwaway backend (frontend on :3090)"
 	@echo "  meili-up          - Start the dev Meilisearch container (text channels)"
 	@echo "  meili-down        - Stop the dev Meilisearch container"
@@ -159,6 +161,7 @@ lint:
 	cd electron && pnpm run typecheck
 	@echo "Running backend linter..."
 	cd backend && golangci-lint run
+	@$(MAKE) --no-print-directory lint-official-bots
 
 # Release quality gate (same checks the release Dockerfiles run)
 check:
@@ -280,6 +283,22 @@ mail-up:
 
 mail-down:
 	docker-compose -f docker-compose.dev.yml stop mailpit
+
+# Official bots (official-bots/README.md): every Go module under official-bots/.
+OFFICIAL_GO_BOTS := $(patsubst %/go.mod,%,$(wildcard official-bots/*/go.mod))
+
+test-official-bots:
+	@for m in $(OFFICIAL_GO_BOTS); do echo "Testing $$m..."; (cd $$m && go test -count=1 -race ./...) || exit 1; done
+
+lint-official-bots:
+	@for m in $(OFFICIAL_GO_BOTS); do echo "Linting $$m..."; (cd $$m && golangci-lint run ./...) || exit 1; done
+
+# Builds and starts the official bots against `make dev` (tokens from .env).
+bots-up:
+	docker-compose -f docker-compose.dev.yml --profile bots up -d --build bot-hltb
+
+bots-down:
+	docker-compose -f docker-compose.dev.yml --profile bots stop bot-hltb
 
 # Backend integration tests (build tag `integration`), e.g. the Meilisearch
 # engine. Not part of PR CI; each test uses its own throwaway index.

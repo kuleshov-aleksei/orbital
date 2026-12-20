@@ -157,6 +157,8 @@
         you join or leave a voice room it can see, and get the member list (member IDs, nicknames,
         avatars and roles) with changes to it. What a bot's operator does with this is covered by
         the bot's own privacy policy, linked from its profile; we don't control it.
+        <strong>Official bots</strong> are the exception: we run them on our own servers, and this
+        policy covers them.
       </li>
       <li>
         <strong>Shared themes</strong> are checked by the server owner before they appear in the
@@ -189,6 +191,11 @@
         chat.
       </li>
       <li><strong>YouTube</strong>, which serves a video only after you press play.</li>
+      <li>
+        <strong>HowLongToBeat</strong>, which receives the game names you look up with our official
+        HowLongToBeat bot (its /hltb and /howlongtobeat commands). The bot sends only the game name,
+        from our server, so HowLongToBeat doesn't see you.
+      </li>
     </ul>
     <p>
       GIFs and YouTube videos load straight from those companies to your device, so they see your IP

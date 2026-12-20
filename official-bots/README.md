@@ -1,0 +1,87 @@
+# Official bots
+
+Bots we write, ship and run with Orbital itself. They use the public Bot API (`/api/bot/v1`, docs served at `<server>/api/bot/v1/docs/llms.txt`, source in `backend/internal/botapi/devdocs/`) exactly as an outside bot does: no internal endpoints, no database access, no shortcuts. If an official bot needs something the API lacks, add it to the API (and its public docs) first.
+
+| Bot | Commands | Intents | Permissions |
+|---|---|---|---|
+| [`hltb`](hltb/README.md) | `/howlongtobeat`, `/hltb <query>` | `interactions` | `view_room`, `send_messages` |
+
+Shared code:
+
+- [`orbitalbot-go`](orbitalbot-go/): the Go client (gateway, heartbeats, reconnects, REST with 429 retries and idempotency keys). A port of `devdocs/examples/orbital-bot.mjs`.
+
+## Rules
+
+1. **One directory per bot**, `official-bots/<name>/`, a short lowercase name. It is its own module (`go.mod` with module `github.com/kuleshov-aleksei/orbital/official-bots/<name>`, or `package.json`, …), so its dependencies never touch the backend's. A Go bot imports the shared client with a `replace` directive:
+
+   ```
+   require github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go v0.0.0
+   replace github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go => ../orbitalbot-go
+   ```
+
+   Keep the `go` line at the minor release (`go 1.27.0`) and put the current patch in `toolchain go1.27.x`: the builder image runs with `GOTOOLCHAIN=local`, so a `go 1.27.4` line fails on a host whose cached `golang:1.27-alpine` is older.
+
+   Bots in another language follow the same rules; a Node bot can start from `backend/internal/botapi/devdocs/examples/orbital-bot.mjs`.
+2. **A `README.md` per bot** lists its commands, the intents and permissions to approve, its environment, the outside services it calls, and how to run it locally. Add it to the table above.
+3. **Least privilege.** Ask only for the intents and permissions the bot uses. Most command bots need the `interactions` intent and `view_room` + `send_messages`. A bot that needs `members`, `manage_*` or `administrator` needs a reason in its README.
+4. **Configuration from the environment.** `ORBITAL_URL` (default `http://backend:8080`) and `ORBITAL_BOT_TOKEN`. Never log the token, never put it in a URL (the Go client sends it only in the `Authorization` header).
+5. **Never exit on a refusal.** On a missing token or a fatal close code (`4001`–`4004`, `4010`–`4012`), log one clear line and wait for SIGTERM. Exiting makes `restart: unless-stopped` loop the bot against the server (and hit the identify limit). Reconnect with backoff on every other close (the shared client does).
+6. **Answer interactions within 3 s.** Anything that calls an outside service sends `defer` first, then a follow-up, with a timeout. Errors and "nothing found" answer ephemerally; never leave the user with "didn't respond".
+7. **Be polite to outside services:** a short cache, bounded concurrency, timeouts. Never log what users typed.
+8. **Privacy.** A bot that sends user data (even a search term) to a new outside service updates `frontend/src/components/legal/PrivacyPolicy.vue` (and `lastUpdated` in `legalInfo.ts`) in the same change.
+9. **Tests never hit the real outside service or a real server:** fake the upstream behind an interface and the Orbital API with `httptest`.
+
+## Container
+
+`<name>/Dockerfile`, built with the context `official-bots/` (so it can copy the shared client):
+
+```sh
+docker build -f official-bots/<name>/Dockerfile official-bots
+```
+
+- Multi-stage. For Go: `golang:1.27-alpine`, `golangci-lint run` as a gate (same version as `docker/Dockerfile.backend`), `CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${VERSION}"`.
+- Runtime: a small base (`alpine:3.24` + `ca-certificates`), `USER 65534:65534`, no `EXPOSE`, nothing written to disk.
+
+## Compose
+
+Every bot is a service in **both** `docker/docker-compose.deploy.yml` and `docker-compose.dev.yml`, with this hardening:
+
+```yaml
+  bot-<name>:
+    image: orbital-bot-<name>:${VERSION}          # dev: build: {context: ./official-bots, dockerfile: <name>/Dockerfile}
+    restart: unless-stopped
+    environment:
+      - ORBITAL_URL=http://backend:8080          # dev: http://host.docker.internal:8080 + extra_hosts host-gateway
+      - ORBITAL_BOT_TOKEN=${<NAME>_BOT_TOKEN:-}
+    depends_on: [backend]                         # dev: none (the backend runs on the host)
+    networks: [orbital-network]                   # dev: the default network
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 512M, pids: 64}
+```
+
+- **No `ports:`.** Nothing reaches a bot from outside; it only connects out.
+- **Internal network only** for the backend: `http://backend:8080` on `orbital-network`. Plain HTTP is fine there; it never leaves the host.
+- **Never `env_file: .env`**: it would hand the bot every secret of the stack. Pass the bot's own token by interpolation, `<NAME>_BOT_TOKEN` in the host's `.env`.
+- Dev services carry `profiles: ["bots"]`, so `docker compose up` alone doesn't start them; `make bots-up` does.
+
+## Wiring a new bot
+
+- [ ] `official-bots/<name>/`: module, code, tests, `Dockerfile`, `README.md`; a row in the table above.
+- [ ] Both compose files (above); `<NAME>_BOT_TOKEN` in `.env.example`.
+- [ ] `.github/workflows/deploy.yml`: build `orbital-bot-<name>:${VERSION}` and add it to the image-cleanup loop.
+- [ ] `.github/workflows/pr-tests.yml`: add the module to the `official-bots` matrix (Go modules are also picked up by `make test-official-bots` and `make lint`).
+- [ ] `Makefile`: add the service to `bots-up` / `bots-down`.
+- [ ] Privacy Policy, if it calls a new outside service.
+- [ ] `docs/DEPLOYMENT.md`: the token step.
+
+## Running one
+
+1. In Orbital, Settings → Developer → New bot: the name, avatar and description users see, and the intents and permissions from the bot's README. Copy the token (shown once).
+2. The server owner approves it in Admin → Bots. Until then the gateway refuses it (`4002`) and the bot idles.
+3. Put the token in `.env` as `<NAME>_BOT_TOKEN` (production: `/opt/orbital/.env`), then `docker compose up -d bot-<name>` (dev: `make bots-up`, with `make dev` running).
+
+Tests: `make test-official-bots`. Lint: `make lint` (or `make lint-official-bots`).

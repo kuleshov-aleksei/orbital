@@ -314,3 +314,7 @@ Bots send user data to third parties (the bot operators): the content of message
   - Contract and docs tests (§4, §12).
 - **Frontend unit tests:** `services/botAgentPrompt.test.ts`.
 - **Live check:** `make e2e-bots` (`scripts/e2e-bots.mjs`) runs scripted bots and the example dice bot against a throwaway backend: review, pings, commands, ephemeral and public answers with buttons, management with live permission changes, voice, member and room events, token regeneration, and the public docs. Run it after bot changes.
+
+## 15. Official bots
+
+Bots we ship with the server live in `official-bots/<name>/`, each its own module, and run as hardened containers in both compose files (no ports, the backend over the internal network, their own token only, read-only, 512 MB / 1 CPU). They use only the public Bot API, like any outside bot. Go bots share the client in `official-bots/orbitalbot-go`. Rules, the compose template and the checklist for a new bot: [official-bots/README.md](../../official-bots/README.md). First bot: `hltb` (`/hltb`, `/howlongtobeat`).

@@ -19,6 +19,10 @@ What a bot developer needs to build a bot for an Orbital server. Every server se
 2. **Wait for review:** the server owner approves it (possibly with fewer permissions). Until then the gateway closes with `4002`.
 3. **Run it:** download `examples/orbital-bot.mjs` and `examples/dice-bot.mjs` into one folder, then `ORBITAL_URL=https://your.server ORBITAL_BOT_TOKEN=… node dice-bot.mjs`.
 
+The server URL is its public `https://` address. A bot that runs next to the server on a private network (a container on its Docker network) can use the backend's plain `http://host:port`; the gateway is then `ws://`.
+
+**Another language?** Port `examples/orbital-bot.mjs`: `llms.txt` ("Porting the client") lists what a port must get right. A Go port lives in the Orbital repository, [`official-bots/orbitalbot-go`](https://github.com/kuleshov-aleksei/orbital/tree/main/official-bots/orbitalbot-go), together with the official bots built on it.
+
 ## How it works
 
 - **Events** come over one WebSocket, `GET /api/bot/v1/gateway?v=1`: `hello` → you send `identify {token, intents}` → `ready` (a snapshot: the bot, the rooms it can view, roles, its commands) → `heartbeat` every `heartbeat_interval_ms` → events as `dispatch {t, s, d}`. One connection per bot.
@@ -27,7 +31,7 @@ What a bot developer needs to build a bot for an Orbital server. Every server se
 - **A bot only hears what concerns it:** messages that ping it (mention, its role, a reply, a DM), its interactions, and the intents it was approved for. It never receives all traffic.
 - **Permissions** are a member's: the bot's role holds what the owner approved, and every action runs the checks a member would get. A room it can't view answers `404`.
 - **Slash commands:** `PUT /commands` after every `ready`. Commands of a bot offline for 12 h are removed.
-- **Interactions** (commands, button clicks, form submits) must be answered within **3 s** through `POST /interactions/{id}/{token}/callback`; `defer` buys 15 minutes for follow-ups.
+- **Interactions** (commands, button clicks, form submits) must be answered within **3 s** through `POST /interactions/{id}/{token}/callback`; `defer` buys 15 minutes for follow-ups. A follow-up can still be ephemeral after a public `defer` (for "nothing found").
 
 | Intent | Events |
 |---|---|
@@ -45,6 +49,8 @@ What a bot developer needs to build a bot for an Orbital server. Every server se
 - **Rate limits:** 50 requests/s per bot, 5 messages per 5 s per channel. Honour `429 retry_after_ms`.
 - **Idempotency:** send `Idempotency-Key` on POSTs you may retry.
 - **Components** (panels, buttons, galleries) always come with plain-text `content`: older apps and pushes show that.
+- **Markup:** bold, italic, strike, spoilers, code, masked links `[text](https://example.com)`, headings, quotes, lists, tables; a backslash escapes a marker. A URL in `content` gets a preview card unless written as `<https://…>`.
+- **Don't exit on a fatal close code:** log and wait. A restart policy would loop the bot against the identify limit.
 
 ## Compatibility
 
