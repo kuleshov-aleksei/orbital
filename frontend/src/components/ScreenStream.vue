@@ -54,12 +54,15 @@
             </button>
 
             <div>
-              <button
-                type="button"
-                class="block text-theme-text-primary font-medium text-sm hover:underline"
-                @click.stop="openProfile">
-                {{ userNickname }}
-              </button>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  class="block text-theme-text-primary font-medium text-sm hover:underline"
+                  @click.stop="openProfile">
+                  {{ userNickname }}
+                </button>
+                <BotBadge :user-id="userId" />
+              </div>
 
               <div class="text-xs text-theme-text-secondary flex items-center">
                 <PhMonitorPlay class="w-3 h-3 mr-1" />
@@ -334,6 +337,7 @@ import type {
   LocalAudioTrack,
 } from "livekit-client"
 import UserAvatar from "@/components/UserAvatar.vue"
+import BotBadge from "@/components/badges/BotBadge.vue"
 import { useCallStore, useUserProfileStore } from "@/stores"
 import { usePictureInPicture } from "@/composables/usePictureInPicture"
 import { useMuteDeafenToggle } from "@/composables/useMuteDeafenToggle"

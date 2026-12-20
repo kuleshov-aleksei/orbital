@@ -1,6 +1,6 @@
 # Audio bots in voice rooms (spec)
 
-Status: exploration. Not decided whether to build the music bot. The engine test is done (§5). The platform side (§6, items 1–4 and 6–7) is implemented: bots can join voice ([BOTS.md §7.9](BOTS.md)).
+Status: exploration. Not decided whether to build the music bot. The engine test is done (§5). The platform side (§6) is implemented: bots can join voice ([BOTS.md §7.9](BOTS.md)).
 
 ## 1. Goal
 
@@ -90,7 +90,7 @@ Consequences for the bot design:
 
 ## 6. Orbital platform work
 
-Done, except the frontend (item 5): see [BOTS.md §7.9](BOTS.md) for what was built. Voice permissions never reach a bot from `@everyone` (`permissions.BotVoiceMask`); `listen_voice` is role + room override.
+Done: see [BOTS.md §7.9](BOTS.md) for what was built. Voice permissions never reach a bot from `@everyone` (`permissions.BotVoiceMask`); `listen_voice` is role + room override.
 
 Decisions so far: bot video shows as a **screen share** (SCREEN_SHARE + SCREEN_SHARE_AUDIO, gated by `Screenshare`). Hearing users needs a **new permission** (`listen_voice`). Without it the bot token has `canSubscribe=false`.
 

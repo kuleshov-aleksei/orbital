@@ -127,6 +127,7 @@
             <span class="truncate opacity-90" :style="permissionsStore.nameStyleOf(user.id)">{{
               usersStore.nameOf(user.id, user.nickname)
             }}</span>
+            <BotBadge class="ml-1" :user-id="user.id" />
           </div>
 
           <!-- Status Icons (right side) -->
@@ -176,6 +177,7 @@ import {
 } from "@phosphor-icons/vue"
 import UserAvatar from "./UserAvatar.vue"
 import UserContextMenu from "./UserContextMenu.vue"
+import BotBadge from "./badges/BotBadge.vue"
 import {
   usePermissionsStore,
   usePresenceStore,

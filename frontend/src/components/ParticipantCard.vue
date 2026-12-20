@@ -361,6 +361,7 @@
         @click.stop="openProfile">
         {{ userNickname.length > 12 ? userNickname.slice(0, 12) + "..." : userNickname }}
       </button>
+      <BotBadge :user-id="userId" />
       <!-- Mute/Deafen indicators -->
       <div v-if="isMuted || isDeafened" class="flex gap-0.5">
         <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-theme-danger" />
@@ -405,6 +406,7 @@ import {
 } from "@/stores"
 import UserAvatar from "@/components/UserAvatar.vue"
 import UserContextMenu from "@/components/UserContextMenu.vue"
+import BotBadge from "@/components/badges/BotBadge.vue"
 import { useUserContextMenu } from "@/composables/useUserContextMenu"
 import type { ConnectionStats } from "@/types"
 

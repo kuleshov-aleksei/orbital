@@ -262,7 +262,7 @@ Exploration and the engine choice for music bots: [AUDIO_BOTS.md](AUDIO_BOTS.md)
 - **LiveKit token** (`service.grantFor`): publish sources from the room permissions as for people (`PublishSourcesFor`); `canSubscribe` only with `listen_voice`; no data channel (it carries the clients' spatial and boombox sync) and no metadata updates. Valid 10 minutes for connecting; the bot POSTs again before a LiveKit reconnect. `url` is `LIVEKIT_BOT_URL` (bots on the server's network) or `LIVEKIT_URL`.
 - **Live changes:** `Hub.OnPermissionsChanged` covers bots like people: `UpdateParticipantPermissions` gets the bot flag, so losing `listen_voice` turns `canSubscribe` off at once, and lost publish sources are muted.
 - **Deafened flag:** a bot shows as deafened exactly when it lacks `listen_voice` in the room, like a deafened person who can't hear: set at the join (already in `room_user_joined`), kept by `PATCH` (bots can't set it) and updated live by `enforceMediaState`.
-- **Not yet:** a bot badge on voice tiles.
+- The frontend shows `BotBadge` on a bot's voice tile (`ParticipantCard`), in the sidebar room list (`RoomCard`) and on its screen share (`ScreenStream`). A bot's screen share needs no special case: share tiles come from LiveKit track events by participant identity.
 
 ## 8. Developer portal
 
