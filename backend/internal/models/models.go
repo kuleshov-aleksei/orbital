@@ -70,6 +70,9 @@ type User struct {
 	// IsBot marks a bot account: no JWT, no session,
 	// no voice; it acts only through the bot API.
 	IsBot bool `json:"is_bot,omitempty"`
+	// IsOfficialBot is bots.official, read with the user (never written
+	// through the users table): the checkmark in the BOT badge.
+	IsOfficialBot bool `json:"is_official_bot,omitempty"`
 }
 
 // EmailLogEntry is one sent (or failed) email, as shown to super admins.
@@ -107,6 +110,8 @@ type PublicUser struct {
 	CreatedAt time.Time `json:"created_at"`
 	// IsBot shows the BOT badge.
 	IsBot bool `json:"is_bot,omitempty"`
+	// IsOfficialBot adds the checkmark to it.
+	IsOfficialBot bool `json:"is_official_bot,omitempty"`
 }
 
 // NewPublicUser builds the public projection of a user.
@@ -128,6 +133,7 @@ func NewPublicUser(user *User, isOnline bool) PublicUser {
 		TypingPhrases:     user.TypingPhrases,
 		CreatedAt:         user.CreatedAt,
 		IsBot:             user.IsBot,
+		IsOfficialBot:     user.IsOfficialBot,
 	}
 }
 

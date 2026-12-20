@@ -82,6 +82,7 @@ func scanUser(scanner interface {
 		&emailVerifiedAt,
 		&avatarSourceURL,
 		&user.IsBot,
+		&user.IsOfficialBot,
 	)
 	if err != nil {
 		return nil, err
@@ -158,7 +159,7 @@ func scanUser(scanner interface {
 // GetByID retrieves a user by ID
 func (r *UserRepository) GetByID(id string) (*models.User, error) {
 	user, err := scanUser(r.db.QueryRow(
-		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot 
+		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot, EXISTS(SELECT 1 FROM bots b WHERE b.user_id = users.id AND b.official = 1) 
 		 FROM users WHERE id = ?`,
 		id,
 	))
@@ -180,7 +181,7 @@ func (r *UserRepository) GetByProviderID(provider string, providerID string) (*m
 	}
 
 	user, err := scanUser(r.db.QueryRow(
-		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot 
+		`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot, EXISTS(SELECT 1 FROM bots b WHERE b.user_id = users.id AND b.official = 1) 
 		 FROM users WHERE auth_provider = ? AND provider_id = ?`,
 		provider, providerID,
 	))
@@ -352,7 +353,7 @@ func (r *UserRepository) Erase(id string, now time.Time) error {
 
 // GetAll retrieves all users from the database (deleted accounts excluded)
 func (r *UserRepository) GetAll() ([]*models.User, error) {
-	rows, err := r.db.Query(`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot FROM users WHERE deleted_at IS NULL`)
+	rows, err := r.db.Query(`SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot, EXISTS(SELECT 1 FROM bots b WHERE b.user_id = users.id AND b.official = 1) FROM users WHERE deleted_at IS NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -460,11 +461,11 @@ func (r *UserRepository) GetByEmail(email string, authProvider *models.AuthProvi
 	var args []interface{}
 
 	if authProvider != nil {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot, EXISTS(SELECT 1 FROM bots b WHERE b.user_id = users.id AND b.official = 1) 
 		 FROM users WHERE LOWER(email) = LOWER(?) AND auth_provider = ?`
 		args = []interface{}{email, *authProvider}
 	} else {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot, EXISTS(SELECT 1 FROM bots b WHERE b.user_id = users.id AND b.official = 1) 
 		 FROM users WHERE LOWER(email) = LOWER(?)`
 		args = []interface{}{email}
 	}
@@ -491,11 +492,11 @@ func (r *UserRepository) GetByOriginalNickname(originalNickname string, authProv
 	var args []interface{}
 
 	if authProvider != nil {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot, EXISTS(SELECT 1 FROM bots b WHERE b.user_id = users.id AND b.official = 1) 
 		 FROM users WHERE LOWER(original_nickname) = LOWER(?) AND auth_provider = ?`
 		args = []interface{}{originalNickname, *authProvider}
 	} else {
-		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot 
+		query = `SELECT id, nickname, original_nickname, created_at, last_seen, auth_provider, provider_id, email, avatar_url, is_guest, role, password_hash, sound_pack, token_version, custom_status, custom_status_emoji, typing_phrases, accepted_terms_at, deleted_at, email_verified_at, avatar_source_url, is_bot, EXISTS(SELECT 1 FROM bots b WHERE b.user_id = users.id AND b.official = 1) 
 		 FROM users WHERE LOWER(original_nickname) = LOWER(?)`
 		args = []interface{}{originalNickname}
 	}

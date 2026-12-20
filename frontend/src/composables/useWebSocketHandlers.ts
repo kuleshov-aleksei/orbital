@@ -537,6 +537,7 @@ export function useWebSocketHandlers() {
         typing_phrases?: string[]
         created_at?: string
         is_bot?: boolean
+        is_official_bot?: boolean
       }
       debugLog(
         "[WebSocket] User came online:",
@@ -565,6 +566,7 @@ export function useWebSocketHandlers() {
           typing_phrases: data.typing_phrases,
           created_at: data.created_at,
           is_bot: data.is_bot,
+          is_official_bot: data.is_official_bot,
         })
       }
     }
@@ -589,6 +591,9 @@ export function useWebSocketHandlers() {
         ...current,
         ...data,
         is_online: current?.is_online ?? data.is_online,
+        // data is the full public user, and the backend omits false: an
+        // official mark taken away arrives as a missing field.
+        is_official_bot: !!data.is_official_bot,
       })
     }
     wsService.onGlobal("user_updated", onUserUpdated)
@@ -622,6 +627,7 @@ export function useWebSocketHandlers() {
           status?: "away"
           mobile?: boolean
           is_bot?: boolean
+          is_official_bot?: boolean
         }>
       }
 
@@ -641,6 +647,7 @@ export function useWebSocketHandlers() {
           status: user.status,
           mobile: user.mobile,
           is_bot: user.is_bot,
+          is_official_bot: user.is_official_bot,
         })
       })
 

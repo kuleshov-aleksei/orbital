@@ -2097,7 +2097,7 @@ export const apiService = {
 
   async reviewBot(
     id: string,
-    action: "approve" | "reject" | "suspend" | "unsuspend",
+    action: "approve" | "reject" | "suspend" | "unsuspend" | "official" | "unofficial",
     review: BotReviewInput = {},
   ): Promise<Bot> {
     return apiRequest<Bot>(`/admin/bots/${encodeURIComponent(id)}/${action}`, {

@@ -62,6 +62,7 @@ type BotView struct {
 	TokenCreatedAt       time.Time           `json:"token_created_at"`
 	LastOnlineAt         *time.Time          `json:"last_online_at,omitempty"`
 	Online               bool                `json:"online"`
+	Official             bool                `json:"official"`
 	CreatedAt            time.Time           `json:"created_at"`
 	Transfer             *models.BotTransfer `json:"transfer,omitempty"`
 }
@@ -360,6 +361,7 @@ func (s *BotService) view(bot *models.Bot, user *models.User, withTransfer bool)
 		RoleID:               bot.RoleID,
 		TokenCreatedAt:       bot.TokenCreatedAt,
 		LastOnlineAt:         bot.LastOnlineAt,
+		Official:             bot.Official,
 		CreatedAt:            bot.CreatedAt,
 	}
 	if user != nil {
@@ -797,6 +799,9 @@ func (s *BotService) AnswerTransfer(userID, botID string, accept bool) (*BotView
 	}
 	log.Printf("[Bots] Bot %s moved from %s to %s", botID, t.FromID, userID)
 	s.send(t.FromID, "bot_removed", map[string]string{"bot_id": botID})
+	if s.userChanged != nil {
+		s.userChanged(user) // the transfer cleared the official mark
+	}
 	return s.view(bot, user, true), nil
 }
 
@@ -978,6 +983,36 @@ func (s *BotService) SetSuspended(adminID, botID string, suspended bool, reason 
 	log.Printf("[Bots] Super admin %s set suspended=%v on bot %s", adminID, suspended, botID)
 	v := s.view(bot, user, true)
 	s.send(bot.OwnerID, "bot_updated", v)
+	return v, nil
+}
+
+// SetOfficial marks a bot as one we ship (official-bots/) or takes the mark
+// away (super admin). Every member sees it as a checkmark in the BOT badge.
+// Only listed bots (approved, suspended) can carry it.
+func (s *BotService) SetOfficial(adminID, botID string, official bool) (*BotView, error) {
+	s.mu.Lock()
+	bot, user, err := s.load(botID)
+	if err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
+	if bot.Status != models.BotStatusApproved && bot.Status != models.BotStatusSuspended {
+		s.mu.Unlock()
+		return nil, botConflict("only approved bots can be official")
+	}
+	bot.Official = official
+	if err := s.repo.Update(bot); err != nil {
+		s.mu.Unlock()
+		return nil, fmt.Errorf("failed to update bot: %w", err)
+	}
+	s.mu.Unlock()
+	user.IsOfficialBot = official
+	log.Printf("[Bots] Super admin %s set official=%v on bot %s", adminID, official, botID)
+	v := s.view(bot, user, true)
+	s.send(bot.OwnerID, "bot_updated", v)
+	if s.userChanged != nil {
+		s.userChanged(user)
+	}
 	return v, nil
 }
 

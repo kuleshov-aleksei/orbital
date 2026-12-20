@@ -98,6 +98,14 @@
                     data-testid="bot-status">
                     {{ statusLabel(bot) }}
                   </span>
+                  <span
+                    v-if="bot.official"
+                    class="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-medium bg-theme-accent text-theme-text-on-accent"
+                    title="Official Orbital Bot: set by the server owner"
+                    data-testid="bot-official">
+                    <PhCheck class="h-3 w-3" weight="bold" aria-hidden="true" />
+                    Official
+                  </span>
                 </div>
                 <div class="text-xs text-theme-text-muted truncate">
                   {{ onlineLabel(bot) }} · created {{ formatDay(bot.created_at) }}
@@ -325,6 +333,7 @@ import {
   PhArrowSquareOut,
   PhArrowsLeftRight,
   PhCaretDown,
+  PhCheck,
   PhKey,
   PhPencil,
   PhPlus,

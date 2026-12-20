@@ -81,7 +81,7 @@ Every bot is a service in **both** `docker/docker-compose.deploy.yml` and `docke
 ## Running one
 
 1. In Orbital, Settings → Developer → New bot: the name, avatar and description users see, and the intents and permissions from the bot's README. Copy the token (shown once).
-2. The server owner approves it in Admin → Bots. Until then the gateway refuses it (`4002`) and the bot idles.
+2. The server owner approves it in Admin → Bots, then clicks "Mark as official" so its BOT badge shows the checkmark ("Official Orbital Bot"). Until approval the gateway refuses it (`4002`) and the bot idles. Transferring the bot to another owner removes the mark.
 3. Put the token in `.env` as `<NAME>_BOT_TOKEN` (production: `/opt/orbital/.env`), then `docker compose up -d bot-<name>` (dev: `make bots-up`, with `make dev` running).
 
 Tests: `make test-official-bots`. Lint: `make lint` (or `make lint-official-bots`).

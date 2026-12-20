@@ -184,6 +184,22 @@ try {
   check("review: super admin approves", approved.json?.status === "approved", approved.text)
   const notAdmin = await api("POST", `/api/admin/bots/${encodeURIComponent(botId)}/approve`, alice.token, {})
   check("review: members can't approve", notAdmin.status === 403, notAdmin.status)
+  {
+    // The official mark: super admin only, carried in the member list.
+    const path = `/api/admin/bots/${encodeURIComponent(botId)}`
+    const denied = await api("POST", `${path}/official`, alice.token, {})
+    check("official: members can't mark a bot official", denied.status === 403, denied.status)
+    const marked = await api("POST", `${path}/official`, owner.token, {})
+    const listed = await api("GET", "/api/users", alice.token)
+    const entry = listed.json?.find?.((u) => u.id === botId)
+    check(
+      "official: marked bot shows is_official_bot in the member list",
+      marked.json?.official === true && entry?.is_official_bot === true,
+      `${marked.text} ${JSON.stringify(entry)}`,
+    )
+    const unmarked = await api("POST", `${path}/unofficial`, owner.token, {})
+    check("official: the mark can be removed", unmarked.json?.official === false, unmarked.text)
+  }
 
   // ---- gateway -------------------------------------------------------------
   const bot = new OrbitalBot({ baseUrl: BASE, token, intents: ALL_INTENTS, log: () => {} })

@@ -554,3 +554,77 @@ func TestBotProfileOnlyOnceListed(t *testing.T) {
 		t.Fatalf("approved bot profile: %+v, %v", p, err)
 	}
 }
+
+func TestBotOfficialMarkIsSuperAdminsAndClearedOnTransfer(t *testing.T) {
+	f := newBotFixture(t)
+	var changed []*models.User
+	f.svc.SetUserChanged(func(u *models.User) {
+		f.mu.Lock()
+		changed = append(changed, u)
+		f.mu.Unlock()
+	})
+	v, _ := f.create(t, 0)
+	if _, err := f.svc.SetOfficial(botAdminID, v.ID, true); !errors.Is(err, ErrBotConflict) {
+		t.Errorf("marking a pending bot official: %v", err)
+	}
+	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	changed = nil
+	f.mu.Unlock()
+
+	got, err := f.svc.SetOfficial(botAdminID, v.ID, true)
+	if err != nil || !got.Official {
+		t.Fatalf("set official: %+v, %v", got, err)
+	}
+	f.mu.Lock()
+	if len(changed) != 1 || !changed[0].IsOfficialBot {
+		t.Fatalf("members were not told: %+v", changed)
+	}
+	f.mu.Unlock()
+	// Every read of the account carries the mark (member list, broadcasts).
+	if u, err := f.users.GetByID(v.ID); err != nil || !u.IsOfficialBot || !models.NewPublicUser(u, false).IsOfficialBot {
+		t.Fatalf("GetByID: %+v, %v", u, err)
+	}
+	all, err := f.users.GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range all {
+		if u.IsOfficialBot != (u.ID == v.ID) {
+			t.Errorf("GetAll: %s official=%v", u.ID, u.IsOfficialBot)
+		}
+	}
+	// Suspended bots keep it; it can be taken away.
+	if _, err := f.svc.SetSuspended(botAdminID, v.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.svc.SetOfficial(botAdminID, v.ID, false); err != nil || got.Official {
+		t.Fatalf("unset official: %+v, %v", got, err)
+	}
+	if u, _ := f.users.GetByID(v.ID); u.IsOfficialBot {
+		t.Fatal("the mark is still read after removal")
+	}
+	if _, err := f.svc.SetSuspended(botAdminID, v.ID, false, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// The new owner runs other code: a transfer clears the mark.
+	if _, err := f.svc.SetOfficial(botAdminID, v.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.OfferTransfer(botOwnerID, v.ID, botOtherID); err != nil {
+		t.Fatal(err)
+	}
+	moved, err := f.svc.AnswerTransfer(botOtherID, v.ID, true)
+	if err != nil || moved.Official {
+		t.Fatalf("transfer kept the mark: %+v, %v", moved, err)
+	}
+	f.mu.Lock()
+	last := changed[len(changed)-1]
+	f.mu.Unlock()
+	if last.ID != v.ID || last.IsOfficialBot {
+		t.Fatalf("members were not told the mark is gone: %+v", last)
+	}
+}

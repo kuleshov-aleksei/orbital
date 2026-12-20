@@ -13,6 +13,13 @@
           class="rounded px-1.5 py-0.5 text-[11px] font-medium bg-theme-bg-tertiary text-theme-text-secondary">
           {{ STATUS_LABELS[bot.status] }}
         </span>
+        <span
+          v-if="bot.official"
+          class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium bg-theme-accent text-theme-text-on-accent"
+          data-testid="bot-official">
+          <PhCheck class="h-3 w-3" weight="bold" aria-hidden="true" />
+          Official
+        </span>
       </div>
       <div class="text-xs text-theme-text-muted">
         by {{ bot.owner_name || "unknown user" }} · created
@@ -56,6 +63,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue"
+import { PhCheck } from "@phosphor-icons/vue"
 import { BOT_INTENTS, type Bot } from "@/types/bots"
 import { PERMISSION_INFO, Permission } from "@/types/permissions"
 import { handleExternalLinkClick } from "@/utils/externalLink"

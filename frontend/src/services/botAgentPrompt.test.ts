@@ -23,6 +23,7 @@ function bot(over: Partial<Bot> = {}): Bot {
     requested_intents: [],
     token_created_at: "2026-12-20T10:00:00Z",
     online: false,
+    official: false,
     created_at: "2026-12-20T10:00:00Z",
     ...over,
   }

@@ -52,6 +52,8 @@ export interface PublicUser {
   mobile?: boolean
   // A bot account: shown with a BOT badge
   is_bot?: boolean
+  // An official bot (super admin's mark): a checkmark in the BOT badge
+  is_official_bot?: boolean
 }
 
 // Screen sharing quality options

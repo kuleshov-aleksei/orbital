@@ -63,6 +63,8 @@ export interface Bot {
   token_created_at: string
   last_online_at?: string
   online: boolean
+  /** Marked official by the super admin: a checkmark in its BOT badge. */
+  official: boolean
   created_at: string
   /** Pending ownership transfer (to the recipient: the offer itself). */
   transfer?: BotTransfer

@@ -337,7 +337,7 @@ func (req botReviewRequest) review() service.BotReview {
 }
 
 // AdminAction returns the handler of POST /api/admin/bots/{id}/{action}:
-// approve, reject, suspend, unsuspend.
+// approve, reject, suspend, unsuspend, official, unofficial.
 func (h *BotHandler) AdminAction(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		adminID := UserIDFromContext(r.Context())
@@ -363,6 +363,10 @@ func (h *BotHandler) AdminAction(action string) http.HandlerFunc {
 			v, err = h.bots.SetSuspended(adminID, id, true, req.Reason)
 		case "unsuspend":
 			v, err = h.bots.SetSuspended(adminID, id, false, "")
+		case "official":
+			v, err = h.bots.SetOfficial(adminID, id, true)
+		case "unofficial":
+			v, err = h.bots.SetOfficial(adminID, id, false)
 		default:
 			http.NotFound(w, r)
 			return

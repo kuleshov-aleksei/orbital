@@ -128,13 +128,13 @@ Conventions:
 
 A bot is a **`users` row** with `is_bot = 1`, `auth_provider = 'bot'` and role `user`. Sender ids, the member list, presence, roles, `PermissionService`, mentions and avatars work as for users. A bot user never gets a JWT or session: every login path (`CheckSession` / `StartSession`), the user `/ws`, voice joins and LiveKit tokens refuse it.
 
-Tables (migrations 73 `create_bots` and 74 `create_bot_commands` in `backend/internal/storage/migrations.go`; times in Unix ms):
+Tables (migrations 73 `create_bots`, 74 `create_bot_commands` and 75 `bots_official` in `backend/internal/storage/migrations.go`; times in Unix ms):
 
 | Table / column | Contents |
 |---|---|
 | `users.is_bot` | 1 for bot accounts |
 | `roles.managed_by` | The bot user id on a bot's managed role (§6) |
-| `bots` | `user_id`, `owner_id`, `description`, `privacy_url`, `tos_url`, `token_hash`, `token_created_at`, `status` (`pending`, `approved`, `rejected`, `suspended`), `status_reason`, `reviewed_by`, `reviewed_at`, `requested_permissions` (increases awaiting approval), `requested_intents`, `approved_intents` (JSON lists), `role_id` (the managed role), `last_online_at`, `created_at` |
+| `bots` | `user_id`, `owner_id`, `description`, `privacy_url`, `tos_url`, `token_hash`, `token_created_at`, `status` (`pending`, `approved`, `rejected`, `suspended`), `status_reason`, `reviewed_by`, `reviewed_at`, `requested_permissions` (increases awaiting approval), `requested_intents`, `approved_intents` (JSON lists), `role_id` (the managed role), `last_online_at`, `created_at`, `official` (the checkmark badge, §9) |
 | `bot_commands` | `bot_id`, `name` (unique on the server), `description`, `options` (JSON, §7.2), `default_permission`, `updated_at` (the last `PUT /commands`) |
 | `bot_ownership_transfers` | `bot_id`, `from_id`, `to_id`, `created_at`: a pending transfer |
 
@@ -249,7 +249,7 @@ Bot REST handlers (`botapi/manage.go`) call the same code as the user handlers, 
 ### 7.8 Presence and badge
 
 - The gateway marks the bot online or offline in the hub's `onlineUsers` (`Hub.SetBotOnline`), so the member list behaves as for users.
-- The user JSON has `is_bot`. A **BOT** badge (`components/badges/BotBadge.vue`, hook `orb-bot-badge`) shows next to the name in the member list, message headers and the profile popover. The popover also shows the description and the privacy policy and terms links.
+- The user JSON has `is_bot`, and `is_official_bot` for official bots (§9; read from `bots.official` with every user query, `repository/user.go`). A **BOT** badge (`components/badges/BotBadge.vue`, hook `orb-bot-badge`) shows next to the name in the member list, message headers and the profile popover. An official bot's badge has a checkmark and the hover text "Official Orbital Bot" (extra hook `orb-bot-badge--official`). The popover also shows the description and the privacy policy and terms links.
 
 ## 8. Developer portal
 
@@ -267,6 +267,8 @@ API: `/api/developers/bots` (`GET`, `POST`), `/api/developers/bots/{id}` (`GET`,
 ## 9. Super admin review
 
 A "Bots" tab in the Admin panel (`components/admin/BotAdmin.vue`, super admin only): the pending queue with the owner and requested permissions and intents, approve (optionally with fewer) or reject with a reason, pending increases, suspend / unsuspend (suspending closes the gateway with `4003` and removes the commands), edit permissions, delete.
+
+**Official mark:** for approved and suspended bots, "Mark as official" / "Remove official mark" (`POST /api/admin/bots/{id}/official|unofficial`, `BotService.SetOfficial`). It is meant for the bots we ship (§15). The change reaches every client at once as `user_updated`. Accepting an ownership transfer clears it (the new owner runs other code); the owner can't set it. The Bot API doesn't expose it.
 
 ## 10. Deletion
 
@@ -317,4 +319,4 @@ Bots send user data to third parties (the bot operators): the content of message
 
 ## 15. Official bots
 
-Bots we ship with the server live in `official-bots/<name>/`, each its own module, and run as hardened containers in both compose files (no ports, the backend over the internal network, their own token only, read-only, 512 MB / 1 CPU). They use only the public Bot API, like any outside bot. Go bots share the client in `official-bots/orbitalbot-go`. Rules, the compose template and the checklist for a new bot: [official-bots/README.md](../../official-bots/README.md). First bot: `hltb` (`/hltb`, `/howlongtobeat`).
+Bots we ship with the server live in `official-bots/<name>/`, each its own module, and run as hardened containers in both compose files (no ports, the backend over the internal network, their own token only, read-only, 512 MB / 1 CPU). They use only the public Bot API, like any outside bot. Go bots share the client in `official-bots/orbitalbot-go`. Rules, the compose template and the checklist for a new bot: [official-bots/README.md](../../official-bots/README.md). First bot: `hltb` (`/hltb`, `/howlongtobeat`). After approving one, the super admin marks it official (§9) so its BOT badge shows the checkmark.

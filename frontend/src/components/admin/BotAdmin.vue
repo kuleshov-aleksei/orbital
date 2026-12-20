@@ -151,6 +151,17 @@
               Lift suspension
             </SettingsButton>
             <SettingsButton
+              :disabled="busy === bot.id"
+              :data-testid="`bot-official-${bot.id}`"
+              :title="
+                bot.official
+                  ? 'Remove the checkmark from its BOT badge'
+                  : 'Adds a checkmark to its BOT badge: Official Orbital Bot. Only for bots we ship (official-bots/). A transfer to another owner removes it.'
+              "
+              @click="act(bot, bot.official ? 'unofficial' : 'official')">
+              {{ bot.official ? "Remove official mark" : "Mark as official" }}
+            </SettingsButton>
+            <SettingsButton
               variant="danger-outline"
               :disabled="busy === bot.id"
               :data-testid="`bot-delete-${bot.id}`"
@@ -260,15 +271,20 @@ async function run(bot: Bot, fn: () => Promise<void>) {
   }
 }
 
-function act(bot: Bot, action: "approve" | "reject" | "suspend" | "unsuspend") {
+function act(
+  bot: Bot,
+  action: "approve" | "reject" | "suspend" | "unsuspend" | "official" | "unofficial",
+) {
   const draft = drafts[bot.id]
   void run(bot, async () => {
     const review =
       action === "approve"
         ? { permissions: draft.permissions, intents: draft.intents }
-        : { reason: draft.reason.trim() }
+        : action === "official" || action === "unofficial"
+          ? {}
+          : { reason: draft.reason.trim() }
     put(await apiService.reviewBot(bot.id, action, review))
-    draft.reason = ""
+    if (action !== "official" && action !== "unofficial") draft.reason = ""
   })
 }
 

@@ -1001,6 +1001,13 @@ CREATE INDEX IF NOT EXISTS idx_bot_transfers_to ON bot_ownership_transfers(to_id
 		);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_bot_commands_name ON bot_commands(name);`,
 	},
+	{
+		Version: 75,
+		Name:    "bots_official",
+		// Official bots (official-bots/ in the repo) get a checkmark in
+		// their BOT badge. Only the super admin sets it; a transfer clears it.
+		SQL: `ALTER TABLE bots ADD COLUMN official INTEGER NOT NULL DEFAULT 0;`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

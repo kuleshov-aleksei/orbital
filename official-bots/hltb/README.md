@@ -27,7 +27,7 @@ howlongtobeat.com, through [`github.com/forbiddencoding/howlongtobeat`](https://
 
 1. `make dev` (backend on `:8080`).
 2. Settings → Developer → New bot ("HowLongToBeat", intents and permissions above). Copy the token.
-3. Admin → Bots: approve it.
+3. Admin → Bots: approve it, then "Mark as official".
 4. Put `HLTB_BOT_TOKEN=<token>` in `.env`, then `make bots-up`. Logs: `docker logs -f orbital-bot-hltb`.
 5. In a text channel: `/hltb elden ring`.
 

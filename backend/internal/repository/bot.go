@@ -23,7 +23,7 @@ func NewBotRepository(db *storage.DB) *BotRepository {
 
 const botColumns = `user_id, owner_id, description, privacy_url, tos_url, token_hash, token_created_at,
 	status, status_reason, reviewed_by, reviewed_at, requested_permissions, requested_intents,
-	approved_intents, role_id, last_online_at, created_at`
+	approved_intents, role_id, last_online_at, created_at, official`
 
 func msToTime(ms int64) time.Time { return time.UnixMilli(ms).UTC() }
 
@@ -58,7 +58,7 @@ func scanBot(scanner interface{ Scan(dest ...interface{}) error }) (*models.Bot,
 	var reqIntents, okIntents string
 	if err := scanner.Scan(&b.UserID, &b.OwnerID, &b.Description, &b.PrivacyURL, &b.TosURL, &b.TokenHash, &tokenCreated,
 		&b.Status, &b.StatusReason, &b.ReviewedBy, &reviewedAt, &requested, &reqIntents,
-		&okIntents, &b.RoleID, &lastOnline, &created); err != nil {
+		&okIntents, &b.RoleID, &lastOnline, &created, &b.Official); err != nil {
 		return nil, err
 	}
 	b.TokenCreatedAt = msToTime(tokenCreated)
@@ -89,10 +89,10 @@ func (r *BotRepository) CreateWithUser(user *models.User, bot *models.Bot) error
 			return err
 		}
 		_, err := tx.Exec(
-			`INSERT INTO bots (`+botColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO bots (`+botColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			bot.UserID, bot.OwnerID, bot.Description, bot.PrivacyURL, bot.TosURL, bot.TokenHash, bot.TokenCreatedAt.UnixMilli(),
 			bot.Status, bot.StatusReason, bot.ReviewedBy, msPtr(bot.ReviewedAt), int64(bot.RequestedPermissions), encodeIntents(bot.RequestedIntents),
-			encodeIntents(bot.ApprovedIntents), bot.RoleID, msPtr(bot.LastOnlineAt), bot.CreatedAt.UnixMilli(),
+			encodeIntents(bot.ApprovedIntents), bot.RoleID, msPtr(bot.LastOnlineAt), bot.CreatedAt.UnixMilli(), bot.Official,
 		)
 		return err
 	})
@@ -139,11 +139,11 @@ func (r *BotRepository) Update(bot *models.Bot) error {
 	_, err := r.db.Exec(
 		`UPDATE bots SET owner_id = ?, description = ?, privacy_url = ?, tos_url = ?, token_hash = ?, token_created_at = ?,
 		        status = ?, status_reason = ?, reviewed_by = ?, reviewed_at = ?, requested_permissions = ?,
-		        requested_intents = ?, approved_intents = ?
+		        requested_intents = ?, approved_intents = ?, official = ?
 		  WHERE user_id = ?`,
 		bot.OwnerID, bot.Description, bot.PrivacyURL, bot.TosURL, bot.TokenHash, bot.TokenCreatedAt.UnixMilli(),
 		bot.Status, bot.StatusReason, bot.ReviewedBy, msPtr(bot.ReviewedAt), int64(bot.RequestedPermissions),
-		encodeIntents(bot.RequestedIntents), encodeIntents(bot.ApprovedIntents), bot.UserID,
+		encodeIntents(bot.RequestedIntents), encodeIntents(bot.ApprovedIntents), bot.Official, bot.UserID,
 	)
 	return err
 }
@@ -213,7 +213,8 @@ func (r *BotRepository) DeleteTransfer(botID string) error {
 }
 
 // AcceptTransfer moves the bot to its new owner, replaces its token hash
-// (the old owner's token must stop working) and drops the transfer, in one
+// (the old owner's token must stop working), clears the official mark (the
+// new owner runs other code) and drops the transfer, in one
 // transaction. It reports false when the transfer is gone or was not offered
 // to toID.
 func (r *BotRepository) AcceptTransfer(botID, toID string, tokenHash []byte, tokenCreatedAt time.Time) (bool, error) {
@@ -226,7 +227,7 @@ func (r *BotRepository) AcceptTransfer(botID, toID string, tokenHash []byte, tok
 		if n, _ := res.RowsAffected(); n == 0 {
 			return nil
 		}
-		if _, err := tx.Exec(`UPDATE bots SET owner_id = ?, token_hash = ?, token_created_at = ? WHERE user_id = ?`,
+		if _, err := tx.Exec(`UPDATE bots SET owner_id = ?, token_hash = ?, token_created_at = ?, official = 0 WHERE user_id = ?`,
 			toID, tokenHash, tokenCreatedAt.UnixMilli(), botID); err != nil {
 			return err
 		}

@@ -876,7 +876,7 @@ func main() {
 		superAdminRouter.HandleFunc("/bots", botAdmin.AdminList).Methods("GET")
 		superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminUpdate).Methods("PATCH")
 		superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminDelete).Methods("DELETE")
-		for _, action := range []string{"approve", "reject", "suspend", "unsuspend"} {
+		for _, action := range []string{"approve", "reject", "suspend", "unsuspend", "official", "unofficial"} {
 			superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern+"/"+action, botAdmin.AdminAction(action)).Methods("POST")
 		}
 	}

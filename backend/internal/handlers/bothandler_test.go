@@ -62,7 +62,9 @@ func newBotHandlerEnv(t *testing.T) *botHandlerEnv {
 	r.HandleFunc("/api/developers/bots", h.List).Methods("GET")
 	r.HandleFunc("/api/developers/bots/"+BotIDPattern, h.Get).Methods("GET")
 	r.HandleFunc("/api/developers/bots/"+BotIDPattern, h.Update).Methods("PATCH")
-	r.HandleFunc("/api/admin/bots/"+BotIDPattern+"/approve", h.AdminAction("approve")).Methods("POST")
+	for _, action := range []string{"approve", "official"} {
+		r.HandleFunc("/api/admin/bots/"+BotIDPattern+"/"+action, h.AdminAction(action)).Methods("POST")
+	}
 	r.HandleFunc("/api/bots/"+BotIDPattern+"/profile", h.Profile).Methods("GET")
 	return &botHandlerEnv{router: r}
 }
@@ -134,5 +136,9 @@ func TestBotHandlerCreateAndOwnership(t *testing.T) {
 	// Review is for the super admin only (also enforced by the router).
 	if rec := e.do("POST", "/api/admin/bots/"+id+"/approve", devOwnerID, false, models.RoleUser, nil); rec.Code != http.StatusForbidden {
 		t.Fatalf("owner approving own bot: %d", rec.Code)
+	}
+	// So is the official mark: an owner can't make their own bot look official.
+	if rec := e.do("POST", "/api/admin/bots/"+id+"/official", devOwnerID, false, models.RoleUser, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("owner marking own bot official: %d", rec.Code)
 	}
 }

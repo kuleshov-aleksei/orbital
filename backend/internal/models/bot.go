@@ -51,6 +51,9 @@ type Bot struct {
 
 	RoleID       string
 	LastOnlineAt *time.Time
+	// Official marks a bot we ship (official-bots/): set by the super admin,
+	// cleared on transfer.
+	Official     bool
 	CreatedAt    time.Time
 }
 

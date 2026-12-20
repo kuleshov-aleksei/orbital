@@ -42,7 +42,7 @@ Optional: `CHAT_MEDIA_S3_*` for attachments, `CHAT_ML_URL` for image search, and
 The official bots ([official-bots/README.md](../official-bots/README.md)) run as their own containers on the internal network, with no ports, and idle until they have a token. To turn one on, for example the HowLongToBeat bot (`/hltb`):
 
 1. Settings → Developer → New bot, with the intents and permissions from its README (`hltb`: intent `interactions`; permissions `view_room`, `send_messages`). Copy the token.
-2. Admin → Bots: approve it.
+2. Admin → Bots: approve it, then "Mark as official" (the checkmark in its BOT badge).
 3. Add `HLTB_BOT_TOKEN=<token>` to `/opt/orbital/.env`, then `docker compose up -d bot-hltb`.
 
 Only that variable reaches the bot container; it never sees the rest of `.env`.
