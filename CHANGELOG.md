@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.17.0 — 2026-12-20
+
+### Bots
+
+- Added bots. They are programs that run outside the server and act in it through the new Bot API. A bot appears in the member list with a **BOT** badge and is online while it is connected.
+- New Settings → Developer page. Create bots, choose what each one may do, get its token or make a new one.
+- Added "Build it with an AI agent" to each bot. It gives you a prompt for your coding agent that points it to this server's bot docs and lists what the bot may do. The prompt never contains the token.
+- The server owner reviews every bot in Admin → Bots before it can connect, approves its permissions and event access, and can suspend it, delete it or mark it as official. Official bots have their own badge.
+- Bots can register slash commands with typed options. They show up in the composer's suggestions, and commands with options open a form.
+- Bot messages can include buttons, panels, text-input forms and media galleries, as well as polls and replies that only you can see.
+- A bot only gets messages addressed to it: mentions of the bot or its role, replies to its messages with the reply ping on, and DMs with it. If the server owner allows it, a bot can also see voice joins and leaves, member changes and room changes, and manage roles and rooms within its permissions.
+- Bots can set their own custom status.
+- Each bot gets its own role. The role can't be deleted, renamed or given to other members.
+- Added the first official bot, HowLongToBeat. `/hltb <game>` or `/howlongtobeat <game>` shows how long a game takes to beat: Main Story, Main + Extra and Completionist.
+- Bot developer docs are now served at `/api/bot/v1/docs/`, with an OpenAPI spec, JSON schemas, example bots and an `llms.txt` written for AI agents.
+- Updated the Privacy Policy to explain what bots receive, how long bot data is kept, and that the HowLongToBeat bot sends HowLongToBeat only the game name you search for.
+
+### Other
+
+- Added a sample Grafana dashboard, Prometheus alert rules and an Alertmanager config for server owners who use the metrics endpoint.
+
+### Theming
+
+- New `orb-bot-components` hook on the buttons, panels and galleries in a bot message.
+- New `orb-bot-container` hook on a panel in a bot message. The bot may set the color of its left edge.
+- New `orb-bot-button` hook on a button in a bot message, with `data-style`. These buttons also have `orb-button` and the matching `orb-button-primary` / `-secondary` / `-danger` hook, so themes that already style `orb-button` will style them too.
+
+[Compare with 3.16.2](https://github.com/kuleshov-aleksei/orbital/compare/3.16.2...3.17.0)
+
 ## 3.16.0 — 2026-12-19
 
 ### Voice and video
