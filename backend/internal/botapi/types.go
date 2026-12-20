@@ -49,6 +49,25 @@ const (
 	EventInteractionCreate = "interaction_create"
 )
 
+// Events of the voice_states intent.
+const (
+	EventVoiceStateUpdate = "voice_state_update"
+)
+
+// Events of the members intent.
+const (
+	EventMemberAdd    = "member_add"
+	EventMemberUpdate = "member_update"
+	EventMemberRemove = "member_remove"
+)
+
+// Events of the rooms intent.
+const (
+	EventRoomCreate = "room_create"
+	EventRoomUpdate = "room_update"
+	EventRoomDelete = "room_delete"
+)
+
 // Events of the pings intent.
 const (
 	EventMessageCreate = "message_create"
@@ -111,24 +130,62 @@ type ServerSnapshot struct {
 	Roles []Role `json:"roles"`
 }
 
-// Room is a room or text channel the bot can view. Permissions are the
-// bot's own effective permissions in it.
+// Room is a room or text channel the bot can view. Type is voice, text,
+// dm, … (treat unknown types as a room you can't join). Position orders
+// rooms within a category; MaxUsers is set on voice rooms. Permissions are
+// the bot's own effective permissions in it.
 type Room struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Type        string `json:"type"`
 	CategoryID  string `json:"category_id,omitempty"`
+	Position    int    `json:"position"`
+	MaxUsers    int    `json:"max_users,omitempty"`
 	Permissions uint64 `json:"permissions"`
+}
+
+// VoiceStateUpdate: a member joined (room_id set) or left (room_id null,
+// prev_room_id set) a voice room.
+type VoiceStateUpdate struct {
+	UserID     string  `json:"user_id"`
+	RoomID     *string `json:"room_id"`
+	PrevRoomID *string `json:"prev_room_id"`
+}
+
+// VoiceState is a member in a voice room (GET /rooms/{id}/voice-states).
+type VoiceState struct {
+	UserID        string `json:"user_id"`
+	RoomID        string `json:"room_id"`
+	Muted         bool   `json:"muted"`
+	Deafened      bool   `json:"deafened"`
+	ScreenSharing bool   `json:"screen_sharing"`
+	Camera        bool   `json:"camera"`
+}
+
+// Member is an account of the server with its roles (custom roles and bot
+// roles; everyone has @everyone). Sent as member_add and member_update.
+type Member struct {
+	User    User     `json:"user"`
+	RoleIDs []string `json:"role_ids"`
+}
+
+// MemberRemove: the account was deleted.
+type MemberRemove struct {
+	UserID string `json:"user_id"`
 }
 
 // Role is a server role. ManagedBy is set on a bot's own role.
 type Role struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Color       string `json:"color,omitempty"`
-	Position    int    `json:"position"`
-	Permissions uint64 `json:"permissions"`
-	ManagedBy   string `json:"managed_by,omitempty"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Color           string `json:"color,omitempty"`
+	Position        int    `json:"position"`
+	Permissions     uint64 `json:"permissions"`
+	DenyPermissions uint64 `json:"deny_permissions,omitempty"`
+	ManagedBy       string `json:"managed_by,omitempty"`
+	// System is set on built-in roles: everyone, guest, owner (treat
+	// unknown values as a role you can't assign).
+	System string `json:"system,omitempty"`
 }
 
 // PermissionsUpdate is the bot_permissions_update event.

@@ -93,15 +93,17 @@ Bots choose event families (**intents**) in `identify`. The server grants only t
 |---|---|
 | `pings` | `message_create` (direct pings only), `message_update`, `message_delete` |
 | `interactions` | `interaction_create` (slash commands, button clicks, modal submits) |
-| `voice_states` | `voice_state_update {user_id, room_id, prev_room_id}` (`room_id` null = left) |
-| `members` | `member_add`, `member_update` (roles, nickname), `member_remove` |
-| `rooms` | `room_create`, `room_update`, `room_delete` |
+| `voice_states` | `voice_state_update {user_id, room_id, prev_room_id}`: a join has `room_id` (and `prev_room_id` null), a leave has `room_id` null and `prev_room_id`. Moving between rooms arrives as a leave, then a join |
+| `members` | `member_add`, `member_update` (name, avatar, roles): `{user: {id, name, avatar_url, is_bot}, role_ids}`; `member_remove {user_id}` (account deleted). Pending and rejected bots are not members |
+| `rooms` | `room_create`, `room_update`, `room_delete`, each with the `Room` (`{id, name, type, category_id, position, max_users?, permissions}`). Per bot: a room it can no longer view gets `room_delete`, one it can now view `room_create`, a change of its permissions in a room `room_update`. Direct messages never produce room events |
 
 Always sent, whatever the intents: `bot_permissions_update {permissions, intents}` and `command_registry_update {removed: [name]}`.
 
 - `message_create` carries `ping_reason`: `mention`, `role`, `reply` or `dm` (the first that applies, in that order).
 - `message_update` (the text was edited) and `message_delete {id, room_id}` are sent only for messages the bot wrote, or received as a ping **on the current connection** (the gateway remembers the latest 2000 per connection; nothing survives a reconnect).
 - Messages use the API's own `Message` type (`botapi/types.go`): `{id, room_id, author: {id, name, avatar_url, is_bot}, content, created_at_ts, edited_at_ts, reply_to_id, mention_user_ids, mention_role_ids, attachments, reactions: [{emoji, count, me}], poll?, pinned}`, times in Unix ms. A poll is the bot's own view (results once it voted or the poll closed). `message_create` adds `ping_reason`.
+- **Live access changes:** when the super admin takes an intent away, the connection stops getting its events at once (`bot_permissions_update` carries the new list). A newly approved intent needs a reconnect, since `identify` picks the intents.
+- Sources: voice and room events come from `service.RoomObserver` (`RoomService.SetObserver`), member events from `UserRepository.SetOnChange` and permission changes. The gateway diffs rooms per connection and members once (`botapi/server_events.go`), so every path that changes them (user API, bot API, category deletion, timeouts, kicks) is covered.
 - **Every event is filtered per bot through `PermissionService`**: the bot needs `ViewRoom` on the event's room, exactly as a user would. Events from DMs reach only a bot that is a member.
 
 ## 4. REST API
@@ -116,8 +118,9 @@ Base path `/api/bot/v1`. The API has its **own types** (`backend/internal/botapi
 | Interactions | `POST /interactions/{id}/{token}/callback`; `POST /interactions/{token}/followups`, `PATCH` / `DELETE /interactions/{token}/followups/{message_id}` |
 | Commands | `PUT /commands` (replace the whole set; idempotent), `GET /commands` |
 | Polls | `POST /rooms/{id}/messages {poll}`; `POST /messages/{id}/poll/close` |
-| Roles | `GET /roles`, `POST /roles`, `PATCH /roles/{id}`, `DELETE /roles/{id}`, `PUT` / `DELETE /members/{user_id}/roles/{role_id}` |
-| Rooms | `GET /rooms`, `POST /rooms`, `PATCH /rooms/{id}`, `DELETE /rooms/{id}`, `PUT` / `DELETE /rooms/{id}/overwrites/{subject_type}/{subject_id}` |
+| Roles | `GET /roles`, `POST /roles {name, color?, permissions?, deny_permissions?}`, `PATCH /roles/{id}` (same fields, each optional), `DELETE /roles/{id}` |
+| Members | `GET /members` (needs the approved `members` intent, else `403 missing_intent`), `GET /members/{user_id}` → `{user, role_ids}`, `PUT` / `DELETE /members/{user_id}/roles/{role_id}` (idempotent, `204`) |
+| Rooms | `GET /categories`, `GET /rooms`, `GET /rooms/{id}`, `POST /rooms {name, type: voice\|text, category_id?, max_users?}`, `PATCH /rooms/{id} {name?, category_id?, max_users?}`, `DELETE /rooms/{id}`; `GET /rooms/{id}/overwrites`, `PUT /rooms/{id}/overwrites/{role\|user}/{subject_id} {allow, deny}`, `DELETE` the same path |
 | DMs | `POST /dms {user_id}` → `{room_id, created}` (same rules as `POST /api/dms`) |
 | Users, voice | `GET /users/{id}`, `GET /rooms/{id}/voice-states` |
 
@@ -280,11 +283,17 @@ At most 40 components per message, nesting depth at most 3 (container → row �
 
 ### 8.6 Roles and channels
 
-Bot REST handlers call the same role and room services as the user handlers, with the bot's `Subject`: `ManageRoles` and the hierarchy for roles, `ManageRooms` (and overwrites) for rooms. A bot can never change its own managed role.
+Bot REST handlers (`botapi/manage.go`) call the same code as the user handlers, with the bot's `Subject`: `PermissionService.CreateRole` / `UpdateRole` / `DeleteRole` / `SetUserRoles` / `SetOverwrite` (manage_roles, the hierarchy, "can't grant what you don't hold") and `RoomHandler.CreateRoomAs` / `UpdateRoomAs` / `DeleteRoomAs` (manage_rooms in the room and category, the same broadcasts and cleanup as the user API). Errors map `ErrRBACInvalid` → `400`, `ErrPermissionDenied` → `403`, `ErrRBACNotFound` → `404`.
+
+- A room the bot can't view, and any direct message, is `404`.
+- A bot can never change its own managed role (`PATCH`, `DELETE`, adding or removing it) nor set overwrites on itself or its role: `403`.
+- Only the server owner gives a bot another role, so `PUT /members/{bot}/roles/...` by a bot is `403`.
+- Overwrites need manage_roles and manage_rooms in the room. An `@everyone` overwrite applies to the bot too, so it can't later undo a deny of a bit it then lacks (as for users).
+- Not in v1 yet: category management, voice moderation (kick, move), reordering roles and rooms.
 
 ### 8.7 Voice events
 
-The hub's join and leave paths call the bot dispatcher. Bots with the `voice_states` intent and `ViewRoom` on the room get `voice_state_update`. Bots can't join voice.
+`RoomService` reports every join of a new member and every leave (left, timed out, kicked, room deleted) to its observer, the gateway. Bots with the `voice_states` intent and `ViewRoom` on the room get `voice_state_update`; for a room just deleted, the bot's last room list decides. `GET /rooms/{id}/voice-states` lists `{user_id, room_id, muted, deafened, screen_sharing, camera}`. Bots can't join voice.
 
 ### 8.8 Presence and badge
 
@@ -323,7 +332,7 @@ Bots send user data to third parties (the bot operators): the content of message
 | 2 | Ping delivery (mention, role, reply, DM), REST messages, reactions, attachments, polls, rate limits, idempotency, privacy policy update. **Done 2026-12-19**: `GET /me`, `GET /users/{id}`, messages, reactions, uploads, poll close, `POST /dms`. `PATCH /me` is left for later |
 | 3 | Slash command registry and 12 h janitor, typed options in the composer, interactions (callback, defer, follow-ups), ephemeral replies. **Done 2026-12-19** (§8.2, §8.3). `command_registry_update` is not sent yet: commands are only removed while a bot is offline, suspended or deleted |
 | 4 | Components: validation, renderer, buttons, media gallery, modals with text inputs. **Done 2026-12-20** (§8.4) |
-| 5 | Roles, rooms and overwrites; `voice_states`, `members` and `rooms` intents; live permission changes |
+| 5 | Roles, rooms and overwrites; `voice_states`, `members` and `rooms` intents; live permission changes. **Done 2026-12-20** (§3.4, §4, §8.6, §8.7) |
 | 6 | Contract golden tests, `docs/bot-api/` schemas, an example bot, `scripts/e2e-bots.mjs` |
 | 7 | AI-first external developer documentation - copy-paste prompt for developer's agent inside bot configuration page |
 

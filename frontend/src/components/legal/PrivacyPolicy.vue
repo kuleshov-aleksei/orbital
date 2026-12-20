@@ -153,8 +153,10 @@
         with the same details about you. The same goes when you click a button on a bot's message
         (the bot learns which one) or send a form it showed you (it gets what you typed). Like a
         member, a bot can also open a message in a channel it can see if it knows the message, and
-        look up members' public profiles. What a bot's operator does with this is covered by the
-        bot's own privacy policy, linked from its profile; we don't control it.
+        look up members' public profiles. If the server owner allows it, a bot can also learn when
+        you join or leave a voice room it can see, and get the member list (member IDs, nicknames,
+        avatars and roles) with changes to it. What a bot's operator does with this is covered by
+        the bot's own privacy policy, linked from its profile; we don't control it.
       </li>
       <li>
         <strong>Shared themes</strong> are checked by the server owner before they appear in the

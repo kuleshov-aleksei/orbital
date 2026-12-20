@@ -219,9 +219,12 @@ type UpdateMediaStateRequest struct {
 type CreateRoomRequest struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
-	MaxUsers int    `json:"max_users"`
-	Type     string `json:"type"`
-	World    string `json:"world,omitempty"`
+	// CategoryID picks an existing category by id instead of Category's
+	// name (which creates the category when missing).
+	CategoryID string `json:"category_id,omitempty"`
+	MaxUsers   int    `json:"max_users"`
+	Type       string `json:"type"`
+	World      string `json:"world,omitempty"`
 }
 
 // UpdateRoomRequest represents a request to update a room

@@ -382,18 +382,25 @@ func main() {
 		botService.SetNotifier(func(userID, eventType string, data interface{}) {
 			wsHub.SendToUserEverywhere(userID, models.WebSocketMessage{Type: eventType, Data: data})
 		})
+		botGateway = botapi.NewGateway(botService, permissionService, roomService, wsHub)
 		botService.SetUserChanged(func(u *models.User) {
 			if !botService.UnlistedIDs()[u.ID] {
 				wsHub.BotProfileChanged(u)
 			}
+			// Approval lists a bot, deletion and rejection unlist it.
+			botGateway.MemberChanged(u.ID)
 		})
-		botGateway = botapi.NewGateway(botService, permissionService, roomService, wsHub)
 		botService.OnKick(botGateway.Kick)
 		botService.OnAccessChanged(botGateway.AccessChanged)
 		permissionService.Subscribe(func(service.PermissionChange) { botGateway.PermissionsChanged() })
 		// Message pings and updates reach bots through the gateway.
 		botGateway.SetUsers(userLookup)
 		wsHub.SetBotEvents(botGateway)
+		// Voice, room and member events: the sources report every change,
+		// the gateway works out what each bot may see.
+		roomService.SetObserver(botGateway)
+		userRepo.SetOnChange(botGateway.MemberChanged)
+		botGateway.SetMembers(userRepo.GetAll, botService.UnlistedIDs)
 		// Slash commands: the hub runs invocations, clients refetch the
 		// list when it changes, the janitor drops commands of absent bots.
 		botService.SetConnected(botGateway.Connected)
@@ -909,6 +916,7 @@ func main() {
 		// REST API v1: the same checks as users, with the bot's subject.
 		botapi.NewREST(botapi.RESTDeps{
 			Bots: botService, Chat: wsHub, Perms: permissionService, DMs: dmService, Users: userLookup,
+			RoomActions: roomHandler, RoomState: roomService, Categories: categoryService, Members: botGateway,
 		}).Register(r)
 	}
 

@@ -21,6 +21,28 @@ type RoomService struct {
 	roomRepo        *repository.RoomRepository
 	userRepo        *repository.UserRepository
 	mu              sync.RWMutex
+	// observer hears about voice joins and leaves and room changes (the bot
+	// gateway). Called after rs.mu is released. Set once at startup.
+	observer RoomObserver
+}
+
+// RoomObserver hears about changes to rooms and who is in them.
+type RoomObserver interface {
+	// VoiceJoined: a user entered a room (not on a rejoin of the same room).
+	VoiceJoined(roomID, userID string)
+	// VoiceLeft: a user left a room (left, timed out, kicked, room deleted).
+	VoiceLeft(roomID, userID string)
+	// RoomsChanged: a room was created, edited, moved or deleted.
+	RoomsChanged()
+}
+
+// SetObserver registers the room observer.
+func (rs *RoomService) SetObserver(o RoomObserver) { rs.observer = o }
+
+func (rs *RoomService) roomsChanged() {
+	if rs.observer != nil {
+		rs.observer.RoomsChanged()
+	}
 }
 
 // NewRoomService creates a new RoomService
@@ -78,7 +100,12 @@ func (rs *RoomService) LoadFromDB() error {
 }
 
 // CreateRoom creates a new room
-func (rs *RoomService) CreateRoom(name, category string, maxUsers int, roomType string, world ...string) (*models.Room, error) {
+func (rs *RoomService) CreateRoom(name, category string, maxUsers int, roomType string, world ...string) (room *models.Room, err error) {
+	defer func() {
+		if err == nil {
+			rs.roomsChanged()
+		}
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -101,7 +128,7 @@ func (rs *RoomService) CreateRoom(name, category string, maxUsers int, roomType 
 		worldValue = world[0]
 	}
 
-	room := &models.Room{
+	room = &models.Room{
 		ID:        roomID,
 		Name:      name,
 		OwnerID:   "",
@@ -229,6 +256,12 @@ func (rs *RoomService) GetRoom(roomID string) (*models.Room, bool) {
 
 // JoinRoom adds a user to a room
 func (rs *RoomService) JoinRoom(roomID, userID, nickname string) (*models.User, *models.RoomPreviewUser, error) {
+	joined := false
+	defer func() {
+		if joined && rs.observer != nil {
+			rs.observer.VoiceJoined(roomID, userID)
+		}
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -325,6 +358,7 @@ func (rs *RoomService) JoinRoom(roomID, userID, nickname string) (*models.User, 
 		}
 
 		rs.members[roomID][userID] = member
+		joined = true
 	}
 
 	// Update last seen timestamp
@@ -351,6 +385,12 @@ func (rs *RoomService) JoinRoom(roomID, userID, nickname string) (*models.User, 
 
 // LeaveRoom removes a user from a room
 func (rs *RoomService) LeaveRoom(roomID, userID string) *models.RoomPreviewUser {
+	left := false
+	defer func() {
+		if left && rs.observer != nil {
+			rs.observer.VoiceLeft(roomID, userID)
+		}
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -389,8 +429,9 @@ func (rs *RoomService) LeaveRoom(roomID, userID string) *models.RoomPreviewUser 
 		}
 	}
 
-	if rs.members[roomID] != nil {
+	if member != nil {
 		delete(rs.members[roomID], userID)
+		left = true
 	}
 
 	log.Printf("User %s left room %s", userID, roomID)
@@ -399,6 +440,12 @@ func (rs *RoomService) LeaveRoom(roomID, userID string) *models.RoomPreviewUser 
 
 // KickUser removes a user from a room (admin action)
 func (rs *RoomService) KickUser(roomID, userID string) *models.RoomPreviewUser {
+	left := false
+	defer func() {
+		if left && rs.observer != nil {
+			rs.observer.VoiceLeft(roomID, userID)
+		}
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -436,8 +483,9 @@ func (rs *RoomService) KickUser(roomID, userID string) *models.RoomPreviewUser {
 		}
 	}
 
-	if rs.members[roomID] != nil {
+	if member != nil {
 		delete(rs.members[roomID], userID)
+		left = true
 	}
 
 	log.Printf("User %s kicked from room %s", userID, roomID)
@@ -715,7 +763,12 @@ func (rs *RoomService) CheckPingTimeouts(timeout time.Duration) []struct {
 }
 
 // UpdateRoomCategory updates a room's category
-func (rs *RoomService) UpdateRoomCategory(roomID string, categoryID string) error {
+func (rs *RoomService) UpdateRoomCategory(roomID string, categoryID string) (err error) {
+	defer func() {
+		if err == nil {
+			rs.roomsChanged()
+		}
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -732,7 +785,12 @@ func (rs *RoomService) UpdateRoomCategory(roomID string, categoryID string) erro
 }
 
 // UpdateRoom updates a room's name, max users, and optionally category
-func (rs *RoomService) UpdateRoom(roomID string, name string, maxUsers int, categoryID string, roomType string, world ...string) (*models.Room, error) {
+func (rs *RoomService) UpdateRoom(roomID string, name string, maxUsers int, categoryID string, roomType string, world ...string) (_ *models.Room, err error) {
+	defer func() {
+		if err == nil {
+			rs.roomsChanged()
+		}
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -790,7 +848,12 @@ func (rs *RoomService) GetRoomsByCategory(categoryID string) []*models.Room {
 }
 
 // UpdateRoomSortOrder updates the sort order of rooms
-func (rs *RoomService) UpdateRoomSortOrder(roomOrders map[string]int) error {
+func (rs *RoomService) UpdateRoomSortOrder(roomOrders map[string]int) (err error) {
+	defer func() {
+		if err == nil {
+			rs.roomsChanged()
+		}
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -812,7 +875,17 @@ func (rs *RoomService) UpdateRoomSortOrder(roomOrders map[string]int) error {
 }
 
 // DeleteRoom removes a room completely
-func (rs *RoomService) DeleteRoom(roomID string) error {
+func (rs *RoomService) DeleteRoom(roomID string) (err error) {
+	var left []string
+	defer func() {
+		if err != nil || rs.observer == nil {
+			return
+		}
+		for _, userID := range left {
+			rs.observer.VoiceLeft(roomID, userID)
+		}
+		rs.observer.RoomsChanged()
+	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
@@ -844,6 +917,9 @@ func (rs *RoomService) DeleteRoom(roomID string) error {
 	}
 
 	// Delete room and its members from memory
+	for userID := range rs.members[roomID] {
+		left = append(left, userID)
+	}
 	delete(rs.rooms, roomID)
 	delete(rs.members, roomID)
 
@@ -853,6 +929,9 @@ func (rs *RoomService) DeleteRoom(roomID string) error {
 
 // SetPermissionsSynced toggles whether a room inherits its category's
 // permission overwrites.
+//
+// It doesn't tell the observer: PermissionService calls it under its own
+// lock, and notifies everyone itself afterwards.
 func (rs *RoomService) SetPermissionsSynced(roomID string, synced bool) error {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()

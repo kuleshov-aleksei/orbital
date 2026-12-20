@@ -118,7 +118,11 @@ func nonNil(s []string) []string {
 	return s
 }
 
-func (c *conn) hasIntent(intent string) bool { return slices.Contains(c.intents, intent) }
+func (c *conn) hasIntent(intent string) bool {
+	c.intentsMu.RLock()
+	defer c.intentsMu.RUnlock()
+	return slices.Contains(c.intents, intent)
+}
 
 // canView re-checks that the bot still sees the room.
 func (g *Gateway) canView(c *conn, roomID string) bool {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,6 +50,7 @@ type Bots interface {
 // Rooms lists rooms (service.RoomService).
 type Rooms interface {
 	GetRooms() []models.Room
+	GetRoom(roomID string) (*models.Room, bool)
 }
 
 // Gateway serves GET /api/bot/v1/gateway: one connection per bot, events
@@ -69,6 +71,8 @@ type Gateway struct {
 	lastIdentify map[string]time.Time // bot id -> last identify (rate limit)
 	// users looks up message authors (SetUsers); nil names them by id.
 	users func(userID string) *models.User
+
+	membersState
 }
 
 // NewGateway creates the gateway. presence may be nil (tests).
@@ -99,8 +103,15 @@ type conn struct {
 
 	botID     string
 	user      *models.User
-	intents   []string
 	sessionID string
+
+	// intents shrink live when the super admin takes one away.
+	intentsMu sync.RWMutex
+	intents   []string
+
+	// rooms the bot could view at the last sync (server_events.go).
+	roomsMu sync.Mutex
+	rooms   map[string]Room
 
 	seqMu sync.Mutex
 	seq   int64
@@ -252,9 +263,22 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	g.register(c)
 	go c.writeLoop()
 
+	if c.hasIntent(models.BotIntentMembers) {
+		g.loadMembers()
+	}
+	// Under roomsMu, so a room change can't slip between the snapshot and
+	// the first sync (syncRooms waits, then diffs against this list).
+	c.roomsMu.Lock()
 	ready := g.ready(c, bot, user)
 	c.lastPerms, c.lastIntents = ready.BotUser.Permissions, strings.Join(bot.ApprovedIntents, ",")
+	c.rooms = make(map[string]Room)
+	for _, r := range ready.Server.Rooms {
+		if r.Type != models.RoomTypeDM {
+			c.rooms[r.ID] = r
+		}
+	}
 	c.frame(Frame{Op: OpReady, D: ready})
+	c.roomsMu.Unlock()
 	if g.presence != nil {
 		g.presence.BotConnected(user)
 	}
@@ -470,13 +494,11 @@ func (g *Gateway) snapshot(user *models.User) ServerSnapshot {
 			if !p.Has(permissions.ViewRoom) {
 				continue
 			}
-			snap.Rooms = append(snap.Rooms, Room{ID: room.ID, Name: room.Name, Type: room.Type,
-				CategoryID: room.Category, Permissions: uint64(p)})
+			snap.Rooms = append(snap.Rooms, roomOut(&room, uint64(p)))
 		}
 	}
 	for _, r := range g.perms.Roles() {
-		snap.Roles = append(snap.Roles, Role{ID: r.ID, Name: r.Name, Color: r.Color, Position: r.Position,
-			Permissions: r.Permissions, ManagedBy: r.ManagedBy})
+		snap.Roles = append(snap.Roles, roleOut(r))
 	}
 	return snap
 }
@@ -499,6 +521,7 @@ func (g *Gateway) AccessChanged(botID string) {
 	if err != nil {
 		return
 	}
+	c.keepIntents(bot.ApprovedIntents)
 	perms, intents := g.serverPerms(user), strings.Join(bot.ApprovedIntents, ",")
 	c.accessMu.Lock()
 	changed := perms != c.lastPerms || intents != c.lastIntents
@@ -511,15 +534,32 @@ func (g *Gateway) AccessChanged(botID string) {
 
 // PermissionsChanged re-sends permissions to every connected bot after any
 // role or overwrite change (PermissionService.Subscribe): a role above the
-// bot or @everyone may have changed what it can do.
+// bot or @everyone may have changed what it can do, which rooms it sees,
+// and members' roles.
 func (g *Gateway) PermissionsChanged() {
-	g.mu.Lock()
-	ids := make([]string, 0, len(g.conns))
-	for id := range g.conns {
-		ids = append(ids, id)
+	for _, c := range g.connections() {
+		g.AccessChanged(c.botID)
+		g.syncRooms(c)
 	}
-	g.mu.Unlock()
-	for _, id := range ids {
-		g.AccessChanged(id)
+	g.queueMember("")
+}
+
+// keepIntents drops the intents no longer approved. New approvals need a
+// reconnect (identify picks the intents).
+func (c *conn) keepIntents(approved []string) {
+	c.intentsMu.Lock()
+	defer c.intentsMu.Unlock()
+	kept := c.intents[:0:0]
+	for _, i := range c.intents {
+		if slices.Contains(approved, i) {
+			kept = append(kept, i)
+		}
 	}
+	c.intents = kept
+}
+
+// roleOut is a role as bots see it.
+func roleOut(r models.Role) Role {
+	return Role{ID: r.ID, Name: r.Name, Color: r.Color, Position: r.Position, Permissions: r.Permissions,
+		DenyPermissions: r.DenyPermissions, ManagedBy: r.ManagedBy, System: r.SystemKey}
 }

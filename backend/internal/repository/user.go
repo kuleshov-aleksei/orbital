@@ -14,6 +14,22 @@ import (
 // UserRepository handles database operations for users
 type UserRepository struct {
 	db *storage.DB
+	// onChange hears about every write that may change what other members
+	// see of a user (name, avatar, creation, deletion). Set once at startup.
+	onChange func(userID string)
+}
+
+// SetOnChange registers the listener of member changes (the bot gateway).
+// It runs on the writer's goroutine, possibly under the caller's locks, so
+// it must only queue work.
+func (r *UserRepository) SetOnChange(fn func(userID string)) { r.onChange = fn }
+
+// changed reports a successful write.
+func (r *UserRepository) changed(userID string, err error) error {
+	if err == nil && r.onChange != nil {
+		r.onChange(userID)
+	}
+	return err
 }
 
 // NewUserRepository creates a new user repository
@@ -29,7 +45,7 @@ func (r *UserRepository) Create(user *models.User) error {
 		user.ID, user.Nickname, user.OriginalNickname, user.CreatedAt, user.LastSeen,
 		user.AuthProvider, user.ProviderID, user.Email, user.AvatarURL, user.AvatarSourceURL, user.IsGuest, user.Role, user.PasswordHash, user.SoundPack, user.TokenVersion, user.CustomStatus, user.CustomStatusEmoji, user.AcceptedTermsAt, user.IsBot,
 	)
-	return err
+	return r.changed(user.ID, err)
 }
 
 // scanUser scans a user row, handling NULL values properly
@@ -188,7 +204,7 @@ func (r *UserRepository) Update(user *models.User) error {
 		        email = ?, avatar_url = ?, avatar_source_url = ? WHERE id = ?`,
 		user.Nickname, user.OriginalNickname, user.LastSeen, user.Email, user.Email, user.AvatarURL, user.AvatarSourceURL, user.ID,
 	)
-	return err
+	return r.changed(user.ID, err)
 }
 
 // UpdateAvatarURL sets a custom (uploaded) avatar. It clears
@@ -198,7 +214,7 @@ func (r *UserRepository) UpdateAvatarURL(userID string, avatarURL string) error 
 		`UPDATE users SET avatar_url = ?, avatar_source_url = '' WHERE id = ?`,
 		avatarURL, userID,
 	)
-	return err
+	return r.changed(userID, err)
 }
 
 // SetCachedAvatar stores a provider picture cached on our server: avatarURL
@@ -209,7 +225,7 @@ func (r *UserRepository) SetCachedAvatar(userID, avatarURL, sourceURL string) er
 		`UPDATE users SET avatar_url = ?, avatar_source_url = ? WHERE id = ?`,
 		avatarURL, sourceURL, userID,
 	)
-	return err
+	return r.changed(userID, err)
 }
 
 // ExternalAvatar is a user whose avatar_url still points at another site.
@@ -255,7 +271,7 @@ func (r *UserRepository) UpdateNickname(id string, nickname string, lastSeen tim
 		`UPDATE users SET nickname = ?, last_seen = ? WHERE id = ?`,
 		nickname, lastSeen, id,
 	)
-	return err
+	return r.changed(id, err)
 }
 
 // DeletedNickname is the name a deleted account's tombstone row carries.
@@ -314,7 +330,7 @@ var eraseStatements = []string{
 // deleted. Debug log files and attachments are removed by the caller
 // (service.AccountService.Erase) before this runs.
 func (r *UserRepository) Erase(id string, now time.Time) error {
-	return r.db.Transaction(func(tx *sql.Tx) error {
+	return r.changed(id, r.db.Transaction(func(tx *sql.Tx) error {
 		for _, stmt := range eraseStatements {
 			if _, err := tx.Exec(stmt, id); err != nil {
 				return err
@@ -331,7 +347,7 @@ func (r *UserRepository) Erase(id string, now time.Time) error {
 			now, DeletedBotNickname, DeletedNickname, models.AuthProviderDeleted, models.RoleUser, id,
 		)
 		return err
-	})
+	}))
 }
 
 // GetAll retrieves all users from the database (deleted accounts excluded)

@@ -1,7 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -95,110 +98,40 @@ func NewRoomHandler(roomService *service.RoomService, categoryService *service.C
 	}
 }
 
-// CreateRoom handles POST /api/rooms
-func (h *RoomHandler) CreateRoom(w http.ResponseWriter, r *http.Request) {
-	var req models.CreateRoomRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
+// Room action errors wrap the RBAC sentinels, so the user handlers and the
+// bot API map them the same way: ErrRBACInvalid → 400, ErrPermissionDenied
+// → 403, ErrRBACNotFound → 404, anything else → 500.
+func roomInvalid(msg string) error   { return fmt.Errorf("%w: %s", service.ErrRBACInvalid, msg) }
+func roomForbidden(msg string) error { return fmt.Errorf("%w: %s", service.ErrPermissionDenied, msg) }
+func roomNotFound(msg string) error  { return fmt.Errorf("%w: %s", service.ErrRBACNotFound, msg) }
 
-	// Validate request
-	if req.Name == "" {
-		http.Error(w, "Room name is required", http.StatusBadRequest)
-		return
-	}
-	if !validRoomNameLength(req.Name) {
-		http.Error(w, "Room name too long (max 100 characters)", http.StatusBadRequest)
-		return
-	}
-
-	if req.MaxUsers < config.RoomConfig.MinUsers || req.MaxUsers > config.RoomConfig.MaxUsers {
-		req.MaxUsers = config.RoomConfig.DefaultMaxUsers
-	}
-
-	if req.Category == "" {
-		req.Category = "general"
-	}
-
-	if req.Type == "" {
-		req.Type = models.RoomTypeVoice
-	}
-	if !models.ValidRoomType(req.Type) {
-		http.Error(w, "Unknown room type", http.StatusBadRequest)
-		return
-	}
-	if req.Type == models.RoomTypeText && h.textChat == nil {
-		http.Error(w, "Text channels are not enabled on this server", http.StatusBadRequest)
-		return
-	}
-
-	sub, ok := subjectFromRequest(r)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Check if category exists, if not create it
-	categoryExists := false
-	categoryID := ""
-	categories := h.categoryService.GetCategories()
-	for _, cat := range categories {
-		if cat.Name == req.Category {
-			categoryExists = true
-			categoryID = cat.ID
-			break
-		}
-	}
-
-	// Creating in an existing category needs manage_rooms there; auto-creating
-	// a category needs manage_rooms server-wide.
-	if categoryExists {
-		if !h.permissions.CategoryPerms(sub, categoryID).Has(permissions.ManageRooms) {
-			http.Error(w, "Missing permission", http.StatusForbidden)
+// writeRoomError answers a failed room action with its message.
+func writeRoomError(w http.ResponseWriter, err error) {
+	for _, c := range []struct {
+		sentinel error
+		status   int
+	}{
+		{service.ErrRBACInvalid, http.StatusBadRequest},
+		{service.ErrPermissionDenied, http.StatusForbidden},
+		{service.ErrRBACNotFound, http.StatusNotFound},
+	} {
+		if errors.Is(err, c.sentinel) {
+			http.Error(w, strings.TrimPrefix(err.Error(), c.sentinel.Error()+": "), c.status)
 			return
 		}
-	} else if !h.permissions.CanServer(sub, permissions.ManageRooms) {
-		http.Error(w, "Missing permission", http.StatusForbidden)
-		return
 	}
+	http.Error(w, err.Error(), http.StatusInternalServerError)
+}
 
-	if !categoryExists {
-		// Create the category
-		newCategory, err := h.categoryService.CreateCategory(req.Category)
-		if err != nil {
-			http.Error(w, "Failed to create category: "+err.Error(), http.StatusBadRequest)
-			return
-		}
-		categoryID = newCategory.ID
-		log.Printf("Auto-created category: %s (ID: %s)", req.Category, categoryID)
-
-		// Broadcast category creation
-		if h.wsHub != nil {
-			categoryCreatedMessage := map[string]interface{}{
-				"type": "category_created",
-				"data": newCategory,
-			}
-			h.wsHub.BroadcastToAll(categoryCreatedMessage)
-		}
-	}
-
-	room, err := h.roomService.CreateRoom(req.Name, categoryID, req.MaxUsers, req.Type, req.World)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// Resolve category name for the response
+// roomJSON is a room as the user API returns it.
+func (h *RoomHandler) roomJSON(room *models.Room) map[string]interface{} {
 	categoryName := ""
 	if h.categoryService != nil {
 		if category, exists := h.categoryService.GetCategory(room.Category); exists {
 			categoryName = category.Name
 		}
 	}
-
-	// Create response with category name
-	roomResponse := map[string]interface{}{
+	return map[string]interface{}{
 		"id":            room.ID,
 		"name":          room.Name,
 		"owner_id":      room.OwnerID,
@@ -213,20 +146,113 @@ func (h *RoomHandler) CreateRoom(w http.ResponseWriter, r *http.Request) {
 
 		"permissions_synced": room.PermissionsSynced,
 	}
+}
+
+// CreateRoom handles POST /api/rooms
+func (h *RoomHandler) CreateRoom(w http.ResponseWriter, r *http.Request) {
+	var req models.CreateRoomRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	sub, ok := subjectFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	room, err := h.CreateRoomAs(sub, req)
+	if err != nil {
+		writeRoomError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	writeJSON(w, h.roomJSON(room))
+}
+
+// CreateRoomAs creates a room for sub (a user or a bot): manage_rooms in
+// the category, or server-wide when the category is created on the way.
+// req.CategoryID, when set, must name an existing category; otherwise
+// req.Category is a category name, created when missing.
+func (h *RoomHandler) CreateRoomAs(sub service.Subject, req models.CreateRoomRequest) (*models.Room, error) {
+	if req.Name == "" {
+		return nil, roomInvalid("Room name is required")
+	}
+	if !validRoomNameLength(req.Name) {
+		return nil, roomInvalid("Room name too long (max 100 characters)")
+	}
+	if req.MaxUsers < config.RoomConfig.MinUsers || req.MaxUsers > config.RoomConfig.MaxUsers {
+		req.MaxUsers = config.RoomConfig.DefaultMaxUsers
+	}
+	if req.Type == "" {
+		req.Type = models.RoomTypeVoice
+	}
+	if !models.ValidRoomType(req.Type) || req.Type == models.RoomTypeDM {
+		return nil, roomInvalid("Unknown room type")
+	}
+	if req.Type == models.RoomTypeText && h.textChat == nil {
+		return nil, roomInvalid("Text channels are not enabled on this server")
+	}
+
+	categoryExists := false
+	categoryID := ""
+	if req.CategoryID != "" {
+		if _, ok := h.categoryService.GetCategory(req.CategoryID); !ok {
+			return nil, roomInvalid("Category not found")
+		}
+		categoryExists, categoryID = true, req.CategoryID
+	} else {
+		if req.Category == "" {
+			req.Category = "general"
+		}
+		for _, cat := range h.categoryService.GetCategories() {
+			if cat.Name == req.Category {
+				categoryExists = true
+				categoryID = cat.ID
+				break
+			}
+		}
+	}
+
+	// Creating in an existing category needs manage_rooms there; auto-creating
+	// a category needs manage_rooms server-wide.
+	if categoryExists {
+		if !h.permissions.CategoryPerms(sub, categoryID).Has(permissions.ManageRooms) {
+			return nil, roomForbidden("Missing permission")
+		}
+	} else if !h.permissions.CanServer(sub, permissions.ManageRooms) {
+		return nil, roomForbidden("Missing permission")
+	}
+
+	if !categoryExists {
+		newCategory, err := h.categoryService.CreateCategory(req.Category)
+		if err != nil {
+			return nil, roomInvalid("Failed to create category: " + err.Error())
+		}
+		categoryID = newCategory.ID
+		log.Printf("Auto-created category: %s (ID: %s)", req.Category, categoryID)
+		if h.wsHub != nil {
+			h.wsHub.BroadcastToAll(map[string]interface{}{
+				"type": "category_created",
+				"data": newCategory,
+			})
+		}
+	}
+
+	room, err := h.roomService.CreateRoom(req.Name, categoryID, req.MaxUsers, req.Type, req.World)
+	if err != nil {
+		return nil, err
+	}
 
 	// Broadcast room creation to clients that can see it
 	if h.wsHub != nil {
-		roomCreatedMessage := map[string]interface{}{
+		h.wsHub.BroadcastRoomScoped(room.ID, map[string]interface{}{
 			"type": "room_created",
-			"data": roomResponse,
-		}
-		h.wsHub.BroadcastRoomScoped(room.ID, roomCreatedMessage)
+			"data": h.roomJSON(room),
+		})
 		// Per-room permission maps changed for everyone.
 		h.wsHub.BroadcastPermissionsUpdated("room_created")
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	writeJSON(w, roomResponse)
+	return room, nil
 }
 
 // GetRooms handles GET /api/rooms
@@ -453,55 +479,69 @@ func (h *RoomHandler) KickUser(w http.ResponseWriter, r *http.Request) {
 
 // UpdateRoom handles PUT /api/rooms/{id}
 func (h *RoomHandler) UpdateRoom(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	roomID := vars["id"]
-
-	sub, ok := requireRoomPerm(w, r, h.permissions, roomID, permissions.ManageRooms)
+	sub, ok := subjectFromRequest(r)
 	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-
+	roomID := mux.Vars(r)["id"]
+	// Permission first: a body error must not reveal that the room exists.
+	if _, ok := requireRoomPerm(w, r, h.permissions, roomID, permissions.ManageRooms); !ok {
+		return
+	}
 	var req models.UpdateRoomRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+	room, err := h.UpdateRoomAs(sub, roomID, req)
+	if err != nil {
+		writeRoomError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	writeJSON(w, room)
+}
 
-	// Validate request
+// UpdateRoomAs edits a room for sub: manage_rooms in the room, and in the
+// target category when it moves. A room sub can't view is not found.
+func (h *RoomHandler) UpdateRoomAs(sub service.Subject, roomID string, req models.UpdateRoomRequest) (*models.Room, error) {
+	perms := h.permissions.RoomPerms(sub, roomID)
+	if !perms.Has(permissions.ViewRoom) {
+		return nil, roomNotFound("Room not found")
+	}
+	if !perms.Has(permissions.ManageRooms) {
+		return nil, roomForbidden("Missing permission")
+	}
 	if req.Name != "" && !validRoomNameLength(req.Name) {
-		http.Error(w, "Room name too long (max 100 characters)", http.StatusBadRequest)
-		return
+		return nil, roomInvalid("Room name too long (max 100 characters)")
 	}
-
 	if req.MaxUsers > 0 && (req.MaxUsers < config.RoomConfig.MinUsers || req.MaxUsers > config.RoomConfig.MaxUsers) {
-		http.Error(w, "Max users must be between 2 and 10", http.StatusBadRequest)
-		return
+		return nil, roomInvalid("Max users must be between 2 and 10")
 	}
 
-	// Get current room to check if category is being changed
 	currentRoom, exists := h.roomService.GetRoom(roomID)
 	if !exists {
-		http.Error(w, "Room not found", http.StatusNotFound)
-		return
+		return nil, roomNotFound("Room not found")
+	}
+	if currentRoom.IsDM() {
+		return nil, roomInvalid("Direct messages cannot be edited")
 	}
 	if req.Type != "" && req.Type != currentRoom.Type {
-		if !models.ValidRoomType(req.Type) {
-			http.Error(w, "Unknown room type", http.StatusBadRequest)
-			return
+		if !models.ValidRoomType(req.Type) || req.Type == models.RoomTypeDM {
+			return nil, roomInvalid("Unknown room type")
 		}
 		// Text history would be orphaned (or appear) on a type switch.
 		if req.Type == models.RoomTypeText || currentRoom.IsText() {
-			http.Error(w, "Cannot convert between text and voice channels", http.StatusBadRequest)
-			return
+			return nil, roomInvalid("Cannot convert between text and voice channels")
 		}
 	}
 
 	// Resolve category ID if category name is provided
 	categoryID := req.Category
 	if categoryID != "" {
-		categories := h.categoryService.GetCategories()
 		found := false
-		for _, cat := range categories {
+		for _, cat := range h.categoryService.GetCategories() {
 			if cat.ID == categoryID || cat.Name == categoryID {
 				categoryID = cat.ID
 				found = true
@@ -509,67 +549,76 @@ func (h *RoomHandler) UpdateRoom(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !found {
-			http.Error(w, "Category not found", http.StatusBadRequest)
-			return
+			return nil, roomInvalid("Category not found")
 		}
 		// Moving into another category needs manage_rooms there too.
 		if categoryID != currentRoom.Category && !h.permissions.CategoryPerms(sub, categoryID).Has(permissions.ManageRooms) {
-			http.Error(w, "Missing permission in target category", http.StatusForbidden)
-			return
+			return nil, roomForbidden("Missing permission in target category")
 		}
 	}
 
 	room, err := h.roomService.UpdateRoom(roomID, req.Name, req.MaxUsers, categoryID, req.Type, req.World)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+		return nil, roomInvalid(err.Error())
 	}
 
 	// Broadcast room update to clients that can see the room
 	if h.wsHub != nil {
-		roomUpdatedMessage := map[string]interface{}{
+		h.wsHub.BroadcastRoomScoped(roomID, map[string]interface{}{
 			"type": "room_updated",
 			"data": map[string]interface{}{
 				"room_id":      roomID,
 				"room":         room,
 				"old_category": currentRoom.Category,
 			},
-		}
-		h.wsHub.BroadcastRoomScoped(roomID, roomUpdatedMessage)
+		})
 	}
 	// A synced room that changed category inherits different overwrites.
 	if room.Category != currentRoom.Category {
 		h.permissions.Notify("room_category_changed")
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	writeJSON(w, room)
+	return room, nil
 }
 
 // DeleteRoom handles DELETE /api/rooms/{id}
 func (h *RoomHandler) DeleteRoom(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	roomID := vars["id"]
-
-	if _, ok := requireRoomPerm(w, r, h.permissions, roomID, permissions.ManageRooms); !ok {
+	sub, ok := subjectFromRequest(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
+	if err := h.DeleteRoomAs(r.Context(), sub, mux.Vars(r)["id"]); err != nil {
+		writeRoomError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	writeJSON(w, map[string]string{"status": "success"})
+}
 
-	// Get room info before deletion for the broadcast
+// DeleteRoomAs deletes a room and everything in it for sub (manage_rooms
+// in the room). A room sub can't view is not found.
+func (h *RoomHandler) DeleteRoomAs(ctx context.Context, sub service.Subject, roomID string) error {
+	perms := h.permissions.RoomPerms(sub, roomID)
+	if !perms.Has(permissions.ViewRoom) {
+		return roomNotFound("Room not found")
+	}
+	if !perms.Has(permissions.ManageRooms) {
+		return roomForbidden("Missing permission")
+	}
 	room, exists := h.roomService.GetRoom(roomID)
 	if !exists {
-		http.Error(w, "Room not found", http.StatusNotFound)
-		return
+		return roomNotFound("Room not found")
+	}
+	if room.IsDM() {
+		return roomInvalid("Direct messages cannot be deleted")
 	}
 
-	err := h.roomService.DeleteRoom(roomID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	if err := h.roomService.DeleteRoom(roomID); err != nil {
+		return err
 	}
 	h.permissions.ForgetTarget(models.OverwriteTargetRoom, roomID)
 	if room.HasChat() && h.textChat != nil {
-		if err := h.textChat.Store.DeleteRoom(r.Context(), roomID); err != nil {
+		if err := h.textChat.Store.DeleteRoom(ctx, roomID); err != nil {
 			log.Printf("Failed to delete messages of text channel %s: %v", roomID, err)
 		}
 		if err := h.textChat.ReadState.DeleteRoom(roomID); err != nil {
@@ -595,18 +644,15 @@ func (h *RoomHandler) DeleteRoom(w http.ResponseWriter, r *http.Request) {
 
 	// Broadcast room deletion to all connected clients
 	if h.wsHub != nil {
-		roomDeletedMessage := map[string]interface{}{
+		h.wsHub.BroadcastToAll(map[string]interface{}{
 			"type": "room_deleted",
 			"data": map[string]interface{}{
 				"room_id":  roomID,
 				"category": room.Category,
 			},
-		}
-		h.wsHub.BroadcastToAll(roomDeletedMessage)
+		})
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	writeJSON(w, map[string]string{"status": "success"})
+	return nil
 }
 
 // UpdateRoomOrder handles PUT /api/rooms/order

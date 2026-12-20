@@ -74,6 +74,12 @@ type RESTDeps struct {
 	DMs DMs
 	// Users returns a live user or nil.
 	Users func(userID string) *models.User
+	// Rooms, categories and members (manage.go). Each may be nil: its
+	// endpoints then answer 503 or an empty list.
+	RoomActions RoomActions
+	RoomState   RoomState
+	Categories  Categories
+	Members     MemberList
 }
 
 // REST serves the bot REST API.
@@ -112,6 +118,7 @@ func (a *REST) Register(r *mux.Router) {
 	s.Handle("/interactions/{token}/followups", h(a.followup)).Methods(http.MethodPost)
 	s.Handle("/interactions/{token}/followups/{message_id}", h(a.editFollowup)).Methods(http.MethodPatch)
 	s.Handle("/interactions/{token}/followups/{message_id}", h(a.deleteFollowup)).Methods(http.MethodDelete)
+	a.registerManage(s, h)
 	s.PathPrefix("/").Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "unknown endpoint")
 	}))
