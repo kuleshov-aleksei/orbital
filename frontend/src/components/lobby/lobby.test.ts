@@ -57,4 +57,11 @@ describe("lobby helpers", () => {
     const result = onlineIdleUsers(users, inVoiceUserIds(rooms), "me")
     expect(result.map((u) => u.id)).toEqual(["u2"])
   })
+
+  it("leaves bots out of the online, not in voice list", () => {
+    const human = makeUser("qkUrdzLDoqslx8EEy2cM7Q==", true)
+    const bot: PublicUser = { ...makeUser("Zx9-_aB3cD4eF5gH6iJ7kA==", true), is_bot: true }
+    const result = onlineIdleUsers([human, bot], new Set(), "c2xmLWlkLXNlbGYtMDAwMA==")
+    expect(result.map((u) => u.id)).toEqual(["qkUrdzLDoqslx8EEy2cM7Q=="])
+  })
 })
