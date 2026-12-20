@@ -261,7 +261,8 @@ Exploration and the engine choice for music bots: [AUDIO_BOTS.md](AUDIO_BOTS.md)
 - **Membership:** the join goes through `RoomService.JoinRoom` (presence, `room_user_joined`, `room_users`, the gateway's `voice_state_update`). One room at a time: joining another leaves the first; joining the same room again returns a new token. Gateway heartbeats refresh the bot's room ping (`Hub.BotHeartbeat`); the gateway closing (`BotDisconnected`, not a takeover by a new connection), a room ping timeout, a kick, a lost `connect` or `view_room` remove it from the room and from LiveKit (`Hub.RemoveUserFromRoom`).
 - **LiveKit token** (`service.grantFor`): publish sources from the room permissions as for people (`PublishSourcesFor`); `canSubscribe` only with `listen_voice`; no data channel (it carries the clients' spatial and boombox sync) and no metadata updates. Valid 10 minutes for connecting; the bot POSTs again before a LiveKit reconnect. `url` is `LIVEKIT_BOT_URL` (bots on the server's network) or `LIVEKIT_URL`.
 - **Live changes:** `Hub.OnPermissionsChanged` covers bots like people: `UpdateParticipantPermissions` gets the bot flag, so losing `listen_voice` turns `canSubscribe` off at once, and lost publish sources are muted.
-- **Not yet:** a bot badge on voice tiles; the deafened flag doesn't show whether a bot can hear.
+- **Deafened flag:** a bot shows as deafened exactly when it lacks `listen_voice` in the room, like a deafened person who can't hear: set at the join (already in `room_user_joined`), kept by `PATCH` (bots can't set it) and updated live by `enforceMediaState`.
+- **Not yet:** a bot badge on voice tiles.
 
 ## 8. Developer portal
 
@@ -318,7 +319,7 @@ Bots send user data to third parties (the bot operators): the content of message
   - The gateway refuses bad tokens and pending, rejected, suspended and deleted bots with the right close codes, and unapproved intents with `4004`.
   - A bot never receives a message that doesn't ping it, nor events for rooms it can't view, nor DMs it is not in.
   - Bot users are refused by every login path, the user `/ws`, user voice joins and `/api/livekit/token`.
-  - Voice (`websocket/botvoice_test.go`, `botapi/voice_test.go`, `service/livekitservice_test.go`, `permissions` `TestBotVoiceMask`): no `connect` from `@everyone` or its overwrites, no join while offline, text channels, hidden rooms and full rooms refused, no subscribe without `listen_voice`, no screen share flag without `screenshare`, removal on lost `connect` and on gateway close.
+  - Voice (`websocket/botvoice_test.go`, with LiveKit from `websocket/livekit_helpers_test.go`: real signed tokens, a server that doesn't exist; reuse it for any hub test that needs LiveKit, `botapi/voice_test.go`, `service/livekitservice_test.go`, `permissions` `TestBotVoiceMask`): no `connect` from `@everyone` or its overwrites, no join while offline, text channels, hidden rooms and full rooms refused, no subscribe without `listen_voice`, no screen share flag without `screenshare`, deafened exactly without `listen_voice`, removal on lost `connect` and on gateway close.
   - Portal: guests get `403`; only the owner changes a bot; a transfer needs the recipient to accept.
   - A permission increase stays pending until approved; a decrease applies live.
   - Role and room actions without the permission, or above the bot's top role, get `403`; a bot can't edit its own managed role.

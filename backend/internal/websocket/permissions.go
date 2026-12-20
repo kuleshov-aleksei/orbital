@@ -253,7 +253,7 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 				if h.swapAppliedGrant(key, perms) {
 					updates = append(updates, grantUpdate{room.ID, userID, perms, sub.IsBot})
 				}
-				h.enforceMediaState(room.ID, userID, perms)
+				h.enforceMediaState(room.ID, userID, perms, sub.IsBot)
 			}
 		}
 
@@ -295,8 +295,10 @@ func (h *Hub) forgetAppliedGrant(key string) {
 	h.grantsMu.Unlock()
 }
 
-// enforceMediaState clears screen share / camera flags a member lost permission for.
-func (h *Hub) enforceMediaState(roomID, userID string, perms permissions.Permission) {
+// enforceMediaState clears screen share / camera flags a member lost
+// permission for. A bot shows as deafened exactly when it can't hear the
+// room (no ListenVoice).
+func (h *Hub) enforceMediaState(roomID, userID string, perms permissions.Permission, isBot bool) {
 	state, ok := h.roomService.GetUserMediaState(roomID, userID)
 	if !ok {
 		return
@@ -308,7 +310,11 @@ func (h *Hub) enforceMediaState(roomID, userID string, perms permissions.Permiss
 		IsScreenSharing: state.IsScreenSharing && perms.Has(permissions.Screenshare),
 		IsCameraEnabled: state.IsCameraEnabled && perms.Has(permissions.Video),
 	}
-	if req.IsScreenSharing == state.IsScreenSharing && req.IsCameraEnabled == state.IsCameraEnabled {
+	if isBot {
+		req.IsDeafened = botDeafened(perms)
+	}
+	if req.IsScreenSharing == state.IsScreenSharing && req.IsCameraEnabled == state.IsCameraEnabled &&
+		req.IsDeafened == state.IsDeafened {
 		return
 	}
 	if changed, ok := h.roomService.UpdateUserMediaState(roomID, userID, req); ok && changed {

@@ -4,30 +4,19 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/livekit/protocol/auth"
 	livekit "github.com/livekit/protocol/livekit"
 
-	"github.com/kuleshov-aleksei/orbital/internal/config"
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 )
 
-const testLiveKitSecret = "this_is_a_test_secret_key_with_32_chars"
-
-// newBotVoiceFixture is the bot fixture with a LiveKit service. Its server
-// does not exist: room creation and removals fail and are only logged,
-// which is all the hub needs.
+// newBotVoiceFixture is the bot fixture with an unreachable LiveKit
+// (withUnreachableLiveKit) and live permission changes.
 func newBotVoiceFixture(t *testing.T) (*botFixture, *models.User) {
 	t.Helper()
 	f := newBotFixture(t)
-	lk, err := service.NewLiveKitService(&config.LiveKitConfig{
-		URL: "ws://127.0.0.1:1", BotURL: "ws://livekit:7880", APIKey: "test_key", APISecret: testLiveKitSecret,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.hub.livekitService = lk
+	withUnreachableLiveKit(t, f.hub)
 	f.ps.Subscribe(f.hub.OnPermissionsChanged)
 	bot := &models.User{ID: testBotID, Nickname: "Robo", Role: models.RoleUser, IsBot: true}
 	return f, bot
@@ -38,19 +27,6 @@ func (f *botFixture) setBotPerms(t *testing.T, p permissions.Permission) {
 	if err := f.ps.SetManagedRolePermissions(f.roleID, uint64(p)); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func videoGrant(t *testing.T, token string) *auth.VideoGrant {
-	t.Helper()
-	v, err := auth.ParseAPIToken(token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, claims, err := v.Verify(testLiveKitSecret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return claims.Video
 }
 
 func TestBotJoinVoiceNeedsItsOwnConnect(t *testing.T) {
@@ -109,7 +85,7 @@ func TestBotJoinVoiceGrantsAndLeaves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.URL != "ws://livekit:7880" || s.RoomID != f.voice.ID {
+	if s.URL != testBotLiveKitURL || s.RoomID != f.voice.ID {
 		t.Fatalf("session = %+v", s)
 	}
 	if !f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) {
@@ -257,4 +233,59 @@ func hasMessage(msgs []models.WebSocketMessage, typ string) bool {
 		}
 	}
 	return false
+}
+
+func TestBotDeafenedUnlessItCanListen(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	f.hub.BotConnected(bot)
+	drain(f.alice)
+
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatal(err)
+	}
+	deafened := func() bool {
+		st, ok := f.hub.roomService.GetUserMediaState(f.voice.ID, bot.ID)
+		if !ok {
+			t.Fatal("the bot must be in the room")
+		}
+		return st.IsDeafened
+	}
+	if !deafened() {
+		t.Fatal("a bot without listen_voice must show as deafened from its join")
+	}
+	var joined bool
+	for _, m := range drainAll(t, f.alice) {
+		if m.Type != "room_user_joined" {
+			continue
+		}
+		data, _ := m.Data.(map[string]interface{})
+		if u, ok := data["user"].(map[string]interface{}); ok && u["is_deafened"] == true {
+			joined = true
+		}
+	}
+	if !joined {
+		t.Fatal("room_user_joined must already show the bot deafened")
+	}
+
+	// It can't undeafen itself: the flag follows listen_voice.
+	no := false
+	if st, err := f.hub.SetVoiceStateAs(bot, f.voice.ID, BotMediaState{Muted: &no}); err != nil || !st.IsDeafened {
+		t.Fatalf("state = %+v, err = %v", st, err)
+	}
+
+	f.setBotPerms(t, permissions.Connect|permissions.Speak|permissions.ListenVoice)
+	if deafened() {
+		t.Fatal("granting listen_voice must clear the flag live")
+	}
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	if !deafened() {
+		t.Fatal("losing listen_voice must set the flag live")
+	}
+
+	// A room override counts like the role.
+	f.overwrite(f.voice.ID, models.OverwriteSubjectUser, bot.ID, permissions.ListenVoice, 0)
+	if deafened() {
+		t.Fatal("a member override granting listen_voice must clear the flag")
+	}
 }

@@ -65,4 +65,5 @@ Besides the bit itself, a new permission touches several easy-to-miss places:
 3. `frontend/src/types/permissions.ts`: the bit, a `PERMISSION_INFO` entry (otherwise it never shows in the roles editor), and `ROLE_ONLY_PERMISSIONS` for a role-only permission.
 4. If it unlocks an admin panel tab: the tab + default tab in `frontend/src/views/AdminPanel.vue`, the route guard in `frontend/src/router/index.ts` (`requiresAdminPanel`), and `canOpenAdminPanel` in `frontend/src/components/settings/AccountSettings.vue`.
 5. A new published LiveKit track needs its source mapped in `PublishSourcesFor` (`backend/internal/service/livekitservice.go`).
-6. Backend tests for the denied path.
+6. A voice permission (one that matters only with Connect) goes into `voiceScoped`, and with it into `BotVoiceMask` (`permissions.go`). Otherwise every bot gets it from @everyone as soon as it is in `DefaultEveryone`. Add the case to `TestBotVoiceMask`.
+7. Backend tests for the denied path.

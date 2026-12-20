@@ -119,7 +119,20 @@ func (h *Hub) JoinVoiceAs(bot *models.User, roomID string) (BotVoiceSession, err
 	// The token carries these permissions; a later change is pushed live.
 	h.swapAppliedGrant(roomID+"|"+bot.ID, perms)
 
-	if !alreadyIn {
+	if alreadyIn {
+		// Permissions may have changed since the first join.
+		h.enforceMediaState(roomID, bot.ID, perms, true)
+	} else {
+		// Shown deafened from the start when it can't hear the room.
+		if state, ok := h.roomService.GetUserMediaState(roomID, bot.ID); ok {
+			h.roomService.UpdateUserMediaState(roomID, bot.ID, models.UpdateMediaStateRequest{
+				RoomID: roomID, IsMuted: state.IsMuted, IsDeafened: botDeafened(perms),
+				IsScreenSharing: state.IsScreenSharing, IsCameraEnabled: state.IsCameraEnabled,
+			})
+		}
+		if preview != nil {
+			preview.IsDeafened = botDeafened(perms)
+		}
 		h.refreshPresence(bot.ID)
 		if preview != nil {
 			h.BroadcastRoomScoped(roomID, models.WebSocketMessage{
@@ -174,7 +187,7 @@ func (h *Hub) SetVoiceStateAs(bot *models.User, roomID string, in BotMediaState)
 		return models.UserMediaState{}, fmt.Errorf("%w: missing screenshare permission", service.ErrPermissionDenied)
 	}
 	req := models.UpdateMediaStateRequest{
-		RoomID: roomID, IsMuted: state.IsMuted, IsDeafened: state.IsDeafened,
+		RoomID: roomID, IsMuted: state.IsMuted, IsDeafened: botDeafened(perms),
 		IsScreenSharing: state.IsScreenSharing, IsCameraEnabled: state.IsCameraEnabled,
 	}
 	if in.Muted != nil {
@@ -197,6 +210,10 @@ func (h *Hub) SetVoiceStateAs(bot *models.User, roomID string, in BotMediaState)
 	}
 	return out, nil
 }
+
+// botDeafened is the deafened flag people see for a bot: on exactly when
+// it can't hear the room, as a deafened person can't.
+func botDeafened(perms permissions.Permission) bool { return !perms.Has(permissions.ListenVoice) }
 
 // botVoiceRoom is the voice room a bot is in, if any.
 func (h *Hub) botVoiceRoom(botID string) (string, bool) {

@@ -81,7 +81,7 @@ Method: NodeLink plus a `node:22-alpine` tester in one compose project. The test
 | YouTube live | ❌ `loadstream` answers 504 "Source worker timed out" after 60 s (2 streams tried), although NodeLink demuxes the HLS. Looks like a `loadstream` limit with live sources |
 | Twitch | ⚠️ resolves (LIVE track in 0.7 s). Stream fetch not tested (sandbox DNS, see §4) |
 | SoundCloud | ⚠️ not tested (sandbox DNS, see §4) |
-| Resources | ✅ 141–170 MiB RSS, CPU ~9 % average with one or two streams |
+| Resources | ✅ 133–176 MiB, CPU ~7 % average with one or two streams (58 samples; peaks up to 59 % during seek tests) |
 
 Consequences for the bot design:
 

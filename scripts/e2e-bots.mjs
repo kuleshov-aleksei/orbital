@@ -369,7 +369,11 @@ try {
     !!(await waitFor(() => wsAlice.take("room_user_joined", (d) => d.room_id === voiceId && d.user?.id === botId))),
   )
   const states = await botRest(token, "GET", `/rooms/${encodeURIComponent(voiceId)}/voice-states`)
-  check("voice: the bot is in voice-states", states.json?.some?.((v) => v.user_id === botId), states.text)
+  check(
+    "voice: the bot is in voice-states, deafened without listen_voice",
+    states.json?.some?.((v) => v.user_id === botId && v.deafened === true),
+    states.text,
+  )
   const share = await botRest(token, "PATCH", voicePath, { screen_sharing: true })
   check("voice: screen_sharing without screenshare is 403", share.status === 403, share.text)
   const mute = await botRest(token, "PATCH", voicePath, { muted: true })
