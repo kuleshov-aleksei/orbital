@@ -214,6 +214,8 @@ type Message struct {
 	Pinned         bool         `json:"pinned"`
 	// Interaction is set on a public answer to a slash command.
 	Interaction *MessageInteraction `json:"interaction,omitempty"`
+	// Components are the message's layout, buttons and media galleries.
+	Components []Component `json:"components,omitempty"`
 	// Ephemeral: an answer only the invoking user sees. It is never
 	// stored: it can't be fetched, reacted to or replied to.
 	Ephemeral bool `json:"ephemeral,omitempty"`
@@ -279,8 +281,9 @@ type InteractionOption struct {
 	Value any    `json:"value"`
 }
 
-// Interaction is the interaction_create event. Type is "command" (treat
-// unknown types as not supported and leave them unanswered). Answer with
+// Interaction is the interaction_create event. Type is "command",
+// "component" (a button click) or "modal_submit" (treat unknown types as
+// not supported and leave them unanswered). Answer with
 // POST /interactions/{id}/{token}/callback within 3 s; the token then
 // allows follow-ups for 15 minutes.
 type Interaction struct {
@@ -292,4 +295,57 @@ type Interaction struct {
 	Command     string              `json:"command"`
 	Options     []InteractionOption `json:"options"`
 	CreatedAtTS int64               `json:"created_at_ts"`
+	// MessageID is the message whose button was clicked (component, and a
+	// modal submit opened from a click). MessageEphemeral: it is an
+	// ephemeral answer of the bot's, only the user sees it; Message is set
+	// otherwise.
+	MessageID        string   `json:"message_id,omitempty"`
+	MessageEphemeral bool     `json:"message_ephemeral,omitempty"`
+	Message          *Message `json:"message,omitempty"`
+	// CustomID is the clicked button's (component) or the modal's
+	// (modal_submit).
+	CustomID string `json:"custom_id,omitempty"`
+	// Values are the modal's answers by text input custom_id.
+	Values map[string]string `json:"values,omitempty"`
+}
+
+// GalleryItem is one file of a media gallery: an upload of the bot's, sent
+// in the same message (its id is the attachment's id).
+type GalleryItem struct {
+	AttachmentID string `json:"attachment_id"`
+	Description  string `json:"description,omitempty"`
+	Spoiler      bool   `json:"spoiler,omitempty"`
+}
+
+// Component is one node of a message's components, or a text input of a
+// modal. Type is container, row, text, separator, button, media_gallery
+// or text_input; the fields of other types stay empty. Clients show
+// unknown types as "needs a newer version of the app".
+type Component struct {
+	Type string `json:"type"`
+	// container, row
+	Children []Component `json:"children,omitempty"`
+	// container: 0xRRGGBB
+	AccentColor *int `json:"accent_color,omitempty"`
+	// text
+	Content string `json:"content,omitempty"`
+	// separator: small or large
+	Spacing string `json:"spacing,omitempty"`
+	Divider bool   `json:"divider,omitempty"`
+	// button (style primary, secondary, success, danger, link) and
+	// text_input (style short, paragraph)
+	Style    string `json:"style,omitempty"`
+	Label    string `json:"label,omitempty"`
+	Emoji    string `json:"emoji,omitempty"`
+	CustomID string `json:"custom_id,omitempty"`
+	URL      string `json:"url,omitempty"`
+	Disabled bool   `json:"disabled,omitempty"`
+	// media_gallery
+	Items []GalleryItem `json:"items,omitempty"`
+	// text_input
+	Required    bool   `json:"required,omitempty"`
+	MinLength   *int   `json:"min_length,omitempty"`
+	MaxLength   *int   `json:"max_length,omitempty"`
+	Placeholder string `json:"placeholder,omitempty"`
+	Value       string `json:"value,omitempty"`
 }

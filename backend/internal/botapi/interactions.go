@@ -3,6 +3,7 @@ package botapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -16,11 +17,13 @@ import (
 // Slash commands and interactions: PUT/GET /commands, the interaction
 // callback and follow-ups.
 
-// Interaction callback types. update_message, defer_update and modal come
-// with components.
+// Interaction callback types.
 const (
-	CallbackReply = "reply"
-	CallbackDefer = "defer"
+	CallbackReply         = "reply"
+	CallbackDefer         = "defer"
+	CallbackUpdateMessage = "update_message"
+	CallbackDeferUpdate   = "defer_update"
+	CallbackModal         = "modal"
 )
 
 // maxCommandsBody fits 50 commands with 25 options of 25 choices each.
@@ -108,30 +111,49 @@ func (a *REST) putCommands(w http.ResponseWriter, r *http.Request, b *authed) {
 // ---- interactions --------------------------------------------------------------
 
 // InteractionCallback is the body of POST /interactions/{id}/{token}/callback.
-// Type reply answers at once (ephemeral: only the user sees it, text only);
-// defer shows "<bot> is thinking…" until the first follow-up.
+//   - reply answers at once (ephemeral: only the user sees it, no files or
+//     polls);
+//   - defer shows "<bot> is thinking…" until the first follow-up;
+//   - update_message changes the clicked message (content and/or
+//     components; clicks only);
+//   - defer_update acknowledges a click without a visible change;
+//   - modal opens a form: custom_id, title, and text_input components.
 type InteractionCallback struct {
-	Type       string          `json:"type"`
-	Content    string          `json:"content"`
-	Ephemeral  bool            `json:"ephemeral"`
-	Poll       *PollCreate     `json:"poll"`
-	UploadIDs  []string        `json:"upload_ids"`
-	SpoilerIDs []string        `json:"spoiler_ids"`
-	Components json.RawMessage `json:"components"`
+	Type       string       `json:"type"`
+	Content    *string      `json:"content"`
+	Ephemeral  bool         `json:"ephemeral"`
+	Poll       *PollCreate  `json:"poll"`
+	UploadIDs  []string     `json:"upload_ids"`
+	SpoilerIDs []string     `json:"spoiler_ids"`
+	Components *[]Component `json:"components"`
+	CustomID   string       `json:"custom_id"`
+	Title      string       `json:"title"`
 }
 
 // Followup is the body of POST /interactions/{token}/followups. Ephemeral
 // defaults to the defer's.
 type Followup struct {
-	Content    string          `json:"content"`
-	Ephemeral  *bool           `json:"ephemeral"`
-	Poll       *PollCreate     `json:"poll"`
-	UploadIDs  []string        `json:"upload_ids"`
-	SpoilerIDs []string        `json:"spoiler_ids"`
-	Components json.RawMessage `json:"components"`
+	Content    string      `json:"content"`
+	Ephemeral  *bool       `json:"ephemeral"`
+	Poll       *PollCreate `json:"poll"`
+	UploadIDs  []string    `json:"upload_ids"`
+	SpoilerIDs []string    `json:"spoiler_ids"`
+	Components []Component `json:"components"`
 }
 
-func hasComponents(raw json.RawMessage) bool { return len(raw) > 0 && string(raw) != "null" }
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func derefComponents(c *[]Component) []Component {
+	if c == nil {
+		return nil
+	}
+	return *c
+}
 
 func pollIn(p *PollCreate) *chatstore.PollInput {
 	if p == nil {
@@ -162,7 +184,8 @@ func (a *REST) answer(w http.ResponseWriter, status int, ans websocket.Interacti
 	e := ans.Ephemeral
 	writeJSON(w, status, Message{
 		ID: e.ID, RoomID: e.RoomID, Author: User{ID: b.user.ID, Name: b.user.Nickname, AvatarURL: b.user.AvatarURL, IsBot: true},
-		Content: e.Content, CreatedAtTS: e.CreatedAtTS, MentionUserIDs: []string{}, MentionRoleIDs: []string{},
+		Content: e.Content, Components: componentsOut(e.Components), CreatedAtTS: e.CreatedAtTS,
+		MentionUserIDs: []string{}, MentionRoleIDs: []string{},
 		Attachments: []Attachment{}, Reactions: []Reaction{}, Ephemeral: true,
 	})
 }
@@ -172,30 +195,42 @@ func (a *REST) callback(w http.ResponseWriter, r *http.Request, b *authed) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if hasComponents(req.Components) {
-		writeError(w, http.StatusBadRequest, "not_supported", "components are not supported yet")
-		return
-	}
 	vars := mux.Vars(r)
+	id, token := vars["id"], vars["token"]
+	var err error
 	switch req.Type {
 	case CallbackReply:
-		_, err := a.deps.Chat.InteractionReplyAs(r.Context(), b.user.ID, vars["id"], vars["token"], websocket.InteractionReply{
-			Content: req.Content, Ephemeral: req.Ephemeral, Poll: pollIn(req.Poll), UploadIDs: req.UploadIDs, SpoilerIDs: req.SpoilerIDs,
+		_, err = a.deps.Chat.InteractionReplyAs(r.Context(), b.user.ID, id, token, websocket.InteractionReply{
+			Content: deref(req.Content), Ephemeral: req.Ephemeral, Poll: pollIn(req.Poll),
+			UploadIDs: req.UploadIDs, SpoilerIDs: req.SpoilerIDs, Components: componentsIn(derefComponents(req.Components)),
 		})
-		if err != nil {
-			writeInteractionError(w, err)
-			return
-		}
 	case CallbackDefer:
-		if err := a.deps.Chat.InteractionDeferAs(b.user.ID, vars["id"], vars["token"], req.Ephemeral); err != nil {
-			writeInteractionError(w, err)
+		err = a.deps.Chat.InteractionDeferAs(b.user.ID, id, token, req.Ephemeral)
+	case CallbackUpdateMessage:
+		if req.Content == nil && req.Components == nil {
+			writeError(w, http.StatusBadRequest, "invalid", "send content or components")
 			return
 		}
-	case "update_message", "defer_update", "modal":
-		writeError(w, http.StatusBadRequest, "not_supported", req.Type+" is not supported yet")
-		return
+		_, err = a.deps.Chat.InteractionUpdateAs(r.Context(), b.user.ID, id, token,
+			websocket.ActorEdit{Content: req.Content, Components: componentsEdit(req.Components)})
+	case CallbackDeferUpdate:
+		err = a.deps.Chat.InteractionDeferUpdateAs(b.user.ID, id, token)
+	case CallbackModal:
+		inputs := derefComponents(req.Components)
+		for i, c := range inputs {
+			if c.Type != "text_input" {
+				writeJSON(w, http.StatusBadRequest, Error{Code: "invalid", Message: "a modal holds text inputs only",
+					Errors: map[string]string{fmt.Sprintf("components.%d.type", i): "must be text_input"}})
+				return
+			}
+		}
+		err = a.deps.Chat.InteractionModalAs(b.user.ID, id, token, modalIn(req.CustomID, req.Title, inputs))
 	default:
-		writeError(w, http.StatusBadRequest, "invalid", "type must be reply or defer")
+		writeError(w, http.StatusBadRequest, "invalid", "type must be reply, defer, update_message, defer_update or modal")
+		return
+	}
+	if err != nil {
+		writeInteractionError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -206,12 +241,9 @@ func (a *REST) followup(w http.ResponseWriter, r *http.Request, b *authed) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if hasComponents(req.Components) {
-		writeError(w, http.StatusBadRequest, "not_supported", "components are not supported yet")
-		return
-	}
 	ans, err := a.deps.Chat.FollowupAs(r.Context(), b.user.ID, mux.Vars(r)["token"], websocket.InteractionReply{
 		Content: req.Content, Poll: pollIn(req.Poll), UploadIDs: req.UploadIDs, SpoilerIDs: req.SpoilerIDs,
+		Components: componentsIn(req.Components),
 	}, req.Ephemeral)
 	if err != nil {
 		writeInteractionError(w, err)
@@ -226,7 +258,11 @@ func (a *REST) editFollowup(w http.ResponseWriter, r *http.Request, b *authed) {
 		return
 	}
 	vars := mux.Vars(r)
-	ans, err := a.deps.Chat.EditFollowupAs(r.Context(), b.user.ID, vars["token"], vars["message_id"], req.Content)
+	if req.Content == nil && req.Components == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "send content or components")
+		return
+	}
+	ans, err := a.deps.Chat.EditFollowupAs(r.Context(), b.user.ID, vars["token"], vars["message_id"], req.actorEdit())
 	if err != nil {
 		writeInteractionError(w, err)
 		return

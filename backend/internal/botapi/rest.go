@@ -41,7 +41,7 @@ const (
 type Chat interface {
 	SendAs(ctx context.Context, actorID string, in websocket.ActorMessage) (*chatstore.Message, error)
 	GetAs(ctx context.Context, actorID, messageID string) (*chatstore.Message, error)
-	EditAs(ctx context.Context, actorID, messageID, content string) (*chatstore.Message, error)
+	EditAs(ctx context.Context, actorID, messageID string, e websocket.ActorEdit) (*chatstore.Message, error)
 	DeleteAs(ctx context.Context, actorID, messageID string) error
 	ReactAs(ctx context.Context, actorID, messageID, emoji string, on bool) (*chatstore.Message, error)
 	ClosePollAs(ctx context.Context, actorID, messageID string) (*chatstore.Message, error)
@@ -52,7 +52,10 @@ type Chat interface {
 	InteractionReplyAs(ctx context.Context, botID, id, token string, r websocket.InteractionReply) (websocket.InteractionAnswer, error)
 	InteractionDeferAs(botID, id, token string, ephemeral bool) error
 	FollowupAs(ctx context.Context, botID, token string, r websocket.InteractionReply, ephemeral *bool) (websocket.InteractionAnswer, error)
-	EditFollowupAs(ctx context.Context, botID, token, id, content string) (websocket.InteractionAnswer, error)
+	EditFollowupAs(ctx context.Context, botID, token, id string, e websocket.ActorEdit) (websocket.InteractionAnswer, error)
+	InteractionUpdateAs(ctx context.Context, botID, id, token string, e websocket.ActorEdit) (websocket.InteractionAnswer, error)
+	InteractionDeferUpdateAs(botID, id, token string) error
+	InteractionModalAs(botID, id, token string, m websocket.Modal) error
 	DeleteFollowupAs(ctx context.Context, botID, token, id string) error
 }
 
@@ -148,6 +151,7 @@ func writeRateLimited(w http.ResponseWriter, retry time.Duration) {
 // writeActionError maps hub, store and media errors to responses.
 func writeActionError(w http.ResponseWriter, err error) {
 	var rl *websocket.RateLimitedError
+	var compErr *chatstore.ComponentError
 	switch {
 	case errors.As(err, &rl):
 		writeRateLimited(w, rl.RetryAfter)
@@ -157,6 +161,9 @@ func writeActionError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found", "not found")
 	case errors.Is(err, chatstore.ErrForbidden), errors.Is(err, chatmedia.ErrForbidden):
 		writeError(w, http.StatusForbidden, "forbidden", strings.TrimPrefix(err.Error(), chatstore.ErrForbidden.Error()+": "))
+	case errors.As(err, &compErr):
+		writeJSON(w, http.StatusBadRequest, Error{Code: "invalid", Message: compErr.Error(),
+			Errors: map[string]string{compErr.Path: compErr.Reason}})
 	case errors.Is(err, chatstore.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", strings.TrimPrefix(err.Error(), chatstore.ErrInvalid.Error()+": "))
 	case errors.Is(err, chatmedia.ErrInvalid), errors.Is(err, chatmedia.ErrBadImage):
@@ -279,14 +286,20 @@ type CreateMessage struct {
 	UploadIDs  []string    `json:"upload_ids"`
 	SpoilerIDs []string    `json:"spoiler_ids"`
 	Poll       *PollCreate `json:"poll"`
-	// Components arrive in a later phase; until then they are refused
-	// rather than dropped without a word.
-	Components json.RawMessage `json:"components"`
+	// Components: layout, buttons and media galleries. Content stays the
+	// plain-text fallback and is required with them.
+	Components []Component `json:"components"`
 }
 
-// EditMessage is the body of PATCH /messages/{id}.
+// EditMessage is the body of PATCH /messages/{id}: a missing field stays
+// as it is; components [] removes them.
 type EditMessage struct {
-	Content string `json:"content"`
+	Content    *string      `json:"content"`
+	Components *[]Component `json:"components"`
+}
+
+func (e EditMessage) actorEdit() websocket.ActorEdit {
+	return websocket.ActorEdit{Content: e.Content, Components: componentsEdit(e.Components)}
 }
 
 func (a *REST) message(w http.ResponseWriter, status int, msg *chatstore.Message, b *authed) {
@@ -298,13 +311,10 @@ func (a *REST) createMessage(w http.ResponseWriter, r *http.Request, b *authed) 
 	if !decode(w, r, &req) {
 		return
 	}
-	if len(req.Components) > 0 && string(req.Components) != "null" {
-		writeError(w, http.StatusBadRequest, "not_supported", "components are not supported yet")
-		return
-	}
 	in := websocket.ActorMessage{
 		RoomID: mux.Vars(r)["id"], Content: req.Content, ReplyToID: req.ReplyToID,
 		ReplyPing: req.ReplyPing == nil || *req.ReplyPing, UploadIDs: req.UploadIDs, SpoilerIDs: req.SpoilerIDs,
+		Components: componentsIn(req.Components),
 	}
 	in.Poll = pollIn(req.Poll)
 	msg, err := a.deps.Chat.SendAs(r.Context(), b.user.ID, in)
@@ -329,7 +339,11 @@ func (a *REST) editMessage(w http.ResponseWriter, r *http.Request, b *authed) {
 	if !decode(w, r, &req) {
 		return
 	}
-	msg, err := a.deps.Chat.EditAs(r.Context(), b.user.ID, mux.Vars(r)["id"], req.Content)
+	if req.Content == nil && req.Components == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "send content or components")
+		return
+	}
+	msg, err := a.deps.Chat.EditAs(r.Context(), b.user.ID, mux.Vars(r)["id"], req.actorEdit())
 	if err != nil {
 		writeActionError(w, err)
 		return

@@ -49,6 +49,58 @@ export interface TextMessage {
   editor_role_ids?: string[]
   /** A bot's public answer to a slash command: who ran which command. */
   interaction?: TextMessageInteraction
+  /** A bot's layout, buttons and media galleries (docs/specs/BOTS.md §8.4). */
+  components?: TextComponent[]
+}
+
+/** One file of a media gallery: an attachment of the same message. */
+export interface TextGalleryItem {
+  attachment_id: string
+  description?: string
+  spoiler?: boolean
+}
+
+export type TextButtonStyle = "primary" | "secondary" | "success" | "danger" | "link"
+
+/** A node of a bot message's components. Unknown types (from a newer
+ * server) render as a "needs a newer version" note. */
+export type TextComponent =
+  | { type: "container"; accent_color?: number; children: TextComponent[] }
+  | { type: "row"; children: TextComponent[] }
+  | { type: "text"; content: string }
+  | { type: "separator"; spacing?: "small" | "large"; divider?: boolean }
+  | {
+      type: "button"
+      style: TextButtonStyle
+      label?: string
+      emoji?: string
+      custom_id?: string
+      url?: string
+      disabled?: boolean
+    }
+  | { type: "media_gallery"; items: TextGalleryItem[] }
+
+/** A field of a bot's form. */
+export interface TextModalInput {
+  custom_id: string
+  label: string
+  style: "short" | "paragraph"
+  required: boolean
+  min_length?: number
+  max_length?: number
+  placeholder?: string
+  value?: string
+}
+
+/** WS text_interaction_modal_open: a bot answered with a form. */
+export interface TextModalOpenEvent {
+  room_id: string
+  interaction_id: string
+  nonce: string
+  bot_id: string
+  custom_id: string
+  title: string
+  inputs: TextModalInput[]
 }
 
 /** One poll answer. count is present only when results_visible; user_ids
@@ -179,6 +231,8 @@ export interface TextAttachment {
   removed?: AttachmentRemovedReason
   /** Images/videos: hidden behind a cover until the viewer reveals it. */
   spoiler?: boolean
+  /** Alt text from a bot's media gallery (client-side only). */
+  description?: string
 }
 
 export type AttachmentVariant = "original" | "thumb" | "download"
@@ -410,7 +464,14 @@ interface TextEphemeralBase {
 export type TextEphemeral =
   | (TextEphemeralBase & { kind: "reminders"; reminders: TextReminderRow[] })
   | (TextEphemeralBase & { kind: "error"; content: string; message: string })
-  | (TextEphemeralBase & { kind: "bot"; bot_id: string; command: string; content: string })
+  | (TextEphemeralBase & {
+      kind: "bot"
+      bot_id: string
+      /** Empty for an answer to a button click. */
+      command: string
+      content: string
+      components?: TextComponent[]
+    })
   | (TextEphemeralBase & {
       kind: "bot_status"
       bot_id: string

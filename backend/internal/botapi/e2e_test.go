@@ -121,7 +121,8 @@ func TestBotRoundTrip(t *testing.T) {
 	}
 
 	// Alice edits her ping: an update, never a new ping.
-	if _, err := hub.EditAs(ctx, aliceID, ping.ID, "<@"+testBotID+"> weather in Belgrade?"); err != nil {
+	edited := "<@" + testBotID + "> weather in Belgrade?"
+	if _, err := hub.EditAs(ctx, aliceID, ping.ID, websocket.ActorEdit{Content: &edited}); err != nil {
 		t.Fatal(err)
 	}
 	if fr := read(t, ws); fr.T != EventMessageUpdate {

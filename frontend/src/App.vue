@@ -14,6 +14,11 @@
       :key="textChatStore.reminderEditor.messageId"
       :target="textChatStore.reminderEditor"
       :confirm-cancel="textChatStore.reminderEditor.confirmCancel" />
+    <!-- A form a bot opened in answer to a command or a button (stores/botInteractions.ts). -->
+    <BotModal
+      v-if="botInteractionsStore.modal"
+      :key="botInteractionsStore.modal.interaction_id"
+      :modal="botInteractionsStore.modal" />
     <!-- "Leaving Orbital" confirmation for user-posted links (stores/externalLink.ts). -->
     <ExternalLinkModal v-if="externalLinkStore.pending" />
     <!-- Profile card for any avatar or name (stores/userProfile.ts). -->
@@ -61,6 +66,8 @@ import {
 import CustomEmojiUploadModal from "@/components/emoji/CustomEmojiUploadModal.vue"
 import MuteChannelModal from "@/components/textchat/MuteChannelModal.vue"
 import EditReminderModal from "@/components/textchat/commands/EditReminderModal.vue"
+import BotModal from "@/components/textchat/components/BotModal.vue"
+import { useBotInteractionsStore } from "@/stores/botInteractions"
 import ExternalLinkModal from "@/components/common/ExternalLinkModal.vue"
 import UserProfilePopover from "@/components/UserProfilePopover.vue"
 import NY2026Root from "@/components/ny2026/NY2026Root.vue"
@@ -100,6 +107,7 @@ const userStore = useUserStore()
 const textNotifyStore = useTextNotifyStore()
 const customEmojisStore = useCustomEmojisStore()
 const textChatStore = useTextChatStore()
+const botInteractionsStore = useBotInteractionsStore()
 const appUpdateStore = useAppUpdateStore()
 const otaStore = useOtaStore()
 const userProfileStore = useUserProfileStore()

@@ -221,9 +221,13 @@
             :can-end="isOwn || canManage"
             :pending="!!pendingStatus"
             @show-voters="$emit('show-voters')" />
+          <MessageComponents
+            v-if="message.components?.length && !editing"
+            :components="message.components"
+            :ctx="componentCtx" />
           <MessageAttachments
-            v-if="message.attachments.length"
-            :attachments="message.attachments"
+            v-if="plainAttachments.length"
+            :attachments="plainAttachments"
             :is-own="isOwn"
             :can-manage="canManage"
             :pending="!!pendingStatus" />
@@ -430,6 +434,8 @@ import MessageContent from "./MessageContent.vue"
 import MessageGif from "./MessageGif.vue"
 import ReactionBar from "./ReactionBar.vue"
 import MessageAttachments from "./attachments/MessageAttachments.vue"
+import MessageComponents from "./components/MessageComponents.vue"
+import { galleryAttachmentIds, type BotComponentContext } from "./components/context"
 import MessageEmbeds from "./embeds/MessageEmbeds.vue"
 import ThemeLinkCard from "@/components/themes/ThemeLinkCard.vue"
 import { isThemeLink, themeLinkIds } from "@/services/theme/links"
@@ -629,6 +635,25 @@ function onClickCapture(e: MouseEvent) {
   longPress.onClickCapture(e)
   swipe.onClickCapture(e)
 }
+
+// --- Bot components (docs/specs/BOTS.md §8.4) ------------------------------
+// Files a media gallery shows leave the plain file list.
+const plainAttachments = computed(() => {
+  const shown = galleryAttachmentIds(props.message.components)
+  return shown.size
+    ? props.message.attachments.filter((a) => !shown.has(a.id))
+    : props.message.attachments
+})
+const componentCtx = computed<BotComponentContext>(() => ({
+  roomId: props.message.room_id,
+  messageId: props.message.id,
+  botId: props.message.sender_id,
+  ephemeral: false,
+  attachments: props.message.attachments,
+  isOwn: props.isOwn,
+  canManage: props.canManage,
+  pending: !!props.pendingStatus,
+}))
 
 // --- Desktop double-click to reply ----------------------------------------
 const NO_DBLCLICK_REPLY =

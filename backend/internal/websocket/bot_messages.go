@@ -183,6 +183,16 @@ type ActorMessage struct {
 	Poll       *chatstore.PollInput
 	// Interaction marks a public reply to a slash command.
 	Interaction *chatstore.Interaction
+	// Components: layout, buttons and media galleries. A gallery shows the
+	// actor's uploads by id; they are attached to the message too.
+	Components []chatstore.Component
+}
+
+// ActorEdit changes an actor's message: nil fields stay as they are; empty
+// components remove them.
+type ActorEdit struct {
+	Content    *string
+	Components *[]chatstore.Component
 }
 
 // SendAs sends a message as actorID, with the checks of text_message_send:
@@ -202,6 +212,11 @@ func (h *Hub) SendAs(ctx context.Context, actorID string, in ActorMessage) (*cha
 	if !actorCan(ps, sub, in.RoomID, permissions.SendMessages) {
 		return nil, missingPermission("send_messages")
 	}
+	for _, id := range chatstore.GalleryAttachmentIDs(in.Components) {
+		if !containsString(in.UploadIDs, id) {
+			in.UploadIDs = append(in.UploadIDs, id)
+		}
+	}
 	if len(in.UploadIDs) > 0 && !actorCan(ps, sub, in.RoomID, permissions.AttachFiles) {
 		return nil, missingPermission("attach_files")
 	}
@@ -218,7 +233,7 @@ func (h *Hub) SendAs(ctx context.Context, actorID string, in ActorMessage) (*cha
 	create := chatstore.CreateInput{
 		RoomID: in.RoomID, SenderID: actorID, Content: in.Content,
 		ReplyToID: in.ReplyToID, ReplyPing: in.ReplyPing, Poll: poll,
-		Interaction: in.Interaction,
+		Interaction: in.Interaction, Components: in.Components,
 	}
 	var msg *chatstore.Message
 	if len(in.UploadIDs) == 0 {
@@ -268,9 +283,9 @@ func (h *Hub) GetAs(ctx context.Context, actorID, messageID string) (*chatstore.
 	return h.actorMessage(ctx, tc, ps, actorSubject(ps, actorID), messageID)
 }
 
-// EditAs changes the text of the actor's own message (SendMessages, as for
-// users). Edits never ping.
-func (h *Hub) EditAs(ctx context.Context, actorID, messageID, content string) (*chatstore.Message, error) {
+// EditAs changes the text or the components of the actor's own message
+// (SendMessages, as for users). Edits never ping.
+func (h *Hub) EditAs(ctx context.Context, actorID, messageID string, e ActorEdit) (*chatstore.Message, error) {
 	tc := h.textChatService()
 	if tc == nil {
 		return nil, ErrTextUnavailable
@@ -284,7 +299,7 @@ func (h *Hub) EditAs(ctx context.Context, actorID, messageID, content string) (*
 	if !actorCan(ps, sub, current.RoomID, permissions.SendMessages) {
 		return nil, missingPermission("send_messages")
 	}
-	msg, err := tc.Store.EditAs(ctx, messageID, actorID, content, nil)
+	msg, err := tc.Store.EditComponentsAs(ctx, messageID, actorID, e.Content, e.Components)
 	if err != nil {
 		return nil, err
 	}

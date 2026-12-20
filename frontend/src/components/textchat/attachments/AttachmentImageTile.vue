@@ -20,7 +20,7 @@
     <img
       v-if="url"
       :src="url"
-      :alt="hidden ? '' : attachment.filename"
+      :alt="hidden ? '' : attachment.description || attachment.filename"
       class="w-full h-full object-cover"
       :class="{ 'opacity-0': !loaded, 'blur-2xl scale-125': hidden }"
       draggable="false"

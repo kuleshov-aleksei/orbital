@@ -5,9 +5,9 @@
     class="ephemeral-message relative px-4 pt-2 pb-1 mt-2"
     :data-ephemeral-kind="ephemeral.kind"
     data-testid="ephemeral-message">
-    <!-- A bot command: "You used /name" -->
+    <!-- A bot command: "You used /name" (not for button clicks) -->
     <div
-      v-if="botId"
+      v-if="botId && command"
       class="flex items-center gap-1.5 ml-[52px] mb-0.5 text-xs text-theme-text-muted min-w-0"
       data-testid="ephemeral-bot-command">
       <PhTerminal class="w-3.5 h-3.5 flex-shrink-0" />
@@ -94,10 +94,13 @@
         </template>
 
         <!-- A bot's ephemeral answer -->
-        <MessageContent
-          v-else-if="ephemeral.kind === 'bot'"
-          :content="ephemeral.content"
-          data-testid="ephemeral-bot-content" />
+        <template v-else-if="ephemeral.kind === 'bot'">
+          <MessageContent :content="ephemeral.content" data-testid="ephemeral-bot-content" />
+          <MessageComponents
+            v-if="ephemeral.components?.length"
+            :components="ephemeral.components"
+            :ctx="componentCtx" />
+        </template>
 
         <!-- Where a bot command stands -->
         <p
@@ -159,6 +162,8 @@ import EmojiText from "@/components/common/EmojiText.vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import BotBadge from "@/components/badges/BotBadge.vue"
 import MessageContent from "./MessageContent.vue"
+import MessageComponents from "./components/MessageComponents.vue"
+import type { BotComponentContext } from "./components/context"
 import { formatDate, formatTime } from "@/components/common/dateTimeField"
 import { emojiTextToPlain } from "@/services/emoji/inlineText"
 import { useTextChatStore, useUsersStore } from "@/stores"
@@ -186,6 +191,18 @@ const command = computed(() =>
     : "",
 )
 const botName = computed(() => (botId.value ? usersStore.displayName(botId.value) : ""))
+
+// Buttons on an ephemeral answer: clicks name the line, not a message.
+const componentCtx = computed<BotComponentContext>(() => ({
+  roomId: props.ephemeral.room_id,
+  messageId: props.ephemeral.id,
+  botId: botId.value,
+  ephemeral: true,
+  attachments: [],
+  isOwn: false,
+  canManage: false,
+  pending: false,
+}))
 
 const rowBtn =
   "px-1.5 py-0.5 rounded text-xs text-theme-text-muted hover:text-theme-text-primary hover:bg-theme-bg-hover transition-colors"

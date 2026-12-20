@@ -113,6 +113,7 @@ import { isNative } from "@/services/platform"
 import { useRoute, useRouter } from "vue-router"
 import { useModalStore } from "@/stores/modal"
 import { useBotCommandsStore } from "@/stores/botCommands"
+import { useBotInteractionsStore } from "@/stores/botInteractions"
 
 // Initialize composables (auto-initialize on mount)
 useUserSession()
@@ -312,6 +313,7 @@ watch(
       customEmojisStore.reset()
       textChatStore.reset()
       useBotCommandsStore().reset()
+      useBotInteractionsStore().reset()
     }
   },
 )

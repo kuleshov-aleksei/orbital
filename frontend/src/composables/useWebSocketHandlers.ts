@@ -28,6 +28,7 @@ import { apiService, type ServerTheme } from "@/services/api"
 import { useThemeGalleryStore } from "@/stores/themeGallery"
 import { useDeveloperStore } from "@/stores/developer"
 import { useBotCommandsStore } from "@/stores/botCommands"
+import { useBotInteractionsStore } from "@/stores/botInteractions"
 import { buildLogReport } from "@/services/systemInfo"
 import { debugLog, debugError } from "@/utils/debug"
 import type {
@@ -46,6 +47,7 @@ import type {
   TextEphemeralDismissEvent,
   TextEphemeralEvent,
   TextErrorEvent,
+  TextModalOpenEvent,
   TextMessageDeletedEvent,
   TextMessageNewEvent,
   DirectMessageCreatedEvent,
@@ -67,6 +69,7 @@ export function useWebSocketHandlers() {
   const usersStore = useUsersStore()
   const developerStore = useDeveloperStore()
   const botCommandsStore = useBotCommandsStore()
+  const botInteractionsStore = useBotInteractionsStore()
   const userStore = useUserStore()
   const soundPackStore = useSoundPackStore()
   const chatStore = useChatStore()
@@ -450,11 +453,34 @@ export function useWebSocketHandlers() {
         },
       ],
       ["text_read_state", (m) => textChatStore.onReadState(m.data as TextReadStateEvent)],
-      ["text_error", (m) => textChatStore.onError(m.data as TextErrorEvent)],
-      ["text_ephemeral", (m) => textChatStore.onEphemeral(m.data as TextEphemeralEvent)],
+      [
+        "text_error",
+        (m) => {
+          const data = m.data as TextErrorEvent
+          // A refused bot form keeps the form open with the reason.
+          if (!botInteractionsStore.onError(data)) textChatStore.onError(data)
+        },
+      ],
+      [
+        "text_ephemeral",
+        (m) => {
+          const data = m.data as TextEphemeralEvent
+          // Lines about a button click or a form carry its nonce as id.
+          botInteractionsStore.settle(data.ephemeral.id)
+          textChatStore.onEphemeral(data)
+        },
+      ],
       [
         "text_ephemeral_dismiss",
-        (m) => textChatStore.onEphemeralDismiss(m.data as TextEphemeralDismissEvent),
+        (m) => {
+          const data = m.data as TextEphemeralDismissEvent
+          botInteractionsStore.settle(data.id)
+          textChatStore.onEphemeralDismiss(data)
+        },
+      ],
+      [
+        "text_interaction_modal_open",
+        (m) => botInteractionsStore.onModalOpen(m.data as TextModalOpenEvent),
       ],
       // A bot registered, replaced or lost commands: composers load again.
       ["bot_commands_changed", () => botCommandsStore.invalidate()],

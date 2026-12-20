@@ -226,13 +226,13 @@ func TestBotActionsCheckPermissions(t *testing.T) {
 	drain(f.bob)
 
 	aliceMsg := f.postAs(t, f.alice, "mine")
-	if _, err := f.hub.EditAs(ctx, testBotID, aliceMsg, "hacked"); !errors.Is(err, chatstore.ErrForbidden) {
+	if _, err := f.hub.EditAs(ctx, testBotID, aliceMsg, ActorEdit{Content: strp("hacked")}); !errors.Is(err, chatstore.ErrForbidden) {
 		t.Fatalf("edit someone else's message: %v, want forbidden", err)
 	}
 	if err := f.hub.DeleteAs(ctx, testBotID, aliceMsg); !errors.Is(err, chatstore.ErrForbidden) {
 		t.Fatalf("delete without manage_messages: %v, want forbidden", err)
 	}
-	if _, err := f.hub.EditAs(ctx, testBotID, msg.ID, "hello again"); err != nil {
+	if _, err := f.hub.EditAs(ctx, testBotID, msg.ID, ActorEdit{Content: strp("hello again")}); err != nil {
 		t.Fatalf("edit own message: %v", err)
 	}
 	if got := messagesOfType(t, f.alice, "text_message_updated"); len(got) != 1 {
@@ -313,3 +313,5 @@ func TestBotPoll(t *testing.T) {
 		t.Fatalf("alice got %d new messages after the close, want the result", len(got))
 	}
 }
+
+func strp(s string) *string { return &s }

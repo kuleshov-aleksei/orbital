@@ -111,7 +111,7 @@ Base path `/api/bot/v1`. The API has its **own types** (`backend/internal/botapi
 | Area | Endpoints |
 |---|---|
 | Self | `GET /me`, `PATCH /me` (custom status) |
-| Messages | `POST /rooms/{id}/messages {content, reply_to_id?, reply_ping?, components?, poll?, upload_ids?}`, `GET /messages/{id}` (only messages it may read), `PATCH /messages/{id}` (own), `DELETE /messages/{id}`, `PUT` / `DELETE /messages/{id}/reactions/{emoji}` |
+| Messages | `POST /rooms/{id}/messages {content, reply_to_id?, reply_ping?, components?, poll?, upload_ids?}`, `GET /messages/{id}` (only messages it may read), `PATCH /messages/{id} {content?, components?}` (own), `DELETE /messages/{id}`, `PUT` / `DELETE /messages/{id}/reactions/{emoji}` |
 | Attachments | `POST /rooms/{id}/attachments` (the existing upload flow; the bot has its own quota, the same size as a user's) |
 | Interactions | `POST /interactions/{id}/{token}/callback`; `POST /interactions/{token}/followups`, `PATCH` / `DELETE /interactions/{token}/followups/{message_id}` |
 | Commands | `PUT /commands` (replace the whole set; idempotent), `GET /commands` |
@@ -127,7 +127,7 @@ Conventions:
 - **Idempotency:** `POST`s accept `Idempotency-Key` (≤ 64 chars). The same key on the same method and path within 24 h returns the first answer again, with `Idempotent-Replayed: true`, like the message `nonce` (`websocket/textchat_nonce.go`). `5xx` and `429` answers are not kept (the retry runs anew); a retry while the first request still runs gets `409 {code: "idempotency_key_in_use"}`. Kept in memory: a restart forgets the keys.
 - **Reactions:** `PUT` adds and `DELETE` removes; both are idempotent. The emoji is URL-encoded in the path (a unicode emoji or `custom:<id>`).
 - **Uploads:** `POST /rooms/{id}/attachments` takes `multipart/form-data` with a `file` field and answers `{upload_id, attachment}`; send the id in `upload_ids` of a message in the same channel. Needs `send_messages` and `attach_files`.
-- **Not yet:** `components` in a message, a callback or a follow-up is refused with `400 {code: "not_supported"}` until phase 4, rather than dropped. Bots don't run the built-in slash commands: a message starting with `/` is posted as it is.
+- Bots don't run the built-in slash commands: a message starting with `/` is posted as it is.
 - **Rate limits:** a per-bot global bucket (50 requests / s) plus per-route buckets (messages: 5 per 5 s per channel, as for users). Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; a `429` body is `{code: "rate_limited", retry_after_ms}`. Uses `backend/internal/ratelimit`.
 - Message content, polls and attachments follow the user rules in [CHAT_SYSTEM.md](CHAT_SYSTEM.md) (2000 characters, `NormalizePoll`, quotas).
 
@@ -238,39 +238,41 @@ CREATE TABLE bot_ownership_transfers (
 - **Invocation:** the client sends WS `text_interaction_invoke {room_id, bot_id, command, options: {name: value}, nonce}`. The hub checks the room, `SendMessages`, that the bot can view the channel, `default_permission` and the option values (types, bounds, choices, required ones present, no unknown ones; users must exist, channels must exist and be visible to the invoker, roles must exist), the per-channel send limit (5 per 5 s, shared with messages) and the nonce (a resend never runs twice). It then dispatches `interaction_create {id, token, type: "command", room_id, user: {id, name, avatar_url, is_bot}, command, options: [{name, type, value}], created_at_ts}` to the bot, with the options in the command's order.
 - **What the user sees:** every line about one invocation is an ephemeral line (§8.3) whose id is the invoke nonce, so each state replaces the last: the client's own "Sending…", then `bot_status` `thinking`, `no_response` or `failed` (with the reason), or the bot's ephemeral answer. A public answer dismisses the line (WS `text_ephemeral_dismiss {room_id, id}`). A line still "Sending…" after 10 s turns into a failure on the client.
 - **Timeout:** the bot must call the callback within **3 s**. If it is offline, lacks the `interactions` intent or can't view the channel, or doesn't answer in time, the user gets "<bot> didn't respond" and a late callback gets `404`.
-- **Callback:** `POST /interactions/{id}/{token}/callback {type, content?, ephemeral?, poll?, upload_ids?, spoiler_ids?}` → `204`.
-  - `reply`: answers at once. Public: a normal message of the bot with the bot's own checks (`SendMessages`, `AttachFiles` with uploads, the send limit, the poll rules). `ephemeral: true`: text only (no poll or files), seen by the invoking socket only. If the reply fails (say, no `SendMessages`), the bot may call the callback again while the 3 s last.
+- **Callback:** `POST /interactions/{id}/{token}/callback {type, content?, ephemeral?, poll?, upload_ids?, spoiler_ids?, components?, custom_id?, title?}` → `204`.
+  - `reply`: answers at once. Public: a normal message of the bot with the bot's own checks (`SendMessages`, `AttachFiles` with uploads, the send limit, the poll rules), with components if any. `ephemeral: true`: text and components but no poll, files or media gallery, seen by the invoking socket only. If the reply fails (say, no `SendMessages`), the bot may call the callback again while the 3 s last.
   - `defer {ephemeral?}`: the user sees "<bot> is thinking…" until the first follow-up; follow-ups then default to the defer's `ephemeral`. A "thinking" line with no follow-up turns into "didn't respond" after 15 minutes.
-  - `update_message`, `defer_update` and `modal` come with components (phase 4): until then `400 {code: "not_supported"}`, as is `components`.
+  - `update_message {content?, components?}` (clicks, and modal submits opened from a click, only; else `400 invalid`): changes the clicked message, stored or ephemeral, and settles the click. A missing field stays as it is; `components: []` removes them. Galleries may show only files already on the message.
+  - `defer_update` (same interactions only): acknowledges without a visible change; follow-ups may come later.
+  - `modal {custom_id, title, components: [text_input, …]}` (commands and clicks, not modal submits): opens a form for the invoking socket (WS `text_interaction_modal_open {room_id, interaction_id, nonce, bot_id, custom_id, title, inputs}`) and dismisses the "Sending…" line. Title 1–45 characters, 1–5 text inputs.
   - The token answers the callback once: a second callback, another bot, a wrong token or an expired interaction get `404 {code: "unknown_interaction"}`.
-- **Follow-ups** for 15 minutes after the invocation: `POST /interactions/{token}/followups {content, ephemeral?, poll?, upload_ids?, spoiler_ids?}` → `201` with a `Message` (`ephemeral: true` for an ephemeral one, which is never stored); before the callback → `400 {code: "interaction_not_acknowledged"}`. The first follow-up after a defer takes the place of the "thinking" line. `PATCH /interactions/{token}/followups/{message_id} {content}` and `DELETE …` change the reply or a follow-up of that interaction (an ephemeral one is replaced or dismissed on the user's screen).
+- **Follow-ups** for 15 minutes after the invocation: `POST /interactions/{token}/followups {content, ephemeral?, poll?, upload_ids?, spoiler_ids?, components?}` → `201` with a `Message` (`ephemeral: true` for an ephemeral one, which is never stored); before the callback → `400 {code: "interaction_not_acknowledged"}`. The first follow-up after a defer takes the place of the "thinking" line. `PATCH /interactions/{token}/followups/{message_id} {content?, components?}` and `DELETE …` change the reply or a follow-up of that interaction (an ephemeral one is replaced or dismissed on the user's screen).
 - A public answer is a normal message from the bot, with `interaction: {command, user_id}` (also in the bot API's `Message`), so clients show "<user> used /weather" above it, never grouped under the bot's previous message.
 - Interactions live in the hub's memory only: a restart forgets them, and the user's lines are gone on reload.
 - **12 h availability:** `bots.last_online_at` is updated on connect, every minute while connected and on disconnect. A janitor (every minute) deletes the commands of bots whose last connection and last `PUT /commands` are both more than 12 h ago, never those of a connected bot. Suspending or deleting a bot removes its commands at once. Bots should call `PUT /commands` on every connect.
 
 ### 8.3 Ephemeral replies
 
-`text_ephemeral` gets `kind: "bot"` with `{bot_id, command, content, components?}` and `kind: "bot_status"` with `{bot_id, command, status: thinking|no_response|failed, message?, expires_at_ts?}` (treat unknown statuses as `failed`). They go to the invoking socket only (`Client.sendEphemeralID`) and are **never stored or broadcast**, exactly as in [CHAT_SYSTEM.md §7.20](CHAT_SYSTEM.md#720-ephemeral-replies-only-visible-to-you). The client shows the bot's avatar, name and badge, "You used /name", and the content with the usual message markup. Buttons in an ephemeral reply make interactions for that user only (phase 4).
+`text_ephemeral` gets `kind: "bot"` with `{bot_id, command, content, components?}` (`command` is empty for an answer to a click) and `kind: "bot_status"` with `{bot_id, command, status: thinking|no_response|failed, message?, expires_at_ts?}` (treat unknown statuses as `failed`). They go to the invoking socket only (`Client.sendEphemeralID`) and are **never stored or broadcast**, exactly as in [CHAT_SYSTEM.md §7.20](CHAT_SYSTEM.md#720-ephemeral-replies-only-visible-to-you). The client shows the bot's avatar, name and badge, "You used /name" (commands only), and the content with the usual message markup. Buttons in an ephemeral reply make interactions for that user only: the hub keeps each bot ephemeral line (text and components) for 15 minutes after it was last sent, keyed by user and line id.
 
 ### 8.4 Message components
 
-Stored with the message in Meilisearch (`components`), checked by a new `chatstore.NormalizeComponents`. Only bots may send them.
+Stored with the message in Meilisearch (`components`), checked by `chatstore.NormalizeComponents` (`service/chatstore/components.go`). Only bots send them (`SendAs`, `EditAs`); polls, GIFs, commands and community posts can't have them. A message with components needs a non-empty `content`: the plain-text fallback for pushes, search results and older clients. Text components are searchable too.
 
 | Type | Fields | Rules |
 |---|---|---|
-| `container` | `accent_color?`, `children` | Top level only |
-| `row` | `children` | At most 5 buttons |
-| `text` | `content` | Same markup as messages, ≤ 2000 characters |
-| `separator` | `spacing?: small\|large`, `divider?` | |
-| `button` | `style: primary\|secondary\|success\|danger\|link`, `label`, `emoji?`, `custom_id` or `url`, `disabled?` | `link` needs an https `url` and no `custom_id`; others need `custom_id` (≤ 100 chars) |
-| `media_gallery` | `items: [{upload_id, description?, spoiler?}]` | 1–10 items; **files the bot uploaded only**, never outside URLs (keeps the CSP and the viewers' privacy) |
-| `text_input` | `custom_id`, `label`, `style: short\|paragraph`, `required?`, `min_length?`, `max_length?`, `placeholder?`, `value?` | Only inside a `modal` |
+| `container` | `accent_color?` (0xRRGGBB), `children` | Top level only; holds rows, texts, separators, galleries |
+| `row` | `children` | 1–5 buttons, nothing else |
+| `text` | `content` | Same markup and limit as a message (2000 characters); mentions in it don't ping |
+| `separator` | `spacing?: small\|large` (default small), `divider?` | |
+| `button` | `style: primary\|secondary\|success\|danger\|link` (default secondary), `label?` (≤ 80), `emoji?` (one emoji or `custom:<id>`), `custom_id` or `url`, `disabled?` | Label or emoji required. `link` needs an https `url` (no IP hosts, ≤ 512) and no `custom_id`, and opens through the "Leaving Orbital" check; the others need a `custom_id` (1–100 bytes), unique within the message |
+| `media_gallery` | `items: [{attachment_id, description?, spoiler?}]` | 1–10 items, each file once. **Files of the same message only**: in `POST …/messages` an `attachment_id` is an `upload_id` of the bot's (it is attached even if not in `upload_ids`), so outside URLs and other users' uploads are impossible. The gallery's files leave the plain file list on clients |
+| `text_input` | `custom_id`, `label` (≤ 45), `style: short\|paragraph`, `required?`, `min_length?`, `max_length?` (≤ 4000), `placeholder?` (≤ 100), `value?` | Only inside a `modal` callback |
 
-At most 40 components per message, nesting depth at most 3.
+At most 40 components per message, nesting depth at most 3 (container → row → button). Invalid trees → `400 {code: "invalid", errors: {"components.0.children.1.url": reason}}`. Clients show an unknown type as "This message needs a newer version of the app".
 
-- A click on a button sends WS `text_interaction_component {message_id, custom_id}`; the bot gets `interaction_create {type: "component", message_id, custom_id}`. The user needs `ViewRoom`; the button is disabled while the interaction is pending.
-- A modal submit sends `text_interaction_modal {interaction_id, custom_id, values: {custom_id: value}}`; the bot gets `interaction_create {type: "modal_submit", …}`.
-- Renderer: `frontend/src/components/textchat/MessageComponents.vue`, using the theme utilities.
+- **Clicks:** WS `text_interaction_component {room_id, message_id, custom_id, ephemeral?, nonce}`. The hub checks that the user can view the channel; that the message is a bot's (or, with `ephemeral`, a bot line this user got) with an enabled, non-link button of that `custom_id`; that the bot can view the channel; the nonce and the per-channel send limit. The bot gets `interaction_create {type: "component", message_id, custom_id, message?, message_ephemeral?}` (`message`: the stored message as the bot sees it). Failures and "didn't respond" come back as a `bot_status` line whose id is the click's nonce. The client keeps the button busy until a line or a dismiss with that id arrives (10 s at most).
+- **Modal submits:** WS `text_interaction_modal {interaction_id, custom_id, values: {custom_id: value}, nonce}`. Only the user the form was opened for, within the interaction's 15 minutes, once. Short inputs are folded to one line, paragraphs trimmed; required fields, lengths and unknown fields are checked (refusals: `text_error` with the nonce, shown in the form). The bot gets `interaction_create {type: "modal_submit", custom_id, values, command?, message_id?, message?}`.
+- Renderer: `frontend/src/components/textchat/components/MessageComponents.vue` (theme utilities; hooks `orb-bot-components`, `orb-bot-container`, `orb-bot-button`); forms: `components/textchat/components/BotModal.vue` (mounted in `App.vue`), state in `stores/botInteractions.ts`.
 
 ### 8.5 Polls
 
@@ -320,7 +322,7 @@ Bots send user data to third parties (the bot operators): the content of message
 | 1 | Migrations, bot users, developer portal (create, edit, avatar, token, delete, transfer), super admin review, gateway (hello, identify, ready, heartbeats, close codes), presence and badge, refusing bots on login, `/ws`, voice and LiveKit |
 | 2 | Ping delivery (mention, role, reply, DM), REST messages, reactions, attachments, polls, rate limits, idempotency, privacy policy update. **Done 2026-12-19**: `GET /me`, `GET /users/{id}`, messages, reactions, uploads, poll close, `POST /dms`. `PATCH /me` is left for later |
 | 3 | Slash command registry and 12 h janitor, typed options in the composer, interactions (callback, defer, follow-ups), ephemeral replies. **Done 2026-12-19** (§8.2, §8.3). `command_registry_update` is not sent yet: commands are only removed while a bot is offline, suspended or deleted |
-| 4 | Components: validation, renderer, buttons, media gallery, modals with text inputs |
+| 4 | Components: validation, renderer, buttons, media gallery, modals with text inputs. **Done 2026-12-20** (§8.4) |
 | 5 | Roles, rooms and overwrites; `voice_states`, `members` and `rooms` intents; live permission changes |
 | 6 | Contract golden tests, `docs/bot-api/` schemas, an example bot, `scripts/e2e-bots.mjs` |
 | 7 | AI-first external developer documentation - copy-paste prompt for developer's agent inside bot configuration page |

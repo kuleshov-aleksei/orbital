@@ -40,8 +40,12 @@ const (
 	interactionTTL        = 15 * time.Minute
 )
 
-// InteractionCommand is the type of a slash command interaction.
-const InteractionCommand = "command"
+// Interaction types: a slash command, a button click, a modal submit.
+const (
+	InteractionCommand     = "command"
+	InteractionComponent   = "component"
+	InteractionModalSubmit = "modal_submit"
+)
 
 // Interaction errors.
 var (
@@ -71,6 +75,17 @@ type InteractionEvent struct {
 	Command   string
 	Options   []InteractionOption
 	CreatedAt time.Time
+	// MessageID is the message whose button was clicked (component, and a
+	// modal submit opened from a button). MessageEphemeral: that message
+	// is an ephemeral line of the user's, not a stored message; Message is
+	// set otherwise.
+	MessageID        string
+	MessageEphemeral bool
+	Message          *chatstore.Message
+	// CustomID is the button's (component) or the modal's (modal_submit).
+	CustomID string
+	// Values are a modal's answers by text input custom_id.
+	Values map[string]string
 }
 
 // BotCommandLookup finds a command of an approved bot (service.BotService).
@@ -136,19 +151,35 @@ type interaction struct {
 	// replies are the answers the bot may edit or delete: message ids
 	// (public) or ephemeral line ids, mapped to "is ephemeral".
 	replies map[string]bool
+	// modal is the form the bot opened in answer, until it is submitted.
+	modal *Modal
+}
+
+// ephemeralLine is a bot's ephemeral answer, kept while its buttons may be
+// clicked.
+type ephemeralLine struct {
+	botID      string
+	userID     string
+	roomID     string
+	command    string
+	content    string
+	components []chatstore.Component
+	expires    time.Time
 }
 
 type interactionRegistry struct {
-	mu         sync.Mutex
-	byID       map[string]*interaction
-	byToken    map[string]*interaction
+	mu      sync.Mutex
+	byID    map[string]*interaction
+	byToken map[string]*interaction
+	// lines are the ephemeral answers by user id + "|" + line id.
+	lines      map[string]*ephemeralLine
 	ackTimeout time.Duration
 	now        func() time.Time
 }
 
 func newInteractionRegistry() *interactionRegistry {
 	return &interactionRegistry{byID: map[string]*interaction{}, byToken: map[string]*interaction{},
-		ackTimeout: interactionAckTimeout, now: time.Now}
+		lines: map[string]*ephemeralLine{}, ackTimeout: interactionAckTimeout, now: time.Now}
 }
 
 func randomHex(n int) string {
@@ -166,6 +197,11 @@ func (r *interactionRegistry) add(it *interaction) {
 		if now.After(old.expires) {
 			delete(r.byID, id)
 			delete(r.byToken, old.Token)
+		}
+	}
+	for key, l := range r.lines {
+		if now.After(l.expires) {
+			delete(r.lines, key)
 		}
 	}
 	it.expires = now.Add(interactionTTL)
@@ -265,9 +301,10 @@ func (h *Hub) sendBotStatus(c *Client, tc *TextChat, roomID, id, botID, command,
 	c.sendEphemeralID(tc, roomID, id, body)
 }
 
-func (h *Hub) sendBotReply(it *interaction, tc *TextChat, id, content string) {
-	it.client.sendEphemeralID(tc, it.RoomID, id, map[string]any{
-		"kind": ephemeralBot, "bot_id": it.BotID, "command": it.Command, "content": content,
+func (h *Hub) sendBotReply(it *interaction, tc *TextChat, id, content string, components []chatstore.Component) {
+	h.sendLine(it.client, tc, id, &ephemeralLine{
+		botID: it.BotID, userID: it.UserID, roomID: it.RoomID, command: it.Command,
+		content: content, components: components,
 	})
 }
 
@@ -301,12 +338,7 @@ func (c *Client) handleTextInteractionInvoke(data interface{}) {
 	if err := decodeData(data, &req); err != nil || userID == "" {
 		return
 	}
-	if len(req.Nonce) > 64 {
-		req.Nonce = req.Nonce[:64]
-	}
-	if req.Nonce == "" {
-		req.Nonce = "i" + randomHex(8)
-	}
+	req.Nonce = interactionNonce(req.Nonce)
 	if tc == nil {
 		c.sendTextError(textErrUnavailable, "Text channels are disabled", req.Nonce, "")
 		return
@@ -348,39 +380,16 @@ func (c *Client) handleTextInteractionInvoke(data interface{}) {
 		fail(sentence(err.Error()))
 		return
 	}
-	if _, state := h.textNonces.claim(userID, req.Nonce); state != nonceNew {
-		return // a resend: the first one is being (or was) answered
+	if !h.claimInteraction(c, userID, req.RoomID, req.Nonce, fail) {
+		return // a resend (the first one is being or was answered), or too fast
 	}
-	if ok, _ := h.textLimiter.Allow(userID+"|"+req.RoomID, textSendLimit, textSendWindow); !ok {
-		h.textNonces.release(userID, req.Nonce)
-		fail("You are sending messages too fast")
-		return
-	}
-	it := &interaction{
+	h.startInteraction(&interaction{
 		InteractionEvent: InteractionEvent{
 			ID: "i" + randomHex(12), Token: randomHex(32), Type: InteractionCommand,
 			BotID: req.BotID, RoomID: req.RoomID, UserID: userID, Command: cmd.Name,
 			Options: options, CreatedAt: tc.Store.Now(),
 		},
 		client: c, nonce: req.Nonce,
-	}
-	h.interactions.add(it)
-	h.textNonces.complete(userID, req.Nonce, it.ID)
-
-	ev := h.botEventSink()
-	if ev == nil || !ev.InteractionCreate(&it.InteractionEvent) {
-		if h.interactions.timeout(it.ID) {
-			h.tellNoResponse(it)
-		}
-		return
-	}
-	h.interactions.mu.Lock()
-	wait := h.interactions.ackTimeout
-	h.interactions.mu.Unlock()
-	time.AfterFunc(wait, func() {
-		if h.interactions.timeout(it.ID) {
-			h.tellNoResponse(it)
-		}
 	})
 }
 
@@ -461,6 +470,7 @@ type InteractionReply struct {
 	Poll       *chatstore.PollInput
 	UploadIDs  []string
 	SpoilerIDs []string
+	Components []chatstore.Component
 }
 
 // EphemeralReply is an ephemeral answer as the bot sees it (never stored).
@@ -468,6 +478,7 @@ type EphemeralReply struct {
 	ID          string
 	RoomID      string
 	Content     string
+	Components  []chatstore.Component
 	CreatedAtTS int64
 }
 
@@ -478,29 +489,39 @@ type InteractionAnswer struct {
 	Ephemeral *EphemeralReply
 }
 
-// checkEphemeral validates an ephemeral answer before anything is sent.
-func checkEphemeral(r *InteractionReply) (string, error) {
+// checkEphemeral validates an ephemeral answer before anything is sent:
+// text and components, no files (so no media galleries) and no poll.
+func checkEphemeral(r *InteractionReply) (string, []chatstore.Component, error) {
 	if r.Poll != nil || len(r.UploadIDs) > 0 {
-		return "", fmt.Errorf("%w: ephemeral replies carry text only", chatstore.ErrInvalid)
+		return "", nil, fmt.Errorf("%w: ephemeral replies carry no files or polls", chatstore.ErrInvalid)
 	}
-	return chatstore.NormalizeText(r.Content)
+	comps, err := chatstore.NormalizeComponents(r.Components, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	content, err := chatstore.NormalizeText(r.Content)
+	return content, comps, err
 }
 
 // postAnswer sends an answer of an interaction: a public message of the bot
 // or an ephemeral line with the given id.
 func (h *Hub) postAnswer(ctx context.Context, tc *TextChat, it *interaction, r InteractionReply, ephemeralID string) (InteractionAnswer, error) {
 	if r.Ephemeral {
-		content, err := checkEphemeral(&r)
+		content, comps, err := checkEphemeral(&r)
 		if err != nil {
 			return InteractionAnswer{}, err
 		}
-		h.sendBotReply(it, tc, ephemeralID, content)
+		h.sendBotReply(it, tc, ephemeralID, content, comps)
 		return InteractionAnswer{Ephemeral: &EphemeralReply{ID: ephemeralID, RoomID: it.RoomID, Content: content,
-			CreatedAtTS: tc.Store.Now().UnixMilli()}}, nil
+			Components: comps, CreatedAtTS: tc.Store.Now().UnixMilli()}}, nil
+	}
+	var mark *chatstore.Interaction
+	if it.Command != "" {
+		mark = &chatstore.Interaction{Command: it.Command, UserID: it.UserID}
 	}
 	msg, err := h.SendAs(ctx, it.BotID, ActorMessage{
 		RoomID: it.RoomID, Content: r.Content, Poll: r.Poll, UploadIDs: r.UploadIDs, SpoilerIDs: r.SpoilerIDs,
-		Interaction: &chatstore.Interaction{Command: it.Command, UserID: it.UserID},
+		Interaction: mark, Components: r.Components,
 	})
 	if err != nil {
 		return InteractionAnswer{}, err
@@ -515,7 +536,7 @@ func (h *Hub) InteractionReplyAs(ctx context.Context, botID, id, token string, r
 		return InteractionAnswer{}, ErrTextUnavailable
 	}
 	if r.Ephemeral {
-		if _, err := checkEphemeral(&r); err != nil {
+		if _, _, err := checkEphemeral(&r); err != nil {
 			return InteractionAnswer{}, err
 		}
 	}
@@ -619,8 +640,9 @@ func (h *Hub) reply(botID, token, id string) (*interaction, bool, error) {
 	return it, ephemeral, nil
 }
 
-// EditFollowupAs changes the text of an answer (the reply or a follow-up).
-func (h *Hub) EditFollowupAs(ctx context.Context, botID, token, id, content string) (InteractionAnswer, error) {
+// EditFollowupAs changes the text or components of an answer (the reply or
+// a follow-up).
+func (h *Hub) EditFollowupAs(ctx context.Context, botID, token, id string, e ActorEdit) (InteractionAnswer, error) {
 	tc := h.textChatService()
 	if tc == nil {
 		return InteractionAnswer{}, ErrTextUnavailable
@@ -630,13 +652,13 @@ func (h *Hub) EditFollowupAs(ctx context.Context, botID, token, id, content stri
 		return InteractionAnswer{}, err
 	}
 	if !ephemeral {
-		msg, err := h.EditAs(ctx, botID, id, content)
+		msg, err := h.EditAs(ctx, botID, id, e)
 		if err != nil {
 			return InteractionAnswer{}, err
 		}
 		return InteractionAnswer{Message: msg}, nil
 	}
-	return h.postAnswer(ctx, tc, it, InteractionReply{Content: content, Ephemeral: true}, id)
+	return h.editLine(ctx, tc, it, id, e)
 }
 
 // DeleteFollowupAs deletes an answer (the reply or a follow-up).
@@ -647,6 +669,9 @@ func (h *Hub) DeleteFollowupAs(ctx context.Context, botID, token, id string) err
 	}
 	if ephemeral {
 		dismissEphemeral(it.client, it.RoomID, id)
+		h.interactions.mu.Lock()
+		delete(h.interactions.lines, it.UserID+"|"+id)
+		h.interactions.mu.Unlock()
 	} else if err := h.DeleteAs(ctx, botID, id); err != nil {
 		return err
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
@@ -63,8 +64,12 @@ func TestRESTInteractionErrors(t *testing.T) {
 	}{
 		{"POST", "/interactions/i1/tok/callback", `{"type":"reply","content":"hi"}`, http.StatusNotFound, "unknown_interaction"},
 		{"POST", "/interactions/i1/tok/callback", `{"type":"defer"}`, http.StatusNotFound, "unknown_interaction"},
-		{"POST", "/interactions/i1/tok/callback", `{"type":"modal"}`, http.StatusBadRequest, "not_supported"},
-		{"POST", "/interactions/i1/tok/callback", `{"type":"reply","components":[{"type":"row"}]}`, http.StatusBadRequest, "not_supported"},
+		{"POST", "/interactions/i1/tok/callback", `{"type":"modal","custom_id":"f","title":"T","components":[{"type":"row"}]}`, http.StatusBadRequest, "invalid"},
+		{"POST", "/interactions/i1/tok/callback", `{"type":"modal","custom_id":"f","title":"T","components":[{"type":"text_input","custom_id":"a","label":"A"}]}`, http.StatusNotFound, "unknown_interaction"},
+		{"POST", "/interactions/i1/tok/callback", `{"type":"update_message"}`, http.StatusBadRequest, "invalid"},
+		{"POST", "/interactions/i1/tok/callback", `{"type":"update_message","components":[]}`, http.StatusNotFound, "unknown_interaction"},
+		{"POST", "/interactions/i1/tok/callback", `{"type":"defer_update"}`, http.StatusNotFound, "unknown_interaction"},
+		{"PATCH", "/interactions/tok/followups/m1", `{}`, http.StatusBadRequest, "invalid"},
 		{"POST", "/interactions/i1/tok/callback", `{"type":"shout"}`, http.StatusBadRequest, "invalid"},
 		{"POST", "/interactions/tok/followups", `{"content":"hi"}`, http.StatusBadRequest, "interaction_not_acknowledged"},
 		{"PATCH", "/interactions/tok/followups/m1", `{"content":"hi"}`, http.StatusNotFound, "unknown_interaction"},
@@ -105,6 +110,24 @@ func TestGatewayCommandsAndInteractions(t *testing.T) {
 	fr := read(t, ws)
 	if fr.T != EventInteractionCreate || string(fr.D) != `{"id":"i1","token":"tok","type":"command","room_id":"20261110145113MiTbtB","user":{"id":"qkUrdzLDoqslx8EEy2cM7Q==","name":"Deleted user","is_bot":false},"command":"weather","options":[{"name":"city","type":"string","value":"Oslo"}],"created_at_ts":1700000000000}` {
 		t.Fatalf("frame %s %s", fr.T, fr.D)
+	}
+
+	// A click carries the message (as the bot sees it), the button's custom_id.
+	click := &websocket.InteractionEvent{ID: "i2", Token: "tok2", Type: websocket.InteractionComponent, BotID: testBotID,
+		RoomID: testRoomID, UserID: aliceID, CreatedAt: time.UnixMilli(1_700_000_000_000), MessageID: "42", CustomID: "go",
+		Message: &chatstore.Message{ID: "42", RoomID: testRoomID, SenderID: testBotID, Content: "Pick",
+			Components: []chatstore.Component{{Type: "row", Children: []chatstore.Component{{Type: "button", Style: "primary", Label: "Go", CustomID: "go"}}}}}}
+	if !f.gw.InteractionCreate(click) {
+		t.Fatal("click not delivered")
+	}
+	var got Interaction
+	fr = read(t, ws)
+	if err := json.Unmarshal(fr.D, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Type != "component" || got.CustomID != "go" || got.MessageID != "42" || got.Message == nil ||
+		len(got.Message.Components) != 1 || got.Message.Components[0].Children[0].Label != "Go" || got.Options == nil {
+		t.Fatalf("click frame %s", fr.D)
 	}
 	if f.gw.InteractionCreate(&websocket.InteractionEvent{BotID: "qkUrdzLDoqslx8EEy2cM7Q=="}) {
 		t.Fatal("delivered to an offline bot")

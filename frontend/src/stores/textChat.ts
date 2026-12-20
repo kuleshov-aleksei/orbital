@@ -887,6 +887,26 @@ export const useTextChatStore = defineStore("textChat", () => {
     dismissEphemeral(data.room_id, data.id)
   }
 
+  /** Shows (or replaces) a local status line of a bot interaction. */
+  function showBotStatus(
+    roomId: string,
+    id: string,
+    bot: { bot_id: string; command: string },
+    status: "sending" | "failed",
+    message?: string,
+  ) {
+    addEphemeral({
+      id,
+      room_id: roomId,
+      created_at_ts: Date.now(),
+      kind: "bot_status",
+      bot_id: bot.bot_id,
+      command: bot.command,
+      status,
+      ...(message ? { message } : {}),
+    })
+  }
+
   /** How long a bot command may stay "sending" before it counts as lost
    * (the server always answers within a few seconds). */
   const INVOKE_TIMEOUT_MS = 10_000
@@ -903,16 +923,13 @@ export const useTextChatStore = defineStore("textChat", () => {
   ) {
     const nonce = makeNonce()
     const line = (status: "sending" | "failed", message?: string) =>
-      addEphemeral({
-        id: nonce,
-        room_id: roomId,
-        created_at_ts: Date.now(),
-        kind: "bot_status",
-        bot_id: command.bot_id,
-        command: command.name,
+      showBotStatus(
+        roomId,
+        nonce,
+        { bot_id: command.bot_id, command: command.name },
         status,
-        ...(message ? { message } : {}),
-      })
+        message,
+      )
     const view = viewFor(roomId)
     if (view.hasMoreAfter) void loadLatest(roomId)
     else view.scrollRequest = { kind: "bottom" }
@@ -1466,6 +1483,7 @@ export const useTextChatStore = defineStore("textChat", () => {
     reminderEditor,
     onEphemeral,
     onEphemeralDismiss,
+    showBotStatus,
     dismissEphemeral,
     invokeBotCommand,
     composerFill,

@@ -90,6 +90,7 @@ func MessageFor(msg *chatstore.Message, viewerID string, lookup func(string) *mo
 	if i := pub.Interaction; i != nil {
 		out.Interaction = &MessageInteraction{Command: i.Command, UserID: i.UserID}
 	}
+	out.Components = componentsOut(pub.Components)
 	for _, a := range pub.Attachments {
 		out.Attachments = append(out.Attachments, Attachment{
 			ID: a.ID, Kind: a.Kind, Mime: a.Mime, Size: a.Size, Filename: a.Filename,
@@ -183,9 +184,16 @@ func (g *Gateway) InteractionCreate(ev *websocket.InteractionEvent) bool {
 	for _, o := range ev.Options {
 		opts = append(opts, InteractionOption{Name: o.Name, Type: o.Type, Value: o.Value})
 	}
-	return c.dispatch(EventInteractionCreate, Interaction{
+	lookup := g.userLookup()
+	out := Interaction{
 		ID: ev.ID, Token: ev.Token, Type: ev.Type, RoomID: ev.RoomID,
-		User: publicUser(ev.UserID, g.userLookup()), Command: ev.Command, Options: opts,
+		User: publicUser(ev.UserID, lookup), Command: ev.Command, Options: opts,
 		CreatedAtTS: ev.CreatedAt.UnixMilli(),
-	})
+		MessageID:   ev.MessageID, MessageEphemeral: ev.MessageEphemeral, CustomID: ev.CustomID, Values: ev.Values,
+	}
+	if ev.Message != nil {
+		m := MessageFor(ev.Message, ev.BotID, lookup)
+		out.Message = &m
+	}
+	return c.dispatch(EventInteractionCreate, out)
 }

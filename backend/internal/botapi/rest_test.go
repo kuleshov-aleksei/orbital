@@ -45,7 +45,7 @@ func (f *fakeChat) GetAs(context.Context, string, string) (*chatstore.Message, e
 	return nil, chatstore.ErrNotFound
 }
 
-func (f *fakeChat) EditAs(context.Context, string, string, string) (*chatstore.Message, error) {
+func (f *fakeChat) EditAs(context.Context, string, string, websocket.ActorEdit) (*chatstore.Message, error) {
 	return nil, chatstore.ErrForbidden
 }
 
@@ -82,8 +82,20 @@ func (f *fakeChat) FollowupAs(context.Context, string, string, websocket.Interac
 	return websocket.InteractionAnswer{}, websocket.ErrInteractionNotAcked
 }
 
-func (f *fakeChat) EditFollowupAs(context.Context, string, string, string, string) (websocket.InteractionAnswer, error) {
+func (f *fakeChat) EditFollowupAs(context.Context, string, string, string, websocket.ActorEdit) (websocket.InteractionAnswer, error) {
 	return websocket.InteractionAnswer{}, websocket.ErrUnknownInteraction
+}
+
+func (f *fakeChat) InteractionUpdateAs(context.Context, string, string, string, websocket.ActorEdit) (websocket.InteractionAnswer, error) {
+	return websocket.InteractionAnswer{}, websocket.ErrUnknownInteraction
+}
+
+func (f *fakeChat) InteractionDeferUpdateAs(string, string, string) error {
+	return websocket.ErrUnknownInteraction
+}
+
+func (f *fakeChat) InteractionModalAs(string, string, string, websocket.Modal) error {
+	return websocket.ErrUnknownInteraction
 }
 
 func (f *fakeChat) DeleteFollowupAs(context.Context, string, string, string) error {
@@ -211,13 +223,23 @@ func TestRESTCreateMessage(t *testing.T) {
 		t.Fatalf("reply ping defaults to on: %+v", in)
 	}
 
-	resp, body = f.do(t, "POST", "/rooms/"+testRoomID+"/messages", `{"content":"x","components":[{"type":"row"}]}`, nil)
-	if resp.StatusCode != http.StatusBadRequest || errCode(t, body) != "not_supported" {
+	resp, body = f.do(t, "POST", "/rooms/"+testRoomID+"/messages",
+		`{"content":"x","components":[{"type":"row","children":[{"type":"button","label":"Go","custom_id":"go"}]}]}`, nil)
+	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("components: %d %s", resp.StatusCode, body)
+	}
+	if in := f.chat.sends[len(f.chat.sends)-1]; len(in.Components) != 1 || in.Components[0].Children[0].CustomID != "go" {
+		t.Fatalf("components not passed on: %+v", in.Components)
 	}
 	resp, body = f.do(t, "POST", "/rooms/"+testRoomID+"/messages", `not json`, nil)
 	if resp.StatusCode != http.StatusBadRequest || errCode(t, body) != "invalid_body" {
 		t.Fatalf("bad body: %d %s", resp.StatusCode, body)
+	}
+
+	f.chat.err = &chatstore.ComponentError{Path: "components.0.children.0.url", Reason: "must be an https URL"}
+	resp, body = f.do(t, "POST", "/rooms/"+testRoomID+"/messages", `{"content":"x"}`, nil)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), `"components.0.children.0.url":"must be an https URL"`) {
+		t.Fatalf("component error: %d %s", resp.StatusCode, body)
 	}
 
 	f.chat.err = fmt.Errorf("%w: missing permission send_messages", chatstore.ErrForbidden)

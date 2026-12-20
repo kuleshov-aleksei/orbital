@@ -231,6 +231,9 @@ type CreateInput struct {
 	Community bool
 	// Interaction marks a bot's public reply to a slash command.
 	Interaction *Interaction
+	// Components (bots only) are checked here, against the attachments; a
+	// message with components needs a plain-text content as the fallback.
+	Components []Component
 }
 
 // Create stores a message and returns it once Meilisearch accepted the write.
@@ -249,7 +252,15 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 	if in.Community && (in.Poll != nil || in.Command != nil || in.SenderID == SystemSenderID) {
 		return nil, invalid("polls and commands can't be community posts")
 	}
-	content, err := normalizeContent(in.Content, len(in.Attachments) > 0 || in.GIF != nil || in.Poll != nil, in.Community)
+	if len(in.Components) > 0 && (in.Poll != nil || in.Command != nil || in.Community || in.GIF != nil) {
+		return nil, invalid("polls, GIFs, commands and community posts can't have components")
+	}
+	components, err := NormalizeComponents(in.Components, attachmentIDs(in.Attachments))
+	if err != nil {
+		return nil, err
+	}
+	allowEmpty := len(components) == 0 && (len(in.Attachments) > 0 || in.GIF != nil || in.Poll != nil)
+	content, err := normalizeContent(in.Content, allowEmpty, in.Community)
 	if err != nil {
 		return nil, err
 	}
@@ -296,9 +307,13 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 		Poll:           in.Poll.clone(),
 		Community:      in.Community,
 		Interaction:    in.Interaction.clone(),
+		Components:     components,
 	}
 	if msg.Poll != nil {
 		msg.ContentSearch = strings.TrimSpace(SearchText(content + "\n" + msg.Poll.searchText()))
+	}
+	if len(components) > 0 {
+		msg.ContentSearch = strings.TrimSpace(SearchText(content + componentsSearchText(components)))
 	}
 	msg.AttachmentKinds, msg.AttachmentNames = attachmentIndexFields(in.Attachments)
 	msg.normalize()
@@ -367,10 +382,64 @@ func (s *Service) EditAs(ctx context.Context, id, actorID, content string, canEd
 	})
 }
 
+// EditComponentsAs changes the text and/or the components of the actor's
+// own message (a bot's). A nil content keeps the text; nil components keep
+// them, an empty list removes them. Media galleries may show only files
+// already on the message.
+func (s *Service) EditComponentsAs(ctx context.Context, id, actorID string, content *string, components *[]Component) (*Message, error) {
+	return s.mutate(ctx, id, func(m *Message) (map[string]any, error) {
+		if m.Command != nil || m.Poll != nil || m.SenderID != actorID {
+			return nil, ErrForbidden
+		}
+		if components == nil {
+			if content == nil {
+				return nil, nil
+			}
+			return s.applyEdit(m, *content, []string{actorID})
+		}
+		if len(*components) > 0 && (m.Community || m.GIF != nil) {
+			return nil, invalid("GIFs and community posts can't have components")
+		}
+		comps, err := NormalizeComponents(*components, attachmentIDs(m.Attachments))
+		if err != nil {
+			return nil, err
+		}
+		m.Components = comps
+		text := m.Content
+		if content != nil {
+			text = *content
+		}
+		fields, err := s.applyEdit(m, text, []string{actorID})
+		if err != nil {
+			return nil, err
+		}
+		if fields == nil {
+			// Same text: only the components changed (no "edited" mark).
+			if _, err := normalizeContent(m.Content, len(comps) == 0 && (len(m.Attachments) > 0 || m.GIF != nil), m.Community); err != nil {
+				return nil, err
+			}
+			m.ContentSearch = strings.TrimSpace(SearchText(m.Content + componentsSearchText(comps)))
+			fields = map[string]any{"content_search": m.ContentSearch}
+		}
+		fields["components"] = m.Components
+		return fields, nil
+	})
+}
+
+func attachmentIDs(atts []Attachment) []string {
+	out := make([]string, 0, len(atts))
+	for _, a := range atts {
+		if a.Removed == "" {
+			out = append(out, a.ID)
+		}
+	}
+	return out
+}
+
 // applyEdit sets new text on m and credits authors (on a community post)
 // as co-authors. It returns the changed fields (nil: nothing changed).
 func (s *Service) applyEdit(m *Message, content string, authors []string) (map[string]any, error) {
-	text, err := normalizeContent(content, len(m.Attachments) > 0 || m.GIF != nil, m.Community)
+	text, err := normalizeContent(content, len(m.Components) == 0 && (len(m.Attachments) > 0 || m.GIF != nil), m.Community)
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +450,7 @@ func (s *Service) applyEdit(m *Message, content string, authors []string) (map[s
 	// Mentions follow the new text; a reply ping stays. Edits never ping.
 	users, roles := s.mentionsFor(m.RoomID, text, replyPinged(m))
 	m.Content = text
-	m.ContentSearch = SearchText(text)
+	m.ContentSearch = strings.TrimSpace(SearchText(text + componentsSearchText(m.Components)))
 	m.EditedAtTS = &now
 	m.MentionUserIDs, m.MentionRoleIDs = users, roles
 	// Previews of links that are gone go too; new links get theirs from

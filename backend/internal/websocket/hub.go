@@ -800,6 +800,10 @@ func (c *Client) handleMessage(message models.WebSocketMessage) {
 		c.handleTextTyping(message.Data)
 	case "text_interaction_invoke":
 		c.handleTextInteractionInvoke(message.Data)
+	case "text_interaction_component":
+		c.handleTextInteractionComponent(message.Data)
+	case "text_interaction_modal":
+		c.handleTextInteractionModal(message.Data)
 	case "client_state":
 		c.handleClientState(message.Data)
 	default:
