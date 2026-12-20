@@ -126,6 +126,25 @@ export const TEXT_ROOMS = {
   hillValley: { name: "⚡ hill-valley-1955", category: "Vibing" },
 }
 
+/**
+ * Bots owned by the admin, approved, with one message each in general-chat:
+ * an official one (checkmark in its BOT badge) and a plain one.
+ */
+export const BOTS = [
+  {
+    name: "HowLongToBeat",
+    description: "How long to beat a game, from howlongtobeat.com. Try /hltb.",
+    official: true,
+    message: "Elden Ring (2022) — Main Story 58½ h · Main + Extra 100 h · Completionist 133 h",
+  },
+  {
+    name: "Dice Goblin",
+    description: "Rolls dice for you. Try /roll.",
+    official: false,
+    message: "🎲 Muffin rolled 2d6: 4 + 5 = 9",
+  },
+]
+
 export interface LoggedInUser extends ScreenshotUser {
   id: string
   token: string

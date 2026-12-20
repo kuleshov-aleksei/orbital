@@ -44,6 +44,7 @@ A simple, blazingly fast voice chat app for 5–10 people (LiveKit SFU), with Di
 ## Development guidelines
 
 - **External dependencies**: read third-party docs through context7 first; don't explore library source or write scripts to test it unless the docs fail.
+- **Icons**: use `@phosphor-icons/vue` (`import { PhCheck } from "@phosphor-icons/vue"`, sized with classes, `weight="bold"` on small accent chips), never hand-written inline SVG.
 - **Shell**: the shell safety check rejects commands it can't parse (long chains mixing heredocs, `$(...)` and pipes). Make file edits with the Edit tool and keep Bash calls to one simple command or pipeline. The shell is **zsh**: an unquoted glob that matches nothing is an error, so quote patterns (`--include='*.go'`).
 - **Lint**: run `make lint` before finishing. It covers changed and untracked files (`make lint-full` lints all frontend sources) and runs ESLint with `--fix`, so it can rewrite files: re-read a file after linting before editing it again. It also typechecks the whole frontend and Electron projects (`vue-tsc` / `tsc`).
 - **Tests**:
@@ -98,6 +99,10 @@ A change that collects new personal data, stores it longer, or sends it to a new
 ### Modals opened from popovers
 
 Popovers such as `UserProfilePopover` close on any `pointerdown` outside themselves, and a modal teleported to `<body>` counts as outside, so it is torn down on the first click. Mount such modals at the app root (`frontend/src/App.vue`) and open them through store state (see `customEmojisStore.isUploadOpen` / `CustomEmojiUploadModal`).
+
+### New public user fields
+
+A field added to `models.PublicUser` must also be copied in `frontend/src/composables/useWebSocketHandlers.ts`: `user_online` and the presence list build each entry field by field (`updateUser` replaces the whole entry), so a missing field silently vanishes after the next presence update. `user_updated` merges onto the old entry, and the backend omits `omitempty` booleans when false: reset such a flag explicitly (`is_official_bot: !!data.is_official_bot`), or a cleared flag stays on screen until a reload.
 
 ### Emoji in plain-text fields
 
