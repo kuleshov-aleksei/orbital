@@ -50,6 +50,13 @@
                 {{ marker(permState(Permission[p.key])) }}
               </span>
               <span class="block text-xs text-theme-text-muted">{{ p.description }}</span>
+              <span
+                v-if="p.key === 'ListenVoice' && (permissions & Permission.ListenVoice) !== 0"
+                class="block text-xs text-theme-warning"
+                data-testid="bot-listen-warning">
+                The bot's operator receives the voices of everyone in the rooms it joins. Grant this
+                only to bots that need to hear people.
+              </span>
             </span>
           </label>
         </li>
@@ -61,7 +68,7 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import { BOT_INTENTS, type BotIntent } from "@/types/bots"
-import { Permission, PERMISSION_INFO } from "@/types/permissions"
+import { Permission, PERMISSION_INFO, type PermissionName } from "@/types/permissions"
 
 /**
  * Picks a bot's permissions and event access. With
@@ -81,7 +88,15 @@ const emit = defineEmits<{
   "update:intents": [value: BotIntent[]]
 }>()
 
-// Bots never join voice, so voice permissions are not offered.
+// Voice permissions a bot can use, worded for bots. Bots get these only from
+// their own role (never from @everyone), so they are asked for here.
+const BOT_VOICE: Array<{ key: PermissionName; description: string }> = [
+  { key: "Connect", description: "Join voice rooms" },
+  { key: "Speak", description: "Play audio in a voice room" },
+  { key: "Screenshare", description: "Stream video to a voice room, shown as a screen share" },
+  { key: "ListenVoice", description: "Hear what members say in a voice room it joined" },
+]
+
 const groups = computed(() => [
   {
     id: "server",
@@ -92,6 +107,14 @@ const groups = computed(() => [
     id: "room",
     label: "Room permissions",
     items: PERMISSION_INFO.filter((p) => p.group === "room"),
+  },
+  {
+    id: "voice",
+    label: "Voice permissions",
+    items: BOT_VOICE.map((v) => {
+      const info = PERMISSION_INFO.find((p) => p.key === v.key)
+      return { key: v.key, label: info?.label ?? v.key, description: v.description }
+    }),
   },
 ])
 

@@ -26,7 +26,22 @@ export const Permission = {
   SendDirectMessages: 1 << 21,
   AddReactions: 1 << 22,
   SubmitThemes: 1 << 23,
+  ListenVoice: 1 << 24,
 } as const
+
+/**
+ * Voice permissions a bot never gets from @everyone (backend
+ * `permissions.BotVoiceMask`): only from its own role, another role it holds,
+ * or an overwrite for one of those or for the bot.
+ */
+export const BOT_VOICE_PERMISSIONS =
+  Permission.Connect |
+  Permission.Speak |
+  Permission.Video |
+  Permission.Screenshare |
+  Permission.UseBoombox |
+  Permission.UseSoundboard |
+  Permission.ListenVoice
 
 export type PermissionName = keyof typeof Permission
 
@@ -164,6 +179,12 @@ export const PERMISSION_INFO: Array<{
     key: "UseSoundboard",
     label: "Use Soundboard",
     description: "Play soundboard clips to everyone in the room",
+    group: "voice",
+  },
+  {
+    key: "ListenVoice",
+    label: "Listen (bots)",
+    description: "Bots only: hear what members say in the room. People always hear the room",
     group: "voice",
   },
 ]

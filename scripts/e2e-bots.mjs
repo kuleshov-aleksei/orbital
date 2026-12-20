@@ -25,6 +25,9 @@ const PASSWORD = "e2e-password-123"
 const P = {
   manageRooms: 1 << 2,
   viewRoom: 1 << 8,
+  connect: 1 << 9,
+  speak: 1 << 10,
+  screenshare: 1 << 12,
   sendMessages: 1 << 13,
   addReactions: 1 << 22,
 }
@@ -340,6 +343,49 @@ try {
   const left = await waitFor(() => ev.take("voice_state_update", (v) => v.prev_room_id === voiceId && v.room_id === null))
   check("event: voice leave", !!left)
 
+  // ---- voice: a bot joins with its own connect only --------------------------
+  const basePerms = P.viewRoom | P.sendMessages | P.addReactions | P.manageRooms
+  const voicePath = `/rooms/${encodeURIComponent(voiceId)}/voice`
+  const noConnect = await botRest(token, "POST", voicePath)
+  check("voice: join without its own connect is 403 (@everyone doesn't count)", noConnect.status === 403, noConnect.text)
+  await api("PATCH", `/api/admin/bots/${encodeURIComponent(botId)}`, owner.token, {
+    permissions: basePerms | P.connect | P.speak,
+  })
+  await waitFor(() => ev.take("bot_permissions_update", (d) => (d.permissions & P.connect) !== 0))
+  const textJoin = await botRest(token, "POST", `/rooms/${encodeURIComponent(roomId)}/voice`)
+  check("voice: text channel is 400", textJoin.status === 400, textJoin.text)
+  const vj = await botRest(token, "POST", voicePath)
+  check("voice: join returns a LiveKit url and token", vj.status === 200 && !!vj.json?.url && !!vj.json?.token, vj.text)
+  if (vj.json?.token) {
+    const grant = JSON.parse(Buffer.from(vj.json.token.split(".")[1], "base64url").toString()).video ?? {}
+    check(
+      "voice: token publishes microphone only and can't subscribe without listen_voice",
+      grant.room === voiceId && grant.canSubscribe === false && JSON.stringify(grant.canPublishSources) === '["microphone"]',
+      JSON.stringify(grant),
+    )
+  }
+  check(
+    "voice: people see the bot join",
+    !!(await waitFor(() => wsAlice.take("room_user_joined", (d) => d.room_id === voiceId && d.user?.id === botId))),
+  )
+  const states = await botRest(token, "GET", `/rooms/${encodeURIComponent(voiceId)}/voice-states`)
+  check("voice: the bot is in voice-states", states.json?.some?.((v) => v.user_id === botId), states.text)
+  const share = await botRest(token, "PATCH", voicePath, { screen_sharing: true })
+  check("voice: screen_sharing without screenshare is 403", share.status === 403, share.text)
+  const mute = await botRest(token, "PATCH", voicePath, { muted: true })
+  check("voice: muted flag set", mute.status === 200 && mute.json?.muted === true, mute.text)
+  await api("PATCH", `/api/admin/bots/${encodeURIComponent(botId)}`, owner.token, { permissions: basePerms })
+  check(
+    "voice: losing connect removes the bot live",
+    !!(await waitFor(() => ev.take("voice_state_update", (v) => v.user_id === botId && v.prev_room_id === voiceId))),
+  )
+  await api("PATCH", `/api/admin/bots/${encodeURIComponent(botId)}`, owner.token, {
+    permissions: basePerms | P.connect | P.speak,
+  })
+  await waitFor(() => ev.take("bot_permissions_update", (d) => (d.permissions & P.connect) !== 0))
+  const rejoin = await botRest(token, "POST", voicePath)
+  check("voice: rejoin after the grant comes back", rejoin.status === 200, rejoin.text)
+
   const carol = await user("carol")
   check("event: member_add", !!(await waitFor(() => ev.take("member_add", (m) => m.user?.id === carol.id))))
   const members = await botRest(token, "GET", "/members")
@@ -348,6 +394,15 @@ try {
   // ---- token regeneration closes the gateway --------------------------------
   const regen = await api("POST", `/api/developers/bots/${encodeURIComponent(botId)}/token`, alice.token)
   const closed = await waitFor(() => ev.take("close"))
+  {
+    let after
+    const out = await waitFor(async () => {
+      after = await api("GET", `/api/rooms/${voiceId}/users`, owner.token)
+      // An empty room answers null.
+      return after.status === 200 && !(after.json ?? []).some((u) => u.id === botId)
+    })
+    check("voice: the gateway closing takes the bot out of voice", !!out, after?.text)
+  }
   check("token: regenerating closes with 4011", closed?.code === 4011, JSON.stringify(closed))
   check("token: old token refused", (await botRest(token, "GET", "/me")).status === 401)
   token = regen.json?.token

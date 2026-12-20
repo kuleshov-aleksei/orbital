@@ -1,0 +1,6 @@
+{
+  "room_id": "20261110145113MiTbtB",
+  "url": "wss://example.com/livekit",
+  "token": "\u003clivekit token\u003e",
+  "permissions": 1536
+}

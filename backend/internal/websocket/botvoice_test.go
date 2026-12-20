@@ -1,0 +1,260 @@
+package websocket
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/livekit/protocol/auth"
+	livekit "github.com/livekit/protocol/livekit"
+
+	"github.com/kuleshov-aleksei/orbital/internal/config"
+	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/permissions"
+	"github.com/kuleshov-aleksei/orbital/internal/service"
+)
+
+const testLiveKitSecret = "this_is_a_test_secret_key_with_32_chars"
+
+// newBotVoiceFixture is the bot fixture with a LiveKit service. Its server
+// does not exist: room creation and removals fail and are only logged,
+// which is all the hub needs.
+func newBotVoiceFixture(t *testing.T) (*botFixture, *models.User) {
+	t.Helper()
+	f := newBotFixture(t)
+	lk, err := service.NewLiveKitService(&config.LiveKitConfig{
+		URL: "ws://127.0.0.1:1", BotURL: "ws://livekit:7880", APIKey: "test_key", APISecret: testLiveKitSecret,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.hub.livekitService = lk
+	f.ps.Subscribe(f.hub.OnPermissionsChanged)
+	bot := &models.User{ID: testBotID, Nickname: "Robo", Role: models.RoleUser, IsBot: true}
+	return f, bot
+}
+
+func (f *botFixture) setBotPerms(t *testing.T, p permissions.Permission) {
+	t.Helper()
+	if err := f.ps.SetManagedRolePermissions(f.roleID, uint64(p)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func videoGrant(t *testing.T, token string) *auth.VideoGrant {
+	t.Helper()
+	v, err := auth.ParseAPIToken(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, claims, err := v.Verify(testLiveKitSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return claims.Video
+}
+
+func TestBotJoinVoiceNeedsItsOwnConnect(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.hub.BotConnected(bot)
+
+	// @everyone has connect, but it never reaches a bot.
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); !errors.Is(err, service.ErrPermissionDenied) {
+		t.Fatalf("join without its own connect: err = %v, want permission denied", err)
+	}
+	// Nor does an @everyone room overwrite.
+	f.overwrite(f.voice.ID, models.OverwriteSubjectRole, models.SystemRoleEveryone, permissions.Connect, 0)
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); !errors.Is(err, service.ErrPermissionDenied) {
+		t.Fatalf("join with an @everyone overwrite: err = %v, want permission denied", err)
+	}
+	if f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) {
+		t.Fatal("a refused bot must not be in the room")
+	}
+}
+
+func TestBotJoinVoiceRefusals(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); !errors.Is(err, ErrBotOffline) {
+		t.Fatalf("join without a gateway connection: err = %v, want ErrBotOffline", err)
+	}
+	f.hub.BotConnected(bot)
+	if _, err := f.hub.JoinVoiceAs(bot, f.text.ID); !errors.Is(err, service.ErrRBACInvalid) {
+		t.Fatalf("join a text channel: err = %v, want invalid", err)
+	}
+	if _, err := f.hub.JoinVoiceAs(bot, f.hidden.ID); !errors.Is(err, service.ErrRBACNotFound) {
+		t.Fatalf("join a hidden room: err = %v, want not found", err)
+	}
+	if _, err := f.hub.JoinVoiceAs(bot, "20261110145113NoRoom"); !errors.Is(err, service.ErrRBACNotFound) {
+		t.Fatalf("join an unknown room: err = %v, want not found", err)
+	}
+	person := &models.User{ID: "alice", Nickname: "alice"}
+	if _, err := f.hub.JoinVoiceAs(person, f.voice.ID); !errors.Is(err, service.ErrRBACNotFound) {
+		t.Fatalf("a person through the bot path: err = %v, want not found", err)
+	}
+
+	f.hub.livekitService = nil
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); !errors.Is(err, ErrVoiceUnavailable) {
+		t.Fatalf("join without LiveKit: err = %v, want ErrVoiceUnavailable", err)
+	}
+}
+
+func TestBotJoinVoiceGrantsAndLeaves(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	f.hub.BotConnected(bot)
+	drain(f.alice)
+
+	s, err := f.hub.JoinVoiceAs(bot, f.voice.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.URL != "ws://livekit:7880" || s.RoomID != f.voice.ID {
+		t.Fatalf("session = %+v", s)
+	}
+	if !f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) {
+		t.Fatal("the bot must be a member of the room")
+	}
+	if !hasMessage(drainAll(t, f.alice), "room_user_joined") {
+		t.Fatal("people who can see the room must hear about the join")
+	}
+	g := videoGrant(t, s.Token)
+	if g.Room != f.voice.ID || g.GetCanSubscribe() || g.GetCanPublishData() {
+		t.Fatalf("grant = %+v: a bot without listen_voice must not subscribe", g)
+	}
+	if !g.GetCanPublishSource(livekit.TrackSource_MICROPHONE) || g.GetCanPublishSource(livekit.TrackSource_SCREEN_SHARE) {
+		t.Fatalf("sources = %v, want microphone only", g.GetCanPublishSources())
+	}
+
+	// Listening is the bot's own permission too.
+	f.setBotPerms(t, permissions.Connect|permissions.Speak|permissions.ListenVoice)
+	s, err = f.hub.JoinVoiceAs(bot, f.voice.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !videoGrant(t, s.Token).GetCanSubscribe() {
+		t.Fatal("listen_voice must let the bot subscribe")
+	}
+
+	if err := f.hub.LeaveVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatal(err)
+	}
+	if f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) {
+		t.Fatal("the bot must have left")
+	}
+	if err := f.hub.LeaveVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatalf("leaving twice: %v", err)
+	}
+	if err := f.hub.LeaveVoiceAs(bot, f.hidden.ID); !errors.Is(err, service.ErrRBACNotFound) {
+		t.Fatalf("leave a hidden room: err = %v, want not found", err)
+	}
+}
+
+func TestBotVoiceState(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	f.hub.BotConnected(bot)
+	yes := true
+
+	if _, err := f.hub.SetVoiceStateAs(bot, f.voice.ID, BotMediaState{Muted: &yes}); !errors.Is(err, ErrNotInVoice) {
+		t.Fatalf("outside the room: err = %v, want ErrNotInVoice", err)
+	}
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.hub.SetVoiceStateAs(bot, f.voice.ID, BotMediaState{ScreenSharing: &yes}); !errors.Is(err, service.ErrPermissionDenied) {
+		t.Fatalf("screen sharing without screenshare: err = %v, want permission denied", err)
+	}
+	drain(f.alice)
+	st, err := f.hub.SetVoiceStateAs(bot, f.voice.ID, BotMediaState{Muted: &yes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.IsMuted || st.IsScreenSharing {
+		t.Fatalf("state = %+v", st)
+	}
+	if !hasMessage(drainAll(t, f.alice), "user_media_state") {
+		t.Fatal("people must see the new flags")
+	}
+
+	f.setBotPerms(t, permissions.Connect|permissions.Speak|permissions.Screenshare)
+	if st, err = f.hub.SetVoiceStateAs(bot, f.voice.ID, BotMediaState{ScreenSharing: &yes}); err != nil || !st.IsScreenSharing || !st.IsMuted {
+		t.Fatalf("state = %+v, err = %v", st, err)
+	}
+	// Losing screenshare clears the flag live.
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	if got, _ := f.hub.roomService.GetUserMediaState(f.voice.ID, bot.ID); got.IsScreenSharing {
+		t.Fatal("losing screenshare must clear the flag")
+	}
+}
+
+func TestBotVoiceEndsWithAccessOrGateway(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	f.hub.BotConnected(bot)
+
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Taking connect away removes the bot live.
+	f.setBotPerms(t, permissions.Speak)
+	if f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) {
+		t.Fatal("losing connect must remove the bot from the room")
+	}
+
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Heartbeats keep the membership fresh; the gateway closing ends it.
+	f.hub.BotHeartbeat(bot.ID)
+	f.hub.BotDisconnected(bot)
+	if f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) {
+		t.Fatal("the gateway closing must remove the bot from the room")
+	}
+}
+
+func TestBotJoinVoiceMovesBetweenRooms(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	f.hub.BotConnected(bot)
+	other, err := f.hub.roomService.CreateRoom("music", "general", 10, models.RoomTypeVoice)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.hub.JoinVoiceAs(bot, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) || !f.hub.roomService.IsUserInRoom(other.ID, bot.ID) {
+		t.Fatal("a bot is in one voice room at a time")
+	}
+}
+
+func TestBotJoinVoiceFullRoom(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect)
+	f.hub.BotConnected(bot)
+	small, err := f.hub.roomService.CreateRoom("duo", "general", 1, models.RoomTypeVoice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.hub.roomService.JoinRoom(small.ID, "alice", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.hub.JoinVoiceAs(bot, small.ID); !errors.Is(err, ErrRoomFull) {
+		t.Fatalf("join a full room: err = %v, want ErrRoomFull", err)
+	}
+}
+
+func hasMessage(msgs []models.WebSocketMessage, typ string) bool {
+	for _, m := range msgs {
+		if m.Type == typ {
+			return true
+		}
+	}
+	return false
+}

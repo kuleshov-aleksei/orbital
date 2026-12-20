@@ -1329,6 +1329,12 @@ func (h *Hub) checkPingTimeouts() {
 	// Remove each timed-out user from rooms
 	for _, user := range timedOutUsers {
 		log.Printf("Ping timeout for user %s in room %s - removing from room", user.UserID, user.RoomID)
+		// A bot has no client to reconnect to LiveKit by itself: take it
+		// out of LiveKit too.
+		if u, ok := h.roomService.GetUserByID(user.UserID); ok && u.IsBot {
+			h.leaveBotVoice(user.RoomID, user.UserID)
+			continue
+		}
 		h.disconnectUserDueToTimeout(user.RoomID, user.UserID)
 	}
 

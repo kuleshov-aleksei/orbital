@@ -17,7 +17,7 @@
 
 1. **The token is a password.** Read it from the environment (`ORBITAL_BOT_TOKEN`). Never print it, log it, commit it, put it in a URL or a query string, or send it anywhere but the gateway `identify` frame and the `Authorization: Bot <token>` header to the bot's own server. If it leaks, the owner makes a new one in Settings → Developer (the old one stops at once and the live connection closes with `4011`).
 2. **A bot only hears what concerns it.** It never receives all messages: only messages that ping it (a mention, a mention of its role, a reply to it, a DM), its slash commands and button clicks, and the event families ("intents") the server owner approved. Design around that: to talk to the bot, people ping it or use its commands.
-3. **A bot is a member.** It has its own role holding the permissions the owner approved, and every action runs the checks a member would get. A room it can't view answers `404`. It can't join voice.
+3. **A bot is a member.** It has its own role holding the permissions the owner approved, and every action runs the checks a member would get. A room it can't view answers `404`. It can join voice rooms and connect to LiveKit itself (see "Voice").
 4. **Ignore what you don't know.** v1 only grows: new optional fields, new enum values, new events and ops. Never fail on an unknown field, event, op or enum value (each type in `schemas.json` says how to treat unknown values).
 5. **Missed events are lost.** No resume, no replay. After a reconnect, re-read what you need from `ready`, `GET /rooms`, `GET /members`.
 6. **Don't answer bots.** Skip messages whose `author.is_bot` is true unless you mean to, or two bots can loop.
@@ -98,11 +98,14 @@ Base URL `https://<server>/api/bot/v1`, header `Authorization: Bot <token>`, JSO
 | `POST /rooms`, `PATCH` / `DELETE /rooms/{id}` | Create (`voice` or `text`), edit, delete a room | `manage_rooms` |
 | `GET /rooms/{id}/overwrites`, `PUT` / `DELETE /rooms/{id}/overwrites/{subject_type}/{subject_id}` | Per-room permission overwrites for a `role` or `user` | `manage_rooms` (and `manage_roles` to set) |
 | `GET /rooms/{id}/voice-states` | Who is in a voice room | `view_room` |
+| `POST /rooms/{id}/voice` | Join a voice room; returns `VoiceConnection {room_id, url, token, permissions}` to connect to LiveKit with | `connect` in the room, a live gateway connection |
+| `PATCH /rooms/{id}/voice` | Set the flags people see for the bot (`VoiceStateEdit {muted?, screen_sharing?}`); returns its `VoiceState` | in the room; `screenshare` to set `screen_sharing` |
+| `DELETE /rooms/{id}/voice` | Leave the voice room (`204`, also when not in it) | |
 | `GET /docs/{file}` | These docs (no token) | |
 
 Errors are `{"code","message","errors"?,"retry_after_ms"?}` with the HTTP status (400 `invalid`, 401 `auth_failed`, 403 `forbidden` / `missing_intent`, 404 `not_found`, 409, 413, 429 `rate_limited`, 503). `errors` maps field names to problems on a 400.
 
-**Rate limits:** 50 requests/s per bot, and 5 sends per 5 s per channel (messages, like members). On `429`, wait `retry_after_ms` (also `Retry-After`), then retry. Every response has `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+**Rate limits:** 50 requests/s per bot, 5 sends per 5 s per channel (messages, like members), and 5 voice joins and leaves per 10 s. On `429`, wait `retry_after_ms` (also `Retry-After`), then retry. Every response has `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
 
 **Idempotency:** send `Idempotency-Key: <uuid>` (at most 64 characters) on every POST you may retry. The same key on the same method and path within 24 h replays the first answer (`Idempotent-Replayed: true`).
 
@@ -202,6 +205,21 @@ go get github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3@3.17.0
 
 Go resolves the tag to its commit and records a pseudo-version (`v3.0.0-<date>-<commit>`) in `go.mod`. The module path ends in the major version (`/v3` for 3.x). `New`, `OnReady`, `OnInteraction`, `On`, `Run`, `RegisterCommands` (call it from `OnReady`), `SendMessage`, `Callback`, `Followup` and `Do` (any other REST call) cover the API; the package comment in `client.go` has a minimal bot.
 
+## Voice
+
+A bot can be in one voice room at a time and streams through LiveKit (the SFU Orbital uses), with a LiveKit SDK (for example `@livekit/rtc-node`, or `server-sdk-go`'s `lksdk.ConnectToRoomWithToken`).
+
+1. Stay connected to the gateway: `POST /rooms/{id}/voice` answers `409 not_connected` otherwise, and the gateway closing (or missing heartbeats) takes the bot out of the room. After a gateway reconnect, join again.
+2. `POST /rooms/{id}/voice` → `{room_id, url, token, permissions}`. Connect to LiveKit at `url` with `token` within 10 minutes; for a LiveKit reconnect later, POST again (it keeps the bot in the room and returns a new token). Joining another room leaves the first.
+3. Publish what `permissions` allows: `speak` → an audio track with source microphone (music, speech); `screenshare` → a video track with source screen share (and its audio as screen share audio), shown to people as a screen share. Other sources are refused by LiveKit. Set `PATCH /rooms/{id}/voice {"screen_sharing": true}` while you stream video, so people see it in the member list.
+4. `listen_voice` lets the bot subscribe to the room (hear people and see their streams). Without it the token can't subscribe. The bot can't send data messages or change its LiveKit name or metadata.
+5. Permissions change live: losing `connect` (or `view_room`) removes the bot from the room and LiveKit, losing `speak` or `screenshare` mutes those tracks, losing `listen_voice` stops its subscriptions. `rooms` intent bots see the new `permissions` in `room_update`.
+6. `DELETE /rooms/{id}/voice` when done. People with `kick_members` can remove the bot like anyone; the LiveKit connection then closes.
+
+Voice permissions never come from `@everyone`: `connect`, `speak`, `video`, `screenshare`, `use_boombox`, `use_soundboard` and `listen_voice` reach a bot only through its own role (what the owner asked for and the server owner approved), another role it holds, or a room overwrite for one of those or for the bot. Ask for `connect`, `speak` (and `screenshare` for video, `listen_voice` to hear) when creating the bot.
+
+Errors: `404 not_found` (no such room, or the bot can't view it), `400 invalid` (a text channel), `403 forbidden` (no `connect`; `screen_sharing` without `screenshare`), `409 not_connected`, `409 room_full`, `409 not_in_voice` (PATCH outside the room), `503 unavailable` (the server runs without LiveKit).
+
 ## Running a bot
 
 - Run exactly one copy. Pass it only its token and server URL (not your whole environment file).
@@ -227,6 +245,7 @@ Go resolves the tag to its commit and records a pseudo-version (`v3.0.0-<date>-<
 | 1 << 9 | `connect` | | 1 << 21 | `send_direct_messages` |
 | 1 << 10 | `speak` | | 1 << 22 | `add_reactions` |
 | 1 << 11 | `video` | | 1 << 23 | `submit_themes` |
+| | | | 1 << 24 | `listen_voice` |
 
 Treat unknown bits as permissions you don't need to understand.
 
@@ -241,3 +260,4 @@ Treat unknown bits as permissions you don't need to understand.
 - [ ] Unknown events, ops, fields and enum values are ignored.
 - [ ] Messages from bots are ignored unless meant otherwise.
 - [ ] Messages with components also have meaningful `content`.
+- [ ] A voice bot keeps its gateway connection, joins again after a gateway reconnect, and asks for a new token (POST again) before a LiveKit reconnect.

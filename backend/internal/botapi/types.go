@@ -165,6 +165,26 @@ type VoiceState struct {
 	Camera        bool   `json:"camera"`
 }
 
+// VoiceConnection is the answer to POST /rooms/{id}/voice: connect to
+// LiveKit at url with token (a LiveKit access token, valid 10 minutes for
+// connecting; POST again for a new one). permissions are the bot's
+// permissions in the room: speak publishes audio (microphone source),
+// screenshare publishes video and its audio (screen share sources),
+// listen_voice lets it subscribe to the room.
+type VoiceConnection struct {
+	RoomID      string `json:"room_id"`
+	URL         string `json:"url"`
+	Token       string `json:"token"`
+	Permissions uint64 `json:"permissions"`
+}
+
+// VoiceStateEdit is the body of PATCH /rooms/{id}/voice: the flags people
+// see for the bot; a missing field stays.
+type VoiceStateEdit struct {
+	Muted         *bool `json:"muted"`
+	ScreenSharing *bool `json:"screen_sharing"`
+}
+
 // Member is an account of the server with its roles (custom roles and bot
 // roles; everyone has @everyone). Sent as member_add and member_update.
 type Member struct {

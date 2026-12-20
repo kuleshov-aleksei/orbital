@@ -140,6 +140,7 @@ The Orbital uses LiveKit SFU for real-time voice/video communication. LiveKit is
 | `LIVEKIT_URL` | WebSocket URL to LiveKit server | ws://localhost:7880 |
 | `LIVEKIT_API_KEY` | API key for token generation | dev_key |
 | `LIVEKIT_API_SECRET` | Secret for signing tokens | this_is_a_development_secret_key_32chars |
+| `LIVEKIT_BOT_URL` | LiveKit URL given to bots that join voice (`POST /api/bot/v1/rooms/{id}/voice`), e.g. `ws://livekit:7880` for bots on the server's Docker network | `LIVEKIT_URL` |
 
 ### Production LiveKit URL
 

@@ -235,12 +235,14 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 		type grantUpdate struct {
 			roomID, userID string
 			perms          permissions.Permission
+			isBot          bool
 		}
 		var updates []grantUpdate
 
 		for _, room := range h.roomService.GetRooms() {
 			for _, userID := range h.roomService.GetRoomMemberIDs(room.ID) {
-				perms := ps.RoomPerms(ps.SubjectByID(userID), room.ID)
+				sub := ps.SubjectByID(userID)
+				perms := ps.RoomPerms(sub, room.ID)
 				key := room.ID + "|" + userID
 				if !perms.Has(permissions.ViewRoom | permissions.Connect) {
 					log.Printf("[RBAC] Removing %s from room %s: permission revoked (%s)", userID, room.ID, change.Reason)
@@ -249,7 +251,7 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 					continue
 				}
 				if h.swapAppliedGrant(key, perms) {
-					updates = append(updates, grantUpdate{room.ID, userID, perms})
+					updates = append(updates, grantUpdate{room.ID, userID, perms, sub.IsBot})
 				}
 				h.enforceMediaState(room.ID, userID, perms)
 			}
@@ -258,7 +260,7 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 		if h.livekitService != nil && h.livekitService.IsHealthy() && len(updates) > 0 {
 			go func() {
 				for _, u := range updates {
-					if err := h.livekitService.UpdateParticipantPermissions(u.roomID, u.userID, u.perms); err != nil {
+					if err := h.livekitService.UpdateParticipantPermissions(u.roomID, u.userID, u.perms, u.isBot); err != nil {
 						log.Printf("[RBAC] LiveKit permission update for %s in %s failed: %v", u.userID, u.roomID, err)
 					}
 				}

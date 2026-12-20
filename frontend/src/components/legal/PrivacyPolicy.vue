@@ -155,8 +155,11 @@
         member, a bot can also open a message in a channel it can see if it knows the message, and
         look up members' public profiles. If the server owner allows it, a bot can also learn when
         you join or leave a voice room it can see, and get the member list (member IDs, nicknames,
-        avatars and roles) with changes to it. What a bot's operator does with this is covered by
-        the bot's own privacy policy, linked from its profile; we don't control it.
+        avatars and roles) with changes to it. A bot the server owner lets into voice can join a
+        voice room and play audio or video there; it shows in the room's member list like anyone.
+        Only a bot the server owner also lets listen hears the room: while it's in a voice room, it
+        receives the voices and streams of everyone there. What a bot's operator does with this is
+        covered by the bot's own privacy policy, linked from its profile; we don't control it.
         <strong>Official bots</strong> are the exception: we run them on our own servers, and this
         policy covers them.
       </li>

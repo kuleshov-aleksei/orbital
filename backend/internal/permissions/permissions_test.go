@@ -121,3 +121,80 @@ func TestNamesCoverAll(t *testing.T) {
 		t.Fatalf("permission bits must stay below 2^31")
 	}
 }
+
+func TestBotVoiceMask(t *testing.T) {
+	ow := func(allow, deny Permission) *Overwrite { return &Overwrite{Allow: allow, Deny: deny} }
+	everyone := DefaultEveryone | ListenVoice
+
+	tests := []struct {
+		name    string
+		in      Input
+		want    Permission
+		wantNot Permission
+	}{
+		{
+			name:    "people keep voice from @everyone",
+			in:      Input{Everyone: everyone},
+			want:    Connect | Speak | Screenshare | ListenVoice,
+			wantNot: 0,
+		},
+		{
+			name:    "a bot gets no voice from @everyone",
+			in:      Input{IsBot: true, Everyone: everyone},
+			want:    ViewRoom | SendMessages,
+			wantNot: BotVoiceMask,
+		},
+		{
+			name:    "an @everyone overwrite allow does not reach a bot",
+			in:      Input{IsBot: true, Everyone: everyone, EveryoneOverwrite: ow(Connect|Speak, 0)},
+			wantNot: BotVoiceMask,
+		},
+		{
+			name:    "the bot's role grants voice",
+			in:      Input{IsBot: true, Everyone: everyone, Roles: []RoleGrant{{Allow: Connect | Speak | ListenVoice}}},
+			want:    Connect | Speak | ListenVoice,
+			wantNot: Screenshare | Video,
+		},
+		{
+			name: "an @everyone overwrite deny still applies to a bot",
+			in: Input{IsBot: true, Everyone: everyone, Roles: []RoleGrant{{Allow: Connect | Speak}},
+				EveryoneOverwrite: ow(0, Speak)},
+			want:    Connect,
+			wantNot: Speak,
+		},
+		{
+			name: "a member overwrite grants a bot voice in one room",
+			in: Input{IsBot: true, Everyone: everyone,
+				MemberOverwrite: ow(Connect|ListenVoice, 0)},
+			want: Connect | ListenVoice,
+		},
+		{
+			name: "a role overwrite denies listening in one room",
+			in: Input{IsBot: true, Everyone: everyone, Roles: []RoleGrant{{Allow: Connect | ListenVoice}},
+				RoleOverwrites: []Overwrite{{Deny: ListenVoice}}},
+			want:    Connect,
+			wantNot: ListenVoice,
+		},
+		{
+			name:    "listening needs connect",
+			in:      Input{IsBot: true, Roles: []RoleGrant{{Allow: ViewRoom | ListenVoice}}},
+			wantNot: ListenVoice,
+		},
+		{
+			name: "an administrator bot has everything",
+			in:   Input{IsBot: true, Everyone: everyone, Roles: []RoleGrant{{Allow: Administrator}}},
+			want: All,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Compute(tt.in)
+			if !got.Has(tt.want) {
+				t.Errorf("missing bits: got %b want %b", got, tt.want)
+			}
+			if got&tt.wantNot != 0 {
+				t.Errorf("unexpected bits: got %b, must not have %b", got, tt.wantNot)
+			}
+		})
+	}
+}

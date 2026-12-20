@@ -12,6 +12,7 @@ Bots are programs run outside the server that act in it through the Bot API:
 - A bot answers with plain text, **message components** (layout, buttons, text inputs, media galleries), **polls** and **ephemeral** replies.
 - A bot registers **slash commands** with typed options. They disappear when the bot has been away for 12 h, or is suspended or deleted.
 - A bot can manage roles and rooms within its permissions, and can receive voice, member and room events.
+- A bot can join a voice room and stream audio, or video shown as a screen share, through LiveKit, and hear the room only with `listen_voice` (§7.9). Voice permissions never come from `@everyone`.
 
 The API has two halves: a WebSocket **gateway** for events (server → bot) and a versioned **REST** API for actions (bot → server), both JSON with snake_case fields. Events are not stored: a bot that is offline misses them, and reconnecting gives a fresh `ready` snapshot.
 
@@ -126,7 +127,7 @@ Conventions:
 
 ## 5. Data model
 
-A bot is a **`users` row** with `is_bot = 1`, `auth_provider = 'bot'` and role `user`. Sender ids, the member list, presence, roles, `PermissionService`, mentions and avatars work as for users. A bot user never gets a JWT or session: every login path (`CheckSession` / `StartSession`), the user `/ws`, voice joins and LiveKit tokens refuse it.
+A bot is a **`users` row** with `is_bot = 1`, `auth_provider = 'bot'` and role `user`. Sender ids, the member list, presence, roles, `PermissionService`, mentions and avatars work as for users. A bot user never gets a JWT or session: every login path (`CheckSession` / `StartSession`), the user `/ws`, user voice joins (`/api/rooms/{id}/join`, WS `join_room`) and `/api/livekit/token` refuse it. Bots join voice only through the Bot API (§7.9).
 
 Tables (migrations 73 `create_bots`, 74 `create_bot_commands` and 75 `bots_official` in `backend/internal/storage/migrations.go`; times in Unix ms):
 
@@ -244,12 +245,23 @@ Bot REST handlers (`botapi/manage.go`) call the same code as the user handlers, 
 
 ### 7.7 Voice events
 
-`RoomService` reports every join of a new member and every leave (left, timed out, kicked, room deleted) to its observer, the gateway. Bots with the `voice_states` intent and `ViewRoom` on the room get `voice_state_update`; for a room just deleted, the bot's last room list decides. `GET /rooms/{id}/voice-states` lists `{user_id, room_id, muted, deafened, screen_sharing, camera}`. Bots can't join voice.
+`RoomService` reports every join of a new member and every leave (left, timed out, kicked, room deleted) to its observer, the gateway. Bots with the `voice_states` intent and `ViewRoom` on the room get `voice_state_update`; for a room just deleted, the bot's last room list decides. `GET /rooms/{id}/voice-states` lists `{user_id, room_id, muted, deafened, screen_sharing, camera}`. Bots in voice show up here and in the events like anyone (§7.9).
 
 ### 7.8 Presence and badge
 
 - The gateway marks the bot online or offline in the hub's `onlineUsers` (`Hub.SetBotOnline`), so the member list behaves as for users.
 - The user JSON has `is_bot`, and `is_official_bot` for official bots (§9; read from `bots.official` with every user query, `repository/user.go`). A **BOT** badge (`components/badges/BotBadge.vue`, hook `orb-bot-badge`) shows next to the name in the member list, message headers and the profile popover. An official bot's badge has a checkmark and the hover text "Official Orbital Bot" (extra hook `orb-bot-badge--official`). The popover also shows the description and the privacy policy and terms links.
+
+### 7.9 Bots in voice
+
+Exploration and the engine choice for music bots: [AUDIO_BOTS.md](AUDIO_BOTS.md).
+
+- **Permissions:** `connect` (join), `speak` (publish audio, LiveKit source MICROPHONE), `screenshare` (video and its audio as SCREEN_SHARE / SCREEN_SHARE_AUDIO, shown to people as a screen share) and the new `listen_voice` (subscribe). For a bot, `permissions.BotVoiceMask` (`connect` and every voice-scoped bit) is dropped from `@everyone` and from `@everyone` room overwrite allows (denies still apply): it gets them only from its managed role (asked for in the portal, approved by the super admin), another role it holds, or an overwrite for one of those or for the bot. `listen_voice` is role + override, enforced for bots only (people always hear), shown in the roles editor except on `@everyone`, and in the portal picker with a warning.
+- **REST** (`botapi/voice.go`, hub side in `websocket/botvoice.go`): `POST /rooms/{id}/voice` → `VoiceConnection {room_id, url, token, permissions}`; `PATCH` the same path `VoiceStateEdit {muted?, screen_sharing?}` → `VoiceState`; `DELETE` → `204` (also when not in the room). Checks: the room exists, is not a DM and the bot can view it (else `404`), is not a text channel (`400`), `connect` (`403`), the bot's gateway connection is open (`409 not_connected`), room capacity (`409 room_full`). `screen_sharing: true` needs `screenshare`. Joins and leaves share a limit of 5 per 10 s per bot.
+- **Membership:** the join goes through `RoomService.JoinRoom` (presence, `room_user_joined`, `room_users`, the gateway's `voice_state_update`). One room at a time: joining another leaves the first; joining the same room again returns a new token. Gateway heartbeats refresh the bot's room ping (`Hub.BotHeartbeat`); the gateway closing (`BotDisconnected`, not a takeover by a new connection), a room ping timeout, a kick, a lost `connect` or `view_room` remove it from the room and from LiveKit (`Hub.RemoveUserFromRoom`).
+- **LiveKit token** (`service.grantFor`): publish sources from the room permissions as for people (`PublishSourcesFor`); `canSubscribe` only with `listen_voice`; no data channel (it carries the clients' spatial and boombox sync) and no metadata updates. Valid 10 minutes for connecting; the bot POSTs again before a LiveKit reconnect. `url` is `LIVEKIT_BOT_URL` (bots on the server's network) or `LIVEKIT_URL`.
+- **Live changes:** `Hub.OnPermissionsChanged` covers bots like people: `UpdateParticipantPermissions` gets the bot flag, so losing `listen_voice` turns `canSubscribe` off at once, and lost publish sources are muted.
+- **Not yet:** a bot badge on voice tiles; the deafened flag doesn't show whether a bot can hear.
 
 ## 8. Developer portal
 
@@ -277,7 +289,7 @@ A "Bots" tab in the Admin panel (`components/admin/BotAdmin.vue`, super admin on
 
 ## 11. Privacy
 
-Bots send user data to third parties (the bot operators): the content of messages that ping them, user ids and names, voice joins, member changes, command inputs. `frontend/src/components/legal/PrivacyPolicy.vue` says so and points to each bot's own privacy policy, shown in its profile popover.
+Bots send user data to third parties (the bot operators): the content of messages that ping them, user ids and names, voice joins, member changes, command inputs, and, for bots with `listen_voice`, the voices and streams in the voice room they are in. `frontend/src/components/legal/PrivacyPolicy.vue` says so and points to each bot's own privacy policy, shown in its profile popover.
 
 ## 12. Developer docs
 
@@ -305,7 +317,8 @@ Bots send user data to third parties (the bot operators): the content of message
 - **Go unit tests** (`make test-backend`) in `botapi/*_test.go`, `service/bot*_test.go`, `websocket/bot*_test.go`, denied paths first:
   - The gateway refuses bad tokens and pending, rejected, suspended and deleted bots with the right close codes, and unapproved intents with `4004`.
   - A bot never receives a message that doesn't ping it, nor events for rooms it can't view, nor DMs it is not in.
-  - Bot users are refused by every login path, the user `/ws`, voice joins and LiveKit tokens.
+  - Bot users are refused by every login path, the user `/ws`, user voice joins and `/api/livekit/token`.
+  - Voice (`websocket/botvoice_test.go`, `botapi/voice_test.go`, `service/livekitservice_test.go`, `permissions` `TestBotVoiceMask`): no `connect` from `@everyone` or its overwrites, no join while offline, text channels, hidden rooms and full rooms refused, no subscribe without `listen_voice`, no screen share flag without `screenshare`, removal on lost `connect` and on gateway close.
   - Portal: guests get `403`; only the owner changes a bot; a transfer needs the recipient to accept.
   - A permission increase stays pending until approved; a decrease applies live.
   - Role and room actions without the permission, or above the bot's top role, get `403`; a bot can't edit its own managed role.
@@ -315,7 +328,7 @@ Bots send user data to third parties (the bot operators): the content of message
   - Components: media galleries refuse outside URLs and other users' uploads; limits are enforced.
   - Contract and docs tests (§4, §12).
 - **Frontend unit tests:** `services/botAgentPrompt.test.ts`.
-- **Live check:** `make e2e-bots` (`scripts/e2e-bots.mjs`) runs scripted bots and the example dice bot against a throwaway backend: review, pings, commands, ephemeral and public answers with buttons, management with live permission changes, voice, member and room events, token regeneration, and the public docs. Run it after bot changes.
+- **Live check:** `make e2e-bots` (`scripts/e2e-bots.mjs`) runs scripted bots and the example dice bot against a throwaway backend: review, pings, commands, ephemeral and public answers with buttons, management with live permission changes, voice, member and room events, a bot joining voice (the `@everyone` mask, the token's grants, live removal, removal on gateway close), token regeneration, and the public docs. Run it after bot changes.
 
 ## 15. Official bots
 

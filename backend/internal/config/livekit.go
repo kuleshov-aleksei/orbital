@@ -15,6 +15,10 @@ type LiveKitConfig struct {
 
 	// APISecret is the secret key for signing access tokens
 	APISecret string `yaml:"api_secret"`
+
+	// BotURL is the LiveKit URL handed to bots joining voice, for bots on
+	// the server's internal network (e.g. ws://livekit:7880). Empty: URL.
+	BotURL string `yaml:"bot_url"`
 }
 
 // DefaultLiveKitConfig returns LiveKit configuration with sensible defaults
@@ -36,6 +40,9 @@ func (c *LiveKitConfig) LoadFromEnv() {
 	}
 	if v := os.Getenv("LIVEKIT_API_SECRET"); v != "" {
 		c.APISecret = v
+	}
+	if v := os.Getenv("LIVEKIT_BOT_URL"); v != "" {
+		c.BotURL = v
 	}
 }
 
