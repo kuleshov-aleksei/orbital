@@ -1454,6 +1454,31 @@
       ],
       "type": "object"
     },
+    "VoiceConnection": {
+      "description": "VoiceConnection is the answer to POST /rooms/{id}/voice: connect to LiveKit at url with token (a LiveKit access token, valid 10 minutes for connecting; POST again for a new one). permissions are the bot's permissions in the room: speak publishes audio (microphone source), screenshare publishes video and its audio (screen share sources), listen_voice lets it subscribe to the room.",
+      "properties": {
+        "permissions": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "room_id": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "permissions",
+        "room_id",
+        "token",
+        "url"
+      ],
+      "type": "object"
+    },
     "VoiceState": {
       "description": "VoiceState is a member in a voice room (GET /rooms/{id}/voice-states).",
       "properties": {
@@ -1483,6 +1508,36 @@
         "room_id",
         "screen_sharing",
         "user_id"
+      ],
+      "type": "object"
+    },
+    "VoiceStateEdit": {
+      "description": "VoiceStateEdit is the body of PATCH /rooms/{id}/voice: the flags people see for the bot; a missing field stays.",
+      "properties": {
+        "muted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "screen_sharing": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "muted",
+        "screen_sharing"
       ],
       "type": "object"
     },

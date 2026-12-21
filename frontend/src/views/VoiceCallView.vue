@@ -111,6 +111,7 @@
           :room-id="currentRoom.id"
           :get-participant-stats="getParticipantStats"
           :is-mobile="isMobile"
+          :screen-viewer-ids="screenViewerIds"
           :class="{ 'pointer-events-none': !isConnected }"
           @subscribe-screen-share="subscribeToScreenShare"
           @unsubscribe-screen-share="unsubscribeFromScreenShare"
@@ -331,6 +332,7 @@ const {
   subscribeToScreenShare,
   unsubscribeFromScreenShare,
   subscribedScreenShares,
+  localScreenViewers,
   screenShareVersion,
   screenShareAudioWarning,
   cleanup,
@@ -380,6 +382,13 @@ watch(screenShareAudioWarning, (message) => {
     showScreenShareAudioNotification(message)
     screenShareAudioWarning.value = null
   }
+})
+
+// Who watches our own share. screenShareVersion is bumped on every change: Set
+// mutations behind the state's cast refs aren't always seen by Vue.
+const screenViewerIds = computed(() => {
+  void screenShareVersion.value
+  return Array.from(localScreenViewers.value)
 })
 
 // Sync subscribed screen shares with call store watching state

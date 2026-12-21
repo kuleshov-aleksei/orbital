@@ -533,6 +533,56 @@ paths:
               schema: { type: array, items: { $ref: "./schemas.json#/$defs/VoiceState" } }
         default: { $ref: "#/components/responses/Error" }
 
+  /rooms/{id}/voice:
+    post:
+      summary: Join a voice room
+      description: |
+        Needs `connect` in the room (never from @everyone for a bot) and a
+        live gateway connection (`409 not_connected`); the gateway closing
+        takes the bot out again. A bot is in one voice room at a time:
+        joining another leaves the first; joining the same one again returns
+        a new token. Connect to LiveKit at `url` with `token` within 10
+        minutes. The token publishes what `permissions` allow (`speak`:
+        microphone source, `screenshare`: screen share sources) and
+        subscribes only with `listen_voice`. Errors: 400 for a text channel,
+        403 without `connect`, 404 for a room the bot can't view, 409
+        `not_connected` / `room_full`, 429 (5 joins and leaves per 10 s),
+        503 without LiveKit.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: Where and how to connect to LiveKit.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/VoiceConnection" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Set the bot's voice flags people see
+      description: |
+        A missing field stays. `screen_sharing: true` needs `screenshare`
+        (403). 409 `not_in_voice` when the bot is not in the room. 429 (10
+        changes per 10 s).
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas.json#/$defs/VoiceStateEdit" }
+      responses:
+        "200":
+          description: The bot's voice state.
+          content:
+            application/json:
+              schema: { $ref: "./schemas.json#/$defs/VoiceState" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Leave the voice room
+      description: Also succeeds when the bot is not in the room. Removes it from LiveKit.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "204": { $ref: "#/components/responses/NoContent" }
+        default: { $ref: "#/components/responses/Error" }
+
   /docs:
     get:
       summary: The developer guide (llms.txt), no token needed

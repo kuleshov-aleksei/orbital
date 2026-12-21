@@ -155,10 +155,13 @@
         member, a bot can also open a message in a channel it can see if it knows the message, and
         look up members' public profiles. If the server owner allows it, a bot can also learn when
         you join or leave a voice room it can see, and get the member list (member IDs, nicknames,
-        avatars and roles) with changes to it. What a bot's operator does with this is covered by
-        the bot's own privacy policy, linked from its profile; we don't control it.
-        <strong>Official bots</strong> are the exception: we run them on our own servers, and this
-        policy covers them.
+        avatars and roles) with changes to it. A bot the server owner lets into voice can join a
+        voice room and play audio or video there; it shows in the room's member list like anyone.
+        Only a bot the server owner also lets listen hears the room: while it's in a voice room, it
+        receives the voices and streams of everyone there. What a bot's operator does with this is
+        covered by the bot's own privacy policy, linked from its profile; we don't control it.
+        <strong>Official bots</strong> are the exception: we run them on our own servers. Each has
+        its own short privacy policy, linked from its profile.
       </li>
       <li>
         <strong>Shared themes</strong> are checked by the server owner before they appear in the
@@ -191,11 +194,6 @@
         chat.
       </li>
       <li><strong>YouTube</strong>, which serves a video only after you press play.</li>
-      <li>
-        <strong>HowLongToBeat</strong>, which receives the game names you look up with our official
-        HowLongToBeat bot (its /hltb and /howlongtobeat commands). The bot sends only the game name,
-        from our server, so HowLongToBeat doesn't see you.
-      </li>
     </ul>
     <p>
       GIFs and YouTube videos load straight from those companies to your device, so they see your IP

@@ -235,12 +235,14 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 		type grantUpdate struct {
 			roomID, userID string
 			perms          permissions.Permission
+			isBot          bool
 		}
 		var updates []grantUpdate
 
 		for _, room := range h.roomService.GetRooms() {
 			for _, userID := range h.roomService.GetRoomMemberIDs(room.ID) {
-				perms := ps.RoomPerms(ps.SubjectByID(userID), room.ID)
+				sub := ps.SubjectByID(userID)
+				perms := ps.RoomPerms(sub, room.ID)
 				key := room.ID + "|" + userID
 				if !perms.Has(permissions.ViewRoom | permissions.Connect) {
 					log.Printf("[RBAC] Removing %s from room %s: permission revoked (%s)", userID, room.ID, change.Reason)
@@ -249,16 +251,16 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 					continue
 				}
 				if h.swapAppliedGrant(key, perms) {
-					updates = append(updates, grantUpdate{room.ID, userID, perms})
+					updates = append(updates, grantUpdate{room.ID, userID, perms, sub.IsBot})
 				}
-				h.enforceMediaState(room.ID, userID, perms)
+				h.enforceMediaState(room.ID, userID, perms, sub.IsBot)
 			}
 		}
 
 		if h.livekitService != nil && h.livekitService.IsHealthy() && len(updates) > 0 {
 			go func() {
 				for _, u := range updates {
-					if err := h.livekitService.UpdateParticipantPermissions(u.roomID, u.userID, u.perms); err != nil {
+					if err := h.livekitService.UpdateParticipantPermissions(u.roomID, u.userID, u.perms, u.isBot); err != nil {
 						log.Printf("[RBAC] LiveKit permission update for %s in %s failed: %v", u.userID, u.roomID, err)
 					}
 				}
@@ -293,8 +295,10 @@ func (h *Hub) forgetAppliedGrant(key string) {
 	h.grantsMu.Unlock()
 }
 
-// enforceMediaState clears screen share / camera flags a member lost permission for.
-func (h *Hub) enforceMediaState(roomID, userID string, perms permissions.Permission) {
+// enforceMediaState clears screen share / camera flags a member lost
+// permission for. A bot shows as deafened exactly when it can't hear the
+// room (no ListenVoice).
+func (h *Hub) enforceMediaState(roomID, userID string, perms permissions.Permission, isBot bool) {
 	state, ok := h.roomService.GetUserMediaState(roomID, userID)
 	if !ok {
 		return
@@ -306,7 +310,11 @@ func (h *Hub) enforceMediaState(roomID, userID string, perms permissions.Permiss
 		IsScreenSharing: state.IsScreenSharing && perms.Has(permissions.Screenshare),
 		IsCameraEnabled: state.IsCameraEnabled && perms.Has(permissions.Video),
 	}
-	if req.IsScreenSharing == state.IsScreenSharing && req.IsCameraEnabled == state.IsCameraEnabled {
+	if isBot {
+		req.IsDeafened = botDeafened(perms)
+	}
+	if req.IsScreenSharing == state.IsScreenSharing && req.IsCameraEnabled == state.IsCameraEnabled &&
+		req.IsDeafened == state.IsDeafened {
 		return
 	}
 	if changed, ok := h.roomService.UpdateUserMediaState(roomID, userID, req); ok && changed {

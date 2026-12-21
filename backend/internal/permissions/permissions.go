@@ -72,6 +72,10 @@ const (
 	// uploading theme images. Publishing still needs a super admin's
 	// approval. Server-wide, role-level only.
 	SubmitThemes Permission = 1 << 23
+	// ListenVoice lets a bot hear (subscribe to) the media of a voice room
+	// it joined. Enforced for bots only: people always hear the room.
+	// Overwritable per room/category.
+	ListenVoice Permission = 1 << 24
 )
 
 // All is every defined permission.
@@ -79,7 +83,7 @@ const All = Administrator | ManageRoles | ManageRooms | ManageAudio |
 	UploadSounds | ManageSoundboard | UploadEmojis | ManageEmojis |
 	ViewRoom | Connect | Speak | Video | Screenshare | SendMessages |
 	UseBoombox | KickMembers | MuteMembers | MoveMembers | UseSoundboard |
-	ManageMessages | AttachFiles | SendDirectMessages | AddReactions | SubmitThemes
+	ManageMessages | AttachFiles | SendDirectMessages | AddReactions | SubmitThemes | ListenVoice
 
 // RoleOnly are permissions that cannot be set through overwrites.
 const RoleOnly = Administrator | ManageRoles | ManageAudio | UploadSounds | ManageSoundboard |
@@ -92,7 +96,13 @@ const Overwritable = All &^ RoleOnly
 const RoomScoped = Overwritable
 
 // voiceScoped are permissions that are meaningless without Connect.
-const voiceScoped = Speak | Video | Screenshare | UseBoombox | UseSoundboard
+const voiceScoped = Speak | Video | Screenshare | UseBoombox | UseSoundboard | ListenVoice
+
+// BotVoiceMask are the voice permissions a bot never gets from @everyone
+// (the role or its room/category overwrites): a bot joins, streams or
+// listens only through its own approved role, another role it holds, or an
+// overwrite for one of those or for the bot itself.
+const BotVoiceMask = Connect | voiceScoped
 
 // DefaultEveryone is the seed permission set for the @everyone role.
 const DefaultEveryone = ViewRoom | Connect | Speak | Video | Screenshare | SendMessages | UseBoombox |
@@ -136,6 +146,7 @@ var Names = map[string]Permission{
 	"send_direct_messages": SendDirectMessages,
 	"add_reactions":        AddReactions,
 	"submit_themes":        SubmitThemes,
+	"listen_voice":         ListenVoice,
 }
 
 // Overwrite is an allow/deny pair for one subject on one room or category.
@@ -155,6 +166,9 @@ type RoleGrant struct {
 type Input struct {
 	// IsOwner short-circuits to All (the single super admin).
 	IsOwner bool
+	// IsBot drops BotVoiceMask from the @everyone layer (role and overwrite
+	// allows; its denies still apply).
+	IsBot bool
 	// Everyone is the @everyone role's permissions (the base layer).
 	Everyone Permission
 	// Roles are the roles the user holds (excluding @everyone), ordered from
@@ -174,6 +188,9 @@ func Base(in Input) Permission {
 		return All
 	}
 	p := in.Everyone
+	if in.IsBot {
+		p &^= BotVoiceMask
+	}
 	for _, r := range in.Roles {
 		p &^= r.Deny
 		p |= r.Allow
@@ -194,8 +211,12 @@ func Compute(in Input) Permission {
 	}
 
 	if in.EveryoneOverwrite != nil {
+		allow := in.EveryoneOverwrite.Allow & Overwritable
+		if in.IsBot {
+			allow &^= BotVoiceMask
+		}
 		p &^= in.EveryoneOverwrite.Deny & Overwritable
-		p |= in.EveryoneOverwrite.Allow & Overwritable
+		p |= allow
 	}
 
 	var allow, deny Permission

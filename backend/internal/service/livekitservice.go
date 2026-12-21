@@ -41,6 +41,8 @@ type LiveKitTokenData struct {
 	// Permissions are the user's effective permissions in RoomID; they decide
 	// which track sources the token may publish.
 	Permissions permissions.Permission
+	// IsBot narrows the grant (see buildVideoGrant).
+	IsBot bool
 }
 
 // PublishSourcesFor maps room permissions to LiveKit track sources.
@@ -63,10 +65,28 @@ func PublishSourcesFor(p permissions.Permission) []livekit.TrackSource {
 	return sources
 }
 
-// buildVideoGrant creates the LiveKit grant for a user's room permissions.
-func buildVideoGrant(roomID string, p permissions.Permission) *auth.VideoGrant {
-	// Needed for setAttributes (boombox state, presence).
-	canUpdateMetadata := true
+// participantGrant is what a participant may do besides publishing.
+type participantGrant struct {
+	subscribe, publishData, updateMetadata bool
+}
+
+// grantFor decides subscribe, data and metadata rights. People get all
+// three: metadata for setAttributes (boombox state, presence), the data
+// channel for spatial positions and boombox sync. A bot hears the room only
+// with ListenVoice, and gets neither the data channel (it would speak the
+// clients' sync protocol) nor metadata updates (its name and attributes
+// come from the server).
+func grantFor(p permissions.Permission, isBot bool) participantGrant {
+	if isBot {
+		return participantGrant{subscribe: p.Has(permissions.ListenVoice)}
+	}
+	return participantGrant{subscribe: true, publishData: true, updateMetadata: true}
+}
+
+// buildVideoGrant creates the LiveKit grant for a participant's room permissions.
+func buildVideoGrant(roomID string, p permissions.Permission, isBot bool) *auth.VideoGrant {
+	g := grantFor(p, isBot)
+	canUpdateMetadata := g.updateMetadata
 	grant := &auth.VideoGrant{
 		RoomJoin:             true,
 		Room:                 roomID,
@@ -74,9 +94,8 @@ func buildVideoGrant(roomID string, p permissions.Permission) *auth.VideoGrant {
 	}
 	sources := PublishSourcesFor(p)
 	grant.SetCanPublish(len(sources) > 0)
-	grant.SetCanSubscribe(true)
-	// Data channel carries spatial positions and boombox sync for everyone.
-	grant.SetCanPublishData(true)
+	grant.SetCanSubscribe(g.subscribe)
+	grant.SetCanPublishData(g.publishData)
 	if len(sources) > 0 {
 		grant.SetCanPublishSources(sources)
 	}
@@ -110,7 +129,7 @@ func (s *LiveKitService) GenerateAccessToken(data LiveKitTokenData) (string, err
 	// Create access token
 	at := auth.NewAccessToken(s.config.APIKey, s.config.APISecret)
 
-	grant := buildVideoGrant(data.RoomID, data.Permissions)
+	grant := buildVideoGrant(data.RoomID, data.Permissions, data.IsBot)
 
 	// Set user metadata. Marshal it so nicknames/avatars cannot inject JSON.
 	metadataBytes, err := json.Marshal(participantMetadata{
@@ -258,6 +277,15 @@ func (s *LiveKitService) IsHealthy() bool {
 	return s.config != nil && s.config.IsConfigured() && s.roomClient != nil
 }
 
+// BotURL is the LiveKit URL handed to bots: LIVEKIT_BOT_URL when set (bots
+// on the server's internal network), else the URL people use.
+func (s *LiveKitService) BotURL() string {
+	if s.config.BotURL != "" {
+		return s.config.BotURL
+	}
+	return s.config.URL
+}
+
 // GetConfig returns the LiveKit configuration
 func (s *LiveKitService) GetConfig() *config.LiveKitConfig {
 	return s.config
@@ -278,11 +306,13 @@ func (s *LiveKitService) GenerateTokenFromJWTClaims(claims *models.JWTClaims, ro
 // UpdateParticipantPermissions applies new room permissions to a connected
 // participant and mutes any published track whose source is no longer allowed
 // (LiveKit only guarantees unpublishing when CanPublish is fully revoked).
-func (s *LiveKitService) UpdateParticipantPermissions(roomID, identity string, p permissions.Permission) error {
+// A bot that lost ListenVoice stops receiving the room's media at once.
+func (s *LiveKitService) UpdateParticipantPermissions(roomID, identity string, p permissions.Permission, isBot bool) error {
 	if s.roomClient == nil {
 		return fmt.Errorf("livekit room client not initialized")
 	}
 	sources := PublishSourcesFor(p)
+	g := grantFor(p, isBot)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -290,11 +320,11 @@ func (s *LiveKitService) UpdateParticipantPermissions(roomID, identity string, p
 		Room:     roomID,
 		Identity: identity,
 		Permission: &livekit.ParticipantPermission{
-			CanSubscribe:      true,
+			CanSubscribe:      g.subscribe,
 			CanPublish:        len(sources) > 0,
-			CanPublishData:    true,
+			CanPublishData:    g.publishData,
 			CanPublishSources: sources,
-			CanUpdateMetadata: true,
+			CanUpdateMetadata: g.updateMetadata,
 		},
 	})
 	if err != nil {

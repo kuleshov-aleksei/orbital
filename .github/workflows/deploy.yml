@@ -54,6 +54,7 @@ jobs:
           docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-backend:${{ env.VERSION }} -f docker/Dockerfile.backend .
           # Official bots (official-bots/README.md): build context official-bots/
           docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-hltb:${{ env.VERSION }} -f official-bots/hltb/Dockerfile official-bots
+          docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-music:${{ env.VERSION }} -f official-bots/music/Dockerfile official-bots
 
       # Only major/minor releases may carry database migrations, so a patch-only
       # update (3.1.0 -> 3.1.1) or a redeploy skips the backup. The deployed
@@ -129,6 +130,10 @@ jobs:
         run: |
           # Copy deploy-specific compose file and substitute version
           sed "s/\${VERSION}/${{ env.VERSION }}/g" docker/docker-compose.deploy.yml > /opt/orbital/docker-compose.yml
+          # Opt-in override for the Orange Pi's hardware video encoder (music
+          # bot visualizer); used only when /opt/orbital/.env lists it in
+          # COMPOSE_FILE (docs/DEPLOYMENT.md).
+          cp docker/docker-compose.music-rkmpp.yml /opt/orbital/docker-compose.music-rkmpp.yml
       
       - name: Deploy
         run: |
@@ -152,7 +157,7 @@ jobs:
         run: |
           # Keep the current version plus the newest previous one (for rollback).
           # `docker images` lists newest first; exact match avoids 1.2.3 vs 1.2.30.
-          for repo in orbital-frontend orbital-backend orbital-bot-hltb; do
+          for repo in orbital-frontend orbital-backend orbital-bot-hltb orbital-bot-music; do
             docker images "$repo" --format '{{.Tag}}' \
               | grep -vx "$VERSION" | tail -n +2 \
               | xargs -r -I{} docker rmi "$repo:{}" || true

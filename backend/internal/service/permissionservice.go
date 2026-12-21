@@ -30,8 +30,9 @@ type Subject struct {
 	UserID  string
 	IsOwner bool // the single super admin
 	IsGuest bool
-	// IsBot marks a bot account. It changes no
-	// permission: bots are checked like everyone else.
+	// IsBot marks a bot account. Bots are checked like everyone else,
+	// except that voice permissions never come from @everyone
+	// (permissions.BotVoiceMask).
 	IsBot bool
 }
 
@@ -258,7 +259,7 @@ func (ps *PermissionService) heldRoleIDsLocked(sub Subject) []string {
 }
 
 func (ps *PermissionService) baseInputLocked(sub Subject) (permissions.Input, []string) {
-	in := permissions.Input{IsOwner: sub.IsOwner}
+	in := permissions.Input{IsOwner: sub.IsOwner, IsBot: sub.IsBot}
 	if ev, ok := ps.roles[models.SystemRoleEveryone]; ok {
 		in.Everyone = permissions.Permission(ev.Permissions)
 	}

@@ -80,26 +80,45 @@
             class="px-3 pt-1 pb-1 text-xs font-medium uppercase tracking-wide text-theme-text-muted">
             Roles
           </div>
-          <label
-            v-for="role in assignableRoles"
-            :key="role.id"
-            class="orb-menu-item w-full px-3 py-1.5 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2 cursor-pointer"
-            :data-checked="targetRoleIds.includes(role.id) || undefined"
-            :class="{
-              'opacity-50 cursor-not-allowed': !permissionsStore.canManageRole(role) || savingRoles,
-            }"
-            @click.stop>
+          <div v-if="showRoleSearch" class="relative px-3 pb-1">
+            <PhMagnifyingGlass
+              class="absolute left-5 top-1/2 -translate-y-1/2 -mt-0.5 w-4 h-4 text-theme-text-faint" />
             <input
-              type="checkbox"
-              class="accent-theme-accent"
-              :checked="targetRoleIds.includes(role.id)"
-              :disabled="!permissionsStore.canManageRole(role) || savingRoles"
-              @change="toggleRole(role.id)" />
-            <span
-              class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-              :style="{ backgroundColor: role.color || 'var(--orb-text-muted, #888)' }"></span>
-            <span class="truncate">{{ role.name }}</span>
-          </label>
+              v-model="roleSearch"
+              type="text"
+              placeholder="Search roles..."
+              data-testid="context-role-search"
+              class="orb-input w-full pl-8 pr-3 py-1.5 rounded-lg border border-theme-border bg-theme-bg-tertiary/30 text-sm text-theme-text-secondary placeholder-theme-text-faint focus:border-theme-accent focus:outline-none"
+              @click.stop />
+          </div>
+          <div class="max-h-40 overflow-y-auto overscroll-contain" data-testid="context-role-list">
+            <div
+              v-if="filteredRoles.length === 0"
+              class="px-3 py-1.5 text-xs text-theme-text-muted">
+              No matching roles
+            </div>
+            <label
+              v-for="role in filteredRoles"
+              :key="role.id"
+              class="orb-menu-item w-full px-3 py-1.5 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2 cursor-pointer"
+              :data-checked="targetRoleIds.includes(role.id) || undefined"
+              :class="{
+                'opacity-50 cursor-not-allowed':
+                  !permissionsStore.canManageRole(role) || savingRoles,
+              }"
+              @click.stop>
+              <input
+                type="checkbox"
+                class="accent-theme-accent"
+                :checked="targetRoleIds.includes(role.id)"
+                :disabled="!permissionsStore.canManageRole(role) || savingRoles"
+                @change="toggleRole(role.id)" />
+              <span
+                class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                :style="{ backgroundColor: role.color || 'var(--orb-text-muted, #888)' }"></span>
+              <span class="truncate">{{ role.name }}</span>
+            </label>
+          </div>
         </template>
       </template>
 
@@ -152,6 +171,7 @@ import {
   PhWarning,
   PhBug,
   PhTreeEvergreen,
+  PhMagnifyingGlass,
 } from "@phosphor-icons/vue"
 import {
   useUsersStore,
@@ -223,6 +243,16 @@ const targetUserIsOwner = computed(() => targetUser.value?.role === "super_admin
 const assignableRoles = computed(() => permissionsStore.customRoles)
 const targetRoleIds = computed(() => permissionsStore.roleIdsOf(effectiveUserId.value))
 
+// Long role lists get a search box; the list itself scrolls after ~5 rows (max-h-40).
+const ROLE_SEARCH_THRESHOLD = 5
+const roleSearch = ref("")
+const showRoleSearch = computed(() => assignableRoles.value.length > ROLE_SEARCH_THRESHOLD)
+const filteredRoles = computed(() => {
+  const q = roleSearch.value.trim().toLowerCase()
+  if (!q) return assignableRoles.value
+  return assignableRoles.value.filter((r) => r.name.toLowerCase().includes(q))
+})
+
 // UI hint only: the backend checks kick_members + role hierarchy.
 const canKick = computed(() => {
   if (!effectiveRoomId.value) return false
@@ -267,6 +297,7 @@ const show = (event: MouseEvent, userId?: string) => {
   position.x = event.clientX
   position.y = event.clientY
   activeUserId.value = userId ?? null
+  roleSearch.value = ""
   visible.value = true
   openContextMenu()
 }

@@ -15,14 +15,21 @@ func (h *Hub) BotConnected(user *models.User) {
 	h.BroadcastToAll(models.WebSocketMessage{Type: "user_online", Data: h.onlinePublicUser(user)})
 }
 
-// BotHeartbeat keeps a connected bot online.
+// BotHeartbeat keeps a connected bot online, and a member of the voice
+// room it joined (heartbeats come well inside the room ping timeout).
 func (h *Hub) BotHeartbeat(botID string) {
 	h.UpdateUserPing(botID)
+	if roomID, ok := h.botVoiceRoom(botID); ok {
+		h.roomService.UpdateUserPingTime(roomID, botID)
+	}
 }
 
 // BotDisconnected marks a bot offline at once (it has exactly one
-// connection) and tells every client.
+// connection), takes it out of voice and tells every client.
 func (h *Hub) BotDisconnected(user *models.User) {
+	if roomID, ok := h.botVoiceRoom(user.ID); ok {
+		h.leaveBotVoice(roomID, user.ID)
+	}
 	h.mu.Lock()
 	delete(h.onlineUsers, user.ID)
 	h.mu.Unlock()

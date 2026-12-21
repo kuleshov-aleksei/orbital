@@ -83,6 +83,9 @@ type RESTDeps struct {
 	// Profile sets the bot's custom status (handlers.UsersHandler). May be
 	// nil: PATCH /me then answers 503.
 	Profile Profile
+	// Voice joins voice rooms (websocket.Hub). May be nil: the voice
+	// endpoints then answer 503.
+	Voice Voice
 }
 
 // Profile changes an account's profile with the user rules.
@@ -128,6 +131,7 @@ func (a *REST) Register(r *mux.Router) {
 	s.Handle("/interactions/{token}/followups/{message_id}", h(a.editFollowup)).Methods(http.MethodPatch)
 	s.Handle("/interactions/{token}/followups/{message_id}", h(a.deleteFollowup)).Methods(http.MethodDelete)
 	a.registerManage(s, h)
+	a.registerVoice(s, h)
 	registerDocs(s)
 	s.PathPrefix("/").Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "unknown endpoint")

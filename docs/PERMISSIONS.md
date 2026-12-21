@@ -33,13 +33,16 @@ Upgrading from an older version converts legacy admins to an **Admin** role with
 | Screen Share | role + override | Share a screen or window | ✓ (not guests) |
 | Use Boombox | role + override | Play music through the boombox | ✓ |
 | Use Soundboard | role + override | Play soundboard clips to the room | ✓ |
+| Listen (bots) | role + override | A bot hears (subscribes to) the voice room it joined; people always hear | |
 | Send Messages | role + override | Write in the in-call chat and in text channels | ✓ |
 | Add Reactions | role + override | React to messages and vote in polls in text channels; independent of Send Messages, so read-only channels still allow it | ✓ |
 | Attach Files | role + override | Upload images, audio and video in text channels | ✓ (not guests) |
 | Manage Messages | role + override | Delete other members' messages and files, pin messages in text channels | |
 | Kick Members | role + override | Disconnect lower-ranked members | |
 
-Speak, Video, Screen Share, Use Boombox and Use Soundboard are enforced through the LiveKit token: the SFU rejects media the user may not publish.
+Speak, Video, Screen Share, Use Boombox and Use Soundboard are enforced through the LiveKit token: the SFU rejects media the user may not publish. Listen (bots) is enforced through the token's subscribe right.
+
+**Bots and voice:** a bot never gets Connect, Speak, Video, Screen Share, Use Boombox, Use Soundboard or Listen from @everyone, neither from the role nor from an @everyone room override (its denies still apply). It gets them only from its own role (what its owner asked for and the server owner approved), another role it holds, or a room override for one of those or for the bot itself ([specs/BOTS.md](specs/BOTS.md) §7.9).
 
 ## Room and category overrides
 
@@ -62,4 +65,5 @@ Besides the bit itself, a new permission touches several easy-to-miss places:
 3. `frontend/src/types/permissions.ts`: the bit, a `PERMISSION_INFO` entry (otherwise it never shows in the roles editor), and `ROLE_ONLY_PERMISSIONS` for a role-only permission.
 4. If it unlocks an admin panel tab: the tab + default tab in `frontend/src/views/AdminPanel.vue`, the route guard in `frontend/src/router/index.ts` (`requiresAdminPanel`), and `canOpenAdminPanel` in `frontend/src/components/settings/AccountSettings.vue`.
 5. A new published LiveKit track needs its source mapped in `PublishSourcesFor` (`backend/internal/service/livekitservice.go`).
-6. Backend tests for the denied path.
+6. A voice permission (one that matters only with Connect) goes into `voiceScoped`, and with it into `BotVoiceMask` (`permissions.go`). Otherwise every bot gets it from @everyone as soon as it is in `DefaultEveryone`. Add the case to `TestBotVoiceMask`.
+7. Backend tests for the denied path.

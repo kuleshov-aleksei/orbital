@@ -126,6 +126,8 @@
           </p>
           <p v-else-if="selected.system_key === 'everyone'" class="text-sm text-theme-text-muted">
             The base layer for every signed-in user, including guests. Other roles inherit from it.
+            Bots never get voice permissions from it: they join, stream and listen only through
+            their own role or room permissions.
           </p>
           <p v-else-if="selected.system_key === 'guest'" class="text-sm text-theme-text-muted">
             Applied automatically to guest accounts, right above <em>@everyone</em>. Deny something
@@ -304,8 +306,12 @@ const groups = computed(() => {
   // The owner bypasses permissions; there is nothing to toggle.
   if (isOwnerRole.value) return []
   if (isEveryoneRole.value) {
-    // Giving everyone Administrator is refused by the backend.
-    return all.map((g) => ({ ...g, items: g.items.filter((p) => p.key !== "Administrator") }))
+    // Giving everyone Administrator is refused by the backend. Listen only
+    // matters for bots, which never get it from @everyone.
+    return all.map((g) => ({
+      ...g,
+      items: g.items.filter((p) => p.key !== "Administrator" && p.key !== "ListenVoice"),
+    }))
   }
   return all
 })

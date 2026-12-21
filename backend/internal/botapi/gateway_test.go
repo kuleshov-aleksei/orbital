@@ -198,6 +198,21 @@ func closeCode(t *testing.T, ws *websocket.Conn) int {
 	}
 }
 
+// closeFrame reads until the close frame and returns its code and reason.
+func closeFrame(t *testing.T, ws *websocket.Conn) (int, string) {
+	t.Helper()
+	_ = ws.SetReadDeadline(time.Now().Add(5 * time.Second))
+	for {
+		if _, _, err := ws.ReadMessage(); err != nil {
+			var ce *websocket.CloseError
+			if errors.As(err, &ce) {
+				return ce.Code, ce.Text
+			}
+			t.Fatalf("closed without a close frame: %v", err)
+		}
+	}
+}
+
 func send(t *testing.T, ws *websocket.Conn, op string, d any) {
 	t.Helper()
 	if err := ws.WriteJSON(map[string]any{"op": op, "d": d}); err != nil {
@@ -315,6 +330,41 @@ func TestGatewayRefusals(t *testing.T) {
 				t.Fatal("a refused bot counts as connected")
 			}
 		})
+	}
+}
+
+// The 4004 reason names the intents at fault, so the operator knows what to
+// ask for or wait on.
+func TestIntentRefusal(t *testing.T) {
+	cases := []struct {
+		requested, approved, pending []string
+		want                         string
+	}{
+		{[]string{"interactions", "voice_states"}, []string{"interactions"}, nil, "intent not approved: voice_states"},
+		{[]string{"interactions", "voice_states"}, []string{"interactions"}, []string{"voice_states"}, "intent awaiting review: voice_states"},
+		{[]string{"members", "rooms", "voice_states"}, nil, []string{"rooms"}, "intent not approved: members,voice_states; awaiting review: rooms"},
+		{[]string{"pings", "all_messages", "x"}, []string{"pings"}, nil, "intent 2 unknown"},
+		{[]string{"members", strings.Repeat("y", 500)}, nil, nil, "intent not approved: members; 1 unknown"},
+	}
+	for _, c := range cases {
+		if got := intentRefusal(c.requested, c.approved, c.pending); got != c.want {
+			t.Errorf("intentRefusal(%v, %v, %v) = %q, want %q", c.requested, c.approved, c.pending, got, c.want)
+		}
+	}
+	all := append(append([]string{}, models.BotIntents...), models.BotIntents...)
+	if got := intentRefusal(all, nil, nil); len(got) > 123 {
+		t.Errorf("reason of %d bytes, a close frame holds 123", len(got))
+	}
+}
+
+func TestGatewayIntentRefusalReason(t *testing.T) {
+	f := newGW(t, models.BotStatusApproved, models.BotIntentInteractions)
+	ws := dial(t, f.url, authHeader())
+	read(t, ws)
+	send(t, ws, OpIdentify, Identify{Intents: []string{models.BotIntentInteractions, models.BotIntentVoiceStates}})
+	code, reason := closeFrame(t, ws)
+	if code != CloseInvalidIntents || reason != "intent not approved: voice_states" {
+		t.Fatalf("closed with %d %q", code, reason)
 	}
 }
 

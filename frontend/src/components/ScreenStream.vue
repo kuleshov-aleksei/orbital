@@ -36,6 +36,13 @@
         class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-2 py-1 flex items-center gap-1 min-w-0">
         <PhMonitorPlay class="w-3 h-3 flex-shrink-0 text-theme-text-secondary" />
         <span class="text-theme-text-primary text-xs font-medium truncate">{{ userNickname }}</span>
+        <span
+          v-if="isSelfView"
+          class="ml-auto flex-none flex items-center gap-0.5 text-xs text-theme-text-secondary"
+          :title="viewersTitle"
+          data-testid="screen-viewers-count">
+          <PhEye class="w-3 h-3" />{{ viewers.length }}
+        </span>
       </div>
 
       <!-- User Info Overlay -->
@@ -54,12 +61,15 @@
             </button>
 
             <div>
-              <button
-                type="button"
-                class="block text-theme-text-primary font-medium text-sm hover:underline"
-                @click.stop="openProfile">
-                {{ userNickname }}
-              </button>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  class="block text-theme-text-primary font-medium text-sm hover:underline"
+                  @click.stop="openProfile">
+                  {{ userNickname }}
+                </button>
+                <BotBadge :user-id="userId" />
+              </div>
 
               <div class="text-xs text-theme-text-secondary flex items-center">
                 <PhMonitorPlay class="w-3 h-3 mr-1" />
@@ -68,8 +78,35 @@
             </div>
           </div>
 
+          <!-- Own stream: who is watching (tap for the names on touch screens) -->
+          <div v-if="isSelfView" class="relative">
+            <button
+              type="button"
+              class="flex items-center gap-1 rounded-full bg-theme-bg-tertiary/80 px-2 py-0.5 text-xs text-theme-text-primary"
+              :title="viewersTitle"
+              :aria-label="viewersTitle"
+              :aria-expanded="showViewerList"
+              data-testid="screen-viewers"
+              @click.stop="showViewerList = !showViewerList">
+              <PhEye class="w-3.5 h-3.5" />
+              {{ viewers.length }}
+            </button>
+            <ul
+              v-if="showViewerList && viewers.length > 0"
+              class="absolute right-0 top-full mt-1 z-10 min-w-32 max-w-56 rounded-lg border border-theme-border bg-theme-bg-secondary py-1 shadow-lg"
+              data-testid="screen-viewers-list">
+              <li
+                v-for="viewer in viewers"
+                :key="viewer.id"
+                class="flex items-center gap-2 px-2 py-1 text-xs text-theme-text-primary">
+                <UserAvatar :user-id="viewer.id" :size="16" :show-status="false" />
+                <span class="truncate">{{ viewer.nickname }}</span>
+              </li>
+            </ul>
+          </div>
+
           <!-- Connection State -->
-          <div class="flex items-center text-xs">
+          <div v-else class="flex items-center text-xs">
             <div
               class="w-2 h-2 rounded-full mr-1"
               :class="{
@@ -309,6 +346,7 @@ import {
   useTemplateRef,
 } from "vue"
 import {
+  PhEye,
   PhMonitorPlay,
   PhArrowsOut,
   PhArrowsIn,
@@ -334,6 +372,7 @@ import type {
   LocalAudioTrack,
 } from "livekit-client"
 import UserAvatar from "@/components/UserAvatar.vue"
+import BotBadge from "@/components/badges/BotBadge.vue"
 import { useCallStore, useUserProfileStore } from "@/stores"
 import { usePictureInPicture } from "@/composables/usePictureInPicture"
 import { useMuteDeafenToggle } from "@/composables/useMuteDeafenToggle"
@@ -356,6 +395,8 @@ interface Props {
   fullscreenHost?: HTMLElement | null
   // Fill the parent box exactly (grid layout sizes the tile to the stream's aspect ratio)
   fill?: boolean
+  // Own stream only: who is watching it
+  viewers?: { id: string; nickname: string }[]
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -367,6 +408,7 @@ const props = withDefaults(defineProps<Props>(), {
   volume: 80,
   fullscreenHost: null,
   fill: false,
+  viewers: () => [],
 })
 
 const emit = defineEmits<{
@@ -379,6 +421,13 @@ const emit = defineEmits<{
   unsubscribe: []
   "stop-own-screen-share": []
 }>()
+
+const showViewerList = ref(false)
+const viewersTitle = computed(() => {
+  const names = props.viewers.map((v) => v.nickname)
+  if (names.length === 0) return "No one is watching"
+  return `Watching: ${names.join(", ")}`
+})
 
 const videoElement = useTemplateRef<HTMLVideoElement>("videoElement")
 const { toggle: togglePiP, isWindowOpen: isPipWindowOpen } = usePictureInPicture(

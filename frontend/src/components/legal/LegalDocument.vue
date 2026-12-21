@@ -1,11 +1,14 @@
 <template>
-  <component :is="LEGAL_DOCS[doc].component" />
+  <component :is="component ?? LEGAL_DOCS[doc ?? 'terms'].component" />
 </template>
 
 <script setup lang="ts">
+import type { Component } from "vue"
 import { LEGAL_DOCS, type LegalDocId } from "./legal"
 
-defineProps<{ doc: LegalDocId }>()
+// `doc` for the Terms and Privacy Policy; `component` for other documents
+// (the official bots' policies), which share these styles.
+defineProps<{ doc?: LegalDocId; component?: Component }>()
 </script>
 
 <style>

@@ -79,6 +79,8 @@ func examples() map[string]any {
 		"Room":               room,
 		"VoiceStateUpdate":   VoiceStateUpdate{UserID: aliceID, RoomID: strp(room.ID), PrevRoomID: strp("20261110145113OldRmA")},
 		"VoiceState":         VoiceState{UserID: aliceID, RoomID: room.ID, Muted: true, Deafened: true, ScreenSharing: true, Camera: true},
+		"VoiceConnection":    VoiceConnection{RoomID: room.ID, URL: "wss://example.com/livekit", Token: "<livekit token>", Permissions: 1<<9 | 1<<10},
+		"VoiceStateEdit":     VoiceStateEdit{Muted: boolp(true), ScreenSharing: boolp(true)},
 		"Member":             Member{User: user, RoleIDs: []string{role.ID}},
 		"MemberRemove":       MemberRemove{UserID: aliceID},
 		"Role":               role,
