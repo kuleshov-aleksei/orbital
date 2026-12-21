@@ -70,6 +70,16 @@ test("emitted units start at their own buffer (for the FFI pointer)", () => {
   }
 })
 
+test("units cut from a pipe's Buffer chunk own their memory (they are transferred to another thread)", () => {
+  // A small Buffer.from() lives in Node's shared pool; Buffer#slice is a view into it.
+  const chunk = Buffer.from(stream)
+  assert.notEqual(chunk.buffer.byteLength, chunk.byteLength, "precondition: a pooled Buffer")
+  for (const u of splitIn([chunk])) {
+    assert.equal(u.data.byteLength, u.data.buffer.byteLength)
+    structuredClone(u.data.buffer, { transfer: [u.data.buffer as ArrayBuffer] })
+  }
+})
+
 test("flush resets: a new stream splits cleanly", () => {
   const s = new AnnexBSplitter()
   s.push(stream)

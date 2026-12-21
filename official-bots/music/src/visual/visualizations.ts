@@ -28,6 +28,11 @@ export interface FrameInfo {
   width: number
   height: number
   song: SongState
+  /**
+   * bench.ts --layers only: called after each layer with its name, to time it
+   * (Skia draws lazily; the bench forces the drawing there). Absent otherwise.
+   */
+  mark?: (layer: string) => void
 }
 
 export interface Visualization {

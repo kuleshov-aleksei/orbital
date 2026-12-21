@@ -1,6 +1,8 @@
 // The visualizer, main-thread side: feeds the audio the player writes to the
 // render worker and passes what it produces to LiveKit:
-//   - ffmpeg encoders: H.264 access units into an EncodedSource (sent as is);
+//   - ffmpeg encoders: the render worker hands its frames to the feeder
+//     worker (feeder.ts, through shared slots), which runs ffmpeg; its H.264
+//     access units go into an EncodedSource (sent as is);
 //   - `webrtc`: RGBA frames into a VideoSource (rtc-node encodes VP8). Each
 //     buffer goes straight back to the worker: captureFrame copies it.
 // Visualizer.create() picks the encoder: the configured one if its probe
@@ -10,13 +12,18 @@
 // last viewer leaves. Lyrics are looked up only while someone watches, once
 // per song.
 
-import { Worker } from "node:worker_threads"
+import { MessageChannel, Worker, type MessagePort } from "node:worker_threads"
 import { VideoBufferType, VideoFrame, VideoSource } from "@livekit/rtc-node"
 import { EncodedSource } from "./encoded-source.ts"
 import { isFfmpegEncoder, probe, type EncoderName, type FfmpegEncoder } from "./encoder.ts"
 import { allowsLyrics, type LyricsLoader } from "../lyrics.ts"
 import type { Track } from "../nodelink.ts"
+import { SlotRing } from "./slots.ts"
+import type { FeederInit, FeederStats, FromFeeder, ToFeeder } from "./feeder.ts"
 import type { FromWorker, RenderStats, SongInfo, ToWorker, WorkerInit } from "./worker.ts"
+
+/** Frame slots between the render worker and the feeder: one being drawn into, one in the pipe, one spare. */
+const SLOTS = 3
 
 export interface VisualizerOptions {
   width: number
@@ -72,6 +79,10 @@ export class Visualizer {
   readonly source: VideoSource | EncodedSource
   readonly encoder: EncoderName
   private readonly worker: Worker
+  /** ffmpeg encoders: the thread that runs ffmpeg. */
+  private readonly feeder: Worker | null = null
+  /** Render stats waiting for the feeder's answer to "report". */
+  private pendingStats: RenderStats | null = null
   private readonly opts: VisualizerOptions
   private feedbackTimer: ReturnType<typeof setInterval> | undefined
   private idleTimer: ReturnType<typeof setTimeout> | undefined
@@ -109,11 +120,31 @@ export class Visualizer {
       fps: opts.fps,
       delayMs: opts.delayMs,
       encoder,
-      ffmpeg: opts.ffmpeg,
-      bitrate: opts.bitrate,
-      gop: gopFrames(opts),
     }
-    this.worker = new Worker(new URL("./worker.ts", import.meta.url), { workerData: init })
+    let transferList: MessagePort[] = []
+    if (isFfmpegEncoder(encoder)) {
+      const slots = new SlotRing(SLOTS, opts.width * opts.height * 4)
+      const channel = new MessageChannel()
+      const feederInit: FeederInit = {
+        width: opts.width,
+        height: opts.height,
+        fps: opts.fps,
+        encoder,
+        ffmpeg: opts.ffmpeg,
+        bitrate: opts.bitrate,
+        gop: gopFrames(opts),
+        slots: slots.buffers,
+        frames: channel.port2,
+      }
+      this.feeder = new Worker(new URL("./feeder.ts", import.meta.url), { workerData: feederInit, transferList: [channel.port2] })
+      this.feeder.unref()
+      this.feeder.on("message", (msg: FromFeeder) => this.onFeederMessage(msg))
+      this.feeder.on("error", (err: Error) => opts.log?.(`visualizer feeder failed: ${err.message}`))
+      init.slots = slots.buffers
+      init.feeder = channel.port1
+      transferList = [channel.port1]
+    }
+    this.worker = new Worker(new URL("./worker.ts", import.meta.url), { workerData: init, transferList })
     this.worker.unref()
     this.worker.on("message", (msg: FromWorker) => this.onMessage(msg))
     this.worker.on("error", (err: Error) => opts.log?.(`visualizer worker failed: ${err.message}`))
@@ -121,25 +152,12 @@ export class Visualizer {
 
   private onMessage(msg: FromWorker) {
     switch (msg.type) {
-      case "stats": {
-        const s = { ...msg.stats, accepted: this.accepted, refused: this.refused, keyframeRequests: this.keyframeRequests }
-        if (this.opts.onStats) this.opts.onStats(s)
-        else {
-          this.opts.log?.(
-            `visualizer (${s.encoder}): ${s.fps} fps, draw p50 ${s.drawP50} / p95 ${s.drawP95} ms, readback p95 ${s.readP95} ms, encode p95 ${s.encodeP95} ms, late ${s.late}, busy ${s.encoderBusy}, refused ${s.refused}, keyframe requests ${s.keyframeRequests}${s.firstUnitMs !== undefined ? `, first frame ${s.firstUnitMs} ms after resume` : ""}`,
-          )
-        }
-        this.keyframeRequests = this.accepted = this.refused = 0
-        return
-      }
-      case "encoder-exit":
-        this.opts.log?.(`visualizer: ffmpeg stopped (${msg.error}); ${msg.restarting ? "restarting" : "giving up"}`)
-        return
-      case "unit":
-        if (!this.closed && this.source instanceof EncodedSource) {
-          if (this.source.capture(new Uint8Array(msg.data), msg.key, msg.timestampUs)) this.accepted++
-          else this.refused++
-        }
+      case "stats":
+        if (this.feeder && !this.closed) {
+          // The encode side of the same 5 s comes from the feeder.
+          this.pendingStats = msg.stats
+          this.postFeeder({ type: "report" })
+        } else this.report(msg.stats)
         return
       case "frame":
         if (!this.closed && this.source instanceof VideoSource) {
@@ -155,8 +173,59 @@ export class Visualizer {
     }
   }
 
+  private onFeederMessage(msg: FromFeeder) {
+    switch (msg.type) {
+      case "stats": {
+        const render = this.pendingStats
+        this.pendingStats = null
+        if (render) this.report(render, msg.stats)
+        return
+      }
+      case "encoder-exit":
+        this.opts.log?.(`visualizer: ffmpeg stopped (${msg.error}); ${msg.restarting ? "restarting" : "giving up"}`)
+        return
+      case "unit":
+        if (!this.closed && this.source instanceof EncodedSource) {
+          if (this.source.capture(new Uint8Array(msg.data), msg.key, msg.timestampUs)) this.accepted++
+          else this.refused++
+        }
+        return
+    }
+  }
+
+  /** One stats line for the last 5 s: the render worker's, plus the feeder's encode side. */
+  private report(render: RenderStats, enc?: FeederStats) {
+    const s: RenderStats = {
+      ...render,
+      ...(enc
+        ? {
+            encodeP95: enc.encodeP95,
+            unitKiBP95: enc.unitKiBP95,
+            keyframes: enc.keyframes,
+            units: enc.units,
+            starved: render.starved + enc.starved,
+            ...(enc.firstUnitMs !== undefined ? { firstUnitMs: enc.firstUnitMs } : {}),
+          }
+        : {}),
+      accepted: this.accepted,
+      refused: this.refused,
+      keyframeRequests: this.keyframeRequests,
+    }
+    this.keyframeRequests = this.accepted = this.refused = 0
+    if (this.opts.onStats) this.opts.onStats(s)
+    else {
+      this.opts.log?.(
+        `visualizer (${s.encoder}, ${s.visualization}): ${s.fps} fps, draw p50 ${s.drawP50} / p95 ${s.drawP95} ms, readback p95 ${s.readP95} ms, encode p95 ${s.encodeP95} ms, late ${s.late}, busy ${s.encoderBusy}, refused ${s.refused}, keyframe requests ${s.keyframeRequests}${s.firstUnitMs !== undefined ? `, first frame ${s.firstUnitMs} ms after resume` : ""}`,
+      )
+    }
+  }
+
   private post(msg: ToWorker, transfer: ArrayBuffer[] = []) {
     if (!this.closed) this.worker.postMessage(msg, transfer)
+  }
+
+  private postFeeder(msg: ToFeeder) {
+    if (!this.closed) this.feeder?.postMessage(msg)
   }
 
   /** A 20 ms stereo frame the player just wrote. */
@@ -192,6 +261,8 @@ export class Visualizer {
   private setActive(on: boolean) {
     if (this.active === on || this.closed) return
     this.active = on
+    // The feeder first: ffmpeg is starting by the time the first frame comes.
+    this.postFeeder({ type: "active", on })
     this.post({ type: "active", on })
     if (on) this.askLyrics()
     clearInterval(this.feedbackTimer)
@@ -252,14 +323,16 @@ export class Visualizer {
   async close() {
     if (this.closed) return
     this.post({ type: "stop" })
+    this.postFeeder({ type: "stop" })
     this.closed = true
     this.lyricsAbort?.abort()
     clearInterval(this.feedbackTimer)
     clearTimeout(this.idleTimer)
-    // Let the worker stop ffmpeg and exit by itself; terminate if it takes too long.
-    const exited = new Promise((resolve) => this.worker.once("exit", resolve))
+    // Let the workers stop (the feeder stops ffmpeg) and exit by themselves; terminate if it takes too long.
+    const workers = this.feeder ? [this.worker, this.feeder] : [this.worker]
+    const exited = Promise.all(workers.map((w) => new Promise((resolve) => w.once("exit", resolve))))
     await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000))])
-    await this.worker.terminate().catch(() => 0)
+    await Promise.all(workers.map((w) => w.terminate().catch(() => 0)))
     if (this.source instanceof EncodedSource) this.source.close()
     else await this.source.close().catch(() => {})
   }

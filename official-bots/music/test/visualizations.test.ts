@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { createCanvas } from "@napi-rs/canvas"
 import { BAND_COUNT, WAVEFORM_SIZE, type AudioFeatures } from "../src/visual/analysis.ts"
 import { allowsLyrics, type Lyrics } from "../src/lyrics.ts"
-import { Stage, wrapRows } from "../src/visual/stage.ts"
+import { Stage, inkBox, wrapRows } from "../src/visual/stage.ts"
 import { NO_SONG, VISUALIZATIONS, pick, pickLyrics, type SongState } from "../src/visual/visualizations.ts"
 
 const W = 320
@@ -76,6 +76,21 @@ test("wrapRows breaks before the word that doesn't fit", () => {
   // A word wider than the row still gets a row of its own.
   assert.deepEqual(wrapRows([150, 20], 10, 100), [0, 1])
   assert.deepEqual(wrapRows([], 10, 100), [])
+})
+
+test("inkBox: the box around the non-transparent pixels, one pixel wider; null when there are none", () => {
+  const w = 10
+  const h = 6
+  const px = new Uint8Array(w * h * 4)
+  assert.equal(inkBox(px, w, h), null)
+  const ink = (x: number, y: number) => (px[(y * w + x) * 4 + 3] = 1)
+  ink(3, 2)
+  ink(6, 3)
+  assert.deepEqual(inkBox(px, w, h), { x: 2, y: 1, w: 6, h: 4 })
+  // Clipped at the edges.
+  ink(0, 0)
+  ink(9, 5)
+  assert.deepEqual(inkBox(px, w, h), { x: 0, y: 0, w: 10, h: 6 })
 })
 
 /** Brightness of the band where the current line is drawn. */

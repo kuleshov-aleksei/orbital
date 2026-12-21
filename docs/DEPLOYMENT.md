@@ -43,9 +43,11 @@ The official bots ([official-bots/README.md](../official-bots/README.md)) run as
 
 1. Settings → Developer → New bot, with the intents and permissions from its README (`hltb`: intent `interactions`; permissions `view_room`, `send_messages`), and privacy policy link `https://<server>/legal/bots/<name>` (here `/legal/bots/hltb`). Copy the token.
 2. Admin → Bots: approve it, then "Mark as official" (the checkmark in its BOT badge).
-3. Add `HLTB_BOT_TOKEN=<token>` to `/opt/orbital/.env`, then `docker compose up -d bot-hltb`.
+3. Add `HLTB_BOT_TOKEN=<token>` to `/opt/orbital/.env`, then `docker compose up -d --no-deps bot-hltb`.
 
 Only that variable reaches the bot container; it never sees the rest of `.env`.
+
+Restart a bot with `--no-deps` after editing `.env`. `backend` and `livekit` load the whole `.env` (`env_file`), so any edit changes their configuration, and a plain `docker compose up -d <bot>` also brings the bot's dependencies up to date: it recreates the backend and LiveKit, dropping every call.
 
 The music bot ([official-bots/music/README.md](../official-bots/music/README.md)) also needs NodeLink, an extra container (~150–180 MiB), so both run only when you opt in:
 
@@ -55,7 +57,7 @@ The music bot ([official-bots/music/README.md](../official-bots/music/README.md)
 
 **Outbound proxy for NodeLink** (optional). NodeLink can't read the outbound proxy set in the admin panel, and it ignores `HTTP(S)_PROXY`. Set `NODELINK_PROXY_URL=socks5://user:pass@proxy:1080` in `.env` (an `http://` proxy works too; the value must not contain a comma, so write one in the password as `%2C`), then run `docker compose up -d nodelink`. Through it: YouTube (search, streams, the signature cipher service, captions) and the lyrics providers that have a proxy hook (LRCLIB). Still direct: Deezer lyrics, SoundCloud, Twitch, other sources and some YouTube fallbacks, plus the source checks at startup. Use `socks5://` and not `socks5h://`: NodeLink resolves host names itself. Details: [specs/AUDIO_BOTS.md §4](specs/AUDIO_BOTS.md#4-nodelink-configuration).
 
-**Visualizer on the Orange Pi 5 Pro** (optional, experimental): the bot streams a music visualization as its screen share, 1080p60 H.264 encoded by the RK3588S's hardware encoder.
+**Visualizer on the Orange Pi 5 Pro** (optional, experimental): the bot streams a music visualization as its screen share, 1080p30 H.264 encoded by the RK3588S's hardware encoder.
 
 1. The host needs the Rockchip vendor kernel (5.10 or 6.1, `uname -r` ends in `-rockchip`), which provides `/dev/mpp_service`, `/dev/rga`, `/dev/dri` and `/dev/dma_heap`. Mainline kernels don't have MPP.
 2. Give the bot the `screenshare` permission as well (in its role, or per room).
@@ -66,9 +68,9 @@ The music bot ([official-bots/music/README.md](../official-bots/music/README.md)
    MUSIC_VIDEO_GID=<getent group video | cut -d: -f3>
    MUSIC_RENDER_GID=<getent group render | cut -d: -f3>
    ```
-   The deploy copies `docker/docker-compose.music-rkmpp.yml` next to the compose file. It gives bot-music those four devices, adds it to the two groups (the device nodes are `root:video`/`root:render` 660; the bot runs as `nobody`) and allows 2 CPUs. It stays read-only, with no capabilities.
-4. `docker compose up -d bot-music`. The log should show `visualizer: 1920x1080 at 60 fps, h264_rkmpp`. If it says `using libx264 instead of h264_rkmpp`, the encoder didn't start (missing device or group). The bot then encodes in software, which needs more than its 2 CPUs at 1080p60.
-5. To measure it on the host: `VISUAL_CHECK_DEVICES=rkmpp make visual-check` (needs a repo checkout and the dev LiveKit).
+   The deploy copies `docker/docker-compose.music-rkmpp.yml` next to the compose file. It gives bot-music those four devices, adds it to the two groups (the device nodes are `root:video`/`root:render` 660; the bot runs as `nobody`), allows 3 CPUs and pins it to the fast cores 4-7 (`MUSIC_CPUSET` to change that). It stays read-only, with no capabilities.
+4. `docker compose up -d --no-deps bot-music`. The log should show `visualizer: 1920x1080 at 30 fps, h264_rkmpp`. If it says `using libx264 instead of h264_rkmpp`, the encoder didn't start (missing device or group). The bot then encodes in software, which needs more than its CPUs at 1080p.
+5. While someone watches, a line every 5 s shows how it keeps up, e.g. `visualizer (h264_rkmpp, waveform): 30 fps, … late 0, busy 0`. To measure without a viewer: `docker exec orbital-bot-music-1 node src/visual/bench.ts --size 1920x1080 --encoder h264_rkmpp` (each visualization's draw and readback times against the 33 ms frame, and the frame rate out of ffmpeg). With a repo checkout and the dev LiveKit, `VISUAL_CHECK_DEVICES=rkmpp make visual-check` checks the whole path to a viewer.
 
 ## Reverse proxy (Traefik)
 

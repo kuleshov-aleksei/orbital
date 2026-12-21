@@ -18,6 +18,7 @@
 import { createCanvas, type Canvas, type SKRSContext2D } from "@napi-rs/canvas"
 import { lineAt, type LyricLine } from "../lyrics.ts"
 import { BAND_COUNT, decay, ease, type AudioFeatures } from "./analysis.ts"
+import { SoftUpscaler } from "./upscale.ts"
 import type { FrameInfo, SongState, Visualization } from "./visualizations.ts"
 
 const FAMILY = "Montserrat, 'DejaVu Sans', sans-serif"
@@ -41,6 +42,38 @@ const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
 const bump = (t: number, rise: number, fall: number) => (t < 0 ? 0 : t < rise ? easeOutCubic(t / rise) : clamp01(1 - (t - rise) / fall) ** 2)
 
 /** Splits words (by width) into rows no wider than maxWidth. Returns each row's first word index. */
+/**
+ * The smallest box around the pixels that aren't fully transparent, one pixel
+ * wider on each side (so scaling it up blends its edge into nothing, as the
+ * whole image would), or null when all of it is transparent.
+ */
+export function inkBox(rgba: Uint8ClampedArray | Uint8Array, width: number, height: number): { x: number; y: number; w: number; h: number } | null {
+  let top = -1
+  let bottom = -1
+  let left = width
+  let right = -1
+  for (let y = 0; y < height; y++) {
+    const row = y * width * 4
+    let first = -1
+    let last = -1
+    for (let x = 0; x < width; x++) {
+      if (rgba[row + x * 4 + 3] !== 0) {
+        if (first < 0) first = x
+        last = x
+      }
+    }
+    if (first < 0) continue
+    if (top < 0) top = y
+    bottom = y
+    left = Math.min(left, first)
+    right = Math.max(right, last)
+  }
+  if (top < 0) return null
+  const x = Math.max(0, left - 1)
+  const y = Math.max(0, top - 1)
+  return { x, y, w: Math.min(width, right + 2) - x, h: Math.min(height, bottom + 2) - y }
+}
+
 export function wrapRows(widths: readonly number[], space: number, maxWidth: number): number[] {
   const starts: number[] = []
   let rowWidth = 0
@@ -91,6 +124,7 @@ export class Stage implements Visualization {
   private particles: Array<{ a: number; d: number; v: number }> = []
   private rings: number[] = []
   private bg: { canvas: Canvas; ctx: SKRSContext2D } | null = null
+  private readonly upscale = new SoftUpscaler()
   private glow: { canvas: Canvas; ctx: SKRSContext2D } | null = null
   private glowSoft: { canvas: Canvas; ctx: SKRSContext2D } | null = null
   private layouts = new Map<string, Layout>()
@@ -136,11 +170,17 @@ export class Stage implements Visualization {
     const hue = (this.hue + at.time * 6) % 360
 
     this.drawBackground(ctx, w, h, at.time, hue, f)
+    at.mark?.("background")
     this.drawParticles(ctx, w, h, dt, hue)
+    at.mark?.("particles")
     this.drawRings(ctx, w, h, at.time, hue)
+    at.mark?.("rings")
     this.drawSpectrum(ctx, w, h, f, hue)
+    at.mark?.("spectrum")
     this.drawProgress(ctx, w, h, song, hue)
+    at.mark?.("progress")
     this.drawText(ctx, w, h, song, hue, f)
+    at.mark?.("text")
   }
 
   // ---- background --------------------------------------------------------
@@ -203,9 +243,7 @@ export class Stage implements Visualization {
 
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = "low"
-    ctx.drawImage(this.bg.canvas, 0, 0, w, h)
+    this.upscale.draw(ctx, this.bg.canvas, w, h)
   }
 
   private drawParticles(ctx: SKRSContext2D, w: number, h: number, dt: number, hue: number) {
@@ -417,7 +455,15 @@ export class Stage implements Visualization {
     ctx.globalCompositeOperation = "lighter"
     ctx.globalAlpha = 0.95 + this.kick * 0.05
     ctx.imageSmoothingQuality = "low"
-    ctx.drawImage(this.softGlow(), 0, 0, w, h)
+    // Only where the glow is: scaling up the whole frame cost ~6 ms at 1080p
+    // (most of it transparent, which adds nothing under "lighter").
+    const soft = this.softGlow()
+    const box = inkBox(this.glowSoft!.ctx.getImageData(0, 0, soft.width, soft.height).data, soft.width, soft.height)
+    if (box) {
+      const sx = w / soft.width
+      const sy = h / soft.height
+      ctx.drawImage(soft, box.x, box.y, box.w, box.h, box.x * sx, box.y * sy, box.w * sx, box.h * sy)
+    }
     ctx.restore()
   }
 

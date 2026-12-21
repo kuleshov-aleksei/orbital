@@ -168,12 +168,19 @@ export class FfmpegProcess {
     onUnit({ ...au, timestampUs: frame?.timestampUs ?? Math.round((performance.timeOrigin + now) * 1000), latencyMs: frame ? now - frame.at : 0 })
   }
 
-  /** Queues a frame for encoding; false when ffmpeg hasn't taken the previous one yet (skip this frame). */
-  write(rgba: Uint8Array, timestampUs: number): boolean {
+  /**
+   * Queues a frame for encoding. Without `written`: false when ffmpeg hasn't
+   * taken the previous one yet (skip this frame). With it, the caller limits
+   * what is in flight (the feeder's slots): the frame is always queued and
+   * `written` runs once ffmpeg has all its bytes, or the write failed; until
+   * then `rgba` must not change.
+   */
+  write(rgba: Uint8Array, timestampUs: number, written?: () => void): boolean {
     if (this.exited) return false
-    if (this.child.stdin.writableLength >= this.frameBytes) return false
+    if (!written && this.child.stdin.writableLength >= this.frameBytes) return false
     this.pending.push({ timestampUs, at: performance.now() })
-    this.child.stdin.write(rgba)
+    if (written) this.child.stdin.write(rgba, () => written())
+    else this.child.stdin.write(rgba)
     return true
   }
 

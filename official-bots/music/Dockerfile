@@ -50,6 +50,11 @@ RUN chmod 644 /etc/apt/keyrings/jellyfin.asc \
  && apt-get install -y --no-install-recommends "jellyfin-ffmpeg8=${JELLYFIN_FFMPEG_VERSION}" \
  && rm -rf /var/lib/apt/lists/*
 ENV FFMPEG_PATH=/usr/lib/jellyfin-ffmpeg/ffmpeg
+# The visualizer reads every frame out of Skia into a fresh buffer (8 MB at
+# 1080p). The canvas library's allocator (mimalloc) gives freed memory back
+# to the OS after 10 ms, so each frame faulted its 8 MB in again: ~5 ms of a
+# 33 ms frame. Keep freed memory for a second instead (src/visual/bench.ts).
+ENV MIMALLOC_PURGE_DELAY=1000
 COPY --from=fonts /fonts /usr/share/fonts/truetype/orbital
 WORKDIR /app
 ENV NODE_ENV=production

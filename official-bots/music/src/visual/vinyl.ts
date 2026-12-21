@@ -63,6 +63,7 @@ export class Vinyl implements Visualization {
     // Let the lamp rise with the music while the type stays legible.
     ctx.fillStyle = `rgba(0,0,0,${0.5 * (1 - f.bass)})`
     ctx.fillRect(0, 0, w, h)
+    at.mark?.("backdrop")
     ctx.save()
     ctx.translate(w * 0.855, h * 0.5)
     ctx.scale(h, h)
@@ -99,6 +100,7 @@ export class Vinyl implements Visualization {
       }
     }
 
+    at.mark?.("record")
     ctx.translate(w * 0.052, 0)
     const width = w * 0.465
     ctx.textBaseline = "middle"
@@ -123,6 +125,7 @@ export class Vinyl implements Visualization {
       ctx.fillRect(i * step, h * 0.91, step * 0.68, -h * (0.006 + 0.09 * f.bands[i]! ** 2))
     }
     ctx.restore()
+    at.mark?.("text and bars")
   }
 
   private print(ctx: SKRSContext2D, line: LyricLine, ms: number, width: number, h: number) {

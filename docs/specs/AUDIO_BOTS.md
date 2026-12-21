@@ -1,6 +1,6 @@
 # Audio bots in voice rooms (spec)
 
-Status: the music bot is built: [`official-bots/music`](../../official-bots/music/README.md) (Node + TypeScript, `@livekit/rtc-node`) with NodeLink in both compose files. A screen share visualizer MVP is in (§6a): FFT analysis, one waveform visualization, H.264 through ffmpeg (NVENC confirmed on dev; rkmpp for production still to be confirmed on the Pi). Off by default. The engine test is done (§5); the platform side (§6) too: bots can join voice ([BOTS.md §7.9](BOTS.md)).
+Status: the music bot is built: [`official-bots/music`](../../official-bots/music/README.md) (Node + TypeScript, `@livekit/rtc-node`) with NodeLink in both compose files. A screen share visualizer MVP is in (§6a): FFT analysis, one waveform visualization, H.264 through ffmpeg (NVENC confirmed on dev, rkmpp in production on the Orange Pi; 1080p30 there still to be measured). Off by default. The engine test is done (§5); the platform side (§6) too: bots can join voice ([BOTS.md §7.9](BOTS.md)).
 
 ## 1. Goal
 
@@ -150,7 +150,7 @@ Measured in the sandbox (x86 without a GPU, so libx264), bot container with 2 CP
 
 - **Rendering at 1080p** takes 10–17 ms p95 for the readback (Skia rasterizing, then the copy), against a 16.7 ms frame. That is the next limit after encoding, and the one to watch on the Pi's A76 cores.
 - Software x264's uneven latency shows up as receive dips (54–58 fps); a hardware encoder shouldn't have them.
-- **NVENC confirmed** on the dev machine (RTX 5060, `make visual-check` and `make bots-up`). Still to confirm: rkmpp through the bot on the Orange Pi (`VISUAL_CHECK_DEVICES=rkmpp make visual-check`; plain ffmpeg there already encodes 1080p60 at 195 fps).
+- **NVENC confirmed** on the dev machine (RTX 5060, `make visual-check` and `make bots-up`). **rkmpp confirmed** through the bot on the Orange Pi in production (Dec 2026); see "Orange Pi" below for what limited it.
 - **Open:** in 2 of about 15 runs the received rate fell to about 12 fps for the whole run, while bot CPU dropped. The bot still rendered 60 fps. The cause is unknown (it didn't recur once the check logged RTP stats). Not seen in production yet.
 
 **Renders only while someone watches (Dec 2026).** The share stays published (otherwise there is nothing to click "watch" on), but the worker is paused until a viewer appears: no Skia, no ffmpeg. Audio still feeds the analyzer, so the picture is current on resume.
@@ -170,6 +170,20 @@ Measured in the sandbox (x86 without a GPU, so libx264), bot container with 2 CP
 - **Scripts:** the image has Montserrat (Latin, Cyrillic) and DejaVu Sans Bold (Greek and more), about 1 MB. Japanese, Korean, Chinese, Thai and Indic lyrics draw as boxes: a CJK font is 20 MB (`NotoSansCJK-Bold.ttc`), judged too large (Dec 2026). Arabic and Hebrew would also need right-to-left layout, not only a font.
 
 **30 fps by default (Dec 2026).** At 1080p60 on NVENC (dev machine, `stage`) the bot sent only 40–50 fps. Each 5 s window had 60–100 `busy` frames (ffmpeg not ready), an encode p95 of 67–89 ms and a readback p95 of ~15 ms, while drawing took ~1.5 ms. The limit is moving the pixels: a 1080p RGBA frame is 8.3 MB, so 60 fps is ~500 MB/s through readback and the pipe. `VISUALIZER_FPS` now defaults to 30 (`MUSIC_VISUALIZER_FPS` in `.env`, 10–60). The 60 fps measurements above are kept as history. Animation constants were tuned per frame at 60 fps; they are now converted to the real time step (`decay`/`ease` in `analysis.ts`, and the `Analyzer(fps)` band smoothing and beat timing), so 30 fps looks the same, only less smooth. Sandbox `make visual-check`, `stage`, libx264: at 960×540, 30.0 fps sent, 0 skipped, render+readback p95 9 ms, 58 % of one core (93 % at 60 fps). At 1920×1080 (which failed at 60 fps), 30.0 fps sent, 0 skipped, render+readback p95 23 ms, 124 % of one core, first picture 0.72 s after watch. The check's frame-gap limit is 1.5 frame periods.
+
+**Orange Pi, rkmpp in production (Dec 2026).** First deploy, 720p30: 30 fps on one visualization, 10–13 fps on another, and every switch after a lyrics lookup changed which one played. 1080p30: 3–8 fps. Not the cause, each measured on the Pi: the encoder (ffmpeg's encode thread ~3 % CPU, MPP <1 %), heat (47–49 °C, A76 cores at their 2256 MHz), the cgroup quota (`nr_throttled` flat) and core placement (the render thread was already on an A76; `docker update --cpuset-cpus 4-7` barely changed anything). The cause was the render worker, in two ways:
+- **One thread did everything.** It drew, read the pixels back, and fed ffmpeg's pipe, whose 8 MB frames go through in 64 KiB chunks, one per event-loop turn. A slow draw starved ffmpeg as well: encode p95 rose from ~70 ms to 300+ ms and a third of the frames were `busy`. Now a **feeder** worker (`src/visual/feeder.ts`) owns ffmpeg. The render worker copies each frame into one of three `SharedArrayBuffer` slots (`slots.ts`; a `canvas.data()` buffer can't be transferred) and sends the slot number over a `MessageChannel`. The feeder writes it and returns the slot when the write completes. With no slot free, the frame is skipped before it is drawn. Access units go from the feeder straight to the main thread.
+- **Per-scene cost at full size.** At 720p on the Pi (draw p50 / readback p95): vinyl 2.1 / 9.5 ms, stage 5.3 / 24 ms, waveform 6.4 / 35–42 ms. The stats line didn't name the scene; now it does (`visualizer (h264_rkmpp, waveform): …`).
+
+What made frames cheaper (`src/visual/bench.ts`, a benchmark that runs in the deployed container; `--layers` forces Skia to draw at marks in each scene, which times each layer):
+- **`canvas.data()` faulted 8 MB in every frame.** The canvas library's allocator (mimalloc) returns freed memory to the OS after 10 ms, so each frame's fresh buffer was new memory: `data()` alone took ~8 ms at 1080p against 0.25 ms for the copy itself. `MIMALLOC_PURGE_DELAY=1000` in the image: ~2.8 ms, and 4–6 ms off every frame's p95.
+- **Lines ≤ 1 px wide are hairlines** (Skia's fast path). waveform's 1.5 px hems are now 1 px at proportionally more alpha (`hairline()`), the same ink.
+- **Gradients as image patterns.** A linear gradient evaluated per pixel cost twice a solid colour. Drawn once into a 1-pixel-high strip and used as a `repeat-y` pattern, it costs nearly the same as solid, with identical colours (`GradientStrip`, waveform's colour ramp and glint).
+- **Stage's glow** is scaled up only over its non-transparent box (`inkBox`), not the whole frame: text 7.2 → 2.6 ms.
+- **Soft backgrounds** (stage's aurora, waveform's glow field) go bilinear to half size, then nearest-neighbour ×2 (`upscale.ts`): ~4.4 → ~2.5 ms. The 2×2 blocks don't show on fields this soft.
+- Tried, no gain: `alpha: false` / `willReadFrequently` contexts, `copy` instead of `source-over` for the background, `getImageData` instead of `data()`.
+
+Sandbox (x86), image with `--cpus 3`, bench at 1080p30 through libx264, total p95 (draw + readback + copy) before → after: waveform 25.8 → 18.6 ms, stage 20.5 → 14.9 ms, vinyl ~16 → 10.1 ms; all three ~30 fps out. Per pixel the Pi's A76 was roughly 2× slower than the sandbox, so waveform is the one to watch there. Still to measure on the Pi: `bench.ts --size 1920x1080 --encoder h264_rkmpp`. The rkmpp override now allows 3 CPUs on cores 4-7 (`MUSIC_CPUSET`).
 
 ## 7. Jellyfin (later)
 

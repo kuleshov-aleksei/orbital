@@ -1,15 +1,20 @@
-// The visualizer's worker thread: keeps the analysis ring, runs the frame
+// The visualizer's render thread: keeps the analysis ring, runs the frame
 // clock and renders each frame with Skia (@napi-rs/canvas). Then either:
-//   - ffmpeg encoders: pipes the RGBA frame to ffmpeg (encoder.ts) and posts
-//     the H.264 access units to the main thread (a few KB each), or
+//   - ffmpeg encoders: copies the RGBA frame into a shared slot (slots.ts) and
+//     hands it to the feeder thread (feeder.ts), which pipes it to ffmpeg and
+//     posts the access units to the main thread. No free slot: ffmpeg is
+//     behind, and the frame is skipped before it is drawn; or
 //   - `webrtc`: posts the RGBA pixels, and rtc-node encodes them.
-// The main thread owns the LiveKit source. Rendering and piping here keep a
-// slow frame from delaying audio writes or the gateway.
+// The main thread owns the LiveKit source. Rendering here keeps a slow frame
+// from delaying audio writes or the gateway; piping in the feeder keeps it
+// from delaying ffmpeg.
 
-import { parentPort, workerData } from "node:worker_threads"
+import { parentPort, workerData, type MessagePort } from "node:worker_threads"
 import { createCanvas } from "@napi-rs/canvas"
 import { Analyzer, SAMPLE_RATE } from "./analysis.ts"
-import { FfmpegProcess, isFfmpegEncoder, type EncodedUnit, type EncoderName } from "./encoder.ts"
+import { isFfmpegEncoder, type EncoderName } from "./encoder.ts"
+import { SlotRing } from "./slots.ts"
+import type { FrameToFeeder, SlotFree } from "./feeder.ts"
 import { allowsLyrics, type Lyrics } from "../lyrics.ts"
 import { NO_SONG, pick, pickLyrics, type SongState, type Visualization } from "./visualizations.ts"
 
@@ -19,13 +24,11 @@ export interface WorkerInit {
   fps: number
   /** How far the audio output lags what the player wrote (its queue), ms. */
   delayMs: number
-  /** Who encodes: an ffmpeg encoder (already probed) or `webrtc` (raw frames to rtc-node). */
+  /** Who encodes: an ffmpeg encoder (already probed, run by the feeder) or `webrtc` (raw frames to rtc-node). */
   encoder: EncoderName
-  /** The ffmpeg binary (ffmpeg encoders only). */
-  ffmpeg: string
-  /** bits/s and frames between keyframes (ffmpeg encoders only). */
-  bitrate: number
-  gop: number
+  /** ffmpeg encoders: the frame slots and the port to the feeder. */
+  slots?: SharedArrayBuffer[]
+  feeder?: MessagePort
 }
 
 export type ToWorker =
@@ -68,14 +71,16 @@ export interface RenderStats {
   late: number
   /** Frames skipped because the main thread hadn't returned a buffer. */
   starved: number
-  /** Frames skipped because ffmpeg hadn't taken the previous one yet. */
+  /** Frames skipped because ffmpeg hadn't taken the earlier ones yet (no free slot). */
   encoderBusy: number
-  /** Frame written to ffmpeg → its access unit back, ms (ffmpeg encoders). */
+  /** Frame handed to ffmpeg → its access unit back, ms (ffmpeg encoders; from the feeder). */
   encodeP95: number
   /** Access unit size, KiB (ffmpeg encoders). */
   unitKiBP95: number
   /** Access units with a keyframe. */
   keyframes: number
+  /** Access units out (ffmpeg encoders; from the feeder). */
+  units?: number
   /** Main thread: access units LiveKit took / refused, and keyframe requests from viewers. */
   accepted?: number
   refused?: number
@@ -90,10 +95,7 @@ export interface RenderStats {
 export type FromWorker =
   /** `webrtc`: raw RGBA pixels; send the buffer back after captureFrame. */
   | { type: "frame"; buf: ArrayBuffer; timestampUs: number }
-  /** ffmpeg encoders: one H.264 access unit (Annex-B). */
-  | { type: "unit"; data: ArrayBuffer; key: boolean; timestampUs: number }
-  /** ffmpeg stopped; the worker restarts it after a pause. */
-  | { type: "encoder-exit"; error: string; restarting: boolean }
+  /** The encode fields (encodeP95, unitKiBP95, keyframes) are 0 here: the main thread adds the feeder's. */
   | { type: "stats"; stats: RenderStats }
 
 const port = parentPort!
@@ -139,48 +141,11 @@ function songState(at: number): SongState {
 /** `webrtc` only: free frame buffers; the main thread sends each back after captureFrame. */
 const pool: ArrayBuffer[] = isFfmpegEncoder(init.encoder) ? [] : [new ArrayBuffer(frameBytes), new ArrayBuffer(frameBytes), new ArrayBuffer(frameBytes)]
 
-// ---- ffmpeg: started on resume, stopped on pause, restarted after a crash (5 times, then given up) ----
-let ffmpeg: FfmpegProcess | null = null
-let restarts = 0
-let restartTimer: ReturnType<typeof setTimeout> | undefined
-function startEncoder() {
-  const encoder = init.encoder
-  if (!isFfmpegEncoder(encoder) || !active || stopped) return
-  const proc: FfmpegProcess = new FfmpegProcess(
-    init.ffmpeg,
-    encoder,
-    { width, height, fps, bitrate: init.bitrate, gop: init.gop },
-    // A stopped process may still flush a few units: drop them.
-    (u) => {
-      if (ffmpeg === proc) onUnit(u)
-    },
-    (error) => {
-      // An old process exiting after a pause and resume: not ours anymore.
-      if (ffmpeg !== proc) return
-      ffmpeg = null
-      if (stopped || !active) return
-      const restarting = restarts < 5
-      port.postMessage({ type: "encoder-exit", error, restarting } satisfies FromWorker)
-      if (restarting) restartTimer = setTimeout(startEncoder, 1000 * 2 ** restarts++)
-    },
-  )
-  ffmpeg = proc
-}
-function stopEncoder() {
-  clearTimeout(restartTimer)
-  const proc = ffmpeg
-  ffmpeg = null
-  proc?.stop()
-}
-function onUnit(u: EncodedUnit) {
-  noteFirstOutput()
-  stats.encode.push(u.latencyMs)
-  stats.unitKiB.push(u.data.byteLength / 1024)
-  if (u.key) stats.keyframes++
-  // A fresh copy from the splitter: transfer its buffer.
-  const buf = u.data.buffer as ArrayBuffer
-  port.postMessage({ type: "unit", data: buf, key: u.key, timestampUs: u.timestampUs } satisfies FromWorker, [buf])
-}
+// ---- ffmpeg encoders: frames go to the feeder through shared slots ----
+const slots = init.slots ? new SlotRing(init.slots) : null
+init.feeder?.on("message", (msg: SlotFree) => {
+  if (msg.type === "free") slots?.release(msg.slot)
+})
 
 let lastAudioAt = 0
 let playhead = 0
@@ -230,7 +195,7 @@ port.on("message", (msg: ToWorker) => {
     case "stop":
       stopped = true
       clearTimeout(timer)
-      stopEncoder()
+      init.feeder?.close()
       port.close()
       break
   }
@@ -262,9 +227,6 @@ let firstOutputMs: number | undefined
 function resume() {
   if (active || stopped) return
   active = true
-  restarts = 0
-  // A fresh ffmpeg opens with a keyframe: a new viewer doesn't wait for the GOP.
-  startEncoder()
   t0 = performance.now()
   n = 0
   resumedAt = t0
@@ -276,7 +238,6 @@ function pause() {
   if (!active) return
   active = false
   clearTimeout(timer)
-  stopEncoder()
   resumedAt = null
 }
 
@@ -290,12 +251,9 @@ const emptyStats = () => ({
   draw: [] as number[],
   read: [] as number[],
   total: [] as number[],
-  encode: [] as number[],
-  unitKiB: [] as number[],
   late: 0,
   starved: 0,
   encoderBusy: 0,
-  keyframes: 0,
   sent: 0,
 })
 const stats = { ...emptyStats(), since: t0 }
@@ -318,8 +276,10 @@ function tick() {
 function renderFrame(due: number) {
   const timestampUs = Math.round((performance.timeOrigin + due) * 1000)
   const encoded = isFfmpegEncoder(init.encoder)
-  if (encoded && !ffmpeg) {
-    stats.starved++ // ffmpeg is restarting
+  // Before drawing: a frame with nowhere to go costs no CPU.
+  const slot = slots ? slots.take() : null
+  if (encoded && slot === null) {
+    stats.encoderBusy++
     return
   }
   const buf = encoded ? null : pool.pop()
@@ -338,9 +298,10 @@ function renderFrame(due: number) {
   stats.read.push(done - drawn)
   stats.total.push(done - start)
   if (encoded) {
-    // canvas.data() is a fresh copy each frame: ffmpeg can have it as is.
-    if (ffmpeg!.write(pixels, timestampUs)) stats.sent++
-    else stats.encoderBusy++
+    // canvas.data()'s buffer can't move to another thread: copy it into the slot.
+    slots!.view(slot!).set(pixels)
+    init.feeder!.postMessage({ type: "frame", slot: slot!, timestampUs } satisfies FrameToFeeder)
+    stats.sent++
     return
   }
   new Uint8Array(buf!).set(pixels)
@@ -366,9 +327,9 @@ function maybeReport(now: number) {
     late: stats.late,
     starved: stats.starved,
     encoderBusy: stats.encoderBusy,
-    encodeP95: q(stats.encode, 0.95),
-    unitKiBP95: q(stats.unitKiB, 0.95),
-    keyframes: stats.keyframes,
+    encodeP95: 0,
+    unitKiBP95: 0,
+    keyframes: 0,
     ...(firstOutputMs !== undefined ? { firstUnitMs: firstOutputMs } : {}),
     frames: stats.sent,
     visualization: viz.name,
