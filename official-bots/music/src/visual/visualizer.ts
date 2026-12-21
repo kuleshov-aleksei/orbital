@@ -5,6 +5,9 @@
 //     buffer goes straight back to the worker: captureFrame copies it.
 // Visualizer.create() picks the encoder: the configured one if its probe
 // passes, else libx264, else none (the bot then plays audio only).
+// It starts paused: setWatched(true) when someone watches the screen share
+// (viewers.ts) starts rendering and encoding; it pauses again idleMs after the
+// last viewer leaves.
 
 import { Worker } from "node:worker_threads"
 import { VideoBufferType, VideoFrame, VideoSource } from "@livekit/rtc-node"
@@ -29,6 +32,8 @@ export interface VisualizerOptions {
   log?: (line: string) => void
   /** Called with the worker's stats every 5 s (defaults to a log line). */
   onStats?: (stats: RenderStats) => void
+  /** How long to keep rendering after the last viewer leaves, ms (default 5000): a quick rejoin doesn't restart ffmpeg. */
+  idleMs?: number
 }
 
 /** Probe results per encoder and settings, kept for the process: a join doesn't wait for ffmpeg again. */
@@ -64,6 +69,8 @@ export class Visualizer {
   private readonly worker: Worker
   private readonly opts: VisualizerOptions
   private feedbackTimer: ReturnType<typeof setInterval> | undefined
+  private idleTimer: ReturnType<typeof setTimeout> | undefined
+  private active = false
   private keyframeRequests = 0
   /** Access units LiveKit took / refused since the last stats. */
   private accepted = 0
@@ -82,13 +89,7 @@ export class Visualizer {
     this.opts = opts
     this.encoder = encoder
     if (isFfmpegEncoder(encoder)) {
-      const source = new EncodedSource(opts.width, opts.height)
-      this.source = source
-      // Viewers ask for a keyframe when they join or lose packets; the fixed GOP answers it.
-      this.feedbackTimer = setInterval(() => {
-        if (source.feedback().keyframeRequested) this.keyframeRequests++
-      }, 250)
-      this.feedbackTimer.unref()
+      this.source = new EncodedSource(opts.width, opts.height)
     } else {
       this.source = new VideoSource(opts.width, opts.height)
     }
@@ -115,7 +116,7 @@ export class Visualizer {
         if (this.opts.onStats) this.opts.onStats(s)
         else {
           this.opts.log?.(
-            `visualizer (${s.encoder}): ${s.fps} fps, draw p50 ${s.drawP50} / p95 ${s.drawP95} ms, readback p95 ${s.readP95} ms, encode p95 ${s.encodeP95} ms, late ${s.late}, busy ${s.encoderBusy}, refused ${s.refused}, keyframe requests ${s.keyframeRequests}`,
+            `visualizer (${s.encoder}): ${s.fps} fps, draw p50 ${s.drawP50} / p95 ${s.drawP95} ms, readback p95 ${s.readP95} ms, encode p95 ${s.encodeP95} ms, late ${s.late}, busy ${s.encoderBusy}, refused ${s.refused}, keyframe requests ${s.keyframeRequests}${s.firstUnitMs !== undefined ? `, first frame ${s.firstUnitMs} ms after resume` : ""}`,
           )
         }
         this.keyframeRequests = this.accepted = this.refused = 0
@@ -161,6 +162,39 @@ export class Visualizer {
     this.post({ type: "clear" })
   }
 
+  /** Whether anyone watches: render now, or pause after the idle grace. */
+  setWatched(watched: boolean) {
+    if (this.closed) return
+    clearTimeout(this.idleTimer)
+    this.idleTimer = undefined
+    if (watched) this.setActive(true)
+    else if (this.active) {
+      this.idleTimer = setTimeout(() => this.setActive(false), this.opts.idleMs ?? 5000)
+      this.idleTimer.unref()
+    }
+  }
+
+  /** True while rendering and encoding. */
+  get rendering() {
+    return this.active
+  }
+
+  private setActive(on: boolean) {
+    if (this.active === on || this.closed) return
+    this.active = on
+    this.post({ type: "active", on })
+    clearInterval(this.feedbackTimer)
+    this.feedbackTimer = undefined
+    const source = this.source
+    if (on && source instanceof EncodedSource) {
+      // Viewers ask for a keyframe when they join or lose packets; the fixed GOP answers it.
+      this.feedbackTimer = setInterval(() => {
+        if (source.feedback().keyframeRequested) this.keyframeRequests++
+      }, 250)
+      this.feedbackTimer.unref()
+    }
+  }
+
   /** A new song: pick a visualization and palette. */
   nextSong() {
     this.post({ type: "song", seed: Math.random() })
@@ -171,6 +205,7 @@ export class Visualizer {
     this.post({ type: "stop" })
     this.closed = true
     clearInterval(this.feedbackTimer)
+    clearTimeout(this.idleTimer)
     // Let the worker stop ffmpeg and exit by itself; terminate if it takes too long.
     const exited = new Promise((resolve) => this.worker.once("exit", resolve))
     await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000))])

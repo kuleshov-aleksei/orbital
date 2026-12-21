@@ -145,6 +145,7 @@ export function useLiveKit(options: UseLiveKitOptions) {
     remoteCameraTracks: state.remoteCameraTracks,
     screenShareVersion: state.screenShareVersion,
     subscribedScreenShares: screenShare.subscribedScreenShares,
+    localScreenViewers: state.localScreenViewers,
     cameraVersion: state.cameraVersion,
     handleMuteToggle: audio.handleMuteToggle,
     startScreenShare: screenShare.startScreenShare,

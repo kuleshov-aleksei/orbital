@@ -26,10 +26,7 @@ import {
   playRemoteViewerJoined,
   playRemoteViewerLeft,
 } from "@/services/sounds"
-import {
-  SCREEN_VIEWER_EVENT_TYPE,
-  type ScreenViewerEvent,
-} from "@/composables/useLiveKitScreenShare"
+import { parseScreenViewerEvent } from "@/services/screenViewers"
 import { debugLog } from "@/utils/debug"
 
 // Debounce helper for batching updates
@@ -383,18 +380,13 @@ export const usePresenceStore = defineStore("presence", () => {
     // Handle targeted screen viewer notifications (join/leave) for our own stream
     const onDataReceived = (payload: Uint8Array, participant?: Participant) => {
       if (!participant || participant.identity === lkRoom.localParticipant?.identity) return
-      try {
-        const msg = JSON.parse(new TextDecoder().decode(payload)) as Partial<ScreenViewerEvent>
-        if (msg.type !== SCREEN_VIEWER_EVENT_TYPE) return
-        if (msg.sharerId !== lkRoom.localParticipant?.identity) return
-        const pack = getEffectivePack(participant)
-        if (msg.action === "join") {
-          playRemoteViewerJoined(pack)
-        } else if (msg.action === "leave") {
-          playRemoteViewerLeft(pack)
-        }
-      } catch {
-        // Ignore malformed messages
+      const msg = parseScreenViewerEvent(payload)
+      if (!msg || msg.sharerId !== lkRoom.localParticipant?.identity) return
+      const pack = getEffectivePack(participant)
+      if (msg.action === "join") {
+        playRemoteViewerJoined(pack)
+      } else {
+        playRemoteViewerLeft(pack)
       }
     }
     lkRoom.on(RoomEvent.DataReceived, onDataReceived)

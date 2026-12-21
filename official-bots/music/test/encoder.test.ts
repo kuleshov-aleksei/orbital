@@ -19,6 +19,8 @@ for (const encoder of FFMPEG_ENCODERS) {
     assert.equal(after(args, "-b:v"), "8000000")
     assert.equal(after(args, "-maxrate"), "8000000")
     assert.equal(after(args, "-g"), "60")
+    assert.match(after(args, "-force_key_frames") ?? "", /^expr:lt\(t,3\)/, "keyframes come often while a fresh stream starts")
+    if (encoder === "h264_nvenc") assert.equal(after(args, "-forced-idr"), "1", "forced keyframes are IDRs")
     assert.equal(after(args, "-bf"), "0", "no B-frames: frames come out in the order they go in")
     assert.equal(after(args, "-profile:v"), "baseline")
     assert.equal(after(args, "-bsf:v"), "h264_metadata=aud=insert", "the splitter needs an AUD before every frame")

@@ -4,7 +4,8 @@
 // subscribes: it asks for no listen_voice, so people see it as deafened.
 // With a visualizer configured it also publishes a screen share that draws
 // the music (src/visual/); without the screenshare permission it plays
-// audio only.
+// audio only. The share stays published, but renders only while someone
+// watches it (src/visual/viewers.ts).
 
 import {
   AudioFrame,
@@ -25,6 +26,7 @@ import { errText, type OrbitalBot } from "./orbital.ts"
 import { VideoEncoderBackend } from "@livekit/rtc-ffi-bindings"
 import { isFfmpegEncoder, type EncoderName } from "./visual/encoder.ts"
 import { Visualizer } from "./visual/visualizer.ts"
+import { trackViewers } from "./visual/viewers.ts"
 import type { RenderStats } from "./visual/worker.ts"
 
 /** Audio buffered in LiveKit's source: small, so skip and pause act fast. */
@@ -59,6 +61,8 @@ export interface VisualSettings {
   gopSeconds: number
   /** Render stats every 5 s (default: a log line). */
   onStats?: (stats: RenderStats) => void
+  /** Keep rendering this long after the last viewer leaves, ms (default 5000). */
+  idleMs?: number
 }
 
 export interface VoiceEvents {
@@ -208,6 +212,7 @@ export class LiveKitVoice implements Voice {
       delayMs: QUEUE_MS,
       log,
       onStats: v.onStats,
+      idleMs: v.idleMs,
     }).catch((err: unknown) => {
       log(`visualizer failed to start: ${errText(err)}`)
       return null
@@ -233,7 +238,13 @@ export class LiveKitVoice implements Voice {
         simulcast: false,
         videoEncoding: { maxFramerate: v.fps, maxBitrate: BigInt(v.maxBitrate) },
       })
-      await room.localParticipant!.publishTrack(track, opts)
+      const publication = await room.localParticipant!.publishTrack(track, opts)
+      // Nobody can be watching a share that was just published: start paused.
+      trackViewers(room, room.localParticipant!.identity, publication.sid ?? "", (count) => {
+        if (stale()) return
+        log(count ? `visualizer: ${count} watching` : "visualizer: nobody watching, pausing")
+        visualizer.setWatched(count > 0)
+      })
     } catch (err) {
       log(`visualizer not published (does the bot have the screenshare permission?): ${errText(err)}`)
       await visualizer.close()

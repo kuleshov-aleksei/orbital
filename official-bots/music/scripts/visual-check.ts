@@ -4,8 +4,12 @@
 // the bot's CPU numbers:
 //   --role bot     the bot's LiveKitVoice + Player + NodeLink with the
 //                  visualizer on (run with the production limits: 1 CPU, 512 MB)
-//   --role listen  subscribes to the screen share, measures the frame rate and
-//                  spacing it receives, saves a few frames as PNG
+//   --role listen  a viewer: subscribes to the screen share, checks nothing
+//                  comes before it says "watching" (the bot renders only for
+//                  viewers), then sends the frontend's screen_viewer "join",
+//                  measures the time to the first frame, the frame rate and
+//                  spacing, saves a few frames as PNG, sends "leave" and checks
+//                  the frames stop
 // Both join VISUAL_CHECK_ROOM. Calls the real YouTube through NodeLink: a
 // manual check, never a unit test.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -30,6 +34,11 @@ const FPS = Number(process.env.VISUALIZER_FPS ?? 60)
 /** Seconds measured (after a warm-up). */
 const MEASURE_S = Number(process.env.VISUAL_CHECK_SECONDS ?? 25)
 const WARMUP_S = 5
+/** The bot's identity in the check room, and how long it keeps rendering after the last viewer leaves. */
+const BOT_ID = "qkUrdzLDoqslx8EEy2cM7Q=="
+const IDLE_MS = 5000
+/** How long the listener stays subscribed but not watching, s. */
+const PAUSED_S = 4
 
 const t0 = Date.now()
 const log = (s: string) => console.log(`[${role} ${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} s] ${s}`)
@@ -105,7 +114,7 @@ async function bot() {
       room_id: roomId,
       url: LIVEKIT_URL,
       // A bot with connect + speak + screenshare and no listen_voice.
-      token: livekitToken(ROOM, "qkUrdzLDoqslx8EEy2cM7Q==", {
+      token: livekitToken(ROOM, BOT_ID, {
         canPublish: true,
         canSubscribe: false,
         canPublishData: false,
@@ -117,6 +126,7 @@ async function bot() {
   } as unknown as OrbitalBot
 
   let failures = 0
+  let firstUnitMs: number | undefined
   const nodelink = new NodeLink(process.env.NODELINK_URL!, process.env.NODELINK_PASSWORD!)
   let voice: LiveKitVoice | null = null
   const player = new Player(
@@ -140,12 +150,15 @@ async function bot() {
     maxBitrate: Number(process.env.VISUALIZER_BITRATE ?? 8_000_000),
     encoder: ENCODER,
     ffmpeg: process.env.FFMPEG_PATH ?? "ffmpeg",
-    gopSeconds: 1,
+    gopSeconds: Number(process.env.VISUALIZER_GOP_S ?? 1),
+    idleMs: IDLE_MS,
     onStats: (s) => {
       log(
         `render (${s.encoder}): ${s.fps} fps, draw p50 ${s.drawP50} p95 ${s.drawP95} ms, readback p95 ${s.readP95} ms, total p95 ${s.totalP95} max ${s.totalMax} ms, ` +
-          `encode p95 ${s.encodeP95} ms, frame p95 ${s.unitKiBP95} KiB, keyframes ${s.keyframes}, sent ${s.accepted} refused ${s.refused} keyframe requests ${s.keyframeRequests}, late ${s.late}, starved ${s.starved}, encoder busy ${s.encoderBusy}`,
+          `encode p95 ${s.encodeP95} ms, frame p95 ${s.unitKiBP95} KiB, keyframes ${s.keyframes}, sent ${s.accepted} refused ${s.refused} keyframe requests ${s.keyframeRequests}, late ${s.late}, starved ${s.starved}, encoder busy ${s.encoderBusy}` +
+          (s.firstUnitMs !== undefined ? `, first frame ${s.firstUnitMs} ms after resume` : ""),
       )
+      if (s.firstUnitMs !== undefined) firstUnitMs = s.firstUnitMs
       if (measuring) stats.push(s)
     },
   })
@@ -157,6 +170,20 @@ async function bot() {
     if (tracks.length < 2) throw new Error("the search found fewer than two songs over two minutes")
     await voice.join(ROOM)
     player.enqueue(tracks.map((track) => ({ track, requestedBy: "visual-check" })))
+    const viz = () => (voice as unknown as { visualizer: { rendering: boolean } | null }).visualizer
+    // Published, nobody watching yet: audio only, the visualizer must stay paused.
+    for (let i = 0; i < 120 && !viz(); i++) await sleep(250)
+    if (!viz()) throw new Error("the visualizer wasn't published within 30 s")
+    const idleCpu0 = containerCpuUs()
+    const idleWall0 = performance.now()
+    let watchedAfter = 0
+    for (let i = 0; i < 240 && !viz()?.rendering; i++) await sleep(250)
+    watchedAfter = (performance.now() - idleWall0) / 1000
+    const idleCpu = ((containerCpuUs() - idleCpu0) / 1000 / (performance.now() - idleWall0)) * 100
+    if (!viz()?.rendering) throw new Error("no viewer's join reached the bot within 60 s (does a bot without subscribe get data packets?)")
+    log(`bot: paused for ${watchedAfter.toFixed(1)} s until the listener watched; CPU ${idleCpu.toFixed(1)} % of one core while paused (audio only)`)
+    check(`stays paused until someone watches (${watchedAfter.toFixed(1)} s)`, watchedAfter >= PAUSED_S - 1)
+    check(`CPU while paused < 25 % of one core (${idleCpu.toFixed(1)} %)`, idleCpu < 25)
     await sleep(WARMUP_S * 1000)
     measuring = true
     const cpu0 = containerCpuUs()
@@ -167,8 +194,6 @@ async function bot() {
       rssMax = Math.max(rssMax, process.memoryUsage().rss)
       if (s === Math.floor(MEASURE_S / 2)) player.skip() // a new song: a new look
     }
-    // Keep publishing while the listener finishes its window.
-    const tail = sleep(4000)
     for (const st of await videoRtp((voice as unknown as { room: Room | null }).room)) {
       log(`bot rtp: ${pickStats(st, ["type", "framesEncoded", "framesSent", "framesPerSecond", "targetBitrate", "qualityLimitationReason", "qualityLimitationDurations", "frameWidth", "availableOutgoingBitrate", "retransmittedPacketsSent", "nackCount", "pliCount"])}`)
     }
@@ -188,7 +213,12 @@ async function bot() {
     check(`CPU < 90 % of ${CPUS} cores (${cpuPct.toFixed(0)} % of one)`, cpuPct < 90 * CPUS)
     check(`memory < 400 MiB (${(rssMax / 2 ** 20).toFixed(0)} MiB)`, rssMax < 400 * 2 ** 20)
     check("no song failed", failures === 0)
-    await tail
+    check(`first frame within 500 ms of a resume (${firstUnitMs ?? "none"} ms)`, firstUnitMs !== undefined && firstUnitMs <= 500)
+    // The listener sends "leave" when its window ends; the bot pauses IDLE_MS later.
+    const leaveWait0 = performance.now()
+    for (let i = 0; i < 120 && viz()?.rendering; i++) await sleep(250)
+    const pausedAfter = (performance.now() - leaveWait0) / 1000
+    check(`pauses after the viewer leaves (${pausedAfter.toFixed(1)} s after the bot's window)`, !viz()?.rendering)
   } catch (err) {
     check(`no error (${err instanceof Error ? err.message : String(err)})`, false)
   } finally {
@@ -220,13 +250,36 @@ async function listen() {
     saved.push(path)
   }
 
-  room.on(RoomEvent.TrackSubscribed, async (track: RemoteTrack) => {
+  /** The share, once subscribed; frames before "join", and after "leave". */
+  let trackSid: string | undefined
+  let watching = false
+  let framesBeforeJoin = 0
+  let framesAfterLeave = 0
+  let leftAt = 0
+  const tell = (action: "join" | "leave") =>
+    // What the frontend sends (useLiveKitScreenShare.ts sendScreenViewerEvent).
+    room.localParticipant!.publishData(new TextEncoder().encode(JSON.stringify({ type: "screen_viewer", action, sharerId: BOT_ID, trackSid })), {
+      reliable: true,
+      destination_identities: [BOT_ID],
+    })
+
+  room.on(RoomEvent.TrackSubscribed, async (track: RemoteTrack, publication) => {
     if (track.kind !== TrackKind.KIND_VIDEO) return
+    trackSid = publication.sid
     log("subscribed to the screen share")
     for await (const ev of new VideoStream(track)) {
       if (done) break
       const now = performance.now()
-      if (!firstAt) firstAt = now
+      if (!watching) {
+        if (leftAt && now - leftAt > IDLE_MS + 1000) framesAfterLeave++
+        else if (!leftAt) framesBeforeJoin++
+        continue
+      }
+      if (!firstAt) {
+        // Frames from before the share went full size are LiveKit's placeholders.
+        if (ev.frame.width !== W) continue
+        firstAt = now
+      }
       const since = (now - firstAt) / 1000
       if (since >= WARMUP_S && since < WARMUP_S + MEASURE_S) {
         arrivals.push(now)
@@ -240,15 +293,27 @@ async function listen() {
   })
 
   try {
-    await room.connect(LIVEKIT_URL, livekitToken(ROOM, "visual-check-listener", { canSubscribe: true, canPublish: false }), {
+    await room.connect(LIVEKIT_URL, livekitToken(ROOM, "dmlzdWFsLWNoZWNrLXZpZXc=", { canSubscribe: true, canPublish: false, canPublishData: true }), {
       autoSubscribe: true,
       dynacast: false,
     })
     log(`waiting for the bot in ${ROOM}`)
-    for (let i = 0; i < 120 && !firstAt; i++) await sleep(500)
-    if (!firstAt) throw new Error("no video frame within 60 s")
+    for (let i = 0; i < 120 && !trackSid; i++) await sleep(500)
+    if (!trackSid) throw new Error("no screen share within 60 s")
+    // Subscribed but not watching yet: the bot must not render.
+    await sleep(PAUSED_S * 1000)
+    check(`no frames before watching (${framesBeforeJoin})`, framesBeforeJoin === 0)
+    watching = true
+    const joinAt = performance.now()
+    await tell("join")
+    for (let i = 0; i < 100 && !firstAt; i++) await sleep(100)
+    if (!firstAt) throw new Error("no video frame within 10 s of watching")
+    const firstFrameMs = firstAt - joinAt
+    log(`first full-size frame ${firstFrameMs.toFixed(0)} ms after "join"`)
+    // The bot's first unit (~0.2 s: ffmpeg start) + LiveKit's warm-up before it forwards a fresh
+    // stream (~0.75 s) + the next startup keyframe (≤ 0.2 s, encoder.ts) + the jitter buffer.
+    check(`first frame ≤ 1500 ms after watching (${firstFrameMs.toFixed(0)} ms)`, firstFrameMs <= 1500)
     while (performance.now() - firstAt < (WARMUP_S + MEASURE_S + 0.5) * 1000) await sleep(250)
-    done = true
     const rtp = await videoRtp(room)
     for (const st of rtp) {
       log(`listener rtp: ${pickStats(st, ["type", "mimeType", "sdpFmtpLine", "framesReceived", "framesDecoded", "framesDropped", "framesPerSecond", "packetsLost", "nackCount", "pliCount", "jitterBufferDelay", "frameWidth", "availableIncomingBitrate"])}`)
@@ -269,6 +334,13 @@ async function listen() {
     check(`frame gap p95 ≤ 25 ms (${p95.toFixed(1)} ms)`, p95 <= 25)
     check(`full size (${size})`, size === `${W}x${H}`)
     log(`frames saved: ${saved.join(" ")}`)
+    // Stop watching: the bot pauses after its idle grace, and the frames stop.
+    watching = false
+    leftAt = performance.now()
+    await tell("leave")
+    await sleep(IDLE_MS + 4000)
+    done = true
+    check(`frames stop after "leave" (${framesAfterLeave} frames later than ${(IDLE_MS + 1000) / 1000} s)`, framesAfterLeave === 0)
   } catch (err) {
     check(`no error (${err instanceof Error ? err.message : String(err)})`, false)
   } finally {

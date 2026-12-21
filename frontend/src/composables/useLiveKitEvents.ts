@@ -11,6 +11,7 @@ import { useAudioTracksStore } from "@/stores/audioTracks"
 import { useCallStore } from "@/stores/call"
 import { playReconnected, startReconnectingLoop, stopReconnectingLoop } from "@/services/sounds"
 import { debugLog, debugWarn, debugError } from "@/utils/debug"
+import { applyScreenViewerEvent, parseScreenViewerEvent } from "@/services/screenViewers"
 import type { LiveKitState } from "./useLiveKitState"
 
 export interface UseLiveKitEventsDependencies {
@@ -268,8 +269,24 @@ export function useLiveKitEvents(state: LiveKitState, deps?: UseLiveKitEventsDep
       }
     })
 
+    // Who watches our screen share: viewers tell us (services/screenViewers.ts).
+    lkRoom.on(RoomEvent.DataReceived, (payload, participant) => {
+      const msg = parseScreenViewerEvent(payload)
+      if (!msg) return
+      const changed = applyScreenViewerEvent(
+        state.localScreenViewers.value,
+        msg,
+        participant?.identity,
+        lkRoom.localParticipant?.identity,
+        state.localScreenVideoPublication.value?.trackSid,
+      )
+      if (changed) state.screenShareVersion.value++
+    })
+
     lkRoom.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
       debugLog(`[LiveKit][INFO]: Participant disconnected: ${participant.identity}`)
+      // A viewer whose tab died never says "leave".
+      state.localScreenViewers.value.delete(participant.identity)
       state.remoteParticipants.value.delete(participant.identity)
       state.remoteAudioTracks.value.delete(participant.identity)
       state.remoteAudioTracks.value.delete(`${participant.identity}-screenshare`)
@@ -337,6 +354,8 @@ export function useLiveKitEvents(state: LiveKitState, deps?: UseLiveKitEventsDep
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         state.localScreenVideoTrack.value = track as any
         state.isScreenSharing.value = true
+        // A new share: nobody can be watching it yet.
+        state.localScreenViewers.value.clear()
         state.screenShareVersion.value++
 
         state.userScreenShareStates.value.set(state.getCurrentUserId(), {
@@ -383,6 +402,7 @@ export function useLiveKitEvents(state: LiveKitState, deps?: UseLiveKitEventsDep
         state.localScreenVideoTrack.value = null
         state.isScreenSharing.value = false
         state.screenShareQuality.value = "adaptive"
+        state.localScreenViewers.value.clear()
         state.screenShareVersion.value++
 
         state.userScreenShareStates.value.set(state.getCurrentUserId(), {

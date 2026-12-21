@@ -33,6 +33,8 @@ export type ToWorker =
   | { type: "song"; seed: number }
   /** A frame buffer coming back from the main thread, free for reuse. */
   | { type: "buffer"; buf: ArrayBuffer }
+  /** Render and encode (someone watches) or pause (nobody does; ffmpeg stops). Starts paused. */
+  | { type: "active"; on: boolean }
   | { type: "stop" }
 
 export interface RenderStats {
@@ -62,6 +64,8 @@ export interface RenderStats {
   accepted?: number
   refused?: number
   keyframeRequests?: number
+  /** Resume → first access unit (or frame, `webrtc`), ms; set in the first stats after a resume. */
+  firstUnitMs?: number
   frames: number
   visualization: string
   encoder: EncoderName
@@ -94,27 +98,41 @@ let vizFrame = 0
 /** `webrtc` only: free frame buffers; the main thread sends each back after captureFrame. */
 const pool: ArrayBuffer[] = isFfmpegEncoder(init.encoder) ? [] : [new ArrayBuffer(frameBytes), new ArrayBuffer(frameBytes), new ArrayBuffer(frameBytes)]
 
-// ---- ffmpeg: started now, restarted after a crash (5 times, then given up) ----
+// ---- ffmpeg: started on resume, stopped on pause, restarted after a crash (5 times, then given up) ----
 let ffmpeg: FfmpegProcess | null = null
 let restarts = 0
+let restartTimer: ReturnType<typeof setTimeout> | undefined
 function startEncoder() {
   const encoder = init.encoder
-  if (!isFfmpegEncoder(encoder)) return
-  ffmpeg = new FfmpegProcess(
+  if (!isFfmpegEncoder(encoder) || !active || stopped) return
+  const proc: FfmpegProcess = new FfmpegProcess(
     init.ffmpeg,
     encoder,
     { width, height, fps, bitrate: init.bitrate, gop: init.gop },
-    onUnit,
+    // A stopped process may still flush a few units: drop them.
+    (u) => {
+      if (ffmpeg === proc) onUnit(u)
+    },
     (error) => {
+      // An old process exiting after a pause and resume: not ours anymore.
+      if (ffmpeg !== proc) return
       ffmpeg = null
-      if (stopped) return
+      if (stopped || !active) return
       const restarting = restarts < 5
       port.postMessage({ type: "encoder-exit", error, restarting } satisfies FromWorker)
-      if (restarting) setTimeout(startEncoder, 1000 * 2 ** restarts++)
+      if (restarting) restartTimer = setTimeout(startEncoder, 1000 * 2 ** restarts++)
     },
   )
+  ffmpeg = proc
+}
+function stopEncoder() {
+  clearTimeout(restartTimer)
+  const proc = ffmpeg
+  ffmpeg = null
+  proc?.stop()
 }
 function onUnit(u: EncodedUnit) {
+  noteFirstOutput()
   stats.encode.push(u.latencyMs)
   stats.unitKiB.push(u.data.byteLength / 1024)
   if (u.key) stats.keyframes++
@@ -145,10 +163,14 @@ port.on("message", (msg: ToWorker) => {
     case "buffer":
       if (msg.buf.byteLength === frameBytes) pool.push(msg.buf)
       break
+    case "active":
+      if (msg.on) resume()
+      else pause()
+      break
     case "stop":
       stopped = true
       clearTimeout(timer)
-      ffmpeg?.stop()
+      stopEncoder()
       port.close()
       break
   }
@@ -167,12 +189,44 @@ function currentPlayhead(now: number): number {
 }
 
 // ---- frame clock: frame n is due at t0 + n·period; late frames are skipped ----
-const t0 = performance.now()
+let t0 = performance.now()
 let n = 0
 let stopped = false
+/** Someone watches: the clock runs and ffmpeg is up. Starts paused. */
+let active = false
 let timer: ReturnType<typeof setTimeout> | undefined
+/** When the last resume happened, until the first output after it. */
+let resumedAt: number | null = null
+let firstOutputMs: number | undefined
 
-const stats = {
+function resume() {
+  if (active || stopped) return
+  active = true
+  restarts = 0
+  // A fresh ffmpeg opens with a keyframe: a new viewer doesn't wait for the GOP.
+  startEncoder()
+  t0 = performance.now()
+  n = 0
+  resumedAt = t0
+  Object.assign(stats, { ...emptyStats(), since: t0 })
+  tick()
+}
+
+function pause() {
+  if (!active) return
+  active = false
+  clearTimeout(timer)
+  stopEncoder()
+  resumedAt = null
+}
+
+function noteFirstOutput() {
+  if (resumedAt === null) return
+  firstOutputMs = Math.round(performance.now() - resumedAt)
+  resumedAt = null
+}
+
+const emptyStats = () => ({
   draw: [] as number[],
   read: [] as number[],
   total: [] as number[],
@@ -183,11 +237,11 @@ const stats = {
   encoderBusy: 0,
   keyframes: 0,
   sent: 0,
-  since: t0,
-}
+})
+const stats = { ...emptyStats(), since: t0 }
 
 function tick() {
-  if (stopped) return
+  if (stopped || !active) return
   const now = performance.now()
   const behind = Math.floor((now - (t0 + n * period)) / period)
   if (behind >= 1) {
@@ -229,6 +283,7 @@ function renderFrame(due: number) {
     return
   }
   new Uint8Array(buf!).set(pixels)
+  noteFirstOutput()
   stats.sent++
   port.postMessage({ type: "frame", buf: buf!, timestampUs } satisfies FromWorker, [buf!])
 }
@@ -253,13 +308,19 @@ function maybeReport(now: number) {
     encodeP95: q(stats.encode, 0.95),
     unitKiBP95: q(stats.unitKiB, 0.95),
     keyframes: stats.keyframes,
+    ...(firstOutputMs !== undefined ? { firstUnitMs: firstOutputMs } : {}),
     frames: stats.sent,
     visualization: viz.name,
     encoder: init.encoder,
   }
   port.postMessage({ type: "stats", stats: out } satisfies FromWorker)
-  Object.assign(stats, { draw: [], read: [], total: [], encode: [], unitKiB: [], late: 0, starved: 0, encoderBusy: 0, keyframes: 0, sent: 0, since: now })
+  firstOutputMs = undefined
+  Object.assign(stats, { ...emptyStats(), since: now })
 }
 
-startEncoder()
-tick()
+// Warm Skia up now (shaders, glyphs, the first readback): the first frame
+// after a resume would otherwise take ~0.5 s and make the viewer wait.
+viz.render(ctx, analyzer.features(0), { frame: 0, time: 0, width, height })
+canvas.data()
+
+// Paused until the main thread says someone watches ({type: "active", on: true}).

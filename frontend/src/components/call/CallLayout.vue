@@ -41,6 +41,7 @@
           :connection-state="tile.stream.connectionState"
           :is-self-view="tile.stream.isSelfView"
           :volume="getScreenShareVolume(tile.stream.userId)"
+          :viewers="tile.stream.isSelfView ? screenViewers : undefined"
           :thumb="isThumb(tile.key)"
           :focus-action="focusActionFor(tile.key)"
           :show-hide-button="!!tile.stream.isSelfView && hasOtherTiles"
@@ -200,6 +201,8 @@ interface Props {
   currentUserCameraEnabled?: boolean
   getParticipantStats?: (userId: string) => ConnectionStats
   isMobile?: boolean
+  /** Who watches the current user's own screen share (user ids). */
+  screenViewerIds?: string[]
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -207,6 +210,7 @@ const props = withDefaults(defineProps<Props>(), {
   currentUserCameraEnabled: false,
   getParticipantStats: undefined,
   isMobile: false,
+  screenViewerIds: () => [],
 })
 
 const emit = defineEmits<{
@@ -239,6 +243,14 @@ const {
 })
 
 const hasOtherTiles = computed(() => tiles.value.length > 1)
+
+// Viewers of our own share, with names (they are in the call, so in `users`).
+const screenViewers = computed(() =>
+  props.screenViewerIds.map((id) => ({
+    id,
+    nickname: props.users.find((u) => u.id === id)?.nickname ?? "Someone",
+  })),
+)
 
 // --- Screen share audio volume (stored under "<user>-screenshare") ---
 

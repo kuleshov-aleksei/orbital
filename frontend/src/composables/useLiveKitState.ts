@@ -39,6 +39,8 @@ export interface LiveKitState {
   remoteScreenTracks: Ref<Map<string, { video?: RemoteVideoTrack; audio?: RemoteAudioTrack }>>
   screenShareVersion: Ref<number>
   subscribedScreenShares: Ref<Set<string>>
+  /** Who watches our own screen share (services/screenViewers.ts). */
+  localScreenViewers: Ref<Set<string>>
   localScreenVideoPublication: Ref<LocalTrackPublication | null>
   localScreenAudioPublication: Ref<LocalTrackPublication | null>
   isCameraEnabled: Ref<boolean>
@@ -99,6 +101,7 @@ export function useLiveKitState(options: UseLiveKitStateOptions): LiveKitState {
   >(new Map())
   const screenShareVersion = ref(0)
   const subscribedScreenShares = ref<Set<string>>(new Set())
+  const localScreenViewers = ref<Set<string>>(new Set())
   const localScreenVideoPublication = ref<LocalTrackPublication | null>(null)
   const localScreenAudioPublication = ref<LocalTrackPublication | null>(null)
 
@@ -146,6 +149,7 @@ export function useLiveKitState(options: UseLiveKitStateOptions): LiveKitState {
     >,
     screenShareVersion: screenShareVersion as Ref<number>,
     subscribedScreenShares: subscribedScreenShares as Ref<Set<string>>,
+    localScreenViewers: localScreenViewers as Ref<Set<string>>,
     localScreenVideoPublication: localScreenVideoPublication as Ref<LocalTrackPublication | null>,
     localScreenAudioPublication: localScreenAudioPublication as Ref<LocalTrackPublication | null>,
     isCameraEnabled: isCameraEnabled as Ref<boolean>,

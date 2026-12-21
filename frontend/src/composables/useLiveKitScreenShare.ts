@@ -27,16 +27,8 @@ import {
   verifyHardwareEncoder,
 } from "@/services/videoEncoding"
 import type { ScreenShareQuality, VenmicSource, WinAudioTarget } from "@/types"
+import { SCREEN_VIEWER_EVENT_TYPE, type ScreenViewerEvent } from "@/services/screenViewers"
 import type { LiveKitState } from "./useLiveKitState"
-
-export const SCREEN_VIEWER_EVENT_TYPE = "screen_viewer"
-
-export interface ScreenViewerEvent {
-  type: typeof SCREEN_VIEWER_EVENT_TYPE
-  action: "join" | "leave"
-  sharerId: string
-  trackSid?: string
-}
 
 export function useLiveKitScreenShare(state: LiveKitState) {
   const audioTracksStore = useAudioTracksStore()

@@ -32,9 +32,18 @@ export interface EncodeSettings {
  */
 const ENCODER_ARGS: Record<FfmpegEncoder, string[]> = {
   h264_rkmpp: ["-rc_mode", "CBR", "-profile:v", "baseline"],
-  h264_nvenc: ["-pix_fmt", "yuv420p", "-preset", "p1", "-tune", "ull", "-rc", "cbr", "-zerolatency", "1", "-delay", "0", "-profile:v", "baseline"],
+  h264_nvenc: ["-pix_fmt", "yuv420p", "-preset", "p1", "-tune", "ull", "-rc", "cbr", "-zerolatency", "1", "-delay", "0", "-forced-idr", "1", "-profile:v", "baseline"],
   libx264: ["-pix_fmt", "yuv420p", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "baseline"],
 }
+
+/**
+ * A keyframe every 0.2 s for the first 3 s of an encoder's life, then every
+ * GOP. ffmpeg starts when someone begins watching, and LiveKit only forwards a
+ * fresh stream from a keyframe that comes after its own warm-up (~0.75 s on
+ * the dev SFU): with a 1 s GOP alone the first picture took ~3 s.
+ * (nvenc needs -forced-idr for these to be IDRs a decoder can start from.)
+ */
+const STARTUP_KEYFRAMES = "expr:lt(t,3)*gte(t,n_forced*0.2)"
 
 /** The ffmpeg arguments after the input: encoder, rate control and Annex-B output with an AUD before every frame. */
 export function outputArgs(encoder: FfmpegEncoder, s: EncodeSettings): string[] {
@@ -47,6 +56,7 @@ export function outputArgs(encoder: FfmpegEncoder, s: EncodeSettings): string[] 
     // A quarter second of buffer: steady enough for CBR, small enough for low latency.
     "-bufsize", String(Math.round(s.bitrate / 4)),
     "-g", String(s.gop),
+    "-force_key_frames", STARTUP_KEYFRAMES,
     "-bf", "0",
     "-bsf:v", "h264_metadata=aud=insert",
     "-f", "h264",

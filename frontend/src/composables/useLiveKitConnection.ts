@@ -250,6 +250,7 @@ export function useLiveKitConnection(state: LiveKitState, deps: UseLiveKitConnec
     state.room.value = null
     state.isConnected.value = false
     state.localParticipant.value = null
+    state.localScreenViewers.value.clear()
 
     const presenceStore = usePresenceStore()
     presenceStore.cleanup()
