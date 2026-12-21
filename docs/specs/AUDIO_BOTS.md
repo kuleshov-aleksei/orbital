@@ -56,6 +56,10 @@ NODELINK_CLUSTER_HIBERNATION_ENABLED: "false"   # see trap below
 NODELINK_SOURCES_YOUTUBE_CIPHER_URL: "https://cipher.kikkia.dev/api"
 ```
 
+Sources turned off (the compose files list them): `http`, `rss` and `local` (they would reach internal services or files); `pandora` and `yandexmusic` (they only warn without an account); text-to-speech, which is `flowery`, `google-tts`, `lazypytts` and `pipertts` (off by default, set anyway); and `googledrive`. A key with a dash keeps it in the variable name: `NODELINK_SOURCES_GOOGLE-TTS_ENABLED`.
+
+Lyrics are a separate subsystem and are on by default: `GET /v4/loadlyrics?encodedTrack=…` tries `lyrics.*` providers (YouTube captions, Genius, Musixmatch, Deezer, LRCLIB, …; `lrcRed` is off). Synced providers return lines with `time`/`duration` in ms. The bot doesn't call it yet.
+
 Traps found:
 
 - **The upstream sample `docker-compose.yml` names the variable `NODELINK_ENABLELOADSTREAMENDPOINT`**, which does nothing: the endpoint answers 404. The key lives under `api`, so the variable is `NODELINK_API_ENABLELOADSTREAMENDPOINT`.

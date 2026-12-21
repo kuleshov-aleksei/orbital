@@ -172,6 +172,14 @@ services:
       # Services we don't use whose setup only fails or warns without an account.
       - NODELINK_SOURCES_PANDORA_ENABLED=false
       - NODELINK_SOURCES_YANDEXMUSIC_ENABLED=false
+      # Text-to-speech and Google Drive: not music, and each sends user text
+      # or links to another outside service. Piper is off by default; set
+      # anyway so an image upgrade can't turn it on.
+      - NODELINK_SOURCES_FLOWERY_ENABLED=false
+      - NODELINK_SOURCES_GOOGLE-TTS_ENABLED=false
+      - NODELINK_SOURCES_LAZYPYTTS_ENABLED=false
+      - NODELINK_SOURCES_PIPERTTS_ENABLED=false
+      - NODELINK_SOURCES_GOOGLEDRIVE_ENABLED=false
       - NODELINK_METRICS_ENABLED=false
     networks:
       - music
