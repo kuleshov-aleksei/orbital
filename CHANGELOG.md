@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.18.0 — 2026-12-21
+
+### Music bot
+
+- Added the official Music bot. `/play <search or link>` joins your voice room and plays the song or adds it to the queue. Searches go to YouTube. Links work from YouTube, YouTube Music, SoundCloud, Spotify, Bandcamp, Deezer, Apple Music, Twitch and others, and a playlist link adds the whole playlist (up to 100 songs).
+- `/skip`, `/pause`, `/resume` and `/stop` work for people in the bot's voice room. `/queue` shows the current song and the next ten to you only.
+- The bot posts "Now playing" in the channel where the song was requested. It leaves after 2 minutes with nothing to play, or 30 seconds after the last person leaves the room.
+- Optional visualizer (off by default): the bot streams a music visualization as a screen share. Each song gets one of three styles: flowing waveform ribbons, a concert stage, or a spinning vinyl record. The stage and vinyl styles show the lyrics karaoke-style when timed lyrics are found. The bot only renders it while someone is watching.
+- Server owners turn it on with `COMPOSE_PROFILES=music` and a `MUSIC_BOT_TOKEN` in `.env`. Hardware video encoding is supported on Rockchip (RK3588) and NVIDIA GPUs.
+- Each official bot now has its own privacy policy page at `/legal/bots/<name>`, linked from its profile. The HowLongToBeat details moved from the main Privacy Policy to its own page.
+
+### Bots
+
+- Bots can now join voice rooms, play audio and stream video, shown as a screen share. New `POST`, `PATCH` and `DELETE /api/bot/v1/rooms/{id}/voice` endpoints. The bot then connects to LiveKit with the token it gets back.
+- New **Listen (bots)** permission (`listen_voice`) lets a bot hear and watch the voice room it joins. A warning shows when you grant it to a bot.
+- Bots never get voice permissions from `@everyone`. They get them only from their own role, another role they hold, or a room overwrite. The bot access picker in Settings → Developer now has a Voice permissions section.
+- Bots that only play audio appear as deafened in voice rooms.
+- Bot badges now show in voice rooms, on participant cards and on screen shares.
+- Updated the Privacy Policy to explain that bots can join voice, and that only bots allowed to listen hear the room.
+
+### Improvements
+
+- Your own screen share now shows how many people are watching it. Click the count to see their names.
+- User badges now show in voice rooms, on participant cards and next to names in chat messages.
+- The roles list in the user context menu now scrolls, and shows a search box when there are more than five roles.
+- In the member list, people now come before bots.
+
+[Compare with 3.17.1](https://github.com/kuleshov-aleksei/orbital/compare/3.17.1...3.18.0)
+
 ## 3.17.0 — 2026-12-20
 
 ### Bots
