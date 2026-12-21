@@ -28,6 +28,9 @@ type Voice interface {
 const (
 	voiceLimit  = 5
 	voiceWindow = 10 * time.Second
+	// Media state changes are broadcast too, but a bot flips them more often
+	// (a screen share on and off), so they get a separate, larger budget.
+	voiceStateLimit = 10
 )
 
 func (a *REST) registerVoice(s *mux.Router, h func(fn func(w http.ResponseWriter, r *http.Request, bot *authed)) http.Handler) {
@@ -83,6 +86,10 @@ func (a *REST) editVoice(w http.ResponseWriter, r *http.Request, b *authed) {
 	}
 	if a.deps.Voice == nil {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "voice is not available")
+		return
+	}
+	if ok, _, reset := a.limiter.Take("voice-state|"+b.user.ID, voiceStateLimit, voiceWindow); !ok {
+		writeRateLimited(w, reset)
 		return
 	}
 	st, err := a.deps.Voice.SetVoiceStateAs(b.user, mux.Vars(r)["id"],

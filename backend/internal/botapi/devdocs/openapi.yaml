@@ -560,7 +560,8 @@ paths:
       summary: Set the bot's voice flags people see
       description: |
         A missing field stays. `screen_sharing: true` needs `screenshare`
-        (403). 409 `not_in_voice` when the bot is not in the room.
+        (403). 409 `not_in_voice` when the bot is not in the room. 429 (10
+        changes per 10 s).
       parameters: [{ $ref: "#/components/parameters/id" }]
       requestBody:
         required: true

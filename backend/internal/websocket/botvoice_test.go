@@ -226,6 +226,34 @@ func TestBotJoinVoiceFullRoom(t *testing.T) {
 	}
 }
 
+// A move into a full room fails without taking the bot out of the room it
+// is in.
+func TestBotJoinVoiceFailedMoveKeepsRoom(t *testing.T) {
+	f, bot := newBotVoiceFixture(t)
+	f.setBotPerms(t, permissions.Connect|permissions.Speak)
+	f.hub.BotConnected(bot)
+	small, err := f.hub.roomService.CreateRoom("duo", "general", 1, models.RoomTypeVoice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.hub.roomService.JoinRoom(small.ID, "qkUrdzLDoqslx8EEy2cM7Q==", "alice"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.hub.JoinVoiceAs(bot, f.voice.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.hub.JoinVoiceAs(bot, small.ID); !errors.Is(err, ErrRoomFull) {
+		t.Fatalf("move into a full room: err = %v, want ErrRoomFull", err)
+	}
+	if !f.hub.roomService.IsUserInRoom(f.voice.ID, bot.ID) {
+		t.Fatal("a failed move must keep the bot in its room")
+	}
+	if f.hub.roomService.IsUserInRoom(small.ID, bot.ID) {
+		t.Fatal("the bot must not be in the full room")
+	}
+}
+
 func hasMessage(msgs []models.WebSocketMessage, typ string) bool {
 	for _, m := range msgs {
 		if m.Type == typ {

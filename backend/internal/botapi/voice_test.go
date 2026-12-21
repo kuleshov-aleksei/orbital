@@ -132,3 +132,17 @@ func TestVoiceRateLimit(t *testing.T) {
 		t.Fatalf("over the voice limit: %d %s", resp.StatusCode, body)
 	}
 }
+
+// Media state changes reach every client too: they have their own limit.
+func TestVoiceStateRateLimit(t *testing.T) {
+	f := newVoiceFixture(t, &fakeVoice{})
+	for i := 0; i < voiceStateLimit; i++ {
+		if resp, body := f.do(t, "PATCH", "/rooms/"+testRoomID+"/voice", `{"muted":true}`, nil); resp.StatusCode != http.StatusOK {
+			t.Fatalf("edit %d: %d %s", i, resp.StatusCode, body)
+		}
+	}
+	resp, body := f.do(t, "PATCH", "/rooms/"+testRoomID+"/voice", `{"muted":false}`, nil)
+	if resp.StatusCode != http.StatusTooManyRequests || errCode(t, body) != "rate_limited" {
+		t.Fatalf("over the voice state limit: %d %s", resp.StatusCode, body)
+	}
+}

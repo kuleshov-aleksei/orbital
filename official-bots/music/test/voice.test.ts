@@ -38,6 +38,23 @@ describe("LiveKitVoice", () => {
     assert.deepEqual(outputs, [], "no output for a failed join")
   })
 
+  it("a join right after a leave waits for the leave's DELETE", async () => {
+    const { bot, calls } = fakeBot()
+    // A slow DELETE: without the wait it would land after the join's POST
+    // and take the bot out of the room it just joined.
+    bot.leaveVoice = async (roomId: string) => {
+      await new Promise((r) => setTimeout(r, 20))
+      calls.push(`leave ${roomId}`)
+      return null
+    }
+    const voice = new LiveKitVoice(bot, { onOutput: () => {}, onLost: () => {} })
+    ;(voice as unknown as { current: string }).current = VOICE_A
+    const left = voice.leave()
+    await assert.rejects(voice.join(VOICE_B)) // LiveKit isn't there
+    await left
+    assert.deepEqual(calls, [`leave ${VOICE_A}`, `join ${VOICE_B}`, `leave ${VOICE_B}`])
+  })
+
   it("isLoopback", () => {
     assert.equal(isLoopback("ws://localhost:7880"), true)
     assert.equal(isLoopback("ws://127.0.0.1:7880"), true)

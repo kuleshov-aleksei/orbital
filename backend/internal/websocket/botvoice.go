@@ -87,9 +87,10 @@ func (h *Hub) JoinVoiceAs(bot *models.User, roomID string) (BotVoiceSession, err
 		return BotVoiceSession{}, ErrBotOffline
 	}
 
-	if prev, ok := h.roomService.GetUserRoomID(bot.ID); ok && prev != roomID {
-		h.RemoveUserFromRoom(prev, bot.ID, "left")
-	}
+	// The room it is in now: left only once the new join and its token
+	// succeeded, so a failed move (room full, no token) keeps it where it was.
+	prev, inPrev := h.roomService.GetUserRoomID(bot.ID)
+	inPrev = inPrev && prev != roomID
 
 	if _, err := h.livekitService.CreateRoom(roomID, room.MaxUsers); err != nil {
 		// Usually "already exists"; the token below still works.
@@ -115,6 +116,9 @@ func (h *Hub) JoinVoiceAs(bot *models.User, roomID string) (BotVoiceSession, err
 			h.RemoveUserFromRoom(roomID, bot.ID, "left")
 		}
 		return BotVoiceSession{}, fmt.Errorf("livekit token: %w", err)
+	}
+	if inPrev {
+		h.leaveBotVoice(prev, bot.ID)
 	}
 	// The token carries these permissions; a later change is pushed live.
 	h.swapAppliedGrant(roomID+"|"+bot.ID, perms)

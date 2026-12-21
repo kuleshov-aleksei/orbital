@@ -105,7 +105,7 @@ Base URL `https://<server>/api/bot/v1`, header `Authorization: Bot <token>`, JSO
 
 Errors are `{"code","message","errors"?,"retry_after_ms"?}` with the HTTP status (400 `invalid`, 401 `auth_failed`, 403 `forbidden` / `missing_intent`, 404 `not_found`, 409, 413, 429 `rate_limited`, 503). `errors` maps field names to problems on a 400.
 
-**Rate limits:** 50 requests/s per bot, 5 sends per 5 s per channel (messages, like members), and 5 voice joins and leaves per 10 s. On `429`, wait `retry_after_ms` (also `Retry-After`), then retry. Every response has `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+**Rate limits:** 50 requests/s per bot, 5 sends per 5 s per channel (messages, like members), 5 voice joins and leaves per 10 s, and 10 voice state changes (`PATCH /rooms/{id}/voice`) per 10 s. On `429`, wait `retry_after_ms` (also `Retry-After`), then retry. Every response has `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
 
 **Idempotency:** send `Idempotency-Key: <uuid>` (at most 64 characters) on every POST you may retry. The same key on the same method and path within 24 h replays the first answer (`Idempotent-Replayed: true`).
 

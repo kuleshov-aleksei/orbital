@@ -102,6 +102,8 @@ export class LiveKitVoice implements Voice {
   private current: string | null = null
   /** Bumped on every join/leave, so a stale reconnect loop stops. */
   private generation = 0
+  /** The last leave(): a join waits for its DELETE, or it would land after the join's POST. */
+  private leaving: Promise<void> = Promise.resolve()
 
   constructor(bot: OrbitalBot, events: VoiceEvents, visual: VisualSettings | null = null) {
     this.bot = bot
@@ -119,6 +121,7 @@ export class LiveKitVoice implements Voice {
     await this.teardown()
     this.current = roomId
     try {
+      await this.leaving.catch(() => {})
       await this.connect(roomId, gen)
     } catch (err) {
       if (this.generation === gen) {
@@ -143,8 +146,12 @@ export class LiveKitVoice implements Voice {
     this.generation++
     this.current = null
     this.events.onOutput(null)
-    await this.teardown()
-    if (roomId) await this.bot.leaveVoice(roomId).catch(() => {})
+    const leaving = (async () => {
+      await this.teardown()
+      if (roomId) await this.bot.leaveVoice(roomId).catch(() => {})
+    })()
+    this.leaving = leaving
+    await leaving
   }
 
   /**
@@ -190,7 +197,19 @@ export class LiveKitVoice implements Voice {
     const track = LocalAudioTrack.createAudioTrack("music", source)
     const opts = new TrackPublishOptions()
     opts.source = TrackSource.SOURCE_MICROPHONE
-    await room.localParticipant!.publishTrack(track, opts)
+    try {
+      await room.localParticipant!.publishTrack(track, opts)
+    } catch (err) {
+      // Usually no speak permission: the token has no microphone source.
+      await room.disconnect().catch(() => {})
+      await source.close().catch(() => {})
+      throw err
+    }
+    if (this.generation !== gen) {
+      await room.disconnect().catch(() => {})
+      await source.close().catch(() => {})
+      return
+    }
     this.room = room
     this.source = source
     room.on(RoomEvent.Disconnected, (reason: DisconnectReason) => {
