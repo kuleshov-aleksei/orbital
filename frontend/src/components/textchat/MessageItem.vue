@@ -129,6 +129,12 @@
               {{ nameOf(message.sender_id) }}
             </button>
             <BotBadge v-if="!isSystem" class="self-center" :user-id="message.sender_id" />
+            <UserBadges
+              v-if="!isSystem"
+              class="self-center"
+              :user-id="message.sender_id"
+              :size="15"
+              featured />
             <span
               v-if="usersStore.aliasOf(message.sender_id)"
               class="text-xs text-theme-text-muted truncate -ml-1 min-w-0"
@@ -429,6 +435,7 @@ import {
 } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import BotBadge from "@/components/badges/BotBadge.vue"
+import UserBadges from "@/components/badges/UserBadges.vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import MessageContent from "./MessageContent.vue"
 import MessageGif from "./MessageGif.vue"

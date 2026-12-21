@@ -362,6 +362,7 @@
         {{ userNickname.length > 12 ? userNickname.slice(0, 12) + "..." : userNickname }}
       </button>
       <BotBadge :user-id="userId" />
+      <UserBadges :user-id="userId" :size="isCompact ? 13 : 16" featured />
       <!-- Mute/Deafen indicators -->
       <div v-if="isMuted || isDeafened" class="flex gap-0.5">
         <PhMicrophoneSlash v-if="isMuted" class="w-3 h-3 text-theme-danger" />
@@ -407,6 +408,7 @@ import {
 import UserAvatar from "@/components/UserAvatar.vue"
 import UserContextMenu from "@/components/UserContextMenu.vue"
 import BotBadge from "@/components/badges/BotBadge.vue"
+import UserBadges from "@/components/badges/UserBadges.vue"
 import { useUserContextMenu } from "@/composables/useUserContextMenu"
 import type { ConnectionStats } from "@/types"
 
