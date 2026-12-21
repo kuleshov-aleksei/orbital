@@ -196,13 +196,23 @@ port.on("message", (msg: ToWorker) => {
       break
     case "song":
       song = msg.song ? { ...msg.song, startSample: analyzer.position, lyrics: null } : null
-      setViz(pick(() => msg.seed, viz.name), msg.seed)
+      // The queue ran out: keep the scene, it only loses its text.
+      if (!msg.song) break
+      // A new song. A lyrics visualization stays while its lyrics are looked
+      // up (it shows the title meanwhile); the answer decides.
+      if (viz.lyrics) setViz(viz, msg.seed)
+      else setViz(pick(() => msg.seed, viz.name), msg.seed)
       break
     case "lyrics":
       if (!song || song.id !== msg.id) break
       song.lyrics = msg.lyrics
-      // A song with timed lyrics gets the visualization that shows them.
+      // A song with timed lyrics gets the visualization that shows them; one
+      // without may get another.
       if (msg.lyrics && !viz.lyrics) setViz(pickLyrics(), vizSeed)
+      else if (!msg.lyrics && viz.lyrics) {
+        const next = pick(() => vizSeed, viz.name)
+        if (next.name !== viz.name) setViz(next, vizSeed)
+      }
       break
     case "buffer":
       if (msg.buf.byteLength === frameBytes) pool.push(msg.buf)

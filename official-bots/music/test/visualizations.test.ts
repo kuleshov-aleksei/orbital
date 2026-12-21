@@ -124,3 +124,22 @@ test("stage, no lyrics: shows the title", () => {
   const song = (title: string): SongState => ({ title, author: "Artist", lengthMs: 0, ms: 5000, lyrics: null })
   assert.ok(textBand(song("MMMM WWWW")) > textBand({ ...song(""), author: "" }) * 1.2)
 })
+
+test("stage, between lines: the sung line stays up; long after it, only the scene (never the title)", () => {
+  const word = (text: string, start: number) => ({ text, start, end: start + 1000 })
+  const lyrics: Lyrics = {
+    mode: "words",
+    lines: [
+      { text: "MMMM WWWW MMMM", start: 10_000, end: 13_000, words: [word("MMMM", 10_000), word("WWWW", 11_000), word("MMMM", 12_000)] },
+      { text: "next", start: 40_000, end: 41_000, words: [word("next", 40_000)] },
+    ],
+  }
+  const withTitle = (ms: number): SongState => ({ ...lyricSong(lyrics, ms), title: "MMMM WWWW", author: "Artist" })
+  const blank = textBand({ title: "", author: "", lengthMs: 0, ms: 0, lyrics: null })
+  const sung = textBand(withTitle(12_990))
+  const held = textBand(withTitle(15_000))
+  const later = textBand(withTitle(25_000))
+  // Held, without the shine of the word being sung.
+  assert.ok(held > sung * 0.75 && held > blank * 1.2, `held ${held.toFixed(1)} vs sung ${sung.toFixed(1)}, empty ${blank.toFixed(1)}`)
+  assert.ok(Math.abs(later - blank) < blank * 0.03, `12 s into the break ${later.toFixed(1)} vs an empty scene ${blank.toFixed(1)}`)
+})

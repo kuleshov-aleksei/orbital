@@ -9,9 +9,11 @@
 //   - text. With word-timed lyrics, each word lights up as it is sung (a
 //     colour wipe and a pop); with line-timed lyrics, the whole line lights
 //     and pops when it starts. The next line waits dimmed below, the last one
-//     fades away above. Lit text gets a glow: the same text drawn on a canvas
-//     1/6 the size and scaled up (blur for free: no shadowBlur on the CPU).
-//     Before the first line, in long breaks and without lyrics: the title.
+//     fades away above; between lines the sung one stays up. Lit text gets a
+//     glow: the same text drawn on a canvas 1/6 the size, blurred there and
+//     scaled up (cheap: no shadowBlur at full size). A word's pop and shine
+//     ease out after it is sung. Before the first line and without lyrics:
+//     the title. After the last line: only the scene.
 
 import { createCanvas, type Canvas, type SKRSContext2D } from "@napi-rs/canvas"
 import { lineAt, type LyricLine } from "../lyrics.ts"
@@ -24,8 +26,13 @@ const BG_SCALE = 8
 const GLOW_SCALE = 6
 const PARTICLES = 140
 const BLOBS = 5
-/** A break between lines longer than this shows the interlude. */
-const BREAK_MS = 2500
+/** A sung line stays up this long into a break, then fades out over FADE_MS. */
+const HOLD_MS = 5000
+const FADE_MS = 800
+/** How long a sung word keeps shining after its end. */
+const SHINE_FADE_MS = 450
+/** The glow's blur, in pixels of its small canvas (×GLOW_SCALE at full size). */
+const GLOW_BLUR = 1.5
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
@@ -85,8 +92,9 @@ export class Stage implements Visualization {
   private rings: number[] = []
   private bg: { canvas: Canvas; ctx: SKRSContext2D } | null = null
   private glow: { canvas: Canvas; ctx: SKRSContext2D } | null = null
+  private glowSoft: { canvas: Canvas; ctx: SKRSContext2D } | null = null
   private layouts = new Map<string, Layout>()
-  private titleCache = new Map<string, string>()
+  private titleCache = new Map<string, { text: string; px: number }>()
 
   constructor() {
     this.reset(Math.random())
@@ -292,6 +300,8 @@ export class Stage implements Visualization {
     const g = this.glow.ctx
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.clearRect(0, 0, gw, gh)
+    // Unhinted: hinting snaps the small glyphs to pixels, so a growing word jumps.
+    g.textRendering = "geometricPrecision"
     // Draw in full-size coordinates; the transform shrinks it.
     g.setTransform(1 / GLOW_SCALE, 0, 0, 1 / GLOW_SCALE, 0, 0)
     return g
@@ -344,6 +354,7 @@ export class Stage implements Visualization {
     ctx.textAlign = "left"
     ctx.textBaseline = "middle"
     ctx.globalCompositeOperation = "source-over"
+    ctx.textRendering = "geometricPrecision"
     const cx = w / 2
     const cy = h * 0.46
     const lines = song.lyrics?.lines ?? []
@@ -351,38 +362,42 @@ export class Stage implements Visualization {
     const idx = lines.length ? lineAt(lines, ms) : -1
     const line = idx >= 0 ? lines[idx]! : null
     const next = lines[idx + 1] ?? null
-    const sinceEnd = line ? ms - line.end : Infinity
     const toNext = next ? next.start - ms : Infinity
-    const singing = line !== null && (sinceEnd < 600 || toNext < 400)
     const glow = this.glowCtx(w, h)
 
-    if (!singing) {
-      // Title: no lyrics, before the first line, or a long break.
-      const breakFade = line ? clamp01((sinceEnd - 600) / 600) : 1
+    if (!line) {
+      // The title: no lyrics, or before the first line.
       const nearNext = next && toNext < 3500 ? clamp01((3500 - toNext) / 3500) : 0
-      this.drawTitle(ctx, glow, w, h, song, hue, f, breakFade * (1 - nearNext * 0.6), line !== null && toNext > BREAK_MS)
+      this.drawTitle(ctx, glow, w, h, song, hue, f, 1 - nearNext * 0.6)
       if (next && toNext < 3500) {
         this.drawCountdown(ctx, cx, h * 0.66, toNext, hue, h)
         const nl = this.lineLayout(ctx, next, idx + 1, h * 0.082 * 0.55, w, 2)
         this.paintStatic(ctx, nl, cx, h * 0.76, `rgba(255, 255, 255, ${0.45 * nearNext})`)
       }
     } else {
+      // A line stays up, sung, until the next one starts. In a long break
+      // (and after the last line) it fades out after HOLD_MS: then only the
+      // scene, never the title again.
+      const sinceEnd = ms - line.end
+      const fade = clamp01((sinceEnd - HOLD_MS) / FADE_MS)
       const basePx = h * 0.082
       const lay = this.lineLayout(ctx, line, idx, basePx, w, 2)
       const enter = clamp01((ms - line.start) / 260)
-      const exit = clamp01((sinceEnd - 200) / 400)
-      const scale = (0.9 + 0.1 * easeOutBack(enter)) * (1 - exit * 0.08)
-      const alpha = enter * (1 - exit)
-      ctx.save()
-      ctx.globalAlpha = alpha
-      ctx.translate(cx, cy - (1 - enter) * h * 0.03)
-      ctx.scale(scale, scale)
-      this.paintLine(ctx, glow, lay, line, ms, hue, cx, cy - (1 - enter) * h * 0.03, scale)
-      ctx.restore()
+      if (fade < 1) {
+        const scale = (0.9 + 0.1 * easeOutBack(enter)) * (1 - fade * 0.06)
+        const alpha = enter * (1 - fade)
+        const oy = cy - (1 - enter) * h * 0.03
+        ctx.save()
+        ctx.globalAlpha = alpha
+        ctx.translate(cx, oy)
+        ctx.scale(scale, scale)
+        this.paintLine(ctx, glow, lay, line, ms, hue, cx, oy, scale, alpha)
+        ctx.restore()
+      }
 
-      // The line before fades up and away; the next waits below.
+      // The line before fades up and away (if it was still up); the next waits below.
       const prev = lines[idx - 1]
-      if (prev && ms - line.start < 700) {
+      if (prev && ms - line.start < 700 && line.start - prev.end < HOLD_MS) {
         const k = clamp01((ms - line.start) / 700)
         const pl = this.lineLayout(ctx, prev, idx - 1, basePx * 0.5, w, 2)
         this.paintStatic(ctx, pl, cx, cy - lay.height / 2 - pl.height / 2 - h * (0.03 + k * 0.05), `hsla(${hue}, 100%, 88%, ${0.5 * (1 - k)})`)
@@ -391,6 +406,7 @@ export class Stage implements Visualization {
         const nl = this.lineLayout(ctx, next, idx + 1, basePx * 0.55, w, 2)
         const k = clamp01((6000 - toNext) / 1500)
         this.paintStatic(ctx, nl, cx, cy + lay.height / 2 + nl.height / 2 + h * 0.05, `rgba(255, 255, 255, ${0.4 * k})`)
+        if (fade > 0 && toNext < 3500) this.drawCountdown(ctx, cx, cy, toNext, hue, h)
       }
       this.drawCorner(ctx, w, h, song, hue)
     }
@@ -399,10 +415,35 @@ export class Stage implements Visualization {
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalCompositeOperation = "lighter"
-    ctx.globalAlpha = 0.9 + this.kick * 0.1
+    ctx.globalAlpha = 0.95 + this.kick * 0.05
     ctx.imageSmoothingQuality = "low"
-    ctx.drawImage(this.glow!.canvas, 0, 0, w, h)
+    ctx.drawImage(this.softGlow(), 0, 0, w, h)
     ctx.restore()
+  }
+
+  /**
+   * The glow, blurred at its small size. Scaled up as it is, the small text's
+   * hard pixels shimmer as words move and pop; the blur makes it a soft halo.
+   */
+  private softGlow(): Canvas {
+    const src = this.glow!.canvas
+    if (!this.glowSoft || this.glowSoft.canvas.width !== src.width || this.glowSoft.canvas.height !== src.height) {
+      const canvas = createCanvas(src.width, src.height)
+      this.glowSoft = { canvas, ctx: canvas.getContext("2d") }
+    }
+    const s = this.glowSoft.ctx
+    s.setTransform(1, 0, 0, 1, 0, 0)
+    s.globalCompositeOperation = "copy"
+    s.filter = `blur(${GLOW_BLUR}px)`
+    s.drawImage(src, 0, 0)
+    s.filter = "none"
+    // Twice: a wide soft halo plus the sharper glow around the letters.
+    s.globalCompositeOperation = "lighter"
+    s.globalAlpha = 0.6
+    s.drawImage(src, 0, 0)
+    s.globalAlpha = 1
+    s.globalCompositeOperation = "source-over"
+    return this.glowSoft.canvas
   }
 
   /**
@@ -410,19 +451,17 @@ export class Stage implements Visualization {
    * line's centre and scaled). The glow pass draws the lit parts at the same
    * place in full-size coordinates: (ox, oy) is the centre, `scale` the scale.
    */
-  private paintLine(ctx: SKRSContext2D, glow: SKRSContext2D, lay: Layout, line: LyricLine, ms: number, hue: number, ox: number, oy: number, scale: number) {
+  private paintLine(ctx: SKRSContext2D, glow: SKRSContext2D, lay: Layout, line: LyricLine, ms: number, hue: number, ox: number, oy: number, scale: number, alpha: number) {
     const hot = (hue + 300) % 360
-    const lit = `hsl(${hue}, 100%, 90%)`
     ctx.font = font(800, lay.px)
     glow.font = font(800, lay.px)
     glow.fillStyle = `hsl(${hot}, 100%, 60%)`
     glow.textAlign = "left"
     glow.textBaseline = "middle"
-    const toGlow = (x: number, y: number) => [ox + x * scale, oy + y * scale] as const
 
     if (!line.words) {
       // Line-timed: the whole line lights and pops once.
-      const pop = 1 + 0.07 * bump(ms - line.start, 90, 400)
+      const pop = 1 + 0.07 * bump(ms - line.start, 140, 450)
       const g = ctx.createLinearGradient(-lay.px * 6, 0, lay.px * 6, 0)
       g.addColorStop(0, `hsl(${hue}, 100%, 82%)`)
       g.addColorStop(1, `hsl(${hot}, 100%, 85%)`)
@@ -430,6 +469,7 @@ export class Stage implements Visualization {
       ctx.scale(pop, pop)
       ctx.fillStyle = g
       glow.save()
+      glow.globalAlpha = alpha * 0.8
       glow.translate(ox, oy)
       glow.scale(scale * pop, scale * pop)
       for (const row of lay.rows) {
@@ -443,47 +483,46 @@ export class Stage implements Visualization {
       return
     }
 
-    // Word-timed: sung words lit, the current one wipes and pops, later ones dim.
+    // Word-timed: sung words lit, the current one wipes and pops, later ones
+    // dim. The pop and the shine run on past a word's end and ease out, so a
+    // short word settles instead of snapping back.
+    const lit = `hsl(${hue}, 100%, 88%)`
+    const dim = "rgba(255, 255, 255, 0.36)"
     for (const row of lay.rows) {
       for (const pw of row.words) {
         const word = line.words[pw.i]!
-        if (ms >= word.end) {
-          ctx.fillStyle = lit
-          ctx.fillText(pw.text, pw.x, row.y)
-          continue
-        }
-        if (ms < word.start) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.34)"
-          ctx.fillText(pw.text, pw.x, row.y)
-          continue
-        }
-        // The word being sung.
-        const p = clamp01((ms - word.start) / Math.max(1, word.end - word.start))
-        const pop = 1 + 0.13 * bump(ms - word.start, 80, 420)
-        const lift = -lay.px * 0.08 * bump(ms - word.start, 80, 600)
-        const wcx = pw.x + pw.w / 2
+        const t = ms - word.start
+        const pop = 1 + 0.1 * bump(t, 150, 500)
+        const lift = -lay.px * 0.07 * bump(t, 150, 650)
+        const singing = t >= 0 && ms < word.end
+        const shine = t < 0 ? 0 : singing ? 0.5 + 0.5 * easeOutCubic(clamp01(t / 150)) : (1 - clamp01((ms - word.end) / SHINE_FADE_MS)) ** 2
+
         ctx.save()
-        ctx.translate(wcx, row.y + lift)
-        ctx.scale(pop, pop)
-        ctx.fillStyle = "rgba(255, 255, 255, 0.45)"
-        ctx.fillText(pw.text, -pw.w / 2, 0)
-        ctx.beginPath()
-        ctx.rect(-pw.w / 2 - 2, -lay.px, pw.w * p + 4, lay.px * 2)
-        ctx.clip()
-        const g = ctx.createLinearGradient(-pw.w / 2, 0, pw.w / 2, 0)
-        g.addColorStop(0, `hsl(${hot}, 100%, 72%)`)
-        g.addColorStop(1, `hsl(${hue}, 100%, 80%)`)
-        ctx.fillStyle = g
+        ctx.translate(pw.x + pw.w / 2, row.y + lift)
+        if (pop > 1) ctx.scale(pop, pop)
+        if (singing) {
+          // A soft-edged wipe, left to right, as the word is sung.
+          const p = clamp01(t / Math.max(1, word.end - word.start))
+          const soft = 0.25
+          const e = p * (1 + soft) - soft
+          const g = ctx.createLinearGradient(-pw.w / 2, 0, pw.w / 2, 0)
+          g.addColorStop(0, e > 0 ? lit : dim)
+          g.addColorStop(clamp01(e), lit)
+          g.addColorStop(clamp01(e + soft), dim)
+          g.addColorStop(1, dim)
+          ctx.fillStyle = g
+        } else ctx.fillStyle = t < 0 ? dim : lit
         ctx.fillText(pw.text, -pw.w / 2, 0)
         ctx.restore()
 
-        const [gx, gy] = toGlow(wcx, row.y + lift)
-        glow.save()
-        glow.translate(gx, gy)
-        glow.scale(scale * pop * 1.05, scale * pop * 1.05)
-        glow.globalAlpha = 0.6 + 0.4 * (1 - p)
-        glow.fillText(pw.text, -pw.w / 2, 0)
-        glow.restore()
+        if (shine > 0.01) {
+          glow.save()
+          glow.globalAlpha = alpha * shine
+          glow.translate(ox + (pw.x + pw.w / 2) * scale, oy + (row.y + lift) * scale)
+          glow.scale(scale * pop, scale * pop)
+          glow.fillText(pw.text, -pw.w / 2, 0)
+          glow.restore()
+        }
       }
     }
   }
@@ -495,22 +534,35 @@ export class Stage implements Visualization {
     for (const row of lay.rows) for (const word of row.words) ctx.fillText(word.text, cx + word.x, cy + row.y)
   }
 
-  private fit(ctx: SKRSContext2D, text: string, maxWidth: number): string {
-    const key = `${ctx.font}|${maxWidth}|${text}`
+  /**
+   * `text` in `weight` at `px`, shrunk (down to `minScale`) to fit
+   * `maxWidth`, then cut with an ellipsis if it still doesn't. Sets ctx.font.
+   */
+  private fit(ctx: SKRSContext2D, text: string, weight: number, px: number, maxWidth: number, minScale = 1): { text: string; px: number } {
+    const key = `${weight}|${px}|${maxWidth}|${minScale}|${text}`
     const cached = this.titleCache.get(key)
-    if (cached !== undefined) return cached
+    if (cached) {
+      ctx.font = font(weight, cached.px)
+      return cached
+    }
+    ctx.font = font(weight, px)
+    const width = ctx.measureText(text).width
+    let size = px
+    if (width > maxWidth) size = Math.max(px * minScale, (px * maxWidth) / width)
+    ctx.font = font(weight, size)
     let out = text
     if (ctx.measureText(out).width > maxWidth) {
       const chars = Array.from(text)
       while (chars.length > 1 && ctx.measureText(chars.join("") + "…").width > maxWidth) chars.pop()
       out = chars.join("").trimEnd() + "…"
     }
+    const fitted = { text: out, px: size }
     if (this.titleCache.size > 32) this.titleCache.clear()
-    this.titleCache.set(key, out)
-    return out
+    this.titleCache.set(key, fitted)
+    return fitted
   }
 
-  private drawTitle(ctx: SKRSContext2D, glow: SKRSContext2D, w: number, h: number, song: SongState, hue: number, f: AudioFeatures, alpha: number, interlude: boolean) {
+  private drawTitle(ctx: SKRSContext2D, glow: SKRSContext2D, w: number, h: number, song: SongState, hue: number, f: AudioFeatures, alpha: number) {
     if (!song.title || alpha <= 0.01) return
     const cx = w / 2
     const cy = h * 0.44
@@ -520,22 +572,17 @@ export class Stage implements Visualization {
     ctx.translate(cx, cy)
     ctx.scale(breathe, breathe)
     ctx.textAlign = "center"
-    ctx.font = font(800, h * 0.075)
-    const title = this.fit(ctx, song.title, w * 0.8)
+    // Long titles shrink before they are cut; the breathing needs a margin.
+    const title = this.fit(ctx, song.title, 800, h * 0.075, w * 0.86, 0.6)
     const g = ctx.createLinearGradient(-w * 0.3, 0, w * 0.3, 0)
     g.addColorStop(0, `hsl(${hue}, 100%, 85%)`)
     g.addColorStop(1, `hsl(${(hue + 300) % 360}, 100%, 85%)`)
     ctx.fillStyle = g
-    ctx.fillText(title, 0, 0)
+    ctx.fillText(title.text, 0, 0)
     if (song.author) {
-      ctx.font = font(600, h * 0.036)
+      const author = this.fit(ctx, song.author.toUpperCase(), 600, h * 0.036, w * 0.8, 0.75)
       ctx.fillStyle = `hsla(${hue}, 50%, 88%, 0.8)`
-      ctx.fillText(this.fit(ctx, song.author.toUpperCase(), w * 0.7), 0, h * 0.075)
-    }
-    if (interlude) {
-      ctx.font = font(600, h * 0.03)
-      ctx.fillStyle = "rgba(255, 255, 255, 0.5)"
-      ctx.fillText("♪", 0, -h * 0.09)
+      ctx.fillText(author.text, 0, h * 0.075)
     }
     ctx.restore()
 
@@ -545,9 +592,9 @@ export class Stage implements Visualization {
     glow.scale(breathe, breathe)
     glow.textAlign = "center"
     glow.textBaseline = "middle"
-    glow.font = font(800, h * 0.075)
+    glow.font = font(800, title.px)
     glow.fillStyle = `hsl(${hue}, 100%, 55%)`
-    glow.fillText(title, 0, 0)
+    glow.fillText(title.text, 0, 0)
     glow.restore()
     ctx.textAlign = "left"
   }
@@ -564,14 +611,14 @@ export class Stage implements Visualization {
     }
   }
 
-  /** The song's title in a corner while lyrics show. */
+  /** The song's title along the top while lyrics show: the whole width, cut only if it must be. */
   private drawCorner(ctx: SKRSContext2D, w: number, h: number, song: SongState, hue: number) {
     if (!song.title) return
     const pad = h * 0.04
-    ctx.font = font(600, h * 0.024)
     ctx.textAlign = "left"
     ctx.fillStyle = `hsla(${hue}, 60%, 92%, 0.6)`
     const text = song.author ? `${song.title} · ${song.author}` : song.title
-    ctx.fillText(this.fit(ctx, text, w * 0.5), pad, pad + h * 0.012)
+    const fitted = this.fit(ctx, text, 600, h * 0.024, w - 2 * pad, 0.8)
+    ctx.fillText(fitted.text, pad, pad + h * 0.012)
   }
 }
