@@ -1,5 +1,6 @@
 // The visualizations the bot cycles through: a random one each song. When a
-// song has timed lyrics, automatic mode switches to one that shows them.
+// song has timed lyrics, automatic mode switches to one that shows them,
+// alternating between those from one lyrics song to the next.
 
 import type { SKRSContext2D } from "@napi-rs/canvas"
 import type { Lyrics } from "../lyrics.ts"
@@ -52,8 +53,15 @@ export function pick(rng: () => number, current?: string): Visualization {
   return others[Math.floor(rng() * others.length)]!
 }
 
-/** The visualization for songs with lyrics. */
-export function pickLyrics(seed = 0): Visualization {
-  const options = VISUALIZATIONS.map((make) => make()).filter((v) => v.lyrics)
-  return options.find((v) => v.name === process.env.VISUALIZER_STYLE) ?? options[Math.floor(seed * options.length) % options.length]!
+/**
+ * The visualization for songs with lyrics. `avoid` (the one the last lyrics
+ * song got) is skipped when another can show lyrics, so they alternate.
+ */
+export function pickLyrics(seed = 0, avoid?: string): Visualization {
+  const all = VISUALIZATIONS.map((make) => make()).filter((v) => v.lyrics)
+  const forced = all.find((v) => v.name === process.env.VISUALIZER_STYLE)
+  if (forced) return forced
+  const others = all.filter((v) => v.name !== avoid)
+  const options = others.length > 0 ? others : all
+  return options[Math.floor(seed * options.length) % options.length]!
 }

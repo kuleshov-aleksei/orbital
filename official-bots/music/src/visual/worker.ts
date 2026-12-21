@@ -110,6 +110,8 @@ let viz: Visualization = pick(Math.random)
 let vizStart = performance.now()
 let vizFrame = 0
 let vizSeed = Math.random()
+/** The visualization the last song with timed lyrics got: the next one gets another. */
+let lastLyricsViz: string | undefined
 
 /** The song playing, where its audio starts in the analyzer, and its lyrics. */
 let song: (SongInfo & { startSample: number; lyrics: Lyrics | null }) | null = null
@@ -210,8 +212,9 @@ port.on("message", (msg: ToWorker) => {
       // A song with timed lyrics gets the visualization that shows them; one
       // without may get another.
       if (msg.lyrics) {
-        const next = pickLyrics(vizSeed)
+        const next = pickLyrics(vizSeed, lastLyricsViz)
         if (next.name !== viz.name) setViz(next, vizSeed)
+        lastLyricsViz = next.name
       } else if (viz.lyrics) {
         const next = pick(() => vizSeed, viz.name)
         if (next.name !== viz.name) setViz(next, vizSeed)

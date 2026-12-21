@@ -39,7 +39,7 @@ The visualizer (experimental, off by default) also needs `screenshare`. Without 
 | `VISUALIZER_BITRATE` | `8000000` | Its bitrate, bits/s (compose: `MUSIC_VISUALIZER_BITRATE`) |
 | `VISUALIZER_ENCODER` | `libx264` | `h264_rkmpp`, `h264_nvenc`, `libx264` or `webrtc` (see below; compose: `MUSIC_VISUALIZER_ENCODER`, set by the overrides) |
 | `VISUALIZER_GOP_S` | `1` | Seconds between keyframes: the longest a new viewer waits for a picture |
-| `VISUALIZER_STYLE` | | `waveform`, `stage` or `vinyl`: always that visualization (compose: `MUSIC_VISUALIZER_STYLE`). Empty: a random one per song |
+| `VISUALIZER_STYLE` | | `waveform`, `stage` or `vinyl`: always that visualization (compose: `MUSIC_VISUALIZER_STYLE`). Empty: a random one per song; songs with timed lyrics alternate between `stage` and `vinyl` |
 | `VISUALIZER_LYRICS` | `1` | `0` never looks lyrics up (compose: `MUSIC_VISUALIZER_LYRICS`). Lookups send the song's title and artist to Deezer and LRCLIB (the bot's privacy page says so) |
 | `FFMPEG_PATH` | image: `/usr/lib/jellyfin-ffmpeg/ffmpeg` | The ffmpeg binary |
 

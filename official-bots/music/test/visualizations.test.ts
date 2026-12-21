@@ -208,6 +208,22 @@ test("automatic lyrics selection varies by seed and respects pinned lyric modes"
       assert.equal(pick(() => 0.1).name, style)
       assert.equal(pickLyrics(0.1).name, style)
       assert.equal(pickLyrics(0.9).name, style)
+      // A pinned style ignores alternation.
+      for (const avoid of ["stage", "vinyl"]) assert.equal(pickLyrics(0.5, avoid).name, style)
+    }
+  } finally {
+    if (previous === undefined) delete process.env.VISUALIZER_STYLE
+    else process.env.VISUALIZER_STYLE = previous
+  }
+})
+
+test("lyrics songs alternate between the lyrics visualizations", () => {
+  const previous = process.env.VISUALIZER_STYLE
+  try {
+    delete process.env.VISUALIZER_STYLE
+    for (const s of [0, 0.5, 0.99]) {
+      assert.equal(pickLyrics(s, "stage").name, "vinyl")
+      assert.equal(pickLyrics(s, "vinyl").name, "stage")
     }
   } finally {
     if (previous === undefined) delete process.env.VISUALIZER_STYLE
