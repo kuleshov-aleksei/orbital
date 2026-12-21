@@ -8,7 +8,7 @@
 //   VISUALIZER_BITRATE its bitrate, bits/s (default 8000000)
 //   VISUALIZER_ENCODER h264_rkmpp | h264_nvenc | libx264 (default) | webrtc; falls back to libx264
 //   VISUALIZER_GOP_S   seconds between keyframes (default 1); FFMPEG_PATH the ffmpeg binary
-//   VISUALIZER_STYLE   waveform | stage: always that visualization (default: a random one per song)
+//   VISUALIZER_STYLE   waveform | stage | vinyl: always that visualization (default: a random one per song)
 //   VISUALIZER_LYRICS  0 to never look lyrics up (default: on with the visualizer, only while someone watches)
 // A missing setting or a fatal gateway close parks the bot until SIGTERM
 // (official-bots/README.md rule 6): exiting would make Docker restart it in a loop.

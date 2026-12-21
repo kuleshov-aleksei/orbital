@@ -14,7 +14,7 @@ import { Worker } from "node:worker_threads"
 import { VideoBufferType, VideoFrame, VideoSource } from "@livekit/rtc-node"
 import { EncodedSource } from "./encoded-source.ts"
 import { isFfmpegEncoder, probe, type EncoderName, type FfmpegEncoder } from "./encoder.ts"
-import type { LyricsLoader } from "../lyrics.ts"
+import { allowsLyrics, type LyricsLoader } from "../lyrics.ts"
 import type { Track } from "../nodelink.ts"
 import type { FromWorker, RenderStats, SongInfo, ToWorker, WorkerInit } from "./worker.ts"
 
@@ -226,7 +226,7 @@ export class Visualizer {
         }
       : null
     this.post({ type: "song", seed: Math.random(), song: info })
-    this.lyricsAsked = !track || track.info.isStream || !this.opts.loadLyrics
+    this.lyricsAsked = !allowsLyrics(process.env.VISUALIZER_STYLE) || !track || track.info.isStream || !this.opts.loadLyrics
     if (this.active) this.askLyrics()
   }
 

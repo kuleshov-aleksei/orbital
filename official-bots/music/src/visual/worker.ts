@@ -10,7 +10,7 @@ import { parentPort, workerData } from "node:worker_threads"
 import { createCanvas } from "@napi-rs/canvas"
 import { Analyzer, SAMPLE_RATE } from "./analysis.ts"
 import { FfmpegProcess, isFfmpegEncoder, type EncodedUnit, type EncoderName } from "./encoder.ts"
-import type { Lyrics } from "../lyrics.ts"
+import { allowsLyrics, type Lyrics } from "../lyrics.ts"
 import { NO_SONG, pick, pickLyrics, type SongState, type Visualization } from "./visualizations.ts"
 
 export interface WorkerInit {
@@ -204,12 +204,15 @@ port.on("message", (msg: ToWorker) => {
       else setViz(pick(() => msg.seed, viz.name), msg.seed)
       break
     case "lyrics":
+      if (!allowsLyrics(process.env.VISUALIZER_STYLE)) break
       if (!song || song.id !== msg.id) break
       song.lyrics = msg.lyrics
       // A song with timed lyrics gets the visualization that shows them; one
       // without may get another.
-      if (msg.lyrics && !viz.lyrics) setViz(pickLyrics(), vizSeed)
-      else if (!msg.lyrics && viz.lyrics) {
+      if (msg.lyrics) {
+        const next = pickLyrics(vizSeed)
+        if (next.name !== viz.name) setViz(next, vizSeed)
+      } else if (viz.lyrics) {
         const next = pick(() => vizSeed, viz.name)
         if (next.name !== viz.name) setViz(next, vizSeed)
       }
@@ -375,9 +378,9 @@ function maybeReport(now: number) {
 
 // Warm Skia up now (shaders, glyphs, the first readback): the first frame
 // after a resume would otherwise take ~0.5 s and make the viewer wait.
-// Every visualization, with text: fonts load on first use.
+// Warm the text renderer only if Stage can appear.
 const warmSong: SongState = { ...NO_SONG, title: "Warm-up", author: "Orbital" }
-for (const v of [viz, pickLyrics()]) {
+for (const v of allowsLyrics(process.env.VISUALIZER_STYLE) && !viz.lyrics ? [viz, pickLyrics()] : [viz]) {
   v.render(ctx, analyzer.features(0), { frame: 0, time: 0, width, height, song: warmSong })
 }
 viz.reset(vizSeed)

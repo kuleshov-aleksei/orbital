@@ -148,3 +148,8 @@ export function lineAt(lines: readonly LyricLine[], ms: number): number {
   }
   return found
 }
+
+/** A pinned waveform must never switch to Stage, even for timed captions. */
+export function allowsLyrics(style: string | undefined): boolean {
+  return style !== "waveform"
+}

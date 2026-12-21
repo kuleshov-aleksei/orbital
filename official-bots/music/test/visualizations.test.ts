@@ -1,8 +1,9 @@
+import { Waveform } from "../src/visual/waveform.ts"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createCanvas } from "@napi-rs/canvas"
 import { BAND_COUNT, WAVEFORM_SIZE, type AudioFeatures } from "../src/visual/analysis.ts"
-import type { Lyrics } from "../src/lyrics.ts"
+import { allowsLyrics, type Lyrics } from "../src/lyrics.ts"
 import { Stage, wrapRows } from "../src/visual/stage.ts"
 import { NO_SONG, VISUALIZATIONS, pick, pickLyrics, type SongState } from "../src/visual/visualizations.ts"
 
@@ -142,4 +143,92 @@ test("stage, between lines: the sung line stays up; long after it, only the scen
   // Held, without the shine of the word being sung.
   assert.ok(held > sung * 0.75 && held > blank * 1.2, `held ${held.toFixed(1)} vs sung ${sung.toFixed(1)}, empty ${blank.toFixed(1)}`)
   assert.ok(Math.abs(later - blank) < blank * 0.03, `12 s into the break ${later.toFixed(1)} vs an empty scene ${blank.toFixed(1)}`)
+})
+
+test("waveform resets its folds and sparks and lets a beat fade", () => {
+  const viz = new Waveform()
+  const canvas = createCanvas(W, H)
+  const ctx = canvas.getContext("2d")
+  const draw = (frame: number, beat: boolean) => {
+    viz.render(ctx, features(0.35, beat), { frame, time: frame / 60, width: W, height: H, song: NO_SONG })
+    return Buffer.from(canvas.data())
+  }
+  viz.reset(0.42)
+  const quiet = draw(0, false)
+  const baseline = draw(120, false)
+  viz.reset(0.42)
+  const hit = draw(0, true)
+  assert.notDeepEqual(hit, quiet)
+  for (let i = 1; i < 120; i++) draw(i, false)
+  assert.ok(Math.abs(brightness(draw(120, false)) - brightness(baseline)) < 1)
+  draw(121, true)
+  viz.reset(0.42)
+  assert.deepEqual(draw(0, false), quiet)
+})
+
+test("waveform follows sample polarity at identical band levels", () => {
+  const f = features(0.5)
+  const original = Buffer.from(render("waveform", f))
+  f.waveform = f.waveform.map((v) => -v)
+  assert.notDeepEqual(render("waveform", f), original)
+})
+
+test("waveform lights the corresponding spectrum bar without changing the ribbon", () => {
+  const f = features(0)
+  const before = Buffer.from(render("waveform", f))
+  f.bands[0] = 1
+  const after = render("waveform", f)
+  const row = (H - 8) * W * 4
+  assert.notDeepEqual(after.subarray(row, row + 20), before.subarray(row, row + 20))
+  assert.deepEqual(after.subarray(row + 20, row + W * 4), before.subarray(row + 20, row + W * 4))
+  assert.deepEqual(after.subarray(0, row / 2), before.subarray(0, row / 2))
+})
+
+test("forced waveform takes precedence over timed lyrics", () => {
+  const previous = process.env.VISUALIZER_STYLE
+  try {
+    process.env.VISUALIZER_STYLE = "waveform"
+    assert.equal(pick(() => 0.99, "waveform").name, "waveform")
+    assert.equal(allowsLyrics(process.env.VISUALIZER_STYLE), false)
+    for (const style of [undefined, "", "stage", "unknown"]) assert.equal(allowsLyrics(style), true)
+  } finally {
+    if (previous === undefined) delete process.env.VISUALIZER_STYLE
+    else process.env.VISUALIZER_STYLE = previous
+  }
+})
+
+test("automatic lyrics selection varies by seed and respects pinned lyric modes", () => {
+  const previous = process.env.VISUALIZER_STYLE
+  try {
+    delete process.env.VISUALIZER_STYLE
+    assert.equal(pickLyrics(0.1).name, "stage")
+    assert.equal(pickLyrics(0.9).name, "vinyl")
+    for (const style of ["stage", "vinyl"]) {
+      process.env.VISUALIZER_STYLE = style
+      assert.equal(pick(() => 0.1).name, style)
+      assert.equal(pickLyrics(0.1).name, style)
+      assert.equal(pickLyrics(0.9).name, style)
+    }
+  } finally {
+    if (previous === undefined) delete process.env.VISUALIZER_STYLE
+    else process.env.VISUALIZER_STYLE = previous
+  }
+})
+
+test("vinyl shows the title only before singing and highlights timed words", () => {
+  const words = [{ text: "First", start: 1000, end: 1500 }, { text: "second", start: 1500, end: 2000 }]
+  const line = { text: "First second", start: 1000, end: 2000 }
+  const draw = (ms: number, lyrics: Lyrics | null) => Buffer.from(render("vinyl", features(0), 1, {
+    ...NO_SONG, title: "Record sleeve", ms, lyrics,
+  }))
+  const timed: Lyrics = { mode: "words", lines: [{ ...line, words }] }
+  assert.notDeepEqual(draw(1100, timed), draw(1600, timed))
+  assert.notDeepEqual(draw(1100, { mode: "lines", lines: [line] }), draw(0, null))
+  assert.deepEqual(draw(0, timed), draw(0, null))
+  const blank = Buffer.from(render("vinyl", features(0), 1))
+  assert.deepEqual(draw(5000, timed), blank)
+  const gap: Lyrics = { mode: "lines", lines: [line, { text: "Next", start: 8000, end: 9000 }] }
+  const main = Math.floor(H * 0.7) * W * 4
+  assert.deepEqual(draw(5000, gap).subarray(0, main), blank.subarray(0, main))
+  assert.notDeepEqual(draw(8000, gap).subarray(0, main), blank.subarray(0, main))
 })
