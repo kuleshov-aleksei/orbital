@@ -48,7 +48,7 @@ Close codes. Don't reconnect after these (fix the cause first):
 | 4001 | Bad or missing token |
 | 4002 | Not approved (pending or rejected review) |
 | 4003 | Suspended by the server owner |
-| 4004 | An intent is unknown or not approved |
+| 4004 | An intent is unknown or not approved. The close reason names them, e.g. `intent not approved: voice_states` or `intent awaiting review: rooms` (asked for, not yet approved) |
 | 4010 | Unsupported `?v=` version |
 | 4011 | The token was regenerated, or the bot moved to a new owner |
 | 4012 | The bot was deleted |

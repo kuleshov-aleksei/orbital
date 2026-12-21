@@ -30,6 +30,12 @@ const router = createRouter({
       component: () => import("@/views/LegalView.vue"),
     },
     {
+      // Public: an official bot's privacy policy, linked from its profile.
+      path: "/legal/bots/:bot",
+      name: "bot-policy",
+      component: () => import("@/views/BotPolicyView.vue"),
+    },
+    {
       path: "/legal",
       redirect: "/legal/terms",
     },

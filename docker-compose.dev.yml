@@ -138,3 +138,88 @@ services:
           cpus: "1"
           memory: 512M
           pids: 64
+
+  # Music bot (official-bots/music/README.md) and its NodeLink. Set
+  # MUSIC_BOT_TOKEN and NODELINK_PASSWORD in .env, and LIVEKIT_BOT_URL=
+  # ws://host.docker.internal:7880 so the backend of `make dev` hands the bot a
+  # LiveKit URL it can reach from its container.
+  bot-music:
+    build:
+      context: ./official-bots
+      dockerfile: music/Dockerfile
+    image: orbital-bot-music:dev
+    container_name: orbital-bot-music
+    profiles: ["bots"]
+    restart: unless-stopped
+    environment:
+      ORBITAL_URL: ${MUSIC_ORBITAL_URL:-http://host.docker.internal:8080}
+      ORBITAL_BOT_TOKEN: ${MUSIC_BOT_TOKEN:-}
+      NODELINK_URL: http://nodelink:3000
+      NODELINK_PASSWORD: ${NODELINK_PASSWORD:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - nodelink
+    networks:
+      - default
+      - music
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+          # rtc-node's runtime starts a thread per host CPU.
+          pids: 256
+
+  # NodeLink, as in docker/docker-compose.deploy.yml (keep the two in step):
+  # pinned by digest, read-only, unprivileged, only on the music network.
+  nodelink:
+    image: ghcr.io/performanc/nodelink:3.10.0@sha256:f06901939a2408d07f94eb7450f7ddb2225875969dd37e2d4e71ce21b4976174
+    container_name: orbital-nodelink
+    profiles: ["bots"]
+    restart: unless-stopped
+    entrypoint: ["node", "--dns-result-order=ipv4first", "dist/src/index.js"]
+    command: []
+    user: "1000:1000"
+    environment:
+      NODELINK_SERVER_HOST: "0.0.0.0"
+      NODELINK_SERVER_PORT: "3000"
+      NODELINK_SERVER_PASSWORD: ${NODELINK_PASSWORD:-}
+      NODELINK_API_ENABLELOADSTREAMENDPOINT: "true"
+      NODELINK_CLUSTER_HIBERNATION_ENABLED: "false"
+      NODELINK_CLUSTER_WORKERS: "1"
+      NODELINK_SOURCES_YOUTUBE_CIPHER_URL: https://cipher.kikkia.dev/api
+      NODELINK_SOURCES_HTTP_ENABLED: "false"
+      NODELINK_SOURCES_RSS_ENABLED: "false"
+      NODELINK_SOURCES_LOCAL_ENABLED: "false"
+      NODELINK_SOURCES_PANDORA_ENABLED: "false"
+      NODELINK_SOURCES_YANDEXMUSIC_ENABLED: "false"
+      NODELINK_METRICS_ENABLED: "false"
+    networks:
+      - music
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,uid=1000,gid=1000
+      - /app/.nodelink:size=1m,uid=1000,gid=1000
+      - /app/.cache:size=64m,uid=1000,gid=1000
+      - /app/plugins:size=1m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+          pids: 256
+
+networks:
+  # NodeLink and the music bot only.
+  music:
+    driver: bridge

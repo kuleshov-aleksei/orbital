@@ -54,6 +54,7 @@ jobs:
           docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-backend:${{ env.VERSION }} -f docker/Dockerfile.backend .
           # Official bots (official-bots/README.md): build context official-bots/
           docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-hltb:${{ env.VERSION }} -f official-bots/hltb/Dockerfile official-bots
+          docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-music:${{ env.VERSION }} -f official-bots/music/Dockerfile official-bots
 
       # Only major/minor releases may carry database migrations, so a patch-only
       # update (3.1.0 -> 3.1.1) or a redeploy skips the backup. The deployed
@@ -152,7 +153,7 @@ jobs:
         run: |
           # Keep the current version plus the newest previous one (for rollback).
           # `docker images` lists newest first; exact match avoids 1.2.3 vs 1.2.30.
-          for repo in orbital-frontend orbital-backend orbital-bot-hltb; do
+          for repo in orbital-frontend orbital-backend orbital-bot-hltb orbital-bot-music; do
             docker images "$repo" --format '{{.Tag}}' \
               | grep -vx "$VERSION" | tail -n +2 \
               | xargs -r -I{} docker rmi "$repo:{}" || true

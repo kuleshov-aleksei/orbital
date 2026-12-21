@@ -1,0 +1,22 @@
+{
+  "name": "orbital-bot-music",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Official Orbital music bot: plays music into voice rooms through NodeLink and LiveKit",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test 'test/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@livekit/rtc-node": "^1.2.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,6 +1,6 @@
 # Audio bots in voice rooms (spec)
 
-Status: exploration. Not decided whether to build the music bot. The engine test is done (§5). The platform side (§6) is implemented: bots can join voice ([BOTS.md §7.9](BOTS.md)).
+Status: the music bot is built: [`official-bots/music`](../../official-bots/music/README.md) (Node + TypeScript, `@livekit/rtc-node`) with NodeLink in both compose files. The engine test is done (§5); the platform side (§6) too: bots can join voice ([BOTS.md §7.9](BOTS.md)).
 
 ## 1. Goal
 
@@ -18,7 +18,7 @@ YouTube / YT Music / … ──► NodeLink (unmodified, own container)
                              │  GET /v4/loadtracks   search, resolve
                              │  GET /v4/loadstream   raw PCM s16le 48 kHz stereo
                              ▼
-                   music bot (Node, separate repo)
+                   music bot (Node, official-bots/music)
                      ├─ Orbital Bot API: slash commands, voice join → LiveKit token
                      └─ @livekit/rtc-node AudioSource ◄─ PCM, paced at real time
                                             │
@@ -28,7 +28,7 @@ YouTube / YT Music / … ──► NodeLink (unmodified, own container)
 
 - The bot owns the queue and the playback clock. Pause means it stops reading. Seek and resume reopen `loadstream` with `position`. Volume is applied in the bot (or with the `volume` parameter).
 - The audio is published with source MICROPHONE, so users get the normal per-user volume slider.
-- **License:** NodeLink is GPL-3.0. We run it unmodified as a separate service that the bot calls over HTTP. That makes neither the bot nor Orbital a derivative work, and GPL-3.0 has no network clause (unlike AGPL). A NodeLink fork or plugin that we distribute would have to be GPL. The bot can live in its own repo.
+- **License:** NodeLink is GPL-3.0. We run it unmodified as a separate service that the bot calls over HTTP. That makes neither the bot nor Orbital a derivative work, and GPL-3.0 has no network clause (unlike AGPL). A NodeLink fork or plugin that we distribute would have to be GPL. The bot lives in `official-bots/music` (MIT like the rest of Orbital).
 
 ## 3. Why NodeLink
 
@@ -45,7 +45,7 @@ The main risk is NodeLink's small team when YouTube breaks. If that becomes a pr
 
 ## 4. NodeLink configuration
 
-Image `ghcr.io/performanc/nodelink:latest` (v3.10.0 at test time), configured only through env vars (names map to `config.default.js` paths):
+Image `ghcr.io/performanc/nodelink:3.10.0`, pinned by digest in both compose files (the full hardened service is there and in [the bot's README](../../official-bots/music/README.md#nodelink-hardening-both-compose-files)), configured only through env vars (names map to `config.default.js` paths):
 
 ```yaml
 NODELINK_SERVER_HOST: "0.0.0.0"
@@ -60,9 +60,13 @@ Traps found:
 
 - **The upstream sample `docker-compose.yml` names the variable `NODELINK_ENABLELOADSTREAMENDPOINT`**, which does nothing: the endpoint answers 404. The key lives under `api`, so the variable is `NODELINK_API_ENABLELOADSTREAMENDPOINT`.
 - **Worker hibernation cuts `loadstream` streams.** By default the worker enters "hibernation mode (Efficiency Mode)" after `NODELINK_CLUSTER_HIBERNATION_TIMEOUTMS` (20 min) without *player* activity. A `loadstream` request doesn't count, so a stream playing at that moment is cut (a real-time read died at 15:17 of a 61-min track). Turn hibernation off.
-- **YouTube signatures go through a third-party service** (`cipher.kikkia.dev`), as in the upstream sample. It's an outside dependency for reliability, and the Privacy Policy must name YouTube and this service once a music bot ships. Whether playback works without it was not tested.
+- **YouTube signatures go through a third-party service** (`cipher.kikkia.dev`), as in the upstream sample. It's an outside dependency for reliability, and the music bot's privacy policy (`/legal/bots/music`) mentions it. Whether playback works without it was not tested.
 - **NodeLink ignores `HTTP(S)_PROXY`.** It has its own proxy setting (`NODELINK_NETWORK_PROXY_ENABLED` + `NODELINK_NETWORK_PROXY_URL`), which the YouTube path honours. SoundCloud, Twitch stream fetches (`usher.ttvnw.net`) and some YouTube fallbacks open their own HTTP/2 connections with direct DNS. That matters only behind an egress-only proxy, such as the dev sandbox; a server with normal DNS is fine.
 - The image has no shell tools beyond busybox, and logs are in UTC.
+- **Read-only root needs four tmpfs mounts**: `/tmp` (cluster unix sockets; without it the workers can't talk), `/app/.nodelink` (state), `/app/.cache` (SQLite track cache) and `/app/plugins` (created at startup, else a crash). The `config.ts` write warning that remains is harmless.
+- **The image runs `npm run start:dist` as root.** Its `node` user (uid 1000) can run the same command (`node --dns-result-order=ipv4first dist/src/index.js`) with `cap_drop: ALL`.
+- **Sources that fetch any URL:** `http`, and `rss` (any `http(s)` URL ending in `.rss` or `/podcast/rss`, on any host). Both are off, with `local`; NodeLink also sits on its own network. Most sources are on by default (47 in 3.10.0), and several contact their service at startup.
+- `cluster.workers: 0` means one worker per CPU (up to 16): `NODELINK_CLUSTER_WORKERS=1`.
 
 ## 5. Test results (Dec 2026, sandbox, through the sandbox proxy)
 

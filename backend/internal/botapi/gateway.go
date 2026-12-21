@@ -307,7 +307,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	intents, ok := grantIntents(id.Intents, bot.ApprovedIntents)
 	if !ok {
-		rejectWith(ws, CloseInvalidIntents, "intent not approved")
+		rejectWith(ws, CloseInvalidIntents, intentRefusal(id.Intents, bot.ApprovedIntents, bot.RequestedIntents))
 		return
 	}
 	if !g.allowIdentify(bot.UserID) {
@@ -415,6 +415,48 @@ func grantIntents(requested, approved []string) ([]string, bool) {
 		}
 	}
 	return out, true
+}
+
+// intentRefusal is the 4004 close reason: which requested intents the bot
+// may not use, and why (unknown, awaiting review, or never asked for), so the
+// operator knows what to fix. A close reason holds at most 123 bytes, and
+// unknown names come from the client: they are cut short and counted only.
+func intentRefusal(requested, approved, pending []string) string {
+	known := make(map[string]bool, len(models.BotIntents))
+	for _, i := range models.BotIntents {
+		known[i] = true
+	}
+	var waiting, missing []string
+	unknown := 0
+	for _, i := range requested {
+		switch {
+		case slices.Contains(approved, i):
+		case !known[i]:
+			unknown++
+		case slices.Contains(pending, i):
+			waiting = append(waiting, i)
+		default:
+			missing = append(missing, i)
+		}
+	}
+	var parts []string
+	if len(missing) > 0 {
+		parts = append(parts, "not approved: "+strings.Join(missing, ","))
+	}
+	if len(waiting) > 0 {
+		parts = append(parts, "awaiting review: "+strings.Join(waiting, ","))
+	}
+	if unknown > 0 {
+		parts = append(parts, strconv.Itoa(unknown)+" unknown")
+	}
+	reason := "intent " + strings.Join(parts, "; ")
+	if len(parts) == 0 {
+		reason = "intent not approved"
+	}
+	if len(reason) > 123 {
+		reason = reason[:120] + "..."
+	}
+	return reason
 }
 
 // allowIdentify allows one identify per bot every identifyCooldown.

@@ -290,7 +290,7 @@ A "Bots" tab in the Admin panel (`components/admin/BotAdmin.vue`, super admin on
 
 ## 11. Privacy
 
-Bots send user data to third parties (the bot operators): the content of messages that ping them, user ids and names, voice joins, member changes, command inputs, and, for bots with `listen_voice`, the voices and streams in the voice room they are in. `frontend/src/components/legal/PrivacyPolicy.vue` says so and points to each bot's own privacy policy, shown in its profile popover.
+Bots send user data to third parties (the bot operators): the content of messages that ping them, user ids and names, voice joins, member changes, command inputs, and, for bots with `listen_voice`, the voices and streams in the voice room they are in. `frontend/src/components/legal/PrivacyPolicy.vue` says so and points to each bot's own privacy policy, shown in its profile popover. Official bots are no exception: their policies are pages of the app (`components/legal/bots/`, `/legal/bots/<name>`), linked the same way, so the main policy holds no bot details.
 
 ## 12. Developer docs
 

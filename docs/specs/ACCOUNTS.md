@@ -56,7 +56,7 @@ Open GDPR work (export, retention jobs, controller name) is tracked in `TODO.md`
 
 ### Pages
 
-Public pages: `/legal/terms` and `/legal/privacy` (`views/LegalView.vue`, no sign-in needed; `/legal/privacy` is the store privacy URL). In the app they open in `LegalModal`, so a half-filled form survives.
+Public pages: `/legal/terms` and `/legal/privacy` (`views/LegalView.vue`, no sign-in needed; `/legal/privacy` is the store privacy URL). In the app they open in `LegalModal`, so a half-filled form survives. The official bots' privacy policies are separate pages, `/legal/bots/<name>` (`views/BotPolicyView.vue`, texts in `components/legal/bots/`), linked from each bot's profile; they are not part of consent and the main policy only says they exist.
 
 ### Consent is required on every way in
 

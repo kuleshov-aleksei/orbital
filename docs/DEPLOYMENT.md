@@ -41,11 +41,17 @@ Optional: `CHAT_MEDIA_S3_*` for attachments, `CHAT_ML_URL` for image search, and
 
 The official bots ([official-bots/README.md](../official-bots/README.md)) run as their own containers on the internal network, with no ports, and idle until they have a token. To turn one on, for example the HowLongToBeat bot (`/hltb`):
 
-1. Settings → Developer → New bot, with the intents and permissions from its README (`hltb`: intent `interactions`; permissions `view_room`, `send_messages`). Copy the token.
+1. Settings → Developer → New bot, with the intents and permissions from its README (`hltb`: intent `interactions`; permissions `view_room`, `send_messages`), and privacy policy link `https://<server>/legal/bots/<name>` (here `/legal/bots/hltb`). Copy the token.
 2. Admin → Bots: approve it, then "Mark as official" (the checkmark in its BOT badge).
 3. Add `HLTB_BOT_TOKEN=<token>` to `/opt/orbital/.env`, then `docker compose up -d bot-hltb`.
 
 Only that variable reaches the bot container; it never sees the rest of `.env`.
+
+The music bot ([official-bots/music/README.md](../official-bots/music/README.md)) also needs NodeLink, an extra container (~150–180 MiB), so both run only when you opt in:
+
+1. Create and approve the bot as above: intents `interactions`, `voice_states`; permissions `view_room`, `send_messages`, `connect`, `speak`; privacy policy link `/legal/bots/music`.
+2. In `/opt/orbital/.env`: `COMPOSE_PROFILES=music`, `MUSIC_BOT_TOKEN=<token>` and `NODELINK_PASSWORD=<openssl rand -hex 32>`. The bot's container must reach LiveKit at the URL the backend hands bots: the public `wss://` URL works; to stay inside the host, set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host on `orbital-network`, where LiveKit listens with host networking).
+3. `docker compose up -d` (the next deploy keeps them running, as it reads `COMPOSE_PROFILES` from `.env`).
 
 ## Reverse proxy (Traefik)
 
