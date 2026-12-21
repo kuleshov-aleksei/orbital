@@ -70,7 +70,7 @@ Every bot is a service in **both** `docker/docker-compose.deploy.yml` and `docke
 - **Internal network only** for the backend: `http://backend:8080` on `orbital-network`. Plain HTTP is fine there; it never leaves the host.
 - **Never `env_file: .env`**: it would hand the bot every secret of the stack. Pass the bot's own token by interpolation, `<NAME>_BOT_TOKEN` in the host's `.env`.
 - Dev services carry `profiles: ["bots"]`, so `docker compose up` alone doesn't start them; `make bots-up` does.
-- **1 CPU / 512 MB is the rule.** One exception: the music bot's visualizer (opt-in) renders and pipes 1080p60 video, so its hardware-encoder overrides (`docker/docker-compose.music-rkmpp.yml`, `docker-compose.dev.nvenc.yml`) allow 2 CPUs and 1 GB, and add only the encoder devices and groups it needs.
+- **1 CPU / 512 MB is the rule.** One exception: the music bot's visualizer (opt-in) renders and pipes 1080p30 video, so its hardware-encoder overrides (`docker/docker-compose.music-rkmpp.yml`, `docker-compose.dev.nvenc.yml`) allow 2 CPUs and 1 GB, and add only the encoder devices and groups it needs.
 
 ## Wiring a new bot
 

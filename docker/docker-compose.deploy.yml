@@ -117,12 +117,15 @@ services:
       - NODELINK_URL=http://nodelink:3000
       - NODELINK_PASSWORD=${NODELINK_PASSWORD:-}
       # The visualizer encodes with libx264 here, which needs more than this
-      # 1 CPU at 1080p60. On the Orange Pi add docker-compose.music-rkmpp.yml
+      # 1 CPU at 1080p30. On the Orange Pi add docker-compose.music-rkmpp.yml
       # (hardware encoder, 2 CPUs): see docs/DEPLOYMENT.md.
       - VISUALIZER=${MUSIC_VISUALIZER:-0}
       - VISUALIZER_SIZE=${MUSIC_VISUALIZER_SIZE:-1920x1080}
+      - VISUALIZER_FPS=${MUSIC_VISUALIZER_FPS:-30}
       - VISUALIZER_BITRATE=${MUSIC_VISUALIZER_BITRATE:-8000000}
       - VISUALIZER_ENCODER=${MUSIC_VISUALIZER_ENCODER:-libx264}
+      - VISUALIZER_STYLE=${MUSIC_VISUALIZER_STYLE:-}
+      - VISUALIZER_LYRICS=${MUSIC_VISUALIZER_LYRICS:-1}
     depends_on:
       - backend
       - nodelink
@@ -180,6 +183,18 @@ services:
       - NODELINK_SOURCES_LAZYPYTTS_ENABLED=false
       - NODELINK_SOURCES_PIPERTTS_ENABLED=false
       - NODELINK_SOURCES_GOOGLEDRIVE_ENABLED=false
+      # Lyrics for the visualizer: only the timed providers we name in the
+      # bot's privacy page (/legal/bots/music). Deezer times each word,
+      # LRCLIB each line; YouTube captions come with YouTube songs.
+      - NODELINK_LYRICS_PREFERREDSOURCES=deezer,lrclib
+      - NODELINK_LYRICS_GENIUS_ENABLED=false
+      - NODELINK_LYRICS_MUSIXMATCH_ENABLED=false
+      - NODELINK_LYRICS_UNISON_ENABLED=false
+      - NODELINK_LYRICS_LRCRED_ENABLED=false
+      - NODELINK_LYRICS_LETRASMUS_ENABLED=false
+      - NODELINK_LYRICS_BILIBILI_ENABLED=false
+      - NODELINK_LYRICS_YANDEXMUSIC_ENABLED=false
+      - NODELINK_LYRICS_MONOCHROME_ENABLED=false
       - NODELINK_METRICS_ENABLED=false
     networks:
       - music

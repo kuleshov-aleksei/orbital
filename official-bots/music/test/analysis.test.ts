@@ -143,3 +143,30 @@ test("kicks trigger beats; a steady tone doesn't", () => {
   }
   assert.equal(steadyBeats, 0)
 })
+
+test("beats land at the same times at 30 and 60 fps", () => {
+  // 120 BPM kicks over a quiet tone, as above.
+  const secs = 4
+  const mono = sine(220, secs, 0.05)
+  let seed = 7
+  const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1
+  for (let beat = 0.5; beat < secs; beat += 0.5) {
+    const at = Math.round(beat * SAMPLE_RATE)
+    for (let i = 0; i < 2400; i++) mono[at + i] = (mono[at + i] ?? 0) + noise() * 0.8 * (1 - i / 2400)
+  }
+  const beatTimes = (fps: number) => {
+    const a = new Analyzer(fps)
+    const step = SAMPLE_RATE / fps
+    const times: number[] = []
+    for (let i = 0; i + step <= mono.length; i += step) {
+      a.push(mono.subarray(i, i + step))
+      if (a.features(a.position).beat) times.push(a.position / SAMPLE_RATE)
+    }
+    return times
+  }
+  const at60 = beatTimes(60)
+  const at30 = beatTimes(30)
+  assert.ok(at60.length >= 5, `${at60.length} beats at 60 fps`)
+  assert.equal(at30.length, at60.length, `30 fps: ${at30.join(", ")}; 60 fps: ${at60.join(", ")}`)
+  for (let i = 0; i < at30.length; i++) assert.ok(Math.abs(at30[i]! - at60[i]!) <= 1 / 30 + 1e-9, `beat ${i}: ${at30[i]} vs ${at60[i]}`)
+})

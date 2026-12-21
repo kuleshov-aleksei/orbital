@@ -116,7 +116,7 @@ if [ "$MODE" = visual ]; then
     -e HTTP_PROXY= -e HTTPS_PROXY= -e http_proxy= -e https_proxy= -e ALL_PROXY= -e all_proxy= \
     -e NODELINK_URL="http://$PROJECT-nodelink:3000" -e NODELINK_PASSWORD="$PASSWORD" \
     -e LIVEKIT_URL="${LIVEKIT_URL/127.0.0.1/host.docker.internal}" -e VISUAL_CHECK_ROOM="$ROOM" \
-    -e VISUALIZER_SIZE -e VISUALIZER_FPS -e VISUALIZER_BITRATE -e VISUALIZER_GOP_S -e MUSIC_CHECK_QUERY \
+    -e VISUALIZER_SIZE -e VISUALIZER_FPS -e VISUALIZER_BITRATE -e VISUALIZER_GOP_S -e VISUALIZER_STYLE -e MUSIC_CHECK_QUERY \
     -e VISUALIZER_ENCODER="$ENCODER" -e VISUAL_CHECK_CPUS="$CPUS" \
     "$BOT_IMAGE" scripts/visual-check.ts --role bot 2>&1 | grep -v '^{"level"' || BOT_STATUS=$?
   LISTEN_STATUS=0

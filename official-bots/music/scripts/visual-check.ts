@@ -16,6 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { Room, RoomEvent, TrackKind, VideoBufferType, VideoStream, dispose, type RemoteTrack } from "@livekit/rtc-node"
 import { ImageData, createCanvas } from "@napi-rs/canvas"
+import { cachedLoader } from "../src/lyrics.ts"
 import { NodeLink } from "../src/nodelink.ts"
 import type { OrbitalBot } from "../src/orbital.ts"
 import { Player } from "../src/player.ts"
@@ -30,7 +31,7 @@ const [W, H] = (process.env.VISUALIZER_SIZE ?? "1920x1080").split("x").map(Numbe
 const ENCODER = (process.env.VISUALIZER_ENCODER || "libx264") as EncoderName
 /** CPUs the bot container may use (the shell passes VISUAL_CHECK_CPUS). */
 const CPUS = Number(process.env.VISUAL_CHECK_CPUS ?? 2)
-const FPS = Number(process.env.VISUALIZER_FPS ?? 60)
+const FPS = Number(process.env.VISUALIZER_FPS ?? 30)
 /** Seconds measured (after a warm-up). */
 const MEASURE_S = Number(process.env.VISUAL_CHECK_SECONDS ?? 25)
 const WARMUP_S = 5
@@ -133,7 +134,7 @@ async function bot() {
     nodelink,
     {
       onStart: (item) => {
-        voice?.nextSong()
+        voice?.nextSong({ track: item.track, positionMs: () => player.nowPlaying?.positionMs ?? 0 })
         log(`playing: ${item.track.info.title}`)
       },
       onFailed: (_i, err) => {
@@ -152,6 +153,7 @@ async function bot() {
     ffmpeg: process.env.FFMPEG_PATH ?? "ffmpeg",
     gopSeconds: Number(process.env.VISUALIZER_GOP_S ?? 1),
     idleMs: IDLE_MS,
+    loadLyrics: cachedLoader((track, signal) => nodelink.lyrics(track, signal)),
     onStats: (s) => {
       log(
         `render (${s.encoder}): ${s.fps} fps, draw p50 ${s.drawP50} p95 ${s.drawP95} ms, readback p95 ${s.readP95} ms, total p95 ${s.totalP95} max ${s.totalMax} ms, ` +
@@ -331,7 +333,8 @@ async function listen() {
     log(`frames per second: ${perSecond.join(" ")}; sizes: ${[...sizes].map(([k, v]) => `${k}×${v}`).join(", ")}`)
     log(`listener: ${fps.toFixed(1)} fps received, mostly at ${size}, frame gap p50 ${quantile(gaps, 0.5).toFixed(1)} p95 ${p95.toFixed(1)} p99 ${p99.toFixed(1)} max ${max.toFixed(1)} ms`)
     check(`receives ≥ ${(FPS * 0.95).toFixed(0)} fps (${fps.toFixed(1)})`, fps >= FPS * 0.95)
-    check(`frame gap p95 ≤ 25 ms (${p95.toFixed(1)} ms)`, p95 <= 25)
+    const gapLimit = Math.round(1500 / FPS) // 1.5 frame periods: 25 ms at 60 fps, 50 ms at 30
+    check(`frame gap p95 ≤ ${gapLimit} ms (${p95.toFixed(1)} ms)`, p95 <= gapLimit)
     check(`full size (${size})`, size === `${W}x${H}`)
     log(`frames saved: ${saved.join(" ")}`)
     // Stop watching: the bot pauses after its idle grace, and the frames stop.

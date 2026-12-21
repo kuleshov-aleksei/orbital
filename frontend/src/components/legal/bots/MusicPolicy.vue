@@ -25,6 +25,12 @@
       service run by someone else, which never gets your search or anything about you.
     </p>
     <p>
+      While someone watches the bot's screen share, it shows the song's lyrics. To find them, it
+      sends the song's title and artist to Deezer and LRCLIB, and for a YouTube song asks YouTube
+      for its captions. These requests also come from our server and say nothing about who asked for
+      the song or who is watching.
+    </p>
+    <p>
       It posts what it is playing, with your nickname, in the channel where you asked. Errors are
       shown only to you.
     </p>

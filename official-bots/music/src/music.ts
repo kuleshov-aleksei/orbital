@@ -73,10 +73,13 @@ export class MusicBot {
       source,
       {
         onStart: (item) => {
-          this.voice.nextSong?.()
+          this.voice.nextSong?.({ track: item.track, positionMs: () => this.player.nowPlaying?.positionMs ?? 0 })
           this.announceStart(item)
         },
-        onIdle: () => this.scheduleIdleLeave(),
+        onIdle: () => {
+          this.voice.nextSong?.(null)
+          this.scheduleIdleLeave()
+        },
         onFailed: (item, err) => this.announceFailure(item, err),
       },
       { log: (line) => api.log(line) },

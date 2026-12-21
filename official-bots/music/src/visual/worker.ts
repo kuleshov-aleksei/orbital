@@ -10,7 +10,8 @@ import { parentPort, workerData } from "node:worker_threads"
 import { createCanvas } from "@napi-rs/canvas"
 import { Analyzer, SAMPLE_RATE } from "./analysis.ts"
 import { FfmpegProcess, isFfmpegEncoder, type EncodedUnit, type EncoderName } from "./encoder.ts"
-import { pick, type Visualization } from "./visualizations.ts"
+import type { Lyrics } from "../lyrics.ts"
+import { NO_SONG, pick, pickLyrics, type SongState, type Visualization } from "./visualizations.ts"
 
 export interface WorkerInit {
   width: number
@@ -30,12 +31,27 @@ export interface WorkerInit {
 export type ToWorker =
   | { type: "audio"; pcm: Int16Array }
   | { type: "clear" }
-  | { type: "song"; seed: number }
+  /**
+   * A new song (null: nothing plays). Its audio starts with the next "audio"
+   * message, at `offsetMs` into the track (0, or where it was when the
+   * visualizer started mid-song).
+   */
+  | { type: "song"; seed: number; song: SongInfo | null }
+  /** Timed lyrics for song `id`, when they arrive (null: none). */
+  | { type: "lyrics"; id: number; lyrics: Lyrics | null }
   /** A frame buffer coming back from the main thread, free for reuse. */
   | { type: "buffer"; buf: ArrayBuffer }
   /** Render and encode (someone watches) or pause (nobody does; ffmpeg stops). Starts paused. */
   | { type: "active"; on: boolean }
   | { type: "stop" }
+
+export interface SongInfo {
+  id: number
+  title: string
+  author: string
+  lengthMs: number
+  offsetMs: number
+}
 
 export interface RenderStats {
   /** Frames sent per second over the period. */
@@ -89,11 +105,34 @@ const frameBytes = width * height * 4
 
 const canvas = createCanvas(width, height)
 const ctx = canvas.getContext("2d")
-const analyzer = new Analyzer()
+const analyzer = new Analyzer(fps)
 let viz: Visualization = pick(Math.random)
-viz.reset(Math.random())
 let vizStart = performance.now()
 let vizFrame = 0
+let vizSeed = Math.random()
+
+/** The song playing, where its audio starts in the analyzer, and its lyrics. */
+let song: (SongInfo & { startSample: number; lyrics: Lyrics | null }) | null = null
+
+function setViz(next: Visualization, seed: number) {
+  viz = next
+  vizSeed = seed
+  viz.reset(seed)
+  vizStart = performance.now()
+  vizFrame = 0
+}
+
+/** The song as heard at the playhead (sample). */
+function songState(at: number): SongState {
+  if (!song) return NO_SONG
+  return {
+    title: song.title,
+    author: song.author,
+    lengthMs: song.lengthMs,
+    ms: song.offsetMs + ((at - song.startSample) / SAMPLE_RATE) * 1000,
+    lyrics: song.lyrics,
+  }
+}
 
 /** `webrtc` only: free frame buffers; the main thread sends each back after captureFrame. */
 const pool: ArrayBuffer[] = isFfmpegEncoder(init.encoder) ? [] : [new ArrayBuffer(frameBytes), new ArrayBuffer(frameBytes), new ArrayBuffer(frameBytes)]
@@ -153,12 +192,17 @@ port.on("message", (msg: ToWorker) => {
     case "clear":
       analyzer.reset()
       playhead = 0
+      if (song) song.startSample = 0
       break
     case "song":
-      viz = pick(() => msg.seed, viz.name)
-      viz.reset(msg.seed)
-      vizStart = performance.now()
-      vizFrame = 0
+      song = msg.song ? { ...msg.song, startSample: analyzer.position, lyrics: null } : null
+      setViz(pick(() => msg.seed, viz.name), msg.seed)
+      break
+    case "lyrics":
+      if (!song || song.id !== msg.id) break
+      song.lyrics = msg.lyrics
+      // A song with timed lyrics gets the visualization that shows them.
+      if (msg.lyrics && !viz.lyrics) setViz(pickLyrics(), vizSeed)
       break
     case "buffer":
       if (msg.buf.byteLength === frameBytes) pool.push(msg.buf)
@@ -268,8 +312,9 @@ function renderFrame(due: number) {
     return
   }
   const start = performance.now()
-  const f = analyzer.features(currentPlayhead(start))
-  viz.render(ctx, f, { frame: vizFrame++, time: (start - vizStart) / 1000, width, height })
+  const at = currentPlayhead(start)
+  const f = analyzer.features(at)
+  viz.render(ctx, f, { frame: vizFrame++, time: (start - vizStart) / 1000, width, height, song: songState(at) })
   const drawn = performance.now()
   const pixels = canvas.data()
   const done = performance.now()
@@ -320,7 +365,12 @@ function maybeReport(now: number) {
 
 // Warm Skia up now (shaders, glyphs, the first readback): the first frame
 // after a resume would otherwise take ~0.5 s and make the viewer wait.
-viz.render(ctx, analyzer.features(0), { frame: 0, time: 0, width, height })
+// Every visualization, with text: fonts load on first use.
+const warmSong: SongState = { ...NO_SONG, title: "Warm-up", author: "Orbital" }
+for (const v of [viz, pickLyrics()]) {
+  v.render(ctx, analyzer.features(0), { frame: 0, time: 0, width, height, song: warmSong })
+}
+viz.reset(vizSeed)
 canvas.data()
 
 // Paused until the main thread says someone watches ({type: "active", on: true}).

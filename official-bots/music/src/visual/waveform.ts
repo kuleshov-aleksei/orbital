@@ -4,7 +4,7 @@
 // draw a low spectrum strip along the bottom.
 
 import type { SKRSContext2D } from "@napi-rs/canvas"
-import { BAND_COUNT, type AudioFeatures } from "./analysis.ts"
+import { BAND_COUNT, decay, ease, type AudioFeatures } from "./analysis.ts"
 import type { FrameInfo, Visualization } from "./visualizations.ts"
 
 /** Points drawn per line (the waveform has more samples; every other one is plenty at 720p). */
@@ -17,8 +17,10 @@ export class Waveform implements Visualization {
   /** Slowly decaying peak, so quiet songs still fill the screen. */
   private peak = 0.2
   private clear = true
+  private lastTime = 0
 
   reset(seed: number) {
+    this.lastTime = 0
     this.hue = seed * 360
     this.hueKick = 0
     this.peak = 0.2
@@ -27,19 +29,21 @@ export class Waveform implements Visualization {
 
   render(ctx: SKRSContext2D, f: AudioFeatures, at: FrameInfo) {
     const { width: w, height: h } = at
+    const dt = Math.min(0.1, Math.max(0, at.time - this.lastTime))
+    this.lastTime = at.time
     // Trails: fade the previous frame instead of clearing it.
     ctx.globalCompositeOperation = "source-over"
-    ctx.fillStyle = this.clear ? "rgb(6, 7, 14)" : "rgba(6, 7, 14, 0.3)"
+    ctx.fillStyle = this.clear ? "rgb(6, 7, 14)" : `rgba(6, 7, 14, ${ease(0.3, dt)})`
     ctx.fillRect(0, 0, w, h)
     this.clear = false
 
     if (f.beat) this.hueKick = 50
-    this.hueKick *= 0.92
+    this.hueKick *= decay(0.92, dt)
     const hue = (this.hue + at.time * 10 + this.hueKick) % 360
 
     let peak = 0
     for (let i = 0; i < f.waveform.length; i++) peak = Math.max(peak, Math.abs(f.waveform[i]!))
-    this.peak = Math.max(peak, this.peak * 0.995, 0.05)
+    this.peak = Math.max(peak, this.peak * decay(0.995, dt), 0.05)
 
     const mid = h * 0.45
     const amp = (h * 0.32) / this.peak

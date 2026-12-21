@@ -20,7 +20,8 @@ import {
   TrackSource,
   VideoCodec,
 } from "@livekit/rtc-node"
-import { CHANNELS, SAMPLE_RATE } from "./nodelink.ts"
+import { CHANNELS, SAMPLE_RATE, type Track } from "./nodelink.ts"
+import type { LyricsLoader } from "./lyrics.ts"
 import { SAMPLES_PER_FRAME, type AudioOut } from "./player.ts"
 import { errText, type OrbitalBot } from "./orbital.ts"
 import { VideoEncoderBackend } from "@livekit/rtc-ffi-bindings"
@@ -42,8 +43,14 @@ export interface Voice {
   leave(): Promise<void>
   /** The server already took the bot out: drop the connection, no DELETE. Returns the room it was in. */
   drop(): Promise<string | null>
-  /** A new song started (the visualizer picks a new look). */
-  nextSong?(): void
+  /** A new song started, null when nothing plays (the visualizer picks a new look, shows its title and lyrics). */
+  nextSong?(song: NowPlaying | null): void
+}
+
+/** The song playing: its track and where the player is in it (what it wrote), ms. */
+export interface NowPlaying {
+  track: Track
+  positionMs(): number
 }
 
 /** The screen share visualizer's settings; absent means audio only. */
@@ -63,6 +70,8 @@ export interface VisualSettings {
   onStats?: (stats: RenderStats) => void
   /** Keep rendering this long after the last viewer leaves, ms (default 5000). */
   idleMs?: number
+  /** Timed lyrics for the songs (off when absent). */
+  loadLyrics?: LyricsLoader
 }
 
 export interface VoiceEvents {
@@ -88,6 +97,7 @@ export class LiveKitVoice implements Voice {
   private room: Room | null = null
   private source: AudioSource | null = null
   private visualizer: Visualizer | null = null
+  private song: NowPlaying | null = null
   private readonly visual: VisualSettings | null
   private current: string | null = null
   /** Bumped on every join/leave, so a stale reconnect loop stops. */
@@ -123,8 +133,9 @@ export class LiveKitVoice implements Voice {
     }
   }
 
-  nextSong() {
-    this.visualizer?.nextSong()
+  nextSong(song: NowPlaying | null) {
+    this.song = song
+    this.visualizer?.nextSong(song?.track ?? null)
   }
 
   async leave() {
@@ -213,6 +224,7 @@ export class LiveKitVoice implements Voice {
       log,
       onStats: v.onStats,
       idleMs: v.idleMs,
+      loadLyrics: v.loadLyrics,
     }).catch((err: unknown) => {
       log(`visualizer failed to start: ${errText(err)}`)
       return null
@@ -252,6 +264,8 @@ export class LiveKitVoice implements Voice {
     }
     if (stale()) return void (await visualizer.close())
     this.visualizer = visualizer
+    // Started mid-song (a join while music plays, a reconnect): pick up where it is.
+    if (this.song) visualizer.nextSong(this.song.track, this.song.positionMs())
     log(`visualizer: ${v.width}x${v.height} at ${v.fps} fps, ${visualizer.encoder}`)
   }
 

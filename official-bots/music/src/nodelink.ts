@@ -1,6 +1,9 @@
 // NodeLink client (https://github.com/PerformanC/NodeLink), run unmodified in
-// its own container. Two calls: loadtracks (search and links) and loadstream
-// (raw PCM s16le, 48 kHz, stereo). See docs/specs/AUDIO_BOTS.md.
+// its own container. Three calls: loadtracks (search and links), loadstream
+// (raw PCM s16le, 48 kHz, stereo) and loadlyrics (timed lyrics for the
+// visualizer). See docs/specs/AUDIO_BOTS.md.
+
+import { parseLyrics, type Lyrics } from "./lyrics.ts"
 
 export interface TrackInfo {
   title: string
@@ -64,6 +67,17 @@ export class NodeLink implements Source {
       default:
         return { kind: "error", message: body.data?.message ?? "could not load it" }
     }
+  }
+
+  /** Lyrics for a track (lyrics.ts), null when it has none. Throws when NodeLink fails. */
+  async lyrics(track: Track, signal?: AbortSignal): Promise<Lyrics | null> {
+    const q = new URLSearchParams({ encodedTrack: track.encoded })
+    const res = await fetch(`${this.base}/v4/loadlyrics?${q}`, {
+      headers: { Authorization: this.password },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
+    })
+    if (!res.ok) throw new Error(`loadlyrics ${res.status}`)
+    return parseLyrics(await res.json(), track.info.isStream ? 0 : track.info.length)
   }
 
   async stream(track: Track, positionMs: number, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {

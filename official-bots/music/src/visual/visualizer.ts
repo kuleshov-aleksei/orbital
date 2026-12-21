@@ -7,13 +7,16 @@
 // passes, else libx264, else none (the bot then plays audio only).
 // It starts paused: setWatched(true) when someone watches the screen share
 // (viewers.ts) starts rendering and encoding; it pauses again idleMs after the
-// last viewer leaves.
+// last viewer leaves. Lyrics are looked up only while someone watches, once
+// per song.
 
 import { Worker } from "node:worker_threads"
 import { VideoBufferType, VideoFrame, VideoSource } from "@livekit/rtc-node"
 import { EncodedSource } from "./encoded-source.ts"
 import { isFfmpegEncoder, probe, type EncoderName, type FfmpegEncoder } from "./encoder.ts"
-import type { FromWorker, RenderStats, ToWorker, WorkerInit } from "./worker.ts"
+import type { LyricsLoader } from "../lyrics.ts"
+import type { Track } from "../nodelink.ts"
+import type { FromWorker, RenderStats, SongInfo, ToWorker, WorkerInit } from "./worker.ts"
 
 export interface VisualizerOptions {
   width: number
@@ -34,6 +37,8 @@ export interface VisualizerOptions {
   onStats?: (stats: RenderStats) => void
   /** How long to keep rendering after the last viewer leaves, ms (default 5000): a quick rejoin doesn't restart ffmpeg. */
   idleMs?: number
+  /** Timed lyrics for a song (off when absent). */
+  loadLyrics?: LyricsLoader
 }
 
 /** Probe results per encoder and settings, kept for the process: a join doesn't wait for ffmpeg again. */
@@ -76,6 +81,11 @@ export class Visualizer {
   private accepted = 0
   private refused = 0
   private closed = false
+  private songId = 0
+  private song: Track | null = null
+  /** The current song's lyrics were asked for (or it can't have any). */
+  private lyricsAsked = false
+  private lyricsAbort: AbortController | null = null
 
   /** A visualizer with a working encoder, or null (then the bot plays audio only). */
   static async create(opts: VisualizerOptions): Promise<Visualizer | null> {
@@ -183,6 +193,7 @@ export class Visualizer {
     if (this.active === on || this.closed) return
     this.active = on
     this.post({ type: "active", on })
+    if (on) this.askLyrics()
     clearInterval(this.feedbackTimer)
     this.feedbackTimer = undefined
     const source = this.source
@@ -195,15 +206,54 @@ export class Visualizer {
     }
   }
 
-  /** A new song: pick a visualization and palette. */
-  nextSong() {
-    this.post({ type: "song", seed: Math.random() })
+  /**
+   * A new song (null: nothing plays): pick a visualization and palette. Call
+   * it before the song's first audio frame, or with where the song is
+   * (`positionMs`, what the player wrote) when the visualizer starts mid-song.
+   */
+  nextSong(track: Track | null, positionMs = 0) {
+    this.lyricsAbort?.abort()
+    this.lyricsAbort = null
+    this.song = track
+    const id = ++this.songId
+    const info: SongInfo | null = track
+      ? {
+          id,
+          title: track.info.title,
+          author: track.info.author,
+          lengthMs: track.info.isStream ? 0 : track.info.length,
+          offsetMs: positionMs,
+        }
+      : null
+    this.post({ type: "song", seed: Math.random(), song: info })
+    this.lyricsAsked = !track || track.info.isStream || !this.opts.loadLyrics
+    if (this.active) this.askLyrics()
+  }
+
+  /** Looks the current song's lyrics up, once; the worker gets them when they arrive. */
+  private askLyrics() {
+    const track = this.song
+    const load = this.opts.loadLyrics
+    if (this.lyricsAsked || !track || !load || this.closed) return
+    this.lyricsAsked = true
+    const id = this.songId
+    const abort = new AbortController()
+    this.lyricsAbort = abort
+    load(track, abort.signal)
+      .catch(() => null)
+      .then((lyrics) => {
+        if (abort.signal.aborted || id !== this.songId) return
+        this.lyricsAbort = null
+        this.opts.log?.(lyrics ? `visualizer: lyrics timed by ${lyrics.mode}, ${lyrics.lines.length} lines` : "visualizer: no timed lyrics")
+        this.post({ type: "lyrics", id, lyrics })
+      })
   }
 
   async close() {
     if (this.closed) return
     this.post({ type: "stop" })
     this.closed = true
+    this.lyricsAbort?.abort()
     clearInterval(this.feedbackTimer)
     clearTimeout(this.idleTimer)
     // Let the worker stop ffmpeg and exit by itself; terminate if it takes too long.

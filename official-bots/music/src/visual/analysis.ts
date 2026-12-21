@@ -111,6 +111,14 @@ export function bandHz(b: number, count = BAND_COUNT) {
 
 const toLevel = (amp: number) => Math.min(1, Math.max(0, (20 * Math.log10(amp + 1e-9) - DB_FLOOR) / -DB_FLOOR))
 
+/**
+ * The animation constants were tuned at 60 frames a second. These convert a
+ * per-frame decay factor `k` or smoothing step `a` to a step of `dt` seconds,
+ * so the look doesn't change with the frame rate.
+ */
+export const decay = (k: number, dt: number) => k ** (dt * 60)
+export const ease = (a: number, dt: number) => 1 - (1 - a) ** (dt * 60)
+
 export class Analyzer {
   private readonly ring = new Float32Array(RING_SIZE)
   /** Mono samples pushed so far (the sample index after the newest one). */
@@ -127,8 +135,21 @@ export class Analyzer {
   private readonly waveform = new Float32Array(WAVEFORM_SIZE)
   private fluxHistory: number[] = []
   private sinceBeat = Infinity
+  private readonly attack: number
+  private readonly release: number
+  /** About a second of flux history, the shortest gap between beats (200 ms) and the history needed first, in calls. */
+  private readonly historyCalls: number
+  private readonly beatGapCalls: number
+  private readonly minHistory: number
 
-  constructor() {
+  /** `fps`: how often `features` is called (the frame rate). */
+  constructor(fps = 60) {
+    const dt = 1 / fps
+    this.attack = ease(0.7, dt)
+    this.release = ease(0.12, dt)
+    this.historyCalls = Math.max(10, Math.round(fps))
+    this.beatGapCalls = Math.max(1, Math.round(0.2 * fps))
+    this.minHistory = Math.max(3, Math.round(fps / 6))
     for (let i = 0; i < FFT_SIZE; i++) this.hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1))
     for (let b = 0; b < BAND_COUNT; b++) {
       const f = bandHz(b)
@@ -200,7 +221,7 @@ export class Analyzer {
       let peak = 0
       for (let k = lo; k <= hi; k++) peak = Math.max(peak, this.levels[k]!)
       const prev = this.smoothed[b]!
-      this.smoothed[b] = peak > prev ? prev + (peak - prev) * 0.7 : prev + (peak - prev) * 0.12
+      this.smoothed[b] = peak > prev ? prev + (peak - prev) * this.attack : prev + (peak - prev) * this.release
       const group = this.bandOf[b]!
       sums[group] += this.smoothed[b]!
       counts[group]++
@@ -221,21 +242,21 @@ export class Analyzer {
     }
   }
 
-  /** An onset: flux above mean + 1.5σ of about the last second, at most every 200 ms (at 60 calls/s). */
+  /** An onset: flux above mean + 1.5σ of about the last second, at most every 200 ms. */
   private detectBeat(flux: number, rms: number): boolean {
     const h = this.fluxHistory
     let beat = false
     this.sinceBeat++
-    if (h.length >= 10 && rms > 0.01) {
+    if (h.length >= this.minHistory && rms > 0.01) {
       const mean = h.reduce((a, b) => a + b, 0) / h.length
       const sd = Math.sqrt(h.reduce((a, b) => a + (b - mean) ** 2, 0) / h.length)
-      if (flux > mean + 1.5 * sd + 0.005 && this.sinceBeat >= 12) {
+      if (flux > mean + 1.5 * sd + 0.005 && this.sinceBeat >= this.beatGapCalls) {
         beat = true
         this.sinceBeat = 0
       }
     }
     h.push(flux)
-    if (h.length > 60) h.shift()
+    if (h.length > this.historyCalls) h.shift()
     return beat
   }
 

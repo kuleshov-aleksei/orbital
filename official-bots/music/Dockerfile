@@ -2,7 +2,24 @@
 #   docker build -f official-bots/music/Dockerfile official-bots
 # Node runs the TypeScript sources directly (type stripping); tsc only checks.
 # Debian slim, not Alpine: @livekit/rtc-node ships glibc binaries.
+
+# The visualizer's lyrics fonts (Skia finds them in the system font folder):
+# Montserrat ExtraBold and SemiBold (SIL OFL, Latin and Cyrillic), and DejaVu
+# Sans Bold for the letters Montserrat lacks (Greek and more). Only
+# these three files, not the packages' 25 MB.
+FROM node:26.13.0-trixie-slim AS fonts
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-montserrat fonts-dejavu-core \
+ && mkdir /fonts \
+ && cp /usr/share/fonts/truetype/montserrat/Montserrat-ExtraBold.ttf \
+       /usr/share/fonts/truetype/montserrat/Montserrat-SemiBold.ttf \
+       /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+       /usr/share/doc/fonts-montserrat/copyright /fonts/ \
+ && rm -rf /var/lib/apt/lists/*
+
 FROM node:26.13.0-trixie-slim AS build
+# The visualization tests draw text.
+COPY --from=fonts /fonts /usr/share/fonts/truetype/orbital
 RUN npm install -g pnpm@12.18.0
 WORKDIR /app
 COPY music/package.json music/pnpm-lock.yaml ./
@@ -33,6 +50,7 @@ RUN chmod 644 /etc/apt/keyrings/jellyfin.asc \
  && apt-get install -y --no-install-recommends "jellyfin-ffmpeg8=${JELLYFIN_FFMPEG_VERSION}" \
  && rm -rf /var/lib/apt/lists/*
 ENV FFMPEG_PATH=/usr/lib/jellyfin-ffmpeg/ffmpeg
+COPY --from=fonts /fonts /usr/share/fonts/truetype/orbital
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
