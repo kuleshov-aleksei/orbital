@@ -1,0 +1,28 @@
+# Production override for the Orange Pi 5 Pro (RK3588S, Rockchip vendor
+# kernel): the music bot's visualizer encodes H.264 with the Rockchip MPP
+# hardware encoder (h264_rkmpp) instead of libx264. Enable it in
+# /opt/orbital/.env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.music-rkmpp.yml
+#   MUSIC_VIDEO_GID=<getent group video | cut -d: -f3>
+#   MUSIC_RENDER_GID=<getent group render | cut -d: -f3>
+# The device nodes are root:video / root:render 660 and the bot runs as
+# nobody, so it joins those two groups; everything else stays locked down
+# (read-only, no capabilities, no new privileges). See docs/DEPLOYMENT.md.
+services:
+  bot-music:
+    environment:
+      - VISUALIZER_ENCODER=${MUSIC_VISUALIZER_ENCODER:-h264_rkmpp}
+    devices:
+      - /dev/mpp_service
+      - /dev/rga
+      - /dev/dri
+      - /dev/dma_heap
+    group_add:
+      - "${MUSIC_VIDEO_GID:?set MUSIC_VIDEO_GID (getent group video)}"
+      - "${MUSIC_RENDER_GID:?set MUSIC_RENDER_GID (getent group render)}"
+    deploy:
+      resources:
+        limits:
+          # Skia rendering + piping 1080p60 frames; the encoding itself is in hardware.
+          cpus: "2"
+          memory: 1024M

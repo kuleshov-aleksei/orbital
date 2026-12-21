@@ -156,6 +156,12 @@ services:
       ORBITAL_BOT_TOKEN: ${MUSIC_BOT_TOKEN:-}
       NODELINK_URL: http://nodelink:3000
       NODELINK_PASSWORD: ${NODELINK_PASSWORD:-}
+      # The visualizer encodes with libx264 here; `make bots-up` adds
+      # docker-compose.dev.nvenc.yml (NVENC) when Docker has the NVIDIA runtime.
+      VISUALIZER: ${MUSIC_VISUALIZER:-0}
+      VISUALIZER_SIZE: ${MUSIC_VISUALIZER_SIZE:-1920x1080}
+      VISUALIZER_BITRATE: ${MUSIC_VISUALIZER_BITRATE:-8000000}
+      VISUALIZER_ENCODER: ${MUSIC_VISUALIZER_ENCODER:-libx264}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -171,8 +177,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1"
-          memory: 512M
+          cpus: "2"
+          memory: 1024M
           # rtc-node's runtime starts a thread per host CPU.
           pids: 256
 

@@ -2,20 +2,30 @@
 // then @livekit/rtc-node publishes one stereo audio track with source
 // microphone (people get their usual per-user volume slider). The bot never
 // subscribes: it asks for no listen_voice, so people see it as deafened.
+// With a visualizer configured it also publishes a screen share that draws
+// the music (src/visual/); without the screenshare permission it plays
+// audio only.
 
 import {
   AudioFrame,
   AudioSource,
   DisconnectReason,
   LocalAudioTrack,
+  LocalVideoTrack,
   Room,
+  type VideoSource,
   RoomEvent,
   TrackPublishOptions,
   TrackSource,
+  VideoCodec,
 } from "@livekit/rtc-node"
 import { CHANNELS, SAMPLE_RATE } from "./nodelink.ts"
 import { SAMPLES_PER_FRAME, type AudioOut } from "./player.ts"
 import { errText, type OrbitalBot } from "./orbital.ts"
+import { VideoEncoderBackend } from "@livekit/rtc-ffi-bindings"
+import { isFfmpegEncoder, type EncoderName } from "./visual/encoder.ts"
+import { Visualizer } from "./visual/visualizer.ts"
+import type { RenderStats } from "./visual/worker.ts"
 
 /** Audio buffered in LiveKit's source: small, so skip and pause act fast. */
 const QUEUE_MS = 200
@@ -30,6 +40,25 @@ export interface Voice {
   leave(): Promise<void>
   /** The server already took the bot out: drop the connection, no DELETE. Returns the room it was in. */
   drop(): Promise<string | null>
+  /** A new song started (the visualizer picks a new look). */
+  nextSong?(): void
+}
+
+/** The screen share visualizer's settings; absent means audio only. */
+export interface VisualSettings {
+  width: number
+  height: number
+  fps: number
+  /** Video bitrate, bits/s. */
+  maxBitrate: number
+  /** Who encodes: an ffmpeg H.264 encoder (falls back to libx264 if it doesn't work here) or `webrtc` (rtc-node's VP8). */
+  encoder: EncoderName
+  /** The ffmpeg binary. */
+  ffmpeg: string
+  /** Seconds between keyframes (ffmpeg encoders). */
+  gopSeconds: number
+  /** Render stats every 5 s (default: a log line). */
+  onStats?: (stats: RenderStats) => void
 }
 
 export interface VoiceEvents {
@@ -54,13 +83,16 @@ export class LiveKitVoice implements Voice {
   private readonly events: VoiceEvents
   private room: Room | null = null
   private source: AudioSource | null = null
+  private visualizer: Visualizer | null = null
+  private readonly visual: VisualSettings | null
   private current: string | null = null
   /** Bumped on every join/leave, so a stale reconnect loop stops. */
   private generation = 0
 
-  constructor(bot: OrbitalBot, events: VoiceEvents) {
+  constructor(bot: OrbitalBot, events: VoiceEvents, visual: VisualSettings | null = null) {
     this.bot = bot
     this.events = events
+    this.visual = visual
   }
 
   get roomId() {
@@ -85,6 +117,10 @@ export class LiveKitVoice implements Voice {
       }
       throw err
     }
+  }
+
+  nextSong() {
+    this.visualizer?.nextSong()
   }
 
   async leave() {
@@ -151,7 +187,61 @@ export class LiveKitVoice implements Voice {
       }
       void this.reconnect(roomId, gen)
     })
-    this.events.onOutput(output(source))
+    this.events.onOutput(output(source, () => this.visualizer))
+    // Audio plays already; the visualizer joins when its encoder is ready.
+    void this.publishVisualizer(room, gen)
+  }
+
+  /** Publishes the visualizer as a screen share. Off, no working encoder or not allowed: audio only. */
+  private async publishVisualizer(room: Room, gen: number) {
+    const v = this.visual
+    if (!v) return
+    const log = (line: string) => this.bot.log(line)
+    const visualizer = await Visualizer.create({
+      width: v.width,
+      height: v.height,
+      fps: v.fps,
+      bitrate: v.maxBitrate,
+      gopSeconds: v.gopSeconds,
+      encoder: v.encoder,
+      ffmpeg: v.ffmpeg,
+      delayMs: QUEUE_MS,
+      log,
+      onStats: v.onStats,
+    }).catch((err: unknown) => {
+      log(`visualizer failed to start: ${errText(err)}`)
+      return null
+    })
+    if (!visualizer) {
+      log("visualizer: no working encoder; playing audio only")
+      return
+    }
+    // The bot left or moved while the encoder was being probed.
+    const stale = () => this.room !== room || this.generation !== gen
+    if (stale()) return void (await visualizer.close())
+    try {
+      const track = LocalVideoTrack.createVideoTrack("visualizer", visualizer.source as VideoSource)
+      const preEncoded = isFfmpegEncoder(visualizer.encoder)
+      const opts = new TrackPublishOptions({
+        source: TrackSource.SOURCE_SCREENSHARE,
+        // H.264 straight from ffmpeg, or VP8 from rtc-node's own encoder.
+        videoCodec: preEncoded ? VideoCodec.H264 : VideoCodec.VP8,
+        // Pre-encoded frames need the passthrough "encoder"; without it the
+        // track gets a real one that never sees a raw frame, and sends nothing.
+        ...(preEncoded ? { videoEncoder: VideoEncoderBackend.ENCODER_BACKEND_PRE_ENCODED } : {}),
+        // One layer: simulcast would encode three (and can't split a pre-encoded stream).
+        simulcast: false,
+        videoEncoding: { maxFramerate: v.fps, maxBitrate: BigInt(v.maxBitrate) },
+      })
+      await room.localParticipant!.publishTrack(track, opts)
+    } catch (err) {
+      log(`visualizer not published (does the bot have the screenshare permission?): ${errText(err)}`)
+      await visualizer.close()
+      return
+    }
+    if (stale()) return void (await visualizer.close())
+    this.visualizer = visualizer
+    log(`visualizer: ${v.width}x${v.height} at ${v.fps} fps, ${visualizer.encoder}`)
   }
 
   /** LiveKit dropped us: ask for a new token (it keeps the bot in the room) and connect again. */
@@ -179,8 +269,11 @@ export class LiveKitVoice implements Voice {
   private async teardown() {
     const room = this.room
     const source = this.source
+    const visualizer = this.visualizer
     this.room = null
     this.source = null
+    this.visualizer = null
+    if (visualizer) await visualizer.close()
     if (room) await room.disconnect().catch(() => {})
     if (source) await source.close().catch(() => {})
   }
@@ -196,10 +289,14 @@ export function isLoopback(url: string): boolean {
   }
 }
 
-function output(source: AudioSource): AudioOut {
+function output(source: AudioSource, visualizer: () => Visualizer | null): AudioOut {
   return {
-    write: (frame) => source.captureFrame(new AudioFrame(frame, SAMPLE_RATE, CHANNELS, SAMPLES_PER_FRAME)),
+    write: async (frame) => {
+      await source.captureFrame(new AudioFrame(frame, SAMPLE_RATE, CHANNELS, SAMPLES_PER_FRAME))
+      visualizer()?.tap(frame)
+    },
     clear: () => {
+      visualizer()?.clear()
       // Throws once the source is closed (after a leave or a drop): nothing to clear then.
       try {
         source.clearQueue()

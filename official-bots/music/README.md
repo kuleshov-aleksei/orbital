@@ -23,6 +23,8 @@ Plays music into voice rooms. `/play <search or link>` joins the voice room of t
 
 `connect` and `speak` never reach a bot through `@everyone` ([BOTS.md §7.9](../../docs/specs/BOTS.md)): ask for them when creating the bot, or grant them per room with an overwrite.
 
+The visualizer (experimental, off by default) also needs `screenshare`. Without it the bot logs that the visualizer wasn't published and plays audio only.
+
 ## Environment
 
 | Variable | Default | |
@@ -31,6 +33,13 @@ Plays music into voice rooms. `/play <search or link>` joins the voice room of t
 | `ORBITAL_BOT_TOKEN` | | The bot token. Compose passes `MUSIC_BOT_TOKEN` from `.env`. Empty: the bot logs why and idles |
 | `NODELINK_URL` | `http://nodelink:3000` | NodeLink |
 | `NODELINK_PASSWORD` | | NodeLink's server password, shared with the `nodelink` service (`NODELINK_PASSWORD` in `.env`). Empty: the bot idles |
+| `VISUALIZER` | `0` | `1` streams a music visualization as the bot's screen share (compose: `MUSIC_VISUALIZER`) |
+| `VISUALIZER_SIZE` | `1920x1080` | Its size, `WIDTHxHEIGHT` (compose: `MUSIC_VISUALIZER_SIZE`) |
+| `VISUALIZER_FPS` | `60` | Its frame rate |
+| `VISUALIZER_BITRATE` | `8000000` | Its bitrate, bits/s (compose: `MUSIC_VISUALIZER_BITRATE`) |
+| `VISUALIZER_ENCODER` | `libx264` | `h264_rkmpp`, `h264_nvenc`, `libx264` or `webrtc` (see below; compose: `MUSIC_VISUALIZER_ENCODER`, set by the overrides) |
+| `VISUALIZER_GOP_S` | `1` | Seconds between keyframes: the longest a new viewer waits for a picture |
+| `FFMPEG_PATH` | image: `/usr/lib/jellyfin-ffmpeg/ffmpeg` | The ffmpeg binary |
 
 The LiveKit URL comes from the server (`POST /rooms/{id}/voice`): it is `LIVEKIT_BOT_URL` if set, else `LIVEKIT_URL`. The bot's container must reach it. In production LiveKit runs on the host network, so either the public `wss://` URL works, or set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host, as seen from `orbital-network`). In dev, set `LIVEKIT_BOT_URL=ws://host.docker.internal:7880`.
 
@@ -46,6 +55,22 @@ The LiveKit URL comes from the server (`POST /rooms/{id}/voice`): it is `LIVEKIT
 - **Pacing:** the bot reads PCM no faster than LiveKit's 200 ms source queue drains, so the NodeLink stream is read at real time.
 - **Pause** stops reading; the held stream survives a few minutes. After 4 minutes the bot drops it and reopens it at the position on `/resume` (slow on long tracks: NodeLink seeks ~0.5 s per minute of position).
 - **Broken streams:** NodeLink sometimes closes a long track early. Unless the position is within 3 s of the end, the bot reopens it there (twice at most), then skips the song.
+- **Visualizer** (`src/visual/`, with `VISUALIZER=1`): every 20 ms frame the bot writes is also posted to a worker thread. The worker keeps the last ~1.4 s of audio and runs a 60 fps clock. For each frame it analyses the audio at the listeners' playhead (written minus the 200 ms queue) with `analysis.ts`, the step every visualization shares: an FFT over a 2048-sample Hann window, giving 64 log-spaced bands, bass/mid/treble, RMS, spectral flux, beats, and a zero-crossing-aligned waveform. It then draws one visualization with Skia (`@napi-rs/canvas`) and pipes the RGBA pixels to ffmpeg, which encodes H.264 (`encoder.ts`). The access units come back on ffmpeg's stdout (`annexb.ts` splits them), and the main thread hands them to LiveKit through a pre-encoded source (`encoded-source.ts`), published as a screen share. LiveKit sends them without re-encoding. Each song picks a visualization and palette (`visualizations.ts`; one so far, `waveform.ts`). Late frames are skipped, never queued; so is a frame ffmpeg isn't ready for.
+
+### Visualizer encoders
+
+| `VISUALIZER_ENCODER` | Where | Notes |
+|---|---|---|
+| `h264_rkmpp` | Production, Orange Pi 5 Pro (RK3588S) | Rockchip MPP hardware encoder; takes the RGBA frames directly. Needs the Rockchip vendor kernel (`/dev/mpp_service`) and `docker/docker-compose.music-rkmpp.yml` (devices, groups, 2 CPUs) |
+| `h264_nvenc` | Dev machine with an NVIDIA GPU | NVENC; needs the NVIDIA Container Toolkit. `make bots-up` adds `docker-compose.dev.nvenc.yml` when Docker has the `nvidia` runtime |
+| `libx264` | Anywhere (default, fallback) | Software. 720p60 takes ~1.3 cores, 1080p60 ~1.8 cores and drops frames |
+| `webrtc` | Comparison only | rtc-node's own software VP8 encoder (raw frames in, no ffmpeg) |
+
+At startup the bot test-encodes a few frames with the configured encoder (once per process). If it fails (no GPU or devices, a driver mismatch), the bot logs ffmpeg's error and uses `libx264`; if that fails too, it plays audio only.
+
+The pre-encoded source uses the FFI of `@livekit/rtc-ffi-bindings`, which rtc-node 1.2.4 doesn't wrap yet. The bindings are pinned to the exact version rtc-node depends on (a test checks it), so only one native module loads. **When upgrading rtc-node, pin the bindings to its new dependency**, then run `make visual-check`.
+
+ffmpeg comes from [jellyfin-ffmpeg](https://github.com/jellyfin/jellyfin-ffmpeg) (repo.jellyfin.org, version pinned in the Dockerfile): the one build with Rockchip MPP, NVENC and libx264 on both arm64 and amd64. Like NodeLink, it is a separate program the bot runs.
 - **Reconnects:** LiveKit drops are retried with a new token. A kick, the room deleted or losing `connect` stops the music. After a gateway reconnect the server has taken the bot out of voice; it rejoins the same room and goes on.
 
 ## NodeLink hardening (both compose files)
@@ -71,3 +96,13 @@ The music services named above (through NodeLink), and `cipher.kikkia.dev`, a th
 Tests: `pnpm test` and `pnpm run typecheck` here, or `make test-official-bots` / `make lint`. They use a fake NodeLink, a fake Orbital API and a fake voice connection; nothing calls a real service.
 
 Live media check: `make music-check` (needs the dev LiveKit running and internet access). It starts a throwaway NodeLink from the dev compose service and runs `scripts/media-check.ts`: the bot's own voice, player and NodeLink code against the real LiveKit, with a listener that checks real-time pacing, pause, resume, skip and leaving. The Orbital API is faked, so it needs no backend. Run it after changing `src/voice.ts`, `src/player.ts` or the rtc-node version: the unit tests can't see that layer.
+
+Visualizer check: `make visual-check` (same needs). It builds the bot image and runs the bot side (`scripts/visual-check.ts --role bot`) in it, with the production limits (2 CPUs, 512 MB, read-only, as `nobody`). A listener in a second process measures the frames it receives, checks it decodes H.264, and saves three frames as PNG (the path is printed). Both print the WebRTC encoder and decoder stats. The check fails if the bot fell back to another encoder than the one asked for.
+
+| Machine | Command |
+|---|---|
+| Dev with an NVIDIA GPU | `make visual-check` (picks NVENC when Docker has the `nvidia` runtime) |
+| Orange Pi 5 Pro | `VISUAL_CHECK_DEVICES=rkmpp make visual-check` (adds the MPP devices and the `video`/`render` groups) |
+| No GPU | `make visual-check` (libx264) |
+
+Other settings: `VISUALIZER_SIZE`, `VISUALIZER_BITRATE`, `VISUALIZER_ENCODER`, `VISUAL_CHECK_CPUS`, `VISUAL_CHECK_SECONDS`, e.g. `VISUALIZER_SIZE=1280x720 make visual-check`.

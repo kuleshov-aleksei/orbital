@@ -130,6 +130,10 @@ jobs:
         run: |
           # Copy deploy-specific compose file and substitute version
           sed "s/\${VERSION}/${{ env.VERSION }}/g" docker/docker-compose.deploy.yml > /opt/orbital/docker-compose.yml
+          # Opt-in override for the Orange Pi's hardware video encoder (music
+          # bot visualizer); used only when /opt/orbital/.env lists it in
+          # COMPOSE_FILE (docs/DEPLOYMENT.md).
+          cp docker/docker-compose.music-rkmpp.yml /opt/orbital/docker-compose.music-rkmpp.yml
       
       - name: Deploy
         run: |

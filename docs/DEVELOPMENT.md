@@ -39,6 +39,13 @@ The development defaults point at the containers below, so each feature works on
 
 Each one has a matching `*-down` command. Without a service, its feature turns itself off.
 
+**Official bots** run in Docker against `make dev`: `make bots-up` / `make bots-down` (tokens from `.env`, see each bot's README). The music bot's visualizer (`MUSIC_VISUALIZER=1`) encodes 1080p60 H.264 with ffmpeg:
+
+- **NVIDIA GPU** (the dev machine): install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and check that `docker info | grep -i runtimes` lists `nvidia`. `make bots-up` then adds `docker-compose.dev.nvenc.yml`, and the bot encodes with NVENC. Blackwell cards (RTX 50xx) need driver 570 or newer.
+- **No GPU**, or `BOTS_GPU=none make bots-up`: libx264 in software, about 1.3 cores at 720p60 (`MUSIC_VISUALIZER_SIZE=1280x720`). 1080p60 is too much for software.
+
+`make visual-check` measures it the same way (see [official-bots/music/README.md](../official-bots/music/README.md)).
+
 ## Commands
 
 | Command | Description |

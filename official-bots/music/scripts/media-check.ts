@@ -4,21 +4,18 @@
 // covers what the unit tests can't: rtc-node, pacing, pause, skip, leave.
 // The Orbital side is faked (tokens are minted here), so no backend is needed.
 // Calls the real YouTube through NodeLink: a manual check, never a unit test.
-import { createHmac } from "node:crypto"
 import { AudioStream, Room, RoomEvent, TrackKind, dispose, type RemoteTrack } from "@livekit/rtc-node"
 import { NodeLink } from "../src/nodelink.ts"
 import { Player } from "../src/player.ts"
 import { LiveKitVoice } from "../src/voice.ts"
 import type { OrbitalBot } from "../src/orbital.ts"
+import { LIVEKIT_URL, livekitToken } from "./livekit-token.ts"
 
 const env = (name: string, fallback?: string) => {
   const v = process.env[name] ?? fallback
   if (v === undefined) throw new Error(`${name} is not set`)
   return v
 }
-const LIVEKIT_URL = env("LIVEKIT_URL", "ws://127.0.0.1:7880")
-const KEY = env("LIVEKIT_API_KEY", "dev_key")
-const SECRET = env("LIVEKIT_API_SECRET", "this_is_a_development_secret_key_32chars")
 const NODELINK_URL = env("NODELINK_URL")
 const NODELINK_PASSWORD = env("NODELINK_PASSWORD")
 const QUERY = env("MUSIC_CHECK_QUERY", "lofi hip hop beat")
@@ -28,13 +25,7 @@ const t0 = Date.now()
 const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} s] ${s}`)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** A LiveKit access token (HS256), as the backend mints them. */
-function token(identity: string, grant: Record<string, unknown>) {
-  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url")
-  const now = Math.floor(Date.now() / 1000)
-  const body = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ iss: KEY, sub: identity, nbf: now - 10, exp: now + 600, video: { room: ROOM, roomJoin: true, ...grant } })}`
-  return `${body}.${createHmac("sha256", SECRET).update(body).digest("base64url")}`
-}
+const token = (identity: string, grant: Record<string, unknown>) => livekitToken(ROOM, identity, grant)
 
 // ---- listener: seconds of audio received, and seconds with sound in them ----
 /** A frame quieter than this (RMS of 16-bit samples) counts as silence. */
@@ -124,7 +115,8 @@ try {
   player.skip()
   await sleep(4_000)
   const skipped = measure("4 s after skip")
-  check("skip moves to the next song", started !== before && skipped.sound > 2)
+  // Only some sound: the next song may open with a quiet intro.
+  check("skip moves to the next song (it changed, audio flows, some sound)", started !== before && skipped.secs > 3 && skipped.sound > 0.5)
 
   await voice.leave()
   await sleep(1_500)

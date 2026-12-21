@@ -72,7 +72,10 @@ export class MusicBot {
     this.player = new Player(
       source,
       {
-        onStart: (item) => this.announceStart(item),
+        onStart: (item) => {
+          this.voice.nextSong?.()
+          this.announceStart(item)
+        },
         onIdle: () => this.scheduleIdleLeave(),
         onFailed: (item, err) => this.announceFailure(item, err),
       },

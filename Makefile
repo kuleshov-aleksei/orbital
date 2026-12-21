@@ -1,4 +1,4 @@
-.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots test-official-bots lint-official-bots bots-up bots-down music-check screenshots-seed ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
+.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots test-official-bots lint-official-bots bots-up bots-down music-check visual-check screenshots-seed ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
 
 # Default target
 help:
@@ -22,6 +22,7 @@ help:
 	@echo "  test-official-bots - Unit tests of the official bots (official-bots/)"
 	@echo "  bots-up / bots-down - Build and start / stop the official bots against make dev"
 	@echo "  music-check        - Live media check of the music bot (NodeLink + dev LiveKit)"
+	@echo "  visual-check       - Live check of the music bot's 60 fps screen share visualizer"
 	@echo "  screenshots-seed  - Seeded demo server for screenshots on a throwaway backend (frontend on :3090)"
 	@echo "  meili-up          - Start the dev Meilisearch container (text channels)"
 	@echo "  meili-down        - Stop the dev Meilisearch container"
@@ -299,17 +300,28 @@ lint-official-bots:
 	@for m in $(OFFICIAL_NODE_BOTS); do echo "Typechecking $$m..."; (cd $$m && pnpm run typecheck) || exit 1; done
 
 # Builds and starts the official bots against `make dev` (tokens from .env).
+# The music bot's visualizer encodes with NVENC when Docker has the NVIDIA
+# runtime (docker-compose.dev.nvenc.yml), else libx264. BOTS_GPU=none forces
+# libx264.
+BOTS_COMPOSE = -f docker-compose.dev.yml $(if $(filter none,$(BOTS_GPU)),,$(if $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo yes),-f docker-compose.dev.nvenc.yml))
+
 bots-up:
-	docker-compose -f docker-compose.dev.yml --profile bots up -d --build bot-hltb bot-music nodelink
+	@echo "Music visualizer encoder: $(if $(findstring nvenc,$(BOTS_COMPOSE)),NVENC (docker-compose.dev.nvenc.yml),libx264)"
+	docker-compose $(BOTS_COMPOSE) --profile bots up -d --build bot-hltb bot-music nodelink
 
 bots-down:
-	docker-compose -f docker-compose.dev.yml --profile bots stop bot-hltb bot-music nodelink
+	docker-compose $(BOTS_COMPOSE) --profile bots stop bot-hltb bot-music nodelink
 
 # Live media check of the music bot: a throwaway NodeLink (the dev compose
 # service) and the dev LiveKit; plays a real YouTube search. See
 # scripts/music-check.sh. Not part of CI.
 music-check:
 	@bash scripts/music-check.sh
+
+# The music bot's screen share visualizer: the bot side in a container with
+# the production limits, a listener measuring the frames. Not part of CI.
+visual-check:
+	@bash scripts/music-check.sh visual
 
 # Backend integration tests (build tag `integration`), e.g. the Meilisearch
 # engine. Not part of PR CI; each test uses its own throwaway index.

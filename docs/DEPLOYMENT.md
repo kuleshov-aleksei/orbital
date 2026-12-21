@@ -53,6 +53,21 @@ The music bot ([official-bots/music/README.md](../official-bots/music/README.md)
 2. In `/opt/orbital/.env`: `COMPOSE_PROFILES=music`, `MUSIC_BOT_TOKEN=<token>` and `NODELINK_PASSWORD=<openssl rand -hex 32>`. The bot's container must reach LiveKit at the URL the backend hands bots: the public `wss://` URL works; to stay inside the host, set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host on `orbital-network`, where LiveKit listens with host networking).
 3. `docker compose up -d` (the next deploy keeps them running, as it reads `COMPOSE_PROFILES` from `.env`).
 
+**Visualizer on the Orange Pi 5 Pro** (optional, experimental): the bot streams a music visualization as its screen share, 1080p60 H.264 encoded by the RK3588S's hardware encoder.
+
+1. The host needs the Rockchip vendor kernel (5.10 or 6.1, `uname -r` ends in `-rockchip`), which provides `/dev/mpp_service`, `/dev/rga`, `/dev/dri` and `/dev/dma_heap`. Mainline kernels don't have MPP.
+2. Give the bot the `screenshare` permission as well (in its role, or per room).
+3. In `/opt/orbital/.env`:
+   ```
+   MUSIC_VISUALIZER=1
+   COMPOSE_FILE=docker-compose.yml:docker-compose.music-rkmpp.yml
+   MUSIC_VIDEO_GID=<getent group video | cut -d: -f3>
+   MUSIC_RENDER_GID=<getent group render | cut -d: -f3>
+   ```
+   The deploy copies `docker/docker-compose.music-rkmpp.yml` next to the compose file. It gives bot-music those four devices, adds it to the two groups (the device nodes are `root:video`/`root:render` 660; the bot runs as `nobody`) and allows 2 CPUs. It stays read-only, with no capabilities.
+4. `docker compose up -d bot-music`. The log should show `visualizer: 1920x1080 at 60 fps, h264_rkmpp`. If it says `using libx264 instead of h264_rkmpp`, the encoder didn't start (missing device or group). The bot then encodes in software, which needs more than its 2 CPUs at 1080p60.
+5. To measure it on the host: `VISUAL_CHECK_DEVICES=rkmpp make visual-check` (needs a repo checkout and the dev LiveKit).
+
 ## Reverse proxy (Traefik)
 
 Traffic is split:

@@ -3,6 +3,11 @@
 //   ORBITAL_BOT_TOKEN  the approved bot's token (never logged)
 //   NODELINK_URL       NodeLink (default http://nodelink:3000)
 //   NODELINK_PASSWORD  NodeLink's server password
+//   VISUALIZER         1 to stream a music visualization as a screen share (needs screenshare)
+//   VISUALIZER_SIZE    its size, WIDTHxHEIGHT (default 1280x720); VISUALIZER_FPS (default 60)
+//   VISUALIZER_BITRATE its bitrate, bits/s (default 8000000)
+//   VISUALIZER_ENCODER h264_rkmpp | h264_nvenc | libx264 (default) | webrtc; falls back to libx264
+//   VISUALIZER_GOP_S   seconds between keyframes (default 1); FFMPEG_PATH the ffmpeg binary
 // A missing setting or a fatal gateway close parks the bot until SIGTERM
 // (official-bots/README.md rule 6): exiting would make Docker restart it in a loop.
 
@@ -10,7 +15,8 @@ import { dispose } from "@livekit/rtc-node"
 import { MusicBot, COMMANDS } from "./music.ts"
 import { NodeLink } from "./nodelink.ts"
 import { OrbitalBot, type Interaction, type Ready, type VoiceStateUpdate } from "./orbital.ts"
-import { LiveKitVoice } from "./voice.ts"
+import { FFMPEG_ENCODERS, isFfmpegEncoder, type EncoderName } from "./visual/encoder.ts"
+import { LiveKitVoice, type VisualSettings } from "./voice.ts"
 
 const version = process.env.VERSION ?? "dev"
 const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
@@ -27,6 +33,22 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 }
 // Keep the process alive while parked.
 setInterval(() => {}, 1 << 30)
+
+/** The visualizer settings from the environment, or null when it is off. */
+function visualSettings(): VisualSettings | null {
+  if (process.env.VISUALIZER !== "1") return null
+  const size = /^(\d{3,4})x(\d{3,4})$/.exec(process.env.VISUALIZER_SIZE ?? "1920x1080")
+  // Even sizes: encoders work on 4:2:0 frames.
+  const width = size ? Number(size[1]) & ~1 : 1920
+  const height = size ? Number(size[2]) & ~1 : 1080
+  const fps = Math.min(60, Math.max(10, Number(process.env.VISUALIZER_FPS ?? 60) || 60))
+  const maxBitrate = Math.min(20_000_000, Math.max(500_000, Number(process.env.VISUALIZER_BITRATE ?? 8_000_000) || 8_000_000))
+  const wanted = process.env.VISUALIZER_ENCODER ?? "libx264"
+  const encoder: EncoderName = isFfmpegEncoder(wanted) || wanted === "webrtc" ? wanted : "libx264"
+  if (encoder !== wanted) log(`VISUALIZER_ENCODER=${wanted} is not one of ${[...FFMPEG_ENCODERS, "webrtc"].join(", ")}; using libx264`)
+  const gopSeconds = Math.min(10, Math.max(0.5, Number(process.env.VISUALIZER_GOP_S ?? 1) || 1))
+  return { width, height, fps, maxBitrate, encoder, gopSeconds, ffmpeg: process.env.FFMPEG_PATH ?? "ffmpeg" }
+}
 
 const token = process.env.ORBITAL_BOT_TOKEN ?? ""
 const nodelinkPassword = process.env.NODELINK_PASSWORD ?? ""
@@ -49,7 +71,7 @@ if (!token) {
   const voice = new LiveKitVoice(bot, {
     onOutput: (out) => music?.setOutput(out),
     onLost: () => music?.onVoiceLost(),
-  })
+  }, visualSettings())
   music = new MusicBot(bot, voice, nodelink)
   const m = music
 

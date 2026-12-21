@@ -1,6 +1,6 @@
 # Audio bots in voice rooms (spec)
 
-Status: the music bot is built: [`official-bots/music`](../../official-bots/music/README.md) (Node + TypeScript, `@livekit/rtc-node`) with NodeLink in both compose files. The engine test is done (§5); the platform side (§6) too: bots can join voice ([BOTS.md §7.9](BOTS.md)).
+Status: the music bot is built: [`official-bots/music`](../../official-bots/music/README.md) (Node + TypeScript, `@livekit/rtc-node`) with NodeLink in both compose files. A screen share visualizer MVP is in (§6a): FFT analysis, one waveform visualization, H.264 through ffmpeg (NVENC confirmed on dev; rkmpp for production still to be confirmed on the Pi). Off by default. The engine test is done (§5); the platform side (§6) too: bots can join voice ([BOTS.md §7.9](BOTS.md)).
 
 ## 1. Goal
 
@@ -105,6 +105,49 @@ Decisions so far: bot video shows as a **screen share** (SCREEN_SHARE + SCREEN_S
 5. Frontend: bot badge on voice tiles and lists; bot screen share in the usual viewer.
 6. An optional bot URL for LiveKit (e.g. `LIVEKIT_BOT_URL`) for bots on the internal network.
 7. Docs (`llms.txt`, BOTS.md §7.7), contract test (additive), `make e2e-bots` with the denied paths.
+
+## 6a. Visualizer (MVP, Dec 2026)
+
+Goal: 5–10 visualizations, a random one each song, streamed as the music bot's screen share. Built: the shared analysis step and one visualization (an animated waveform); see the music bot's README "How it works". Off by default (`MUSIC_VISUALIZER=1`).
+
+Rendering: Skia through `@napi-rs/canvas` in a worker thread. The main thread only calls `captureFrame`. Pixels go to the encoder as RGBA.
+
+Measured with `make visual-check`: bot in a container with 1 CPU and 512 MB, dev LiveKit, 25 s windows.
+
+| Setting | Rendered | Received | Frame gap p95 | Bot CPU | Bot RSS |
+|---|---|---|---|---|---|
+| 1280×720, 3 Mbps | 59.6–59.8 fps | 50–56 fps | 33 ms | 84–88 % | 275 MiB |
+| 1280×720, 8 Mbps | 58.1 fps (48 skipped) | 57.9 fps | 19 ms | 93 % | 277 MiB |
+| 1280×720, 3 Mbps, 4 CPUs | 60.0 fps | 56.6 fps | 33 ms | 86 % | 278 MiB |
+| 960×540, 4 Mbps | 60.0 fps | 59.7–60.2 fps | 18 ms | 64–70 % | 220 MiB |
+
+- **Rendering is cheap.** Analysis takes 0.1 ms and drawing about 1 ms. The pixel readback, where Skia rasterizes, then copies, takes 6–9 ms at 720p under the 1-CPU cap (2.8 ms with idle cores). `canvas.data()` buffers can't be transferred to another thread, so each frame is copied once more into a pooled buffer.
+- **The encoder sets the limit.** At 720p and 3 Mbps the encoder skips frames to stay under the cap. It encoded about 1560–1690 of about 1800 frames, with `targetBitrate` at the cap and `qualityLimitationReason` none. Nothing is lost on the way: the listener receives every frame sent. Raising the cap fixes the rate but makes the encoder need more than the one CPU. Glowing trails are costly to encode.
+- **960×540 at 4 Mbps holds 60 fps** within 1 CPU. 1280×720 at 60 fps needs either more than 1 CPU or cheaper content.
+
+**Encoding moved to ffmpeg (Dec 2026).** rtc-node's encoder can't use the Orange Pi's Rockchip MPP; it only drives NVENC and VA-API. But its FFI (`@livekit/rtc-ffi-bindings`) can publish pre-encoded frames, so ffmpeg now encodes H.264 and LiveKit sends it as is:
+
+- A `VIDEO_SOURCE_ENCODED` source takes the frames (`CaptureEncodedVideoFrameRequest`).
+- The track **must** be published with `videoEncoder: ENCODER_BACKEND_PRE_ENCODED` (plus `videoCodec: H264`, no simulcast). Without it, LiveKit accepts every frame but sends none: `framesSent` stays 0 while the viewer keeps sending PLIs. The Rust SDK's encoded pump sets that option; the docs don't mention it.
+
+Encoders:
+- `h264_rkmpp` in production (Orange Pi 5 Pro). It takes RGBA directly, and 1080p60 at 8 Mbps encodes at 195 fps in a container.
+- `h264_nvenc` on the dev machine.
+- `libx264` as the fallback.
+
+Viewers negotiate `profile-level-id=42e01f` (constrained baseline). Keyframes come every 1 s, which answers viewers' PLIs.
+
+Measured in the sandbox (x86 without a GPU, so libx264), bot container with 2 CPUs:
+
+| Setting | Sent | Received | Frame gap p95 | Encode latency p95 | Bot CPU (ffmpeg included) |
+|---|---|---|---|---|---|
+| libx264 1280×720, 8 Mbps | 59.4–59.9 fps | 54.3–58.4 fps | 20–22 ms | 40 ms | 123–128 % |
+| libx264 1920×1080, 8 Mbps | 54.8 fps (131 of 1505 frames skipped) | – | – | 36–63 ms | 184 % |
+
+- **Rendering at 1080p** takes 10–17 ms p95 for the readback (Skia rasterizing, then the copy), against a 16.7 ms frame. That is the next limit after encoding, and the one to watch on the Pi's A76 cores.
+- Software x264's uneven latency shows up as receive dips (54–58 fps); a hardware encoder shouldn't have them.
+- **NVENC confirmed** on the dev machine (RTX 5060, `make visual-check` and `make bots-up`). Still to confirm: rkmpp through the bot on the Orange Pi (`VISUAL_CHECK_DEVICES=rkmpp make visual-check`; plain ffmpeg there already encodes 1080p60 at 195 fps).
+- **Open:** in 2 of about 15 runs the received rate fell to about 12 fps for the whole run, while bot CPU dropped. The bot still rendered 60 fps. The cause is unknown (it didn't recur once the check logged RTP stats). Not seen in production yet.
 
 ## 7. Jellyfin (later)
 
