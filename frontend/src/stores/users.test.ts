@@ -169,6 +169,16 @@ describe("users store private names", () => {
     expect(store.displayName(novaId)).toBe("Nova")
   })
 
+  it("sorts people before bots", () => {
+    const store = useUsersStore()
+    store.setUsers([
+      publicUser({ id: boltId, nickname: "Aardvark Bot", is_bot: true }),
+      publicUser({ id: novaId, nickname: "Nova" }),
+    ])
+
+    expect(store.sortedUsers.map((u) => u.id)).toEqual([novaId, boltId])
+  })
+
   it("saves through the API and applies the stored name", async () => {
     vi.mocked(apiService.setUserAlias).mockResolvedValue({ user_id: novaId, name: "Star" })
     const store = useUsersStore()

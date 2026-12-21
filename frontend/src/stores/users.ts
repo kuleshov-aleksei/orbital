@@ -45,6 +45,9 @@ export const useUsersStore = defineStore("users", () => {
       // Online users come first (true > false, so we invert for descending order)
       if (a.is_online && !b.is_online) return -1
       if (!a.is_online && b.is_online) return 1
+      // People before bots within the same online status
+      if (!a.is_bot && b.is_bot) return -1
+      if (a.is_bot && !b.is_bot) return 1
       // If both have same online status, sort by the name the viewer sees
       return nameOf(a.id, a.nickname).localeCompare(nameOf(b.id, b.nickname))
     })
