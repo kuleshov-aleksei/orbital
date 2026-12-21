@@ -53,6 +53,8 @@ The music bot ([official-bots/music/README.md](../official-bots/music/README.md)
 2. In `/opt/orbital/.env`: `COMPOSE_PROFILES=music`, `MUSIC_BOT_TOKEN=<token>` and `NODELINK_PASSWORD=<openssl rand -hex 32>`. The bot's container must reach LiveKit at the URL the backend hands bots: the public `wss://` URL works; to stay inside the host, set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host on `orbital-network`, where LiveKit listens with host networking).
 3. `docker compose up -d` (the next deploy keeps them running, as it reads `COMPOSE_PROFILES` from `.env`).
 
+**Outbound proxy for NodeLink** (optional). NodeLink can't read the outbound proxy set in the admin panel, and it ignores `HTTP(S)_PROXY`. Set `NODELINK_PROXY_URL=socks5://user:pass@proxy:1080` in `.env` (an `http://` proxy works too; the value must not contain a comma, so write one in the password as `%2C`), then run `docker compose up -d nodelink`. Through it: YouTube (search, streams, the signature cipher service, captions) and the lyrics providers that have a proxy hook (LRCLIB). Still direct: Deezer lyrics, SoundCloud, Twitch, other sources and some YouTube fallbacks, plus the source checks at startup. Use `socks5://` and not `socks5h://`: NodeLink resolves host names itself. Details: [specs/AUDIO_BOTS.md §4](specs/AUDIO_BOTS.md#4-nodelink-configuration).
+
 **Visualizer on the Orange Pi 5 Pro** (optional, experimental): the bot streams a music visualization as its screen share, 1080p60 H.264 encoded by the RK3588S's hardware encoder.
 
 1. The host needs the Rockchip vendor kernel (5.10 or 6.1, `uname -r` ends in `-rockchip`), which provides `/dev/mpp_service`, `/dev/rga`, `/dev/dri` and `/dev/dma_heap`. Mainline kernels don't have MPP.

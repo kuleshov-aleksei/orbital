@@ -167,6 +167,14 @@ services:
       - NODELINK_CLUSTER_HIBERNATION_ENABLED=false
       - NODELINK_CLUSTER_WORKERS=1
       - NODELINK_SOURCES_YOUTUBE_CIPHER_URL=https://cipher.kikkia.dev/api
+      # Optional outbound proxy (NODELINK_PROXY_URL in .env, e.g.
+      # socks5://user:pass@proxy:1080; no commas in it). YouTube (search,
+      # streams, cipher) uses sources.youtube.proxies; the global pool covers
+      # some lyrics providers. Other sources still connect directly
+      # (AUDIO_BOTS.md §4). NodeLink ignores HTTP(S)_PROXY.
+      - NODELINK_SOURCES_YOUTUBE_PROXIES=${NODELINK_PROXY_URL:-[]}
+      - NODELINK_NETWORK_PROXY_ENABLED=${NODELINK_PROXY_URL:+true}
+      - NODELINK_NETWORK_PROXY_LIST=${NODELINK_PROXY_URL:-[]}
       # Sources that fetch any URL a user gives (plain HTTP, RSS feeds) or read
       # files stay off: they would reach internal services.
       - NODELINK_SOURCES_HTTP_ENABLED=false
