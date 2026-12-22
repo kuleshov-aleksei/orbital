@@ -19,6 +19,18 @@
       "allowedVersions": "<2"
     },
     {
+      "description": "Music bot: stay on the versions the livekit crate uses. Newer ones bring a second rustls provider, and the bot panics on wss:// URLs; revisit when livekit moves",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["reqwest"],
+      "allowedVersions": "<0.13"
+    },
+    {
+      "description": "Music bot: as for reqwest",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["tokio-tungstenite"],
+      "allowedVersions": "<0.30"
+    },
+    {
       "matchPackageNames": ["**"],
       "groupName": "all-dependencies",
       "automerge": false,

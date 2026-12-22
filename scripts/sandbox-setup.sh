@@ -22,7 +22,7 @@ GO_VERSION="${GO_VERSION:-1.27.5}"
 GOLANGCI_LINT_VERSION="${GOLANGCI_LINT_VERSION:-v2.16.0}"
 RUST_VERSION="${RUST_VERSION:-stable}"
 APT_PACKAGES=(gcc make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tools sqlite3 openssl curl)
-# The Rust music bot: LiveKit's crate compiles C++ with clang against the glib
+# The music bot (Rust): LiveKit's crate compiles C++ with clang against the glib
 # headers (21 or newer, and Debian's plain `clang` is 19), and Mesa draws the
 # visualizer without a GPU, with these fonts.
 CLANG_VERSION="${CLANG_VERSION:-22}"

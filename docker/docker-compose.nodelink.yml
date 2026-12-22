@@ -1,0 +1,86 @@
+# NodeLink (https://github.com/PerformanC/NodeLink, GPL-3.0, run unmodified):
+# searches and streams music for the music bot. Stands alone, for a host of its
+# own: copy this file there as docker-compose.yml, with a .env next to it:
+#   NODELINK_PASSWORD=<openssl rand -hex 32, the same as in the bot's .env>
+#   NODELINK_BIND=<this host's private address, which the bot's host reaches>
+#   NODELINK_PORT=3000        (optional)
+#   NODELINK_PROXY_URL=...    (optional, see below)
+# The bot's host then sets NODELINK_URL=http://<that address>:3000.
+# It speaks plain HTTP with a password: bind it to a LAN or VPN address, never
+# to a public one (Docker's published ports bypass ufw). See docs/DEPLOYMENT.md.
+# Pinned by digest; read docs/specs/AUDIO_BOTS.md §4 before upgrading, and keep
+# the copy in docker-compose.dev.yml in step.
+services:
+  nodelink:
+    image: ghcr.io/performanc/nodelink:3.10.0@sha256:f06901939a2408d07f94eb7450f7ddb2225875969dd37e2d4e71ce21b4976174
+    restart: unless-stopped
+    # The image's default runs `npm run start:dist` as root; this is the same
+    # command without npm, as the image's unprivileged node user.
+    entrypoint: ["node", "--dns-result-order=ipv4first", "dist/src/index.js"]
+    command: []
+    user: "1000:1000"
+    environment:
+      - NODELINK_SERVER_HOST=0.0.0.0
+      - NODELINK_SERVER_PORT=3000
+      - NODELINK_SERVER_PASSWORD=${NODELINK_PASSWORD:?set NODELINK_PASSWORD, the same as in the music bot's .env}
+      - NODELINK_API_ENABLELOADSTREAMENDPOINT=true
+      # Hibernation cuts loadstream streams after 20 min (AUDIO_BOTS.md §4).
+      - NODELINK_CLUSTER_HIBERNATION_ENABLED=false
+      - NODELINK_CLUSTER_WORKERS=1
+      - NODELINK_SOURCES_YOUTUBE_CIPHER_URL=https://cipher.kikkia.dev/api
+      # Optional outbound proxy (NODELINK_PROXY_URL in .env, e.g.
+      # socks5://user:pass@proxy:1080; no commas in it). YouTube (search,
+      # streams, cipher) uses sources.youtube.proxies; the global pool covers
+      # some lyrics providers. Other sources still connect directly
+      # (AUDIO_BOTS.md §4). NodeLink ignores HTTP(S)_PROXY.
+      - NODELINK_SOURCES_YOUTUBE_PROXIES=${NODELINK_PROXY_URL:-[]}
+      - NODELINK_NETWORK_PROXY_ENABLED=${NODELINK_PROXY_URL:+true}
+      - NODELINK_NETWORK_PROXY_LIST=${NODELINK_PROXY_URL:-[]}
+      # Sources that fetch any URL a user gives (plain HTTP, RSS feeds) or read
+      # files stay off: they would reach internal services.
+      - NODELINK_SOURCES_HTTP_ENABLED=false
+      - NODELINK_SOURCES_RSS_ENABLED=false
+      - NODELINK_SOURCES_LOCAL_ENABLED=false
+      # Services we don't use whose setup only fails or warns without an account.
+      - NODELINK_SOURCES_PANDORA_ENABLED=false
+      - NODELINK_SOURCES_YANDEXMUSIC_ENABLED=false
+      # Text-to-speech and Google Drive: not music, and each sends user text
+      # or links to another outside service. Piper is off by default; set
+      # anyway so an image upgrade can't turn it on.
+      - NODELINK_SOURCES_FLOWERY_ENABLED=false
+      - NODELINK_SOURCES_GOOGLE-TTS_ENABLED=false
+      - NODELINK_SOURCES_LAZYPYTTS_ENABLED=false
+      - NODELINK_SOURCES_PIPERTTS_ENABLED=false
+      - NODELINK_SOURCES_GOOGLEDRIVE_ENABLED=false
+      # Lyrics for the visualizer: only the timed providers we name in the
+      # bot's privacy page (/legal/bots/music). Deezer times each word,
+      # LRCLIB each line; YouTube captions come with YouTube songs.
+      - NODELINK_LYRICS_PREFERREDSOURCES=deezer,lrclib
+      - NODELINK_LYRICS_GENIUS_ENABLED=false
+      - NODELINK_LYRICS_MUSIXMATCH_ENABLED=false
+      - NODELINK_LYRICS_UNISON_ENABLED=false
+      - NODELINK_LYRICS_LRCRED_ENABLED=false
+      - NODELINK_LYRICS_LETRASMUS_ENABLED=false
+      - NODELINK_LYRICS_BILIBILI_ENABLED=false
+      - NODELINK_LYRICS_YANDEXMUSIC_ENABLED=false
+      - NODELINK_LYRICS_MONOCHROME_ENABLED=false
+      - NODELINK_METRICS_ENABLED=false
+    ports:
+      - "${NODELINK_BIND:?set NODELINK_BIND to this host's private address}:${NODELINK_PORT:-3000}:3000"
+    read_only: true
+    # What NodeLink writes: unix sockets, its state, track cache, plugins dir.
+    tmpfs:
+      - /tmp:size=64m,uid=1000,gid=1000
+      - /app/.nodelink:size=1m,uid=1000,gid=1000
+      - /app/.cache:size=64m,uid=1000,gid=1000
+      - /app/plugins:size=1m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+          pids: 256

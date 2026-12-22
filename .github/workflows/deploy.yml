@@ -52,9 +52,9 @@ jobs:
           # Build images with version tag using buildx (BuildKit)
           docker buildx build --build-arg VERSION=${{ env.VERSION }} --build-arg APP_URL=${{ vars.APP_URL }} -t orbital-frontend:${{ env.VERSION }} -f docker/Dockerfile.frontend .
           docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-backend:${{ env.VERSION }} -f docker/Dockerfile.backend .
-          # Official bots (official-bots/README.md): build context official-bots/
+          # Official bots (official-bots/README.md): the Go ones build from official-bots/
           docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-hltb:${{ env.VERSION }} -f official-bots/hltb/Dockerfile official-bots
-          docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-music:${{ env.VERSION }} -f official-bots/music/Dockerfile official-bots
+          docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-music:${{ env.VERSION }} official-bots/music
 
       # Only major/minor releases may carry database migrations, so a patch-only
       # update (3.1.0 -> 3.1.1) or a redeploy skips the backup. The deployed
@@ -130,7 +130,7 @@ jobs:
         run: |
           # Copy deploy-specific compose file and substitute version
           sed "s/\${VERSION}/${{ env.VERSION }}/g" docker/docker-compose.deploy.yml > /opt/orbital/docker-compose.yml
-          # Opt-in override for the Orange Pi's hardware video encoder (music
+          # Opt-in override for the Orange Pi's GPU and video encoder (music
           # bot visualizer); used only when /opt/orbital/.env lists it in
           # COMPOSE_FILE (docs/DEPLOYMENT.md).
           cp docker/docker-compose.music-rkmpp.yml /opt/orbital/docker-compose.music-rkmpp.yml

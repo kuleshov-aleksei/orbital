@@ -22,7 +22,7 @@ help:
 	@echo "  test-official-bots - Unit tests of the official bots (official-bots/)"
 	@echo "  bots-up / bots-down - Build and start / stop the official bots against make dev"
 	@echo "  music-check        - Live media check of the music bot (NodeLink + dev LiveKit)"
-	@echo "  visual-check       - Live check of the music bot's 60 fps screen share visualizer"
+	@echo "  visual-check       - Live check of the music bot's screen share visualizer"
 	@echo "  screenshots-seed  - Seeded demo server for screenshots on a throwaway backend (frontend on :3090)"
 	@echo "  meili-up          - Start the dev Meilisearch container (text channels)"
 	@echo "  meili-down        - Stop the dev Meilisearch container"
@@ -286,44 +286,44 @@ mail-up:
 mail-down:
 	docker-compose -f docker-compose.dev.yml stop mailpit
 
-# Official bots (official-bots/README.md): every Go module and every Node
-# package (package.json) under official-bots/.
+# Official bots (official-bots/README.md): every Go module and every Rust
+# package (Cargo.toml) under official-bots/. Without cargo the Rust ones are
+# skipped: building their image runs the same lints and tests.
 OFFICIAL_GO_BOTS := $(patsubst %/go.mod,%,$(wildcard official-bots/*/go.mod))
-OFFICIAL_NODE_BOTS := $(patsubst %/package.json,%,$(wildcard official-bots/*/package.json))
+OFFICIAL_RUST_BOTS := $(patsubst %/Cargo.toml,%,$(wildcard official-bots/*/Cargo.toml))
+NO_CARGO = echo "SKIPPED $(OFFICIAL_RUST_BOTS): cargo is not installed (building the image runs its lints and tests)"
 
 test-official-bots:
 	@for m in $(OFFICIAL_GO_BOTS); do echo "Testing $$m..."; (cd $$m && go test -count=1 -race ./...) || exit 1; done
-	@for m in $(OFFICIAL_NODE_BOTS); do echo "Testing $$m..."; (cd $$m && pnpm test) || exit 1; done
+	@command -v cargo >/dev/null || { $(NO_CARGO); exit 0; }; \
+		for m in $(OFFICIAL_RUST_BOTS); do echo "Testing $$m..."; (cd $$m && cargo test --locked --release) || exit 1; done
 
 lint-official-bots:
 	@for m in $(OFFICIAL_GO_BOTS); do echo "Linting $$m..."; (cd $$m && golangci-lint run ./...) || exit 1; done
-	@for m in $(OFFICIAL_NODE_BOTS); do echo "Typechecking $$m..."; (cd $$m && pnpm run typecheck) || exit 1; done
+	@command -v cargo >/dev/null || { $(NO_CARGO); exit 0; }; \
+		for m in $(OFFICIAL_RUST_BOTS); do echo "Linting $$m..."; (cd $$m && cargo clippy --locked --release --all-targets -- -D warnings) || exit 1; done
 
 # Builds and starts the official bots against `make dev` (tokens from .env).
-# The music bot's visualizer encodes with NVENC when Docker has the NVIDIA
-# runtime (docker-compose.dev.nvenc.yml), else libx264. BOTS_GPU=none forces
-# libx264. MUSIC_BOT=rust runs the Rust music bot in place of the Node one
-# (docker-compose.dev.music-rs.yml).
-BOTS_COMPOSE = -f docker-compose.dev.yml $(if $(filter none,$(BOTS_GPU)),,$(if $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo yes),-f docker-compose.dev.nvenc.yml)) $(if $(filter rust,$(MUSIC_BOT)),-f docker-compose.dev.music-rs.yml)
+# The music bot's visualizer needs a GPU: docker-compose.dev.nvenc.yml is added
+# when Docker has the NVIDIA runtime. BOTS_GPU=none leaves it out (audio only).
+BOTS_COMPOSE = -f docker-compose.dev.yml $(if $(filter none,$(BOTS_GPU)),,$(if $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo yes),-f docker-compose.dev.nvenc.yml))
 
 bots-up:
-	@echo "Music bot: $(if $(filter rust,$(MUSIC_BOT)),Rust (official-bots/music-rs),Node (official-bots/music))"
-	@echo "Music visualizer encoder: $(if $(findstring nvenc,$(BOTS_COMPOSE)),NVENC (docker-compose.dev.nvenc.yml),libx264)"
+	@echo "Music visualizer: $(if $(findstring nvenc,$(BOTS_COMPOSE)),NVIDIA GPU (docker-compose.dev.nvenc.yml),no GPU, audio only)"
 	docker-compose $(BOTS_COMPOSE) --profile bots up -d --build bot-hltb bot-music nodelink
 
 bots-down:
 	docker-compose $(BOTS_COMPOSE) --profile bots stop bot-hltb bot-music nodelink
 
-# Live media check of the music bot: a throwaway NodeLink (the dev compose
-# service) and the dev LiveKit; plays a real YouTube search. See
-# scripts/music-check.sh. Not part of CI.
+# Live check of the music bot's own code: a throwaway NodeLink (the dev compose
+# service) and the dev LiveKit; plays a real YouTube search. Needs cargo. See
+# official-bots/music/scripts/music-check.sh. Not part of CI.
 music-check:
-	@bash scripts/music-check.sh
+	@cd official-bots/music && cargo build --locked --release && scripts/music-check.sh
 
-# The music bot's screen share visualizer: the bot side in a container with
-# the production limits, a listener measuring the frames. Not part of CI.
+# The same, watching the visualizer's screen share. Not part of CI.
 visual-check:
-	@bash scripts/music-check.sh visual
+	@cd official-bots/music && cargo build --locked --release && scripts/music-check.sh visual
 
 # Backend integration tests (build tag `integration`), e.g. the Meilisearch
 # engine. Not part of PR CI; each test uses its own throwaway index.

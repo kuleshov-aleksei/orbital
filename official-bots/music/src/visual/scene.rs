@@ -37,8 +37,10 @@ impl Style {
     }
 }
 
-/// Picks the scene: another one each song, and for songs with timed lyrics one
-/// that shows them, taking turns.
+/// Picks the scene of each song and keeps it to the end. While lyrics are
+/// looked up that is silk; only lyrics that arrive change it, once, to a scene
+/// that shows them (these take turns). Without a lookup it is any other scene
+/// than the last song's.
 pub struct Choice {
     /// Always this one.
     pinned: Option<Style>,
@@ -60,23 +62,18 @@ impl Choice {
         self.pinned.is_none_or(Style::shows_lyrics)
     }
 
-    /// A new song. With lyrics being looked up, a scene for them stays: it
-    /// shows the title meanwhile, and the answer decides.
     pub fn new_song(&mut self, seed: f32, lyrics_may_come: bool) {
         self.seed = seed;
-        if !(lyrics_may_come && self.style.shows_lyrics()) {
-            self.style = self.pick(Some(self.style), false);
-        }
+        self.style = match self.pinned {
+            None if lyrics_may_come => Style::Silk,
+            _ => self.pick(Some(self.style), false),
+        };
     }
 
-    /// The song's lyrics arrived, or there are none.
-    pub fn lyrics(&mut self, found: bool) {
-        if found {
-            self.style = self.pick(self.last_with_lyrics, true);
-            self.last_with_lyrics = Some(self.style);
-        } else if self.style.shows_lyrics() {
-            self.style = self.pick(Some(self.style), false);
-        }
+    /// The song's lyrics arrived.
+    pub fn lyrics_found(&mut self) {
+        self.style = self.pick(self.last_with_lyrics, true);
+        self.last_with_lyrics = Some(self.style);
     }
 
     fn pick(&self, avoid: Option<Style>, lyrics: bool) -> Style {
@@ -162,7 +159,7 @@ mod tests {
     }
 
     #[test]
-    fn each_song_gets_another_scene() {
+    fn without_a_lookup_each_song_gets_another_scene() {
         let mut c = Choice::new(None, 0.1);
         for n in 0..50 {
             let before = c.style;
@@ -177,7 +174,8 @@ mod tests {
         let mut seen = vec![];
         for seed in [0.1, 0.1, 0.9, 0.9] {
             c.new_song(seed, true);
-            c.lyrics(true);
+            assert_eq!(c.style, Style::Silk, "until the lyrics are here");
+            c.lyrics_found();
             seen.push(c.style);
         }
         assert!(seen.iter().all(|s| s.shows_lyrics()));
@@ -185,25 +183,14 @@ mod tests {
     }
 
     #[test]
-    fn a_lyrics_scene_waits_for_the_answer() {
-        let mut c = Choice::new(None, 0.0);
-        c.new_song(0.3, true);
-        c.lyrics(true);
-        let scene = c.style;
-        c.new_song(0.7, true);
-        assert_eq!(c.style, scene);
-        c.lyrics(false);
-        assert_ne!(c.style, scene);
-    }
-
-    #[test]
     fn a_pinned_scene_never_changes() {
         for style in Style::ALL {
             let mut c = Choice::new(Some(style), 0.5);
             c.new_song(0.2, true);
-            c.lyrics(true);
-            c.new_song(0.8, true);
-            c.lyrics(false);
+            assert_eq!(c.style, style);
+            c.lyrics_found();
+            assert_eq!(c.style, style);
+            c.new_song(0.8, false);
             assert_eq!(c.style, style);
             assert_eq!(c.wants_lyrics(), style != Style::Silk);
         }

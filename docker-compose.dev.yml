@@ -145,8 +145,7 @@ services:
   # LiveKit URL it can reach from its container.
   bot-music:
     build:
-      context: ./official-bots
-      dockerfile: music/Dockerfile
+      context: ./official-bots/music
     image: orbital-bot-music:dev
     container_name: orbital-bot-music
     profiles: ["bots"]
@@ -154,10 +153,12 @@ services:
     environment:
       ORBITAL_URL: ${MUSIC_ORBITAL_URL:-http://host.docker.internal:8080}
       ORBITAL_BOT_TOKEN: ${MUSIC_BOT_TOKEN:-}
-      NODELINK_URL: http://nodelink:3000
+      # Set it in .env to use a NodeLink on another host.
+      NODELINK_URL: ${NODELINK_URL:-http://nodelink:3000}
       NODELINK_PASSWORD: ${NODELINK_PASSWORD:-}
-      # The visualizer encodes with libx264 here; `make bots-up` adds
-      # docker-compose.dev.nvenc.yml (NVENC) when Docker has the NVIDIA runtime.
+      # The visualizer needs a GPU: `make bots-up` adds
+      # docker-compose.dev.nvenc.yml when Docker has the NVIDIA runtime. Without
+      # one the bot plays audio only.
       VISUALIZER: ${MUSIC_VISUALIZER:-0}
       VISUALIZER_SIZE: ${MUSIC_VISUALIZER_SIZE:-1920x1080}
       VISUALIZER_FPS: ${MUSIC_VISUALIZER_FPS:-30}
@@ -182,10 +183,10 @@ services:
         limits:
           cpus: "2"
           memory: 1024M
-          # rtc-node's runtime starts a thread per host CPU.
+          # LiveKit's library starts a thread per host CPU.
           pids: 256
 
-  # NodeLink, as in docker/docker-compose.deploy.yml (keep the two in step):
+  # NodeLink, as in docker/docker-compose.nodelink.yml (keep the two in step):
   # pinned by digest, read-only, unprivileged, only on the music network.
   nodelink:
     image: ghcr.io/performanc/nodelink:3.10.0@sha256:f06901939a2408d07f94eb7450f7ddb2225875969dd37e2d4e71ce21b4976174

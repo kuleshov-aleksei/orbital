@@ -1,6 +1,6 @@
 # Production override for the Orange Pi 5 Pro (RK3588S, Rockchip vendor
-# kernel): the music bot's visualizer encodes H.264 with the Rockchip MPP
-# hardware encoder (h264_rkmpp) instead of libx264. Enable it in
+# kernel): the music bot's visualizer draws on the Mali GPU and encodes H.264
+# with the Rockchip MPP hardware encoder (h264_rkmpp). Enable it in
 # /opt/orbital/.env:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.music-rkmpp.yml
 #   MUSIC_VIDEO_GID=<getent group video | cut -d: -f3>
@@ -9,17 +9,23 @@
 # nobody, so it joins those two groups; everything else stays locked down
 # (read-only, no capabilities, no new privileges). See docs/DEPLOYMENT.md.
 # It runs on the RK3588S's fast cores (Cortex-A76, 4-7; 0-3 are A55s at about
-# half the speed): Skia draws each frame on one core and a second thread
-# pipes it to ffmpeg. MUSIC_CPUSET overrides that for another board.
+# half the speed). MUSIC_CPUSET overrides that for another board.
+# Mali's driver is Rockchip's libmali, from the host: MUSIC_LIBMALI_DIR is its
+# folder there.
 services:
   bot-music:
     environment:
       - VISUALIZER_ENCODER=${MUSIC_VISUALIZER_ENCODER:-h264_rkmpp}
+      # Mali's libraries before the image's Mesa.
+      - LD_LIBRARY_PATH=/opt/libmali
     devices:
+      - /dev/mali0
       - /dev/mpp_service
       - /dev/rga
       - /dev/dri
       - /dev/dma_heap
+    volumes:
+      - ${MUSIC_LIBMALI_DIR:-/usr/lib/aarch64-linux-gnu/libmali-x11}:/opt/libmali:ro
     group_add:
       - "${MUSIC_VIDEO_GID:?set MUSIC_VIDEO_GID (getent group video)}"
       - "${MUSIC_RENDER_GID:?set MUSIC_RENDER_GID (getent group render)}"
@@ -27,8 +33,7 @@ services:
     deploy:
       resources:
         limits:
-          # 1080p30: Skia drawing and reading back each frame (one core), the
-          # feeder thread piping 8 MB frames to ffmpeg, ffmpeg's demuxer. The
-          # encoding itself is in hardware.
+          # Room for peaks: 1080p30 takes about 35 % of one core and 77 MiB,
+          # ffmpeg included (Dec 2026).
           cpus: "3"
           memory: 1024M

@@ -17,7 +17,7 @@ MODE="${1:-music}"
 export VISUALIZER=1 VISUALIZER_SOFTWARE_GL="${VISUALIZER_SOFTWARE_GL:-1}" VISUALIZER_SIZE="${VISUALIZER_SIZE:-640x360}"
 BOT="${BOT:-target/release/orbital-bot-music}"
 PORT="${MUSIC_CHECK_PORT:-3399}"
-PROJECT=orbital-music-rs-check
+PROJECT=orbital-music-check
 export LIVEKIT_URL="${LIVEKIT_URL:-ws://127.0.0.1:7880}"
 export NODELINK_URL="http://127.0.0.1:$PORT"
 NODELINK_PASSWORD="$(openssl rand -hex 16)"

@@ -39,14 +39,12 @@ The development defaults point at the containers below, so each feature works on
 
 Each one has a matching `*-down` command. Without a service, its feature turns itself off.
 
-**Official bots** run in Docker against `make dev`: `make bots-up` / `make bots-down` (tokens from `.env`, see each bot's README). The music bot's visualizer (`MUSIC_VISUALIZER=1`) encodes 1080p60 H.264 with ffmpeg:
+**Official bots** run in Docker against `make dev`: `make bots-up` / `make bots-down` (tokens from `.env`, see each bot's README). The music bot's visualizer (`MUSIC_VISUALIZER=1`) needs a GPU:
 
-- **NVIDIA GPU** (the dev machine): install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and check that `docker info | grep -i runtimes` lists `nvidia`. `make bots-up` then adds `docker-compose.dev.nvenc.yml`, and the bot encodes with NVENC. Blackwell cards (RTX 50xx) need driver 570 or newer.
-- **No GPU**, or `BOTS_GPU=none make bots-up`: libx264 in software, about 1.3 cores at 720p60 (`MUSIC_VISUALIZER_SIZE=1280x720`). 1080p60 is too much for software.
+- **NVIDIA GPU** (the dev machine): install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and check that `docker info | grep -i runtimes` lists `nvidia`. `make bots-up` then adds `docker-compose.dev.nvenc.yml`, and the bot draws and encodes on the card. Blackwell cards (RTX 50xx) need driver 570 or newer.
+- **No GPU**, or `BOTS_GPU=none make bots-up`: audio only. `make visual-check` draws on the CPU, small (see [official-bots/music/README.md](../official-bots/music/README.md)).
 
-`MUSIC_BOT=rust make bots-up` runs the Rust music bot instead of the Node one; its visualizer needs the NVIDIA GPU for drawing too (see [official-bots/music-rs/README.md](../official-bots/music-rs/README.md)).
-
-`make visual-check` measures it the same way (see [official-bots/music/README.md](../official-bots/music/README.md)).
+The music bot is written in Rust: `make lint` and `make test-official-bots` cover it when `cargo` is installed, and say so when they skip it.
 
 ## Commands
 
@@ -99,7 +97,7 @@ Then, with the sandbox name from above, open the firewall for the hosts the setu
 sbx policy allow network --sandbox orbital azure.archive.ubuntu.com
 # Toolchain installers used by scripts/sandbox-setup.sh (pnpm, Go) and the linter docs
 sbx policy allow network --sandbox orbital get.pnpm.io,go.dev,golangci-lint.run
-# Rust: rustup, the toolchain, and crates (the Rust music bot). LiveKit's crate also
+# Rust: rustup, the toolchain, and crates (the music bot). LiveKit's crate also
 # downloads its prebuilt WebRTC from GitHub releases (github.com, release-assets.githubusercontent.com)
 sbx policy allow network --sandbox orbital sh.rustup.rs,static.rust-lang.org,crates.io,index.crates.io,static.crates.io
 # context7 docs MCP: the MCP endpoint is mcp.context7.com, context7.com alone is not enough
@@ -123,7 +121,7 @@ docker compose -f docker-compose.dev.yml up -d livekit
 make build
 ```
 
-`scripts/sandbox-setup.sh` installs what the VM image lacks, at the versions it pins at the top (override with env vars, e.g. `GO_VERSION=1.27.6`): the apt packages for the CGO backend build and the dev scripts (`gcc`, `libvips-dev`, `libopus-dev`, `libopusfile-dev`, `pkgconf`, `opus-tools`, `sqlite3` for `make e2e-textchat`) and the Rust music bot (`clang-22`: LiveKit needs 21 or newer; `libglib2.0-dev`; Mesa's EGL and GLES), nvm and Node 26, pnpm, Go (from go.dev into `/usr/local/go`), golangci-lint, Rust (rustup into `~/.cargo`, with clippy and rustfmt), and Playwright Chromium for the visual-check skill (the e2e image brings its own). It also runs `make install` and checks the firewall for the hosts above. Steps that are already done are skipped; to upgrade Go, `sudo rm -rf /usr/local/go` and rerun; to upgrade Rust, `rustup update`.
+`scripts/sandbox-setup.sh` installs what the VM image lacks, at the versions it pins at the top (override with env vars, e.g. `GO_VERSION=1.27.6`): the apt packages for the CGO backend build and the dev scripts (`gcc`, `libvips-dev`, `libopus-dev`, `libopusfile-dev`, `pkgconf`, `opus-tools`, `sqlite3` for `make e2e-textchat`) and the music bot (`clang-22`: LiveKit needs 21 or newer; `libglib2.0-dev`; Mesa's EGL and GLES; the fonts it draws with), nvm and Node 26, pnpm, Go (from go.dev into `/usr/local/go`), golangci-lint, Rust (rustup into `~/.cargo`, with clippy and rustfmt), and Playwright Chromium for the visual-check skill (the e2e image brings its own). It also runs `make install` and checks the firewall for the hosts above. Steps that are already done are skipped; to upgrade Go, `sudo rm -rf /usr/local/go` and rerun; to upgrade Rust, `rustup update`.
 
 ### 3. Open the app from the host (optional)
 

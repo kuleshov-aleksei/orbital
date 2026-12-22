@@ -107,8 +107,7 @@ fn start() -> Result<Bot, String> {
     let version = setting("VERSION").unwrap_or("dev".into());
     let url = setting("ORBITAL_URL").unwrap_or("http://backend:8080".into());
     let orbital = Arc::new(Orbital::new(&url, need("ORBITAL_BOT_TOKEN")?, &["interactions", "voice_states"], version.clone())?);
-    let url = setting("NODELINK_URL").unwrap_or("http://nodelink:3000".into());
-    let nodelink = Arc::new(NodeLink::new(&url, need("NODELINK_PASSWORD")?)?);
+    let nodelink = Arc::new(NodeLink::new(&need("NODELINK_URL")?, need("NODELINK_PASSWORD")?)?);
 
     let (events, reports) = tokio::sync::mpsc::unbounded_channel();
     let player = Player::new(Arc::clone(&nodelink), events, PlayerOptions::default());

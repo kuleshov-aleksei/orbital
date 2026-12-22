@@ -71,19 +71,21 @@ pub struct Context {
     pub gl: glow::Context,
     /// Which attempt worked.
     pub how: String,
+    renderer: String,
     /// The driver draws on the CPU.
     pub software: bool,
     // Kept open: the driver uses the DRM node through the GBM device.
     _node: Option<File>,
 }
 
-/// Prints each attempt to stderr and returns the first context on a real GPU,
-/// or one that draws on the CPU when there is no GPU.
+/// Returns the first context on a real GPU, or one that draws on the CPU when
+/// there is no GPU: then it prints to stderr what each attempt answered.
 pub fn create() -> Result<Context, String> {
     // SAFETY: loads the system's EGL library.
     let egl = unsafe { Egl::load_required_from_filename("libEGL.so.1") }.map_err(|e| format!("libEGL.so.1: {e:?}"))?;
     let gles = Lib::open("libGLESv2.so.2")?;
-    let gbm = Gbm::load().map_err(|e| eprintln!("  gbm: {e}")).ok();
+    let mut answers = vec![];
+    let gbm = Gbm::load().map_err(|e| answers.push(format!("gbm: {e}"))).ok();
 
     // Contexts on the CPU are only counted: making one current again is
     // easier than keeping it while others are tried.
@@ -92,9 +94,15 @@ pub fn create() -> Result<Context, String> {
     for (i, attempt) in attempts.iter().enumerate() {
         match attempt.start(&egl, &gles, gbm.as_ref()) {
             Ok(context) if !context.software => return Ok(context),
-            Ok(_) => software = software.or(Some(i)),
-            Err(e) => eprintln!("  {}: {e}", attempt.name()),
+            Ok(context) => {
+                answers.push(format!("{}: {}", attempt.name(), context.renderer));
+                software = software.or(Some(i));
+            }
+            Err(e) => answers.push(format!("{}: {e}", attempt.name())),
         }
+    }
+    for answer in answers {
+        eprintln!("  {answer}");
     }
     match software {
         Some(i) => attempts[i].start(&egl, &gles, gbm.as_ref()),
@@ -146,8 +154,7 @@ impl Attempt {
         // SAFETY: the context is current.
         let renderer = unsafe { gl.get_parameter_string(glow::RENDERER) };
         let software = ["llvmpipe", "softpipe", "swrast"].iter().any(|n| renderer.to_lowercase().contains(n));
-        eprintln!("  {}: {renderer}", self.name());
-        Ok(Context { gl, how: self.name(), software, _node: node })
+        Ok(Context { gl, how: self.name(), renderer, software, _node: node })
     }
 }
 

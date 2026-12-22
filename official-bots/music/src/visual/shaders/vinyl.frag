@@ -74,8 +74,6 @@ void main() {
         float band_ring = smoothstep(px, -px, abs(r - 0.112) - 0.012);
         label = mix(label, vec3(0.05), band_ring);
         label = mix(label, mix(uB, uA, half_paper) * 0.86, smoothstep(px, -px, r - 0.1));
-        // A line of print on the paper half.
-        label = mix(label, vec3(0.10), smoothstep(px, -px, max(abs(q.y - 0.158) - 0.006, abs(q.x) - 0.06)));
         label = mix(label, vec3(0.02), smoothstep(px, -px, r - 0.014));
         record = mix(record, label, smoothstep(px, -px, r - LABEL));
         // The rim catches light.

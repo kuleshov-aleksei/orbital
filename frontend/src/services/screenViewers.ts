@@ -7,7 +7,7 @@
 // disconnects, so a new publication always starts with nobody watching:
 // join/leave plus participant disconnects keep the set right.
 //
-// The music bot keeps the same set (official-bots/music/src/visual/viewers.ts)
+// The music bot keeps the same set (official-bots/music/src/visual/viewers.rs)
 // to render its visualizer only while someone watches: keep the rules in step.
 // Protocol: docs/specs/AUDIO_BOTS.md §6a.
 

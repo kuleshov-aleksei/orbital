@@ -49,17 +49,41 @@ Only that variable reaches the bot container; it never sees the rest of `.env`.
 
 Restart a bot with `--no-deps` after editing `.env`. `backend` and `livekit` load the whole `.env` (`env_file`), so any edit changes their configuration, and a plain `docker compose up -d <bot>` also brings the bot's dependencies up to date: it recreates the backend and LiveKit, dropping every call.
 
-The music bot ([official-bots/music/README.md](../official-bots/music/README.md)) also needs NodeLink, an extra container (~150–180 MiB), so both run only when you opt in:
+The music bot ([official-bots/music/README.md](../official-bots/music/README.md)) runs only when you opt in. It also needs NodeLink, which finds and streams the music: a separate container (~150–180 MiB) on a host of its own, outside this stack.
+
+**1. NodeLink**, on the other host. Copy [`docker/docker-compose.nodelink.yml`](../docker/docker-compose.nodelink.yml) into a folder there as `docker-compose.yml`, with a `.env` next to it:
+
+```
+NODELINK_PASSWORD=<openssl rand -hex 32>
+NODELINK_BIND=<this host's private address>
+```
+
+Then `docker compose up -d`. `NODELINK_BIND` must be a LAN or VPN address that the Orbital host reaches, never a public one: NodeLink speaks plain HTTP, and Docker's published ports bypass `ufw`. The deploy doesn't touch this host: update NodeLink by copying the file again.
+
+Check it from the Orbital host (it prints NodeLink's version as JSON):
+
+```bash
+curl -H "Authorization: <the password>" http://<that address>:3000/v4/info
+```
+
+**2. The bot**, on the Orbital host:
 
 1. Create and approve the bot as above: intents `interactions`, `voice_states`; permissions `view_room`, `send_messages`, `connect`, `speak`; privacy policy link `/legal/bots/music`.
-2. In `/opt/orbital/.env`: `COMPOSE_PROFILES=music`, `MUSIC_BOT_TOKEN=<token>` and `NODELINK_PASSWORD=<openssl rand -hex 32>`. The bot's container must reach LiveKit at the URL the backend hands bots: the public `wss://` URL works; to stay inside the host, set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host on `orbital-network`, where LiveKit listens with host networking).
-3. `docker compose up -d` (the next deploy keeps them running, as it reads `COMPOSE_PROFILES` from `.env`).
+2. In `/opt/orbital/.env`:
+   ```
+   COMPOSE_PROFILES=music
+   MUSIC_BOT_TOKEN=<token>
+   NODELINK_URL=http://<that address>:3000
+   NODELINK_PASSWORD=<the same password>
+   ```
+   The bot's container must reach LiveKit at the URL the backend hands bots: the public `wss://` URL works; to stay inside the host, set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host on `orbital-network`, where LiveKit listens with host networking).
+3. `docker compose up -d --no-deps bot-music` (the next deploy keeps it running, as it reads `COMPOSE_PROFILES` from `.env`).
 
-**Outbound proxy for NodeLink** (optional). NodeLink can't read the outbound proxy set in the admin panel, and it ignores `HTTP(S)_PROXY`. Set `NODELINK_PROXY_URL=socks5://user:pass@proxy:1080` in `.env` (an `http://` proxy works too; the value must not contain a comma, so write one in the password as `%2C`), then run `docker compose up -d nodelink`. Through it: YouTube (search, streams, the signature cipher service, captions) and the lyrics providers that have a proxy hook (LRCLIB). Still direct: Deezer lyrics, SoundCloud, Twitch, other sources and some YouTube fallbacks, plus the source checks at startup. Use `socks5://` and not `socks5h://`: NodeLink resolves host names itself. Details: [specs/AUDIO_BOTS.md §4](specs/AUDIO_BOTS.md#4-nodelink-configuration).
+**Outbound proxy for NodeLink** (optional). NodeLink can't read the outbound proxy set in the admin panel, and it ignores `HTTP(S)_PROXY`. Set `NODELINK_PROXY_URL=socks5://user:pass@proxy:1080` in NodeLink's `.env` (an `http://` proxy works too; the value must not contain a comma, so write one in the password as `%2C`), then run `docker compose up -d` there. Through it: YouTube (search, streams, the signature cipher service, captions) and the lyrics providers that have a proxy hook (LRCLIB). Still direct: Deezer lyrics, SoundCloud, Twitch, other sources and some YouTube fallbacks, plus the source checks at startup. Use `socks5://` and not `socks5h://`: NodeLink resolves host names itself. Details: [specs/AUDIO_BOTS.md §4](specs/AUDIO_BOTS.md#4-nodelink-configuration).
 
-**Visualizer on the Orange Pi 5 Pro** (optional, experimental): the bot streams a music visualization as its screen share, 1080p30 H.264 encoded by the RK3588S's hardware encoder.
+**Visualizer on the Orange Pi 5 Pro** (optional): the bot streams a music visualization as its screen share, 1080p30, drawn by the Mali GPU and encoded by the RK3588S's hardware encoder. Without a GPU the bot plays audio only.
 
-1. The host needs the Rockchip vendor kernel (5.10 or 6.1, `uname -r` ends in `-rockchip`), which provides `/dev/mpp_service`, `/dev/rga`, `/dev/dri` and `/dev/dma_heap`. Mainline kernels don't have MPP.
+1. The host needs the Rockchip vendor kernel (5.10 or 6.1, `uname -r` ends in `-rockchip`), which provides `/dev/mali0`, `/dev/mpp_service`, `/dev/rga`, `/dev/dri` and `/dev/dma_heap` (mainline kernels don't have MPP), and Rockchip's libmali in `/usr/lib/aarch64-linux-gnu/libmali-x11` (`MUSIC_LIBMALI_DIR` if it is elsewhere).
 2. Give the bot the `screenshare` permission as well (in its role, or per room).
 3. In `/opt/orbital/.env`:
    ```
@@ -68,9 +92,9 @@ The music bot ([official-bots/music/README.md](../official-bots/music/README.md)
    MUSIC_VIDEO_GID=<getent group video | cut -d: -f3>
    MUSIC_RENDER_GID=<getent group render | cut -d: -f3>
    ```
-   The deploy copies `docker/docker-compose.music-rkmpp.yml` next to the compose file. It gives bot-music those four devices, adds it to the two groups (the device nodes are `root:video`/`root:render` 660; the bot runs as `nobody`), allows 3 CPUs and pins it to the fast cores 4-7 (`MUSIC_CPUSET` to change that). It stays read-only, with no capabilities.
-4. `docker compose up -d --no-deps bot-music`. The log should show `visualizer: 1920x1080 at 30 fps, h264_rkmpp`. If it says `using libx264 instead of h264_rkmpp`, the encoder didn't start (missing device or group). The bot then encodes in software, which needs more than its CPUs at 1080p.
-5. While someone watches, a line every 5 s shows how it keeps up, e.g. `visualizer (h264_rkmpp, waveform): 30 fps, … late 0, busy 0`. To measure without a viewer: `docker exec orbital-bot-music-1 node src/visual/bench.ts --size 1920x1080 --encoder h264_rkmpp` (each visualization's draw and readback times against the 33 ms frame, and the frame rate out of ffmpeg). With a repo checkout and the dev LiveKit, `VISUAL_CHECK_DEVICES=rkmpp make visual-check` checks the whole path to a viewer.
+   The deploy copies `docker/docker-compose.music-rkmpp.yml` next to the compose file. It gives bot-music those devices and libmali, adds it to the two groups (the device nodes are `root:video`/`root:render` 660; the bot runs as `nobody`), allows 3 CPUs and pins it to the fast cores 4-7 (`MUSIC_CPUSET` to change that). It stays read-only, with no capabilities.
+4. `docker compose up -d --no-deps bot-music`. The log should show `visualizer: 1920x1080 at 30 fps with h264_rkmpp, drawn by Mali-G610`. If not, see the failure table in [the bot's README](../official-bots/music/README.md#gpu-and-encoder).
+5. While someone watches, a line every 5 s shows how it keeps up, e.g. `visualizer (h264_rkmpp, vinyl): 30.0 fps, … late 0, busy 0`. To measure without a viewer, use `live-check.sh` from a repo checkout ([Checking a machine's GPU](../official-bots/music/README.md#checking-a-machines-gpu)).
 
 ## Reverse proxy (Traefik)
 

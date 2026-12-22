@@ -91,12 +91,16 @@ impl Show {
         self.playing.as_ref().map(|p| &p.track).filter(|t| self.lookup && !t.info.is_stream)
     }
 
-    /// The answer of a lookup.
+    /// The answer of a lookup. Without lyrics the scene stays as it is.
     pub fn lyrics(&mut self, track: &Arc<Track>, lyrics: Option<Arc<Lyrics>>, now: Instant) {
         let Some(p) = self.playing.as_mut().filter(|p| Arc::ptr_eq(&p.track, track)) else { return };
-        let before = self.choice.style;
-        self.choice.lyrics(lyrics.is_some());
+        let first = p.lyrics.is_none();
         p.lyrics = lyrics;
+        if p.lyrics.is_none() || !first {
+            return;
+        }
+        let before = self.choice.style;
+        self.choice.lyrics_found();
         if self.choice.style != before {
             self.began = now;
         }
@@ -231,6 +235,39 @@ mod tests {
         assert_eq!((song.title, song.lyrics.is_some()), ("two", true));
         t.show.ended();
         assert!(t.show.frame(t.now).song.is_none());
+    }
+
+    #[test]
+    fn a_song_keeps_its_scene_unless_lyrics_arrive() {
+        let found = Some(Arc::new(Lyrics { by_word: false, lines: vec![] }));
+        let mut t = Test::new(None);
+        // After a song with lyrics, too: the scene of the last one doesn't stay.
+        for n in 0..6 {
+            let song = Arc::new(track("song", 60_000));
+            t.written_ms = 0;
+            t.play(&song, 1000);
+            assert_eq!(t.show.style(), Style::Silk);
+            // The lookup's 20 s run out in the middle of the song.
+            t.play(&song, 20_000);
+            t.show.lyrics(&song, if n % 2 == 0 { found.clone() } else { None }, t.now);
+            let scene = t.show.style();
+            assert_eq!(scene.shows_lyrics(), n % 2 == 0);
+            t.play(&song, 5000);
+            t.show.lyrics(&song, found.clone().filter(|_| n % 2 == 0), t.now);
+            assert_eq!(t.show.style(), scene, "it changed once at most");
+        }
+    }
+
+    #[test]
+    fn a_live_stream_keeps_the_scene_it_starts_with() {
+        let mut live = track("live", 0);
+        live.info.is_stream = true;
+        let live = Arc::new(live);
+        let mut t = Test::new(None);
+        t.play(&live, 100);
+        let scene = t.show.style();
+        t.play(&live, 5000);
+        assert_eq!(t.show.style(), scene);
     }
 
     #[test]

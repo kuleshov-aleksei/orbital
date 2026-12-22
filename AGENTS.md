@@ -150,7 +150,7 @@ Full notes, including FCM push, the gallery dock, on-device dev testing and rele
 - `make test` (Playwright e2e in Docker), `make test-headed`, `make test-backend` (Go unit tests, what PR CI runs), `make test-unit` (frontend Vitest; one file: `cd frontend && pnpm exec vitest run src/path/file.test.ts`)
 - `make test-integration` (starts Meilisearch). One test: `make test-integration RUN=TestMeiliEngineIntegration PKG=./internal/service/chatstore/ V=1`
 - `make e2e-textchat` (live text channel check on a throwaway backend), `make e2e-bots` (live Bot API check, same setup), `make test-ota`
-- `make test-official-bots`, `make bots-up` / `make bots-down` (official bots in Docker against `make dev`; tokens from `.env`), `make music-check` (live audio check of the music bot: throwaway NodeLink + dev LiveKit), `make visual-check` (its 60 fps screen share visualizer under the production CPU limit)
+- `make test-official-bots`, `make bots-up` / `make bots-down` (official bots in Docker against `make dev`; tokens from `.env`), `make music-check` (live audio check of the music bot: throwaway NodeLink + dev LiveKit), `make visual-check` (the same, watching its screen share visualizer)
 - `make screenshots-seed` (seeded demo server on :3090; Ctrl+C deletes it)
 - Local services: `make meili-up`, `make garage-up`, `make ml-up`, `make mail-up`
 - `make docker-build` / `make docker-up` / `make run-built` (production build locally: nginx + binary)

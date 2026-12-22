@@ -50,7 +50,8 @@ jobs:
         run: go test -count=1 ./...
 
   # Official bots (official-bots/README.md): one entry per Go module. They
-  # never call their real upstream in tests.
+  # never call their real upstream in tests. The Rust music bot is left out on
+  # purpose: its image build runs its lints and tests.
   official-bots:
     name: Official bots unit tests (${{ matrix.module }})
     runs-on: ubuntu-latest
@@ -74,44 +75,6 @@ jobs:
 
       - name: Run unit tests
         run: go test -count=1 -race ./...
-
-  # Official bots written in Node (official-bots/README.md): one entry per package.
-  official-bots-node:
-    name: Official bots unit tests (${{ matrix.module }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [music]
-    defaults:
-      run:
-        working-directory: official-bots/${{ matrix.module }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      # Same pnpm version as the frontend job and the Dockerfiles.
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 12.18.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26.14.0
-          cache: pnpm
-          cache-dependency-path: official-bots/${{ matrix.module }}/pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Typecheck
-        run: pnpm run typecheck
-
-      - name: Run unit tests
-        run: pnpm test
 
   frontend:
     name: Frontend unit tests

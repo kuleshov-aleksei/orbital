@@ -2,8 +2,8 @@
   <article class="legal-doc" data-testid="legal-bot-music">
     <p class="legal-meta">Last updated: {{ BOT_POLICIES.music.lastUpdated }}</p>
     <p>
-      The music bot plays music in voice rooms. We run it ourselves, on the same servers as Orbital.
-      Our <router-link to="/legal/privacy">Privacy Policy</router-link> covers everything else,
+      The music bot plays music in voice rooms. We run it ourselves, on our own servers. Our
+      <router-link to="/legal/privacy">Privacy Policy</router-link> covers everything else,
       including your rights and how to reach us.
     </p>
 

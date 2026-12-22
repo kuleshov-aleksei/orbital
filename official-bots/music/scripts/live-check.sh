@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IMAGE="${IMAGE:-orbital-bot-music-rs}"
+IMAGE="${IMAGE:-orbital-bot-music-check}"
 NAME="orbital-live-check-$$"
 OUT="${OUT:-$(mktemp -d)/received.png}"
 export LIVEKIT_URL="${LIVEKIT_URL:-ws://127.0.0.1:7880}"

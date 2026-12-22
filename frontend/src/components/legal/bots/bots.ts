@@ -17,7 +17,7 @@ export const BOT_POLICIES = {
   },
   music: {
     title: "Music bot privacy policy",
-    lastUpdated: "21 December 2026",
+    lastUpdated: "22 December 2026",
     component: MusicPolicy,
   },
 } satisfies Record<string, { title: string; lastUpdated: string; component: Component }>
