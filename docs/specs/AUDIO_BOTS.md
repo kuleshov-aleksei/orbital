@@ -70,6 +70,10 @@ Traps found:
 - **Read-only root needs four tmpfs mounts**: `/tmp` (cluster unix sockets; without it the workers can't talk), `/app/.nodelink` (state), `/app/.cache` (SQLite track cache) and `/app/plugins` (created at startup, else a crash). The `config.ts` write warning that remains is harmless.
 - **The image runs `npm run start:dist` as root.** Its `node` user (uid 1000) can run the same command (`node --dns-result-order=ipv4first dist/src/index.js`) with `cap_drop: ALL`.
 - **Sources that fetch any URL:** `http`, and `rss` (any `http(s)` URL ending in `.rss` or `/podcast/rss`, on any host). Both are off, with `local`. Most sources are on by default (47 in 3.10.0), and several contact their service at startup.
+- **Behind a reverse proxy** (`docker/nginx-nodelink.conf.template`):
+  - NodeLink bans an address for 15 min after 5 wrong passwords in a minute (`admission.ip.authProtection`), and by default it sees every client as the proxy's address, so any stranger could lock the bot out. It reads `X-Forwarded-For` only with `admission.trustProxy` on **and** the proxy's address in `admission.trustedProxies` (hence nginx's fixed address in the compose file); the `trustProxy` keys elsewhere in the config don't affect this ban. nginx also rejects wrong passwords itself.
+  - Response buffering must be off: `loadstream` arrives faster than real time and would be spooled to disk.
+  - Send and read timeouts must be longer than the bot's 4-minute pause, during which it holds the stream without reading. nginx's default is 60 s.
 - `cluster.workers: 0` means one worker per CPU (up to 16): `NODELINK_CLUSTER_WORKERS=1`.
 
 ## 5. Test results (Dec 2026, sandbox, through the sandbox proxy)

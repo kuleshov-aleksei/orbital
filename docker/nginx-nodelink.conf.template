@@ -1,0 +1,53 @@
+# TLS in front of NodeLink; used by docker-compose.nodelink.yml. The container
+# fills in NODELINK_PASSWORD from .env when it starts.
+
+# No query string: it names the songs.
+log_format nodelink '$remote_addr [$time_local] $request_method $uri $status $body_bytes_sent ${request_time}s';
+
+ssl_protocols TLSv1.3;
+
+# Any other host name, or none: no certificate, no answer.
+server {
+    listen 3612 ssl default_server;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 3612 ssl;
+    server_name nodelink.encamy.com;
+    server_tokens off;
+    access_log /var/log/nginx/access.log nodelink;
+
+    ssl_certificate     /root/cert/live/current_host/fullchain.pem;
+    ssl_certificate_key /root/cert/live/current_host/privkey.pem;
+    ssl_session_cache   shared:SSL:1m;
+    ssl_session_timeout 1h;
+
+    # Checked here too, so strangers never reach NodeLink.
+    if ($http_authorization != "${NODELINK_PASSWORD}") {
+        return 401;
+    }
+
+    # Only what the bot calls, plus info for checking by hand.
+    location ~ ^/v4/(info|loadtracks|loadstream|loadlyrics)$ {
+        # Docker's DNS, asked again so a recreated NodeLink is found.
+        resolver 127.0.0.11 valid=10s;
+        set $nodelink http://nodelink:3000;
+        proxy_pass $nodelink;
+        proxy_http_version 1.1;
+        # Overwrites what the client sent, so an address can't be faked.
+        proxy_set_header X-Forwarded-For $remote_addr;
+
+        # loadstream sends PCM faster than real time: don't spool it to disk.
+        proxy_buffering off;
+
+        # A paused song is a stream nobody reads, for up to 4 minutes.
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10m;
+        send_timeout 10m;
+    }
+
+    location / {
+        return 404;
+    }
+}

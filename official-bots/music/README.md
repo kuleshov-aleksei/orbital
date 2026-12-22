@@ -106,7 +106,7 @@ In production it runs on a host of its own, from `docker/docker-compose.nodelink
 - Pinned by tag and digest. Before upgrading, read AUDIO_BOTS.md §4: env var names change between releases, and hibernation must stay off.
 - Read-only root, `cap_drop: ALL`, `no-new-privileges`, the image's unprivileged `node` user (the image's own entry runs npm as root). It writes only to four small tmpfs mounts: `/tmp` (its sockets), `/app/.nodelink`, `/app/.cache` (track cache, lost on restart) and `/app/plugins`.
 - The `http`, `rss` and `local` sources are off: they would fetch any URL (or file) a user names. Metrics are off. Pandora and Yandex Music are off too: they need accounts we don't have, so they only log errors at startup.
-- In production its port is published on one private address (`NODELINK_BIND`), never a public one: it is plain HTTP with a password. In dev it is on the `music` network with only the bot, with no published port.
+- It speaks plain HTTP, so in production it publishes no port: an nginx container next to it (`docker/nginx-nodelink.conf.template`) serves it over HTTPS, checks the password first and passes on only the endpoints the bot uses. In dev it is on the `music` network with only the bot, with no published port.
 
 ## Outside services
 

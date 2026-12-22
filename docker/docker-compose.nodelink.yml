@@ -1,13 +1,13 @@
 # NodeLink (https://github.com/PerformanC/NodeLink, GPL-3.0, run unmodified):
-# searches and streams music for the music bot. Stands alone, for a host of its
-# own: copy this file there as docker-compose.yml, with a .env next to it:
+# searches and streams music for the music bot, behind nginx for TLS. Stands
+# alone, for a host of its own: copy this file there as docker-compose.yml, with
+# nginx-nodelink.conf.template and a .env next to it:
 #   NODELINK_PASSWORD=<openssl rand -hex 32, the same as in the bot's .env>
-#   NODELINK_BIND=<this host's private address, which the bot's host reaches>
-#   NODELINK_PORT=3000        (optional)
+#   NODELINK_PORT=3612        (optional, the public HTTPS port)
 #   NODELINK_PROXY_URL=...    (optional, see below)
-# The bot's host then sets NODELINK_URL=http://<that address>:3000.
-# It speaks plain HTTP with a password: bind it to a LAN or VPN address, never
-# to a public one (Docker's published ports bypass ufw). See docs/DEPLOYMENT.md.
+# The bot's host then sets NODELINK_URL=https://nodelink.encamy.com:3612.
+# NodeLink itself speaks plain HTTP, so it publishes no port: only nginx does.
+# The certificate comes from /root/cert on this host. See docs/DEPLOYMENT.md.
 # Pinned by digest; read docs/specs/AUDIO_BOTS.md §4 before upgrading, and keep
 # the copy in docker-compose.dev.yml in step.
 services:
@@ -27,6 +27,9 @@ services:
       # Hibernation cuts loadstream streams after 20 min (AUDIO_BOTS.md §4).
       - NODELINK_CLUSTER_HIBERNATION_ENABLED=false
       - NODELINK_CLUSTER_WORKERS=1
+      # Limits and bans go by X-Forwarded-For, believed only from nginx below.
+      - NODELINK_ADMISSION_TRUSTPROXY=true
+      - NODELINK_ADMISSION_TRUSTEDPROXIES=172.31.241.2
       - NODELINK_SOURCES_YOUTUBE_CIPHER_URL=https://cipher.kikkia.dev/api
       # Optional outbound proxy (NODELINK_PROXY_URL in .env, e.g.
       # socks5://user:pass@proxy:1080; no commas in it). YouTube (search,
@@ -65,8 +68,6 @@ services:
       - NODELINK_LYRICS_YANDEXMUSIC_ENABLED=false
       - NODELINK_LYRICS_MONOCHROME_ENABLED=false
       - NODELINK_METRICS_ENABLED=false
-    ports:
-      - "${NODELINK_BIND:?set NODELINK_BIND to this host's private address}:${NODELINK_PORT:-3000}:3000"
     read_only: true
     # What NodeLink writes: unix sockets, its state, track cache, plugins dir.
     tmpfs:
@@ -84,3 +85,55 @@ services:
           cpus: "1"
           memory: 512M
           pids: 256
+
+  # TLS and the password check: see nginx-nodelink.conf.template.
+  nginx:
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    restart: unless-stopped
+    depends_on:
+      - nodelink
+    environment:
+      - NODELINK_PASSWORD=${NODELINK_PASSWORD:?set NODELINK_PASSWORD, the same as in the music bot's .env}
+      # Fill in only our variable in the template, never nginx's own $names.
+      - NGINX_ENVSUBST_FILTER=^NODELINK_
+    ports:
+      - "${NODELINK_PORT:-3612}:3612"
+    networks:
+      default:
+        # The same as in NODELINK_ADMISSION_TRUSTEDPROXIES.
+        ipv4_address: 172.31.241.2
+    volumes:
+      - ./nginx-nodelink.conf.template:/etc/nginx/templates/nodelink.conf.template:ro
+      # The whole folder: the files in live/ are symlinks into archive/.
+      - /root/cert:/root/cert:ro
+    read_only: true
+    # conf.d gets the filled-in config, password included: root only.
+    tmpfs:
+      - /etc/nginx/conf.d:size=1m,mode=700
+      - /var/cache/nginx:size=16m
+      - /run:size=1m
+    cap_drop:
+      - ALL
+    # The master reads the key as root, then runs its workers as nginx.
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - KILL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 64M
+          # nginx starts a worker per host CPU.
+          pids: 256
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.241.0/24
+          # Automatic addresses come from here, so none takes nginx's.
+          ip_range: 172.31.241.128/25

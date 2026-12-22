@@ -51,19 +51,26 @@ Restart a bot with `--no-deps` after editing `.env`. `backend` and `livekit` loa
 
 The music bot ([official-bots/music/README.md](../official-bots/music/README.md)) runs only when you opt in. It also needs NodeLink, which finds and streams the music: a separate container (~150–180 MiB) on a host of its own, outside this stack.
 
-**1. NodeLink**, on the other host. Copy [`docker/docker-compose.nodelink.yml`](../docker/docker-compose.nodelink.yml) into a folder there as `docker-compose.yml`, with a `.env` next to it:
+**1. NodeLink**, on the other host, behind an nginx container that adds TLS. It needs:
+
+- a DNS record for `nodelink.encamy.com` pointing at that host, and TCP port 3612 reachable from the Orbital host;
+- a publicly trusted certificate for that name, in `/root/cert/live/current_host/` (`fullchain.pem`, `privkey.pem`). The bot refuses a self-signed one.
+
+For another name or path, edit the template (and the `/root/cert` mount). Copy [`docker/docker-compose.nodelink.yml`](../docker/docker-compose.nodelink.yml) into a folder there as `docker-compose.yml`, and [`docker/nginx-nodelink.conf.template`](../docker/nginx-nodelink.conf.template) under its own name, with a `.env` next to them:
 
 ```
 NODELINK_PASSWORD=<openssl rand -hex 32>
-NODELINK_BIND=<this host's private address>
 ```
 
-Then `docker compose up -d`. `NODELINK_BIND` must be a LAN or VPN address that the Orbital host reaches, never a public one: NodeLink speaks plain HTTP, and Docker's published ports bypass `ufw`. The deploy doesn't touch this host: update NodeLink by copying the file again.
+Then `docker compose up -d`. Keep the password hex, as that command prints it: it is pasted into the nginx config. Only nginx publishes a port (`NODELINK_PORT`, 3612 by default; Docker's published ports bypass `ufw`). It answers 401 without the password, and only passes on the four endpoints the bot and the check below use.
+
+- After a certificate renewal, nginx must reload; add this to the renewal hook, run in that folder: `docker compose exec -T nginx nginx -s reload`.
+- The deploy doesn't touch this host: update by copying the files again. After changing only the template, run `docker compose up -d --force-recreate nginx`, as Compose doesn't notice the change.
 
 Check it from the Orbital host (it prints NodeLink's version as JSON):
 
 ```bash
-curl -H "Authorization: <the password>" http://<that address>:3000/v4/info
+curl -H "Authorization: <the password>" https://nodelink.encamy.com:3612/v4/info
 ```
 
 **2. The bot**, on the Orbital host:
@@ -73,7 +80,7 @@ curl -H "Authorization: <the password>" http://<that address>:3000/v4/info
    ```
    COMPOSE_PROFILES=music
    MUSIC_BOT_TOKEN=<token>
-   NODELINK_URL=http://<that address>:3000
+   NODELINK_URL=https://nodelink.encamy.com:3612
    NODELINK_PASSWORD=<the same password>
    ```
    The bot's container must reach LiveKit at the URL the backend hands bots: the public `wss://` URL works; to stay inside the host, set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host on `orbital-network`, where LiveKit listens with host networking).
