@@ -1,8 +1,8 @@
 # Dev override: the music bot's visualizer encodes with the NVIDIA GPU (NVENC)
-# instead of libx264. `make bots-up` adds this file when Docker has the NVIDIA
+# instead of libx264, and the Rust bot also draws on it. `make bots-up` adds this file when Docker has the NVIDIA
 # runtime (NVIDIA Container Toolkit); `BOTS_GPU=none make bots-up` leaves it
 # out. The image ships no NVIDIA libraries: the runtime mounts the driver's
-# NVENC library in ("video" capability). See docs/DEVELOPMENT.md.
+# NVENC library in ("video" capability) and its OpenGL ES ("graphics"). See docs/DEVELOPMENT.md.
 services:
   bot-music:
     environment:
@@ -13,11 +13,11 @@ services:
       VISUALIZER_BITRATE: ${MUSIC_VISUALIZER_BITRATE:-8000000}
       VISUALIZER_STYLE: ${MUSIC_VISUALIZER_STYLE:-}
       VISUALIZER_LYRICS: ${MUSIC_VISUALIZER_LYRICS:-1}
-      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,graphics,utility
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
               count: 1
-              capabilities: [gpu, video]
+              capabilities: [gpu, video, graphics]

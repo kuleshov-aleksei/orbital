@@ -302,10 +302,12 @@ lint-official-bots:
 # Builds and starts the official bots against `make dev` (tokens from .env).
 # The music bot's visualizer encodes with NVENC when Docker has the NVIDIA
 # runtime (docker-compose.dev.nvenc.yml), else libx264. BOTS_GPU=none forces
-# libx264.
-BOTS_COMPOSE = -f docker-compose.dev.yml $(if $(filter none,$(BOTS_GPU)),,$(if $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo yes),-f docker-compose.dev.nvenc.yml))
+# libx264. MUSIC_BOT=rust runs the Rust music bot in place of the Node one
+# (docker-compose.dev.music-rs.yml).
+BOTS_COMPOSE = -f docker-compose.dev.yml $(if $(filter none,$(BOTS_GPU)),,$(if $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo yes),-f docker-compose.dev.nvenc.yml)) $(if $(filter rust,$(MUSIC_BOT)),-f docker-compose.dev.music-rs.yml)
 
 bots-up:
+	@echo "Music bot: $(if $(filter rust,$(MUSIC_BOT)),Rust (official-bots/music-rs),Node (official-bots/music))"
 	@echo "Music visualizer encoder: $(if $(findstring nvenc,$(BOTS_COMPOSE)),NVENC (docker-compose.dev.nvenc.yml),libx264)"
 	docker-compose $(BOTS_COMPOSE) --profile bots up -d --build bot-hltb bot-music nodelink
 

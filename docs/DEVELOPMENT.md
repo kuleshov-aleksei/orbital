@@ -44,6 +44,8 @@ Each one has a matching `*-down` command. Without a service, its feature turns i
 - **NVIDIA GPU** (the dev machine): install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and check that `docker info | grep -i runtimes` lists `nvidia`. `make bots-up` then adds `docker-compose.dev.nvenc.yml`, and the bot encodes with NVENC. Blackwell cards (RTX 50xx) need driver 570 or newer.
 - **No GPU**, or `BOTS_GPU=none make bots-up`: libx264 in software, about 1.3 cores at 720p60 (`MUSIC_VISUALIZER_SIZE=1280x720`). 1080p60 is too much for software.
 
+`MUSIC_BOT=rust make bots-up` runs the Rust music bot instead of the Node one; its visualizer needs the NVIDIA GPU for drawing too (see [official-bots/music-rs/README.md](../official-bots/music-rs/README.md)).
+
 `make visual-check` measures it the same way (see [official-bots/music/README.md](../official-bots/music/README.md)).
 
 ## Commands

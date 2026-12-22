@@ -9,6 +9,27 @@ What differs from the Node bot:
 - `VISUALIZER_ENCODER` is `h264_rkmpp`, `h264_nvenc` or `libx264` (also the fallback); `webrtc` is gone.
 - A long mix is no longer given up at its third broken stream: breaks more than 30 s apart don't add up.
 
+## Try it on a dev machine
+
+In your dev Orbital, in place of the Node bot. It needs `make dev` and the same `.env` lines as the Node bot (`MUSIC_BOT_TOKEN`, `NODELINK_PASSWORD`, `LIVEKIT_BOT_URL`: [../music/README.md](../music/README.md)):
+
+```bash
+MUSIC_VISUALIZER=0 MUSIC_BOT=rust make bots-up   # sound only, no GPU needed
+MUSIC_VISUALIZER=1 MUSIC_BOT=rust make bots-up   # with the visualizer, on an NVIDIA GPU
+docker logs -f orbital-bot-music
+make bots-up                                     # back to the Node bot
+```
+
+The visualizer needs the [NVIDIA Container Toolkit](../../docs/DEVELOPMENT.md); the log should say `with h264_nvenc, drawn by` your card. The GPU alone, without Orbital:
+
+```bash
+docker build -t orbital-bot-music-rs official-bots/music-rs
+official-bots/music-rs/scripts/live-check.sh bench stage   # draws and encodes; also silk, vinyl
+official-bots/music-rs/scripts/live-check.sh nvenc         # through the dev LiveKit, in a made-up room
+```
+
+This says nothing about speed on the Orange Pi: its GPU and encoder are different.
+
 ## Trial on the Orange Pi
 
 **1. Build and check**, from the repo root, while no music is playing. The checks use a made-up room, so nobody in Orbital sees or hears them.
@@ -46,6 +67,7 @@ cd /opt/orbital && unset COMPOSE_FILE && docker compose up -d --no-deps bot-musi
 | If it fails | |
 |---|---|
 | `visualizer off … no GPU here, only llvmpipe` | Mali's library wasn't used: the lines above it say what each attempt answered. `MUSIC_LIBMALI_DIR` is its folder on the host |
+| The same on an NVIDIA machine | The container got no OpenGL driver: `docker info` must list the `nvidia` runtime, and `NVIDIA_DRIVER_CAPABILITIES` must include `graphics` |
 | `h264_rkmpp doesn't work here` | A device or group is missing; it falls back to libx264, which is too slow for 1080p here |
 | `joining ws://…` fails in the check | LiveKit isn't at `LIVEKIT_URL` (default `ws://127.0.0.1:7880`), or the keys are not its own |
 | The build stops in `webrtc-sys` | It needs GitHub (LiveKit's prebuilt WebRTC, 160 MB) and clang 21, which the Dockerfile takes from trixie-backports |
