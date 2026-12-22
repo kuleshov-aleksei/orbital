@@ -9,12 +9,13 @@ uniform sampler2D uScene;
 uniform sampler2D uGlow;
 uniform vec2 uSize; // of the picture
 uniform float uGlowGain;
+uniform float uFade; // 0: black
 out vec4 outColor;
 
 // `at` is in picture pixels from the top left.
 vec3 picture(vec2 at) {
     vec2 uv = vec2(at.x, uSize.y - at.y) / uSize;
-    return min(texture(uScene, uv).rgb + texture(uGlow, uv).rgb * uGlowGain, 1.0);
+    return min(texture(uScene, uv).rgb + texture(uGlow, uv).rgb * uGlowGain, 1.0) * uFade;
 }
 
 float luma(vec3 c) {

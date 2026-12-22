@@ -1,0 +1,15 @@
+# Trial of the Rust music bot (official-bots/music-rs) on the Orange Pi, on top
+# of the other two files. It takes the Node bot's place: same service, token and
+# settings, another image, and the Mali GPU. Leaving this file out again brings
+# the Node bot back. Commands: official-bots/music-rs/README.md.
+services:
+  bot-music:
+    image: orbital-bot-music-rs:latest
+    pull_policy: never
+    environment:
+      # Rockchip's Mali library before the image's Mesa.
+      - LD_LIBRARY_PATH=/opt/libmali
+    devices:
+      - /dev/mali0
+    volumes:
+      - ${MUSIC_LIBMALI_DIR:-/usr/lib/aarch64-linux-gnu/libmali-x11}:/opt/libmali:ro

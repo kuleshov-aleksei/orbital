@@ -8,11 +8,12 @@ precision highp sampler2D;
 
 uniform vec2 uSize; // of the picture
 uniform float uTime;
+uniform float uSeed;
 uniform float uNewestRow; // texture coordinate of the latest spectrum
 uniform sampler2D uSpectrum; // x: band, y: history (wraps around)
 out vec4 outColor;
 
-const float BANDS = 128.0;
+const float BANDS = 64.0;
 const float HISTORY = 64.0;
 const int FOLDS = 8;
 
@@ -42,7 +43,7 @@ float foldHeight(float x, float n, float row) {
 }
 
 vec3 palette(float t) {
-    return 0.5 + 0.5 * cos(6.2832 * (vec3(0.85, 0.55, 0.35) + t * vec3(0.55, 0.6, 0.45)));
+    return 0.5 + 0.5 * cos(6.2832 * (vec3(0.85, 0.55, 0.35) + t * vec3(0.55, 0.6, 0.45) + uSeed * vec3(1.0, 1.0, 1.0)));
 }
 
 void main() {

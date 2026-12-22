@@ -1,5 +1,18 @@
 # Official bot: music, in Rust (README.md). Build context: this folder.
 #   docker build -t orbital-bot-music-rs official-bots/music-rs
+# The visualizer's fonts: Montserrat (SIL OFL, Latin and Cyrillic), and DejaVu
+# Sans Bold for the letters it lacks (Greek and more). Only these files, not
+# the packages' 25 MB.
+FROM debian:trixie-slim AS fonts
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-montserrat fonts-dejavu-core \
+ && mkdir /fonts \
+ && cp /usr/share/fonts/truetype/montserrat/Montserrat-ExtraBold.ttf \
+       /usr/share/fonts/truetype/montserrat/Montserrat-SemiBold.ttf \
+       /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+       /usr/share/doc/fonts-montserrat/copyright /fonts/ \
+ && rm -rf /var/lib/apt/lists/*
+
 FROM rust:1-trixie AS build
 # LiveKit's crate compiles C++ with clang (21 or newer: from backports, trixie
 # has 19) against the glib headers, and downloads its prebuilt WebRTC from GitHub.
@@ -16,6 +29,8 @@ COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs \
  && cargo build --locked --release \
  && rm -rf src
+# The tests lay text out.
+COPY --from=fonts /fonts /usr/share/fonts/truetype/orbital
 COPY src ./src
 # Release quality gate: lints and unit tests. The touch makes cargo see that
 # main.rs changed from the stand-in above.
@@ -45,6 +60,9 @@ RUN chmod 644 /etc/apt/keyrings/jellyfin.asc \
       libx11-6 libx11-xcb1 libxcb1 libxcb-dri2-0 libstdc++6 \
  && rm -rf /var/lib/apt/lists/*
 ENV FFMPEG_PATH=/usr/lib/jellyfin-ffmpeg/ffmpeg
+ARG VERSION=dev
+ENV VERSION=${VERSION}
+COPY --from=fonts /fonts /usr/share/fonts/truetype/orbital
 COPY --from=build /app/target/release/orbital-bot-music /usr/local/bin/orbital-bot-music
 # nobody: no root, nothing written to disk (the container runs read-only).
 USER 65534:65534

@@ -11,7 +11,16 @@ The Node music bot can't hold 1080p30 on the Orange Pi (~48 ms per frame against
 
 Drawing and copying out a frame, unpaced, takes 4.6 ms (p95), down from 17.3 ms. So the whole bot now moves to Rust, and the Node bot goes away.
 
-**Status (2026-12-22):** steps 0 and 1 are written and pass in the sandbox (software drawing, libx264, dev LiveKit). Step 1 has not run on the Pi yet; step 2 starts when it passes there.
+**Status (2026-12-22):** steps 0 to 4 are done. Step 1 passed on the Pi (below); steps 2 to 4 pass in the sandbox, with software drawing and libx264. Next is step 5, the trial on the Pi: commands in [music-rs/README.md](../../official-bots/music-rs/README.md).
+
+| Step 1 on the Pi, 1080p30 through LiveKit | |
+|---|---|
+| Received | 30.0 fps, p95 gap 46 ms, sound 100 % |
+| Sent | 896 frames, 0 refused, 0 dropped |
+| Drawn and read back | p50 10.3 / p95 13.6 / max 21.9 ms, of 33.3 ms available |
+| Container, ffmpeg included | 34 % of one core, 76 MiB |
+
+Still to look at on the Pi: a frame takes 10 ms to draw at a steady 30 fps against 4.6 ms flat out, probably the GPU lowering its clock. That is fine at 30 fps and tight at 60. And the listener saw one gap of 377 ms, probably the check itself saving its picture; it no longer does that while measuring.
 
 **Decisions**
 - Three new scenes: silk, lyrics stage, vinyl. Default 30 fps; 60 stays available through `VISUALIZER_FPS`.
@@ -19,7 +28,7 @@ Drawing and copying out a frame, unpaced, takes 4.6 ms (p95), down from 17.3 ms.
 
 ## Crates: installed
 
-In `official-bots/visual-gpu/Cargo.toml`: livekit 0.15, tokio, tokio-tungstenite, reqwest, serde, serde_json, futures-util and cosmic-text, next to the spike's glow, khronos-egl and png. Nothing more is needed; `reqwest` has no `query` feature, so query strings are built with its `Url` type.
+In `official-bots/music-rs/Cargo.toml`: livekit 0.15, tokio, tokio-tungstenite, reqwest, serde, serde_json, futures-util and cosmic-text, next to the spike's glow, khronos-egl and png. `reqwest` and `tokio-tungstenite` are at the versions LiveKit uses (0.12, 0.29): newer ones brought a second TLS provider, and rustls panics on `wss://` when it can't choose. `reqwest` has no `query` feature, so query strings are built with its `Url` type.
 
 `livekit` 0.15.0 is the release with pre-encoded video (`NativeVideoSource::new_encoded`, `VideoEncoderBackend::PreEncoded`); I checked the published crate. The FFT is ported by hand, as now.
 
@@ -29,15 +38,16 @@ The spike folder becomes `official-bots/music-rs/` while both bots exist. The la
 
 | Rust module | Ported from (`music/src/`) | Notes |
 |---|---|---|
-| `orbital.rs` | `orbital.ts` | Gateway with dead-link check, backoff, fatal codes park the bot; REST with 429 retries and idempotency keys. Token never logged (custom `Debug`) |
+| `orbital.rs` | `orbital.ts` | Gateway with dead-link check, backoff, fatal codes park the bot; REST with 429 retries and idempotency keys. Token never logged (the types have no `Debug`) |
 | `nodelink.rs`, `lyrics.rs` | same names | Same limits and lyrics rules |
-| `player.rs` | `player.ts` | One task plus commands over a channel. The limit of 2 reopens resets after 30 s of good playback, so an hour-long mix isn't dropped at its third break |
+| `player.rs` | `player.ts` | One task; commands change a shared state it watches. The limit of 2 reopens resets after 30 s of good playback, so an hour-long mix isn't dropped at its third break |
 | `music.rs` | `music.ts` | Same commands, texts, permissions checks, idle and alone timers |
 | `voice.rs`, `viewers.rs` | `voice.ts`, `visual/viewers.ts` | Same join/leave ordering and reconnect rules. Audio: `NativeAudioSource`, 200 ms queue |
 | `visual/analysis.rs` | `visual/analysis.ts` | Same FFT, bands and beat detection |
 | `visual/{egl,render,readback,nv12,encode}.rs` | the spike | Plus the start-up keyframes, encoder probe and libx264 fallback from `encoder.ts` |
 | `visual/text.rs` | new | cosmic-text shapes and rasterizes words into one glyph atlas; Montserrat and DejaVu as today |
-| `visual/{silk,stage,vinyl}` + shaders | new designs | Shared helpers: mist, blur, NV12 |
+| `visual/{show,scene,captions}.rs` + shaders | new designs | What is on, which scene, where the words go; shared blur and NV12 passes |
+| `visual/visualizer.rs` | `visual/{visualizer,worker,feeder}.ts` | One drawing thread for the life of the bot; voice connections attach to it |
 
 **Threads.** Tokio with 2 workers runs audio and network. One plain thread owns the GPU; the ffmpeg writer and reader are plain threads. Rendering can't delay audio, and a GPU or ffmpeg failure turns the visualizer off while the music plays on.
 

@@ -1,5 +1,5 @@
 #version 300 es
-// The load test: eight glowing silk folds over the noise aurora (mist.frag).
+// Silk: eight glowing folds over the noise aurora (mist.frag).
 // Each fold follows the spectrum as it was a few frames earlier than the one
 // in front; its shape comes ready-made from folds.frag.
 precision highp float;

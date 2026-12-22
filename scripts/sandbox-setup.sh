@@ -24,9 +24,9 @@ RUST_VERSION="${RUST_VERSION:-stable}"
 APT_PACKAGES=(gcc make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tools sqlite3 openssl curl)
 # The Rust music bot: LiveKit's crate compiles C++ with clang against the glib
 # headers (21 or newer, and Debian's plain `clang` is 19), and Mesa draws the
-# visualizer without a GPU.
+# visualizer without a GPU, with these fonts.
 CLANG_VERSION="${CLANG_VERSION:-22}"
-APT_PACKAGES+=("clang-$CLANG_VERSION" libglib2.0-dev libegl1 libgles2 libgbm1 libegl-mesa0 libgl1-mesa-dri)
+APT_PACKAGES+=("clang-$CLANG_VERSION" libglib2.0-dev libegl1 libgles2 libgbm1 libegl-mesa0 libgl1-mesa-dri fonts-montserrat fonts-dejavu-core)
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${CLAUDE_ENV_FILE:-/etc/sandbox-persistent.sh}"

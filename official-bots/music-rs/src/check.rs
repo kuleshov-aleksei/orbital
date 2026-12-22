@@ -8,7 +8,9 @@
 //! CHECK_PNG: where `listen` saves a frame (`-` for stdout).
 
 use crate::bench::{ms, percentile, summary, write_png};
-use crate::visual::{Painter, encode, nv12, signal};
+use crate::visual::demo::Demo;
+use crate::visual::scene::Style;
+use crate::visual::{Painter, encode, nv12};
 use futures_util::StreamExt;
 use livekit::options::{VideoCodec, VideoEncoding};
 use livekit::prelude::*;
@@ -16,7 +18,7 @@ use livekit::webrtc::audio_frame::AudioFrame;
 use livekit::webrtc::audio_source::{AudioSourceOptions, native::NativeAudioSource};
 use livekit::webrtc::audio_stream::native::NativeAudioStream;
 use livekit::webrtc::rtp_sender::VideoEncoderBackend;
-use livekit::webrtc::video_frame::{EncodedFrameType, EncodedVideoCodec, EncodedVideoFrame, VideoBuffer};
+use livekit::webrtc::video_frame::{EncodedFrameType, EncodedVideoCodec, EncodedVideoFrame, I420Buffer, VideoBuffer};
 use livekit::webrtc::video_source::{RtcVideoSource, VideoResolution, native::NativeVideoSource};
 use livekit::webrtc::video_stream::native::NativeVideoStream;
 use std::sync::Arc;
@@ -158,6 +160,7 @@ fn draw(s: &Settings, video: NativeVideoSource, sent: &Arc<Sent>, stop: &AtomicB
     })?;
     let period = Duration::from_secs_f64(1.0 / f64::from(s.fps));
     let start = Instant::now();
+    let mut demo = Demo::new(Style::Stage, 0.7);
     let mut work = vec![];
     let mut n = 0u32;
     let ran = loop {
@@ -172,7 +175,7 @@ fn draw(s: &Settings, video: NativeVideoSource, sent: &Arc<Sent>, stop: &AtomicB
         match encoder.buffer() {
             Ok(Some(mut buffer)) => {
                 let begin = Instant::now();
-                if let Err(e) = painter.paint(&signal::at((begin - start).as_secs_f32()), false, &mut buffer) {
+                if let Err(e) = painter.paint(&demo.frame((begin - start).as_secs_f32()), false, &mut buffer) {
                     break Err(e);
                 }
                 encoder.submit(buffer, begin);
@@ -194,8 +197,9 @@ fn draw(s: &Settings, video: NativeVideoSource, sent: &Arc<Sent>, stop: &AtomicB
 struct Seen {
     at: Vec<Instant>,
     size: (u32, u32),
-    /// The brightest and darkest luma of the saved frame.
-    range: Option<(u8, u8)>,
+    /// A frame from a few seconds in, to look at after measuring: converting
+    /// it here would hold up the frames behind it.
+    sample: Option<I420Buffer>,
 }
 
 async fn listen(s: Settings) -> Result<(), String> {
@@ -232,8 +236,8 @@ async fn listen(s: Settings) -> Result<(), String> {
             Some(frame) = video.next() => {
                 seen.at.push(Instant::now());
                 seen.size = (frame.buffer.width(), frame.buffer.height());
-                if seen.range.is_none() && subscribed.elapsed() > Duration::from_secs(3) {
-                    seen.range = Some(save(&*frame.buffer)?);
+                if seen.sample.is_none() && subscribed.elapsed() > Duration::from_secs(3) {
+                    seen.sample = Some(frame.buffer.to_i420());
                 }
             }
             Some(chunk) = audio.next() => if subscribed.elapsed() > Duration::from_secs(1) {
@@ -253,7 +257,7 @@ async fn listen(s: Settings) -> Result<(), String> {
     eprintln!("video: {} frames, {fps:.1} fps, gaps {}", counted.len(), summary(&gaps));
     let heard = f64::from(loud) / f64::from(chunks.max(1)) * 100.0;
     eprintln!("sound: {heard:.1} % of {chunks} chunks carry the tone");
-    let (dark, bright) = seen.range.ok_or("the video stopped before a picture was saved")?;
+    let (dark, bright) = save(&seen.sample.ok_or("the video stopped before a picture was saved")?)?;
     eprintln!("picture: luma {dark} to {bright}");
 
     let period = 1000.0 / f64::from(s.fps);
@@ -267,9 +271,8 @@ async fn listen(s: Settings) -> Result<(), String> {
 }
 
 /// Saves the picture to CHECK_PNG, if set; returns its darkest and brightest luma.
-fn save(buffer: &dyn VideoBuffer) -> Result<(u8, u8), String> {
-    let (w, h) = (buffer.width() as usize & !1, buffer.height() as usize & !1);
-    let frame = buffer.to_i420();
+pub fn save(frame: &I420Buffer) -> Result<(u8, u8), String> {
+    let (w, h) = (frame.width() as usize & !1, frame.height() as usize & !1);
     let ((sy, su, sv), (y, u, v)) = (frame.strides(), frame.data());
     let mut nv12 = Vec::with_capacity(nv12::bytes(w, h));
     for row in y.chunks(sy as usize).take(h) {

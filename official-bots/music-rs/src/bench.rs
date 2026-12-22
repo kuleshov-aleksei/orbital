@@ -1,17 +1,21 @@
 //! `bench`: can this machine's GPU draw the visualizer without a display, and
 //! how fast? Reports go to stderr; stdout is only for `--png -` and `--out -`.
 
-use crate::visual::{Painter, encode, nv12, render, signal};
+use crate::visual::demo::Demo;
+use crate::visual::scene::Style;
+use crate::visual::{Painter, encode, nv12};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const USAGE: &str = "usage: orbital-bot-music bench [--probe] [--size 1920x1080] [--fps 30] [--seconds 10] [--sync] [--png PATH|-]
+const USAGE: &str = "usage: orbital-bot-music bench [--probe] [--size 1920x1080] [--fps 30] [--seconds 10] [--sync]
+                               [--scene silk|stage|vinyl] [--seed 0.7] [--png PATH|- [--at 3]]
                                [--encode h264_rkmpp|h264_nvenc|libx264 [--out PATH|-]]
   --probe     find a headless context, print the driver, check colours, stop
   --fps 0     as fast as it goes
   --sync      wait for the GPU after each pass and time it (slower overall)
-  --png PATH  write frame 90 as a PNG and stop; - is stdout
+  --seed N    the colours, 0 to 1
+  --png PATH  write the frame at --at seconds as a PNG and stop; - is stdout
   --encode    also encode to H.264 with ffmpeg (FFMPEG_PATH)
   --out PATH  save the H.264 stream; - is stdout";
 
@@ -28,13 +32,16 @@ struct Args {
     fps: u32,
     seconds: u32,
     sync: bool,
+    style: Style,
+    seed: f32,
     png: Option<String>,
+    at: f32,
     encode: Option<String>,
     out: Option<String>,
 }
 
 fn parse(args: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut out = Args { probe: false, width: 1920, height: 1080, fps: 30, seconds: 10, sync: false, png: None, encode: None, out: None };
+    let mut out = Args { probe: false, width: 1920, height: 1080, fps: 30, seconds: 10, sync: false, style: Style::Silk, seed: 0.7, png: None, at: 3.0, encode: None, out: None };
     let mut args = args;
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs a value"));
@@ -42,7 +49,10 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--help" => return Err(USAGE.into()),
             "--probe" => out.probe = true,
             "--sync" => out.sync = true,
+            "--scene" => out.style = Style::named(&value()?).ok_or("--scene is silk, stage or vinyl")?,
+            "--seed" => out.seed = value()?.parse().map_err(|_| "bad --seed")?,
             "--png" => out.png = Some(value()?),
+            "--at" => out.at = value()?.parse().map_err(|_| "bad --at")?,
             "--encode" => {
                 let name = value()?;
                 if !encode::ENCODERS.contains(&name.as_str()) {
@@ -143,8 +153,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     if let Some(path) = &args.png {
         let mut frame = painter.blank();
-        for n in 0..=90 {
-            painter.paint(&signal::at(n as f32 / 30.0), false, &mut frame)?;
+        // The frames before it: the scenes show the last two seconds of sound.
+        let mut demo = Demo::new(args.style, args.seed);
+        for n in (0..=70).rev() {
+            painter.paint(&demo.frame((args.at - n as f32 / 30.0).max(0.0)), false, &mut frame)?;
         }
         painter.check("drawing")?;
         return write_png(path, &nv12::to_rgb(&frame, args.width, args.height), args.width, args.height);
@@ -158,7 +170,7 @@ struct Samples {
     work: Vec<f64>,
     waits: Vec<f64>,
     copies: Vec<f64>,
-    passes: [Vec<f64>; render::PASSES.len()],
+    passes: Vec<(&'static str, Vec<f64>)>,
     gpu_mhz: Vec<u64>,
     cpu_mhz: Vec<u64>,
     late: u32,
@@ -202,7 +214,7 @@ fn measure(args: &Args, painter: &mut Painter) -> Result<(), String> {
         None => None,
     };
     let encoding = args.encode.as_ref().map(|name| format!(", encoding with {name}")).unwrap_or_default();
-    eprintln!("running {} s at {}x{}, {}{encoding}", args.seconds, args.width, args.height, if args.fps > 0 { format!("{} fps", args.fps) } else { "as fast as it goes".into() });
+    eprintln!("running {} for {} s at {}x{}, {}{encoding}", args.style.name(), args.seconds, args.width, args.height, if args.fps > 0 { format!("{} fps", args.fps) } else { "as fast as it goes".into() });
     let ran = frames(args, painter, encoder.as_ref());
     // First: when ffmpeg stopped, its own words explain more than ours.
     encoder.map(encode::Encoder::finish).transpose()?;
@@ -220,6 +232,7 @@ fn frames(args: &Args, painter: &mut Painter, encoder: Option<&encode::Encoder>)
     let cpu_now = || (cpu_seconds("self"), ffmpeg.as_deref().map_or(0.0, cpu_seconds));
 
     let mut s = Samples::default();
+    let mut demo = Demo::new(args.style, args.seed);
     let mut frame = painter.blank();
     let mut cpu_before = (0.0, 0.0);
     let mut next_clock = warmup;
@@ -242,15 +255,15 @@ fn frames(args: &Args, painter: &mut Painter, encoder: Option<&encode::Encoder>)
             s.since = Some(begin);
             cpu_before = cpu_now();
         }
-        let features = signal::at((begin - start).as_secs_f32());
+        let shown = demo.frame((begin - start).as_secs_f32());
         let (timing, times) = match encoder {
-            None => painter.paint(&features, args.sync, &mut frame)?,
+            None => painter.paint(&shown, args.sync, &mut frame)?,
             Some(encoder) => {
                 let Some(mut buffer) = encoder.buffer()? else {
                     s.dropped += u32::from(s.since.is_some());
                     continue;
                 };
-                let painted = painter.paint(&features, args.sync, &mut buffer)?;
+                let painted = painter.paint(&shown, args.sync, &mut buffer)?;
                 encoder.submit(buffer, begin);
                 painted
             }
@@ -259,8 +272,11 @@ fn frames(args: &Args, painter: &mut Painter, encoder: Option<&encode::Encoder>)
             s.work.push(ms(begin.elapsed()));
             s.waits.push(ms(timing.wait));
             s.copies.push(ms(timing.copy));
-            for (list, t) in s.passes.iter_mut().zip(times.unwrap_or_default()) {
-                list.push(t);
+            for (n, (pass, time)) in times.unwrap_or_default().into_iter().enumerate() {
+                if n == s.passes.len() {
+                    s.passes.push((pass, vec![]));
+                }
+                s.passes[n].1.push(time);
             }
         }
         if begin - start >= next_clock {
@@ -283,7 +299,7 @@ fn report(args: &Args, s: &Samples, encoded: Option<&Vec<Encoded>>, software: bo
     eprintln!("  waiting for the GPU: {}", summary(&s.waits));
     eprintln!("  copying out {:.1} MB: {}", nv12::bytes(args.width, args.height) as f64 / 1e6, summary(&s.copies));
     if args.sync {
-        for (name, list) in render::PASSES.iter().zip(&s.passes) {
+        for (name, list) in &s.passes {
             eprintln!("  pass {name}: {}", summary(list));
         }
     }
@@ -338,7 +354,7 @@ mod tests {
     fn options() {
         let a = args(&["--size", "1280x720", "--fps", "0", "--png", "-"]).unwrap();
         assert_eq!((a.width, a.height, a.fps, a.png.as_deref()), (1280, 720, 0, Some("-")));
-        for bad in [&["--size", "1922x1080"][..], &["--size", "1920x1081"], &["--fps"], &["--seconds", "0"], &["--nope"], &["--encode", "vp8"], &["--encode", "libx264", "--fps", "0"], &["--out", "-"]] {
+        for bad in [&["--size", "1922x1080"][..], &["--size", "1920x1081"], &["--fps"], &["--seconds", "0"], &["--nope"], &["--scene", "waves"], &["--encode", "vp8"], &["--encode", "libx264", "--fps", "0"], &["--out", "-"]] {
             assert!(args(bad).is_err(), "{bad:?}");
         }
     }

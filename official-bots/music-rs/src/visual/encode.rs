@@ -274,14 +274,11 @@ impl Drop for Encoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::fakes::{Deleted, fake_ffmpeg};
 
-    /// A stand-in for ffmpeg: a shell script that ignores its arguments.
-    fn fake(name: &str, script: &str) -> Settings {
-        let path = std::env::temp_dir().join(format!("fake-ffmpeg-{}-{name}", std::process::id()));
-        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        Settings { ffmpeg: path.to_string_lossy().into_owned(), ..Settings::new("libx264", 16, 16, 30) }
+    fn fake(script: &str) -> (Settings, Deleted) {
+        let (ffmpeg, keep) = fake_ffmpeg(script);
+        (Settings { ffmpeg, ..Settings::new("libx264", 16, 16, 30) }, keep)
     }
 
     /// An encoded frame's bytes, and whether it is a keyframe.
@@ -305,7 +302,6 @@ mod tests {
             }
         }
         let result = encoder.finish();
-        let _ = std::fs::remove_file(&settings.ffmpeg);
         let units = std::mem::take(&mut *units.lock().unwrap());
         (units, result)
     }
@@ -321,7 +317,7 @@ mod tests {
 
     #[test]
     fn frames_are_cut_at_the_announced_sizes() {
-        let s = fake("ok", "head -c 768 >/dev/null; printf 'unit K 3\\n' >&2; printf abc; printf 'unit N 2\\n' >&2; printf de; cat >/dev/null");
+        let (s, _keep) = fake("head -c 768 >/dev/null; printf 'unit K 3\\n' >&2; printf abc; printf 'unit N 2\\n' >&2; printf de; cat >/dev/null");
         let (units, result) = run(&s, 2);
         assert_eq!(units, [(b"abc".to_vec(), true), (b"de".to_vec(), false)]);
         assert_eq!(result, Ok(()));
@@ -329,7 +325,7 @@ mod tests {
 
     #[test]
     fn a_size_announced_after_a_frame_larger_than_the_pipe() {
-        let s = fake("late", "head -c 384 >/dev/null; head -c 300000 /dev/zero; printf 'unit K 300000\\n' >&2");
+        let (s, _keep) = fake("head -c 384 >/dev/null; head -c 300000 /dev/zero; printf 'unit K 300000\\n' >&2");
         let (units, result) = run(&s, 1);
         assert_eq!(units.iter().map(|u| u.0.len()).collect::<Vec<_>>(), [300_000]);
         assert_eq!(result, Ok(()));
@@ -337,7 +333,7 @@ mod tests {
 
     #[test]
     fn a_failure_reports_what_ffmpeg_said() {
-        let (units, result) = run(&fake("fails", "echo 'no such device' >&2; exit 3"), 50);
+        let (units, result) = run(&fake("echo 'no such device' >&2; exit 3").0, 50);
         assert!(units.is_empty());
         let error = result.unwrap_err();
         assert!(error.contains("no such device") && error.contains('3'), "{error}");
@@ -345,10 +341,9 @@ mod tests {
 
     #[test]
     fn dropping_it_stops_a_stuck_ffmpeg() {
-        let s = fake("stuck", "exec sleep 60");
+        let (s, _keep) = fake("exec sleep 60");
         let start = Instant::now();
         drop(Encoder::start(&s, |_| {}).unwrap());
-        let _ = std::fs::remove_file(&s.ffmpeg);
         assert!(start.elapsed() < Duration::from_secs(5));
     }
 

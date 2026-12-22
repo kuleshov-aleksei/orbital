@@ -1,16 +1,23 @@
 //! Drawing the visualizer on the GPU and encoding it.
 
+pub mod analysis;
+mod captions;
+pub mod demo;
 pub mod egl;
 pub mod encode;
 pub mod nv12;
 pub mod readback;
 pub mod render;
-pub mod signal;
+pub mod scene;
+mod show;
+mod text;
+pub mod viewers;
+pub mod visualizer;
 
 use glow::HasContext;
 use readback::{Readback, Timing};
-use render::{PASSES, Renderer};
-use signal::Features;
+use render::{Renderer, Times};
+use scene::Frame;
 
 /// The GPU context and everything drawn with it. Stays on one thread.
 pub struct Painter {
@@ -43,8 +50,8 @@ impl Painter {
     }
 
     /// Draws one frame into `to`. With `sync`, also times each pass, ms.
-    pub fn paint(&mut self, features: &Features, sync: bool, to: &mut [u8]) -> Result<(Timing, Option<[f64; PASSES.len()]>), String> {
-        let passes = self.renderer.draw(&self.context.gl, features, sync);
+    pub fn paint(&mut self, frame: &Frame, sync: bool, to: &mut [u8]) -> Result<(Timing, Option<Times>), String> {
+        let passes = self.renderer.draw(&self.context.gl, frame, sync);
         Ok((self.readback.read(&self.context.gl, to)?, passes))
     }
 
