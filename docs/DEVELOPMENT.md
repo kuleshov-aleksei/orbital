@@ -97,6 +97,9 @@ Then, with the sandbox name from above, open the firewall for the hosts the setu
 sbx policy allow network --sandbox orbital azure.archive.ubuntu.com
 # Toolchain installers used by scripts/sandbox-setup.sh (pnpm, Go) and the linter docs
 sbx policy allow network --sandbox orbital get.pnpm.io,go.dev,golangci-lint.run
+# Rust: rustup, the toolchain, and crates (the Rust music bot). LiveKit's crate also
+# downloads its prebuilt WebRTC from GitHub releases (github.com, release-assets.githubusercontent.com)
+sbx policy allow network --sandbox orbital sh.rustup.rs,static.rust-lang.org,crates.io,index.crates.io,static.crates.io
 # context7 docs MCP: the MCP endpoint is mcp.context7.com, context7.com alone is not enough
 sbx policy allow network --sandbox orbital context7.com,mcp.context7.com
 # STUN services
@@ -118,7 +121,7 @@ docker compose -f docker-compose.dev.yml up -d livekit
 make build
 ```
 
-`scripts/sandbox-setup.sh` installs what the VM image lacks, at the versions it pins at the top (override with env vars, e.g. `GO_VERSION=1.27.6`): the apt packages for the CGO backend build and the dev scripts (`gcc`, `libvips-dev`, `libopus-dev`, `libopusfile-dev`, `pkgconf`, `opus-tools`, `sqlite3` for `make e2e-textchat`), nvm and Node 26, pnpm, Go (from go.dev into `/usr/local/go`), golangci-lint, and Playwright Chromium for the visual-check skill (the e2e image brings its own). It also runs `make install` and checks the firewall for the hosts above. Steps that are already done are skipped; to upgrade Go, `sudo rm -rf /usr/local/go` and rerun.
+`scripts/sandbox-setup.sh` installs what the VM image lacks, at the versions it pins at the top (override with env vars, e.g. `GO_VERSION=1.27.6`): the apt packages for the CGO backend build and the dev scripts (`gcc`, `libvips-dev`, `libopus-dev`, `libopusfile-dev`, `pkgconf`, `opus-tools`, `sqlite3` for `make e2e-textchat`) and the Rust music bot (`clang-22`: LiveKit needs 21 or newer; `libglib2.0-dev`; Mesa's EGL and GLES), nvm and Node 26, pnpm, Go (from go.dev into `/usr/local/go`), golangci-lint, Rust (rustup into `~/.cargo`, with clippy and rustfmt), and Playwright Chromium for the visual-check skill (the e2e image brings its own). It also runs `make install` and checks the firewall for the hosts above. Steps that are already done are skipped; to upgrade Go, `sudo rm -rf /usr/local/go` and rerun; to upgrade Rust, `rustup update`.
 
 ### 3. Open the app from the host (optional)
 
@@ -142,7 +145,7 @@ Optional, when you use them: `8025:8025` (Mailpit UI, `make mail-up`) and `3090:
 - **The host's `data/` is unreadable inside the VM.** Host Docker (root) created `data/meilisearch` and `data/garage`, and virtiofs checks access as the host user, so everything under `data/` returns EACCES for the agent, `sudo` and containers alike. Meilisearch fails with "Permission denied (os error 13)" and Garage panics with "Unable to read or generate node ID". Even if it were readable, a second Meilisearch/Garage must not share the host's live data. The script sets `ORBITAL_DEV_DATA=~/orbital-dev-data`, which `docker-compose.dev.yml` uses in place of `./data`.
 - **The backend's data is shared with the host.** `backend/data/` (SQLite DB, avatars, audio, soundboard, emojis, badges, debug logs) is readable, but it is the host's real dev data. The script sets `DATABASE_PATH` and `DATA_DIR` to `~/orbital-dev-data/backend`, so the sandbox starts with an empty database.
 - **`docker-compose` is missing.** The VM has only the Compose v2 plugin (`docker compose`), and the Makefile calls `docker-compose`, so the script installs a shim at `/usr/local/bin/docker-compose`.
-- **New PATH entries never take effect.** Claude Code's Bash tool resets PATH after sourcing `/etc/sandbox-persistent.sh`, so PATH changes there are lost, and Node/pnpm from `~/.bashrc` are not found (`bash -l -c` works). The script symlinks `node`, `npm`, `npx`, `pnpm` and `golangci-lint` into `~/.local/bin`, which is already on the harness PATH. After `nvm install` of a new Node version, rerun the script. Plain `export VAR=value` lines in the env file do work.
+- **New PATH entries never take effect.** Claude Code's Bash tool resets PATH after sourcing `/etc/sandbox-persistent.sh`, so PATH changes there are lost, and Node/pnpm from `~/.bashrc` are not found (`bash -l -c` works). The script symlinks `node`, `npm`, `npx`, `pnpm`, `golangci-lint` and the Rust tools (`cargo`, `rustc`, `rustup`, `rustfmt`, clippy) and clang 22 as `clang` into `~/.local/bin`, which is already on the harness PATH. After `nvm install` of a new Node version, rerun the script. Plain `export VAR=value` lines in the env file do work.
 - **The Docker disk fills up.** A failed image build leaves gigabytes of build cache. Check with `df -h /var/lib/docker` and `docker system df`, and free space with `docker builder prune -af`.
 - **nvm refuses to run.** The VM sets `NPM_CONFIG_PREFIX`, which nvm rejects. The script unsets it, and adds `unset NPM_CONFIG_PREFIX` to `~/.bashrc` for interactive shells.
 - **No `git push`.** `origin` uses SSH (port 22 is closed) and the sandbox has no GitHub credentials. That is intended: push from the host. Fetching works over HTTPS (`git fetch https://github.com/kuleshov-aleksei/orbital`).

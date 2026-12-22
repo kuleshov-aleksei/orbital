@@ -1,0 +1,20 @@
+[package]
+name = "orbital-bot-music"
+version = "0.0.0"
+description = "Official Orbital music bot"
+license = "MIT"
+publish = false
+edition = "2024"
+
+[dependencies]
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+futures-util = "0.3"
+glow = "0.18.0"
+khronos-egl = { version = "6.0.0", features = ["dynamic"] }
+livekit = { version = "0.15", features = ["rustls-tls-webpki-roots"] }
+png = "0.18.1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }

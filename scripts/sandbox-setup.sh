@@ -6,10 +6,10 @@
 #
 # Everything here changes only the VM, never the host:
 #   - apt packages for the CGO backend build and the dev scripts
-#   - Node (nvm), pnpm, Go, golangci-lint, Playwright Chromium
+#   - Node (nvm), pnpm, Go, golangci-lint, Rust (rustup), Playwright Chromium
 #   - container and backend data on VM disk (ORBITAL_DEV_DATA, DATABASE_PATH, DATA_DIR)
 #   - a docker-compose shim (the Makefile calls the v1 binary; the VM has the v2 plugin)
-#   - links node/npm/npx/pnpm/golangci-lint into ~/.local/bin, because the
+#   - links node/npm/npx/pnpm/golangci-lint and the Rust tools into ~/.local/bin, because the
 #     Claude Code harness resets PATH after sourcing the env file
 #   - LiveKit advertises 127.0.0.1, so a host browser reaches media through
 #     the published ports (LIVEKIT_NODE_IP, read by docker-compose.dev.yml)
@@ -20,7 +20,13 @@ NODE_MAJOR="${NODE_MAJOR:-26}"
 NVM_VERSION="${NVM_VERSION:-v0.42.0}"
 GO_VERSION="${GO_VERSION:-1.27.5}"
 GOLANGCI_LINT_VERSION="${GOLANGCI_LINT_VERSION:-v2.16.0}"
+RUST_VERSION="${RUST_VERSION:-stable}"
 APT_PACKAGES=(gcc make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tools sqlite3 openssl curl)
+# The Rust music bot: LiveKit's crate compiles C++ with clang against the glib
+# headers (21 or newer, and Debian's plain `clang` is 19), and Mesa draws the
+# visualizer without a GPU.
+CLANG_VERSION="${CLANG_VERSION:-22}"
+APT_PACKAGES+=("clang-$CLANG_VERSION" libglib2.0-dev libegl1 libgles2 libgbm1 libegl-mesa0 libgl1-mesa-dri)
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${CLAUDE_ENV_FILE:-/etc/sandbox-persistent.sh}"
@@ -28,6 +34,7 @@ DATA_ROOT="${ORBITAL_DEV_DATA:-$HOME/orbital-dev-data}"
 BIN_DIR="$HOME/.local/bin"
 PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
 NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+CARGO_BIN="${CARGO_HOME:-$HOME/.cargo}/bin"
 
 step() { echo; echo "== $*"; }
 
@@ -54,7 +61,9 @@ mkdir -p "$DATA_ROOT/backend" "$BIN_DIR"
 step "Firewall"
 # A 403 from the sandbox proxy means the host must allow or approve the host.
 blocked=0
-for url in http://azure.archive.ubuntu.com/ubuntu/ https://mcp.context7.com/mcp; do
+for url in http://azure.archive.ubuntu.com/ubuntu/ https://mcp.context7.com/mcp \
+    https://sh.rustup.rs https://static.rust-lang.org/rustup/release-stable.toml \
+    https://index.crates.io/config.json https://static.crates.io/crates/glow/glow-0.18.0.crate; do
     code="$(curl -sS -o /dev/null -w '%{http_code}' -m 15 "$url" 2>/dev/null || true)"
     if [ "$code" = "403" ]; then
         echo "  BLOCKED  $url (see docs/DEVELOPMENT.md, host-side sbx policy commands)"
@@ -118,6 +127,15 @@ if [ ! -x "$gopath/bin/golangci-lint" ]; then
 fi
 "$gopath/bin/golangci-lint" version | head -n1
 
+step "Rust $RUST_VERSION (rustup)"
+if [ ! -x "$CARGO_BIN/cargo" ]; then
+    curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION"
+fi
+if [ ! -x "$CARGO_BIN/cargo-clippy" ] || ! "$CARGO_BIN/cargo" clippy --version >/dev/null 2>&1 || ! "$CARGO_BIN/cargo" fmt --version >/dev/null 2>&1; then
+    "$CARGO_BIN/rustup" component add clippy rustfmt
+fi
+echo "$("$CARGO_BIN/cargo" --version) (to upgrade it: rustup update)"
+
 step "Sandbox environment"
 add_env ORBITAL_DEV_DATA "$DATA_ROOT"
 add_env DATABASE_PATH "$DATA_ROOT/backend/orbital.db"
@@ -128,6 +146,10 @@ add_env LIVEKIT_NODE_IP 127.0.0.1
 for t in node npm npx corepack; do link_tool "$node_bin/$t"; done
 link_tool "$pnpm_bin"
 link_tool "$gopath/bin/golangci-lint"
+for t in rustup cargo rustc rustdoc cargo-clippy clippy-driver cargo-fmt rustfmt; do link_tool "$CARGO_BIN/$t"; done
+# LiveKit's build script looks for `clang++`.
+for t in clang clang++; do ln -sf "/usr/bin/$t-$CLANG_VERSION" "$BIN_DIR/$t"; done
+echo "link: clang, clang++ -> clang $CLANG_VERSION"
 
 if [ ! -x /usr/local/bin/docker-compose ]; then
     printf '#!/bin/sh\nexec docker compose "$@"\n' | sudo tee /usr/local/bin/docker-compose >/dev/null
@@ -140,6 +162,7 @@ fi
 add_bashrc 'unset NPM_CONFIG_PREFIX' 'unset NPM_CONFIG_PREFIX'
 add_bashrc 'nvm.sh' 'export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"'
 add_bashrc '/usr/local/go/bin' 'export PATH="$PATH:/usr/local/go/bin:$HOME/go/bin"'
+add_bashrc '.cargo/' 'export PATH="$PATH:$HOME/.cargo/bin"'
 add_bashrc 'export DISABLE_TELEMETRY=1'
 add_bashrc 'export DISABLE_ERROR_REPORTING=1'
 add_bashrc 'export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1'
@@ -154,7 +177,7 @@ step "Playwright Chromium (for orbital-visual-check; make test-e2e-docker brings
 
 step "Tool check"
 missing=0
-for t in node pnpm go docker docker-compose golangci-lint sqlite3; do
+for t in node pnpm go docker docker-compose golangci-lint cargo clang++ sqlite3; do
     if p="$(command -v "$t")"; then
         echo "  ok       $t ($p)"
     else
