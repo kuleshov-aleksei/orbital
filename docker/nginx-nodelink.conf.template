@@ -14,7 +14,7 @@ server {
 
 server {
     listen 3612 ssl;
-    server_name nodelink.encamy.com;
+    server_name beer.encamy.com;
     server_tokens off;
     access_log /var/log/nginx/access.log nodelink;
 

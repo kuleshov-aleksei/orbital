@@ -1,15 +1,3 @@
-# NodeLink (https://github.com/PerformanC/NodeLink, GPL-3.0, run unmodified):
-# searches and streams music for the music bot, behind nginx for TLS. Stands
-# alone, for a host of its own: copy this file there as docker-compose.yml, with
-# nginx-nodelink.conf.template and a .env next to it:
-#   NODELINK_PASSWORD=<openssl rand -hex 32, the same as in the bot's .env>
-#   NODELINK_PORT=3612        (optional, the public HTTPS port)
-#   NODELINK_PROXY_URL=...    (optional, see below)
-# The bot's host then sets NODELINK_URL=https://nodelink.encamy.com:3612.
-# NodeLink itself speaks plain HTTP, so it publishes no port: only nginx does.
-# The certificate comes from /root/cert on this host. See docs/DEPLOYMENT.md.
-# Pinned by digest; read docs/specs/AUDIO_BOTS.md §4 before upgrading, and keep
-# the copy in docker-compose.dev.yml in step.
 services:
   nodelink:
     image: ghcr.io/performanc/nodelink:3.10.0@sha256:f06901939a2408d07f94eb7450f7ddb2225875969dd37e2d4e71ce21b4976174
@@ -104,8 +92,8 @@ services:
         ipv4_address: 172.31.241.2
     volumes:
       - ./nginx-nodelink.conf.template:/etc/nginx/templates/nodelink.conf.template:ro
-      # The whole folder: the files in live/ are symlinks into archive/.
-      - /root/cert:/root/cert:ro
+      - /etc/letsencrypt/live/beer.encamy.com/:/root/cert/live/current_host:ro
+      - /etc/letsencrypt/archive/beer.encamy.com/:/root/cert/archive/beer.encamy.com:ro
     read_only: true
     # conf.d gets the filled-in config, password included: root only.
     tmpfs:
