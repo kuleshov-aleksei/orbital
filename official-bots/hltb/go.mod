@@ -11,7 +11,7 @@ require (
 
 require (
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
-	golang.org/x/net v0.26.0 // indirect
+	golang.org/x/net v0.55.0 // indirect
 )
 
 replace github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3 => ../orbitalbot-go
