@@ -241,7 +241,7 @@
     </div>
 
     <!-- Orbital Wrapped: year-end stats, desktop only (stores/wrapped.ts) -->
-    <div v-if="!isMobileView && wrappedStore.available" class="px-3 pt-3">
+    <div v-if="showWrapped" class="p-3 border-t border-theme-border">
       <button
         type="button"
         data-testid="wrapped-open"
@@ -256,7 +256,11 @@
     <div
       v-if="canCreateRooms && !(showHomeSwitch && dmStore.home === 'dms')"
       class="p-3"
-      :class="{ 'border-t border-theme-border': !isMobileView, 'pb-0': isMobileView }">
+      :class="{
+        'border-t border-theme-border': !isMobileView && !showWrapped,
+        'pt-0': showWrapped,
+        'pb-0': isMobileView,
+      }">
       <button
         type="button"
         data-testid="create-room-sidebar"
@@ -769,6 +773,8 @@ const { isUserContextMenuOpen } = useUserContextMenu()
 
 // UI gating mirrors backend RBAC; the backend re-checks every action.
 const canCreateRooms = computed(() => permissionsStore.canManageAnyRooms)
+// Shares one footer (and its divider) with the Create Room button.
+const showWrapped = computed(() => !props.isMobileView && wrappedStore.available)
 // Reordering is a server-wide action (PUT /rooms/order, /categories/reorder).
 // Off on mobile: HTML5 drag would take over the long press.
 const isDraggable = computed(
