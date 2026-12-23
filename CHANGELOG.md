@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.19.0 — 2026-12-23
+
+### Orbital Wrapped
+
+- Added Orbital Wrapped 2026
+
+### Fixes
+
+- Fixed call history sometimes stretching a finished call by hours or weeks, which inflated the numbers in Admin → Analytics. Affected calls that can be recognized are repaired on update: they stay in the history, but with no duration, because the real one is unknown.
+
+### Theming
+
+- Added "Make it with an AI agent" to the Custom CSS section of the theme editor. Copy the prompt into any AI agent that can see images, attach a screenshot of the look you want, and paste the CSS it returns into the field.
+- When custom CSS sets `--orb-*` colors, gradients or `color-scheme` in a top-level `:root` rule, the editor now offers "Move to the fields", so the color fields, readability warnings and theme card match. Values the fields can't hold (`var()`, `!important`, fonts, corners) stay in the CSS. A theme with no custom CSS left publishes without review.
+
+[Compare with 3.18.3](https://github.com/kuleshov-aleksei/orbital/compare/3.18.3...3.19.0)
+
 ## 3.18.0 — 2026-12-21
 
 ### Music bot
