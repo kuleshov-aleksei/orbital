@@ -45,8 +45,8 @@ add_env() { # add_env NAME VALUE: append `export NAME=VALUE` unless NAME is alre
     fi
 }
 
-add_bashrc() { # add_bashrc MARKER LINE: append LINE unless ~/.bashrc already contains MARKER
-    grep -qF "$1" "$HOME/.bashrc" 2>/dev/null || echo "$2" >>"$HOME/.bashrc"
+add_bashrc() { # add_bashrc MARKER [LINE]: append LINE (default: MARKER) unless ~/.bashrc already contains MARKER
+    grep -qF "$1" "$HOME/.bashrc" 2>/dev/null || echo "${2:-$1}" >>"$HOME/.bashrc"
 }
 
 link_tool() { # link_tool PATH: symlink an executable into ~/.local/bin
