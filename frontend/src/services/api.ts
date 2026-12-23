@@ -1032,6 +1032,19 @@ export const apiService = {
     })
   },
 
+  /** The server owner's text on the last slide of Orbital Wrapped (super_admin only). */
+  async getWrappedMessage(): Promise<{ message: string }> {
+    return apiRequest<{ message: string }>("/admin/wrapped-message")
+  },
+
+  /** An empty message removes it. */
+  async updateWrappedMessage(message: string): Promise<{ message: string }> {
+    return apiRequest<{ message: string }>("/admin/wrapped-message", {
+      method: "PUT",
+      body: JSON.stringify({ message }),
+    })
+  },
+
   /** Sent-mail log, newest first (super_admin only). */
   async getEmailLog(before?: number): Promise<EmailLogResponse> {
     const query = before ? `?before=${before}` : ""

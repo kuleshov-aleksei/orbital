@@ -240,6 +240,18 @@
         @drop="handleCategoryDropZoneDrop($event, categorizedRooms.length)" />
     </div>
 
+    <!-- Orbital Wrapped: year-end stats, desktop only (stores/wrapped.ts) -->
+    <div v-if="!isMobileView && wrappedStore.available" class="px-3 pt-3">
+      <button
+        type="button"
+        data-testid="wrapped-open"
+        class="orb-button orb-button-secondary w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-theme-bg-tertiary hover:bg-theme-bg-hover text-theme-text-primary text-sm font-medium transition-colors duration-200"
+        @click="wrappedStore.openDeck()">
+        <PhPlanet class="w-5 h-5 text-theme-text-link flex-shrink-0" />
+        <span class="truncate">Your {{ wrappedStore.view?.year }} Wrapped</span>
+      </button>
+    </div>
+
     <!-- Create Room Button - only with manage_rooms somewhere -->
     <div
       v-if="canCreateRooms && !(showHomeSwitch && dmStore.home === 'dms')"
@@ -668,6 +680,7 @@ import { createLongPress } from "@/composables/useLongPress"
 import { useEscapeToClose } from "@/composables/useEscapeToClose"
 import {
   PhCaretDown,
+  PhPlanet,
   PhPlus,
   PhDotsThree,
   PhPencil,
@@ -685,6 +698,7 @@ import {
   useCategoryStore,
   usePermissionsStore,
   useTextChatStore,
+  useWrappedStore,
   useTextNotifyStore,
   useUsersStore,
   useDirectMessagesStore,
@@ -730,6 +744,7 @@ const roomStore = useRoomStore()
 const categoryStore = useCategoryStore()
 const permissionsStore = usePermissionsStore()
 const textChatStore = useTextChatStore()
+const wrappedStore = useWrappedStore()
 const dmStore = useDirectMessagesStore()
 const configStore = useConfigStore()
 

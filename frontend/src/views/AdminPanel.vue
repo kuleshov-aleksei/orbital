@@ -383,6 +383,11 @@
           <NetworkAdmin />
         </div>
 
+        <!-- Orbital Wrapped outro message -->
+        <div v-if="activeTab === 'wrapped' && isSuperAdmin">
+          <WrappedAdmin />
+        </div>
+
         <!-- Sent account email log (Super Admin Only) -->
         <div v-if="activeTab === 'emails' && isSuperAdmin">
           <EmailLogAdmin />
@@ -646,6 +651,7 @@ import UsageAnalytics from "@/components/admin/UsageAnalytics.vue"
 import SecuritySelfCheck from "@/components/admin/SecuritySelfCheck.vue"
 import AppVersionsAdmin from "@/components/admin/AppVersionsAdmin.vue"
 import NetworkAdmin from "@/components/admin/NetworkAdmin.vue"
+import WrappedAdmin from "@/components/admin/WrappedAdmin.vue"
 import EmailLogAdmin from "@/components/admin/EmailLogAdmin.vue"
 import SearchIndexingAdmin from "@/components/admin/SearchIndexingAdmin.vue"
 import { useConfigStore } from "@/stores/config"
@@ -663,6 +669,7 @@ import {
   PhShieldCheck,
   PhDeviceMobile,
   PhGlobe,
+  PhPlanet,
   PhEnvelopeSimple,
   PhMagnifyingGlass,
   PhSpeakerHigh,
@@ -698,6 +705,7 @@ type AdminTab =
   | "security"
   | "app-versions"
   | "network"
+  | "wrapped"
   | "emails"
   | "search-indexing"
   | "audio"
@@ -810,6 +818,13 @@ const tabs = computed<AdminTabDef[]>(() => {
       id: "network",
       label: "Network",
       icon: PhGlobe,
+      group: "System",
+      visible: owner,
+    },
+    {
+      id: "wrapped",
+      label: "Wrapped",
+      icon: PhPlanet,
       group: "System",
       visible: owner,
     },

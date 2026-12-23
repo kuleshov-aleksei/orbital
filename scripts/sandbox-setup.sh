@@ -5,7 +5,7 @@
 # for the host-side commands (create the sandbox, firewall, GitHub token).
 #
 # Everything here changes only the VM, never the host:
-#   - apt packages for the CGO backend build and the dev scripts
+#   - apt packages for the CGO backend build and the dev scripts (cloc: make dev-stats)
 #   - Node (nvm), pnpm, Go, golangci-lint, Rust (rustup), Playwright Chromium
 #   - container and backend data on VM disk (ORBITAL_DEV_DATA, DATABASE_PATH, DATA_DIR)
 #   - a docker-compose shim (the Makefile calls the v1 binary; the VM has the v2 plugin)
@@ -21,7 +21,7 @@ NVM_VERSION="${NVM_VERSION:-v0.42.0}"
 GO_VERSION="${GO_VERSION:-1.27.5}"
 GOLANGCI_LINT_VERSION="${GOLANGCI_LINT_VERSION:-v2.16.0}"
 RUST_VERSION="${RUST_VERSION:-stable}"
-APT_PACKAGES=(gcc make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tools sqlite3 openssl curl)
+APT_PACKAGES=(gcc make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tools sqlite3 openssl curl cloc)
 # The music bot (Rust): LiveKit's crate compiles C++ with clang against the glib
 # headers (21 or newer, and Debian's plain `clang` is 19), and Mesa draws the
 # visualizer without a GPU, with these fonts.

@@ -57,10 +57,14 @@ func (r *SessionRepository) FindRecentByUserRoom(userID, roomID string, since ti
 	return session, nil
 }
 
-func (r *SessionRepository) UpdateLastSeen(userID, roomID string, ts time.Time) error {
+// UpdateLastSeen extends the user's latest session in a room to ts, but only
+// if it was still alive at since. Pings and leaves can arrive without a
+// recorded join (a refused join, a page closed long after its call ended);
+// without the bound they stretched a call that ended weeks ago to now.
+func (r *SessionRepository) UpdateLastSeen(userID, roomID string, ts, since time.Time) error {
 	_, err := r.db.Exec(
-		`UPDATE user_sessions SET last_seen = ? WHERE id = (SELECT id FROM user_sessions WHERE user_id = ? AND room_id = ? ORDER BY last_seen DESC LIMIT 1)`,
-		ts, userID, roomID,
+		`UPDATE user_sessions SET last_seen = ? WHERE id = (SELECT id FROM user_sessions WHERE user_id = ? AND room_id = ? AND last_seen >= ? ORDER BY last_seen DESC LIMIT 1)`,
+		ts, userID, roomID, since,
 	)
 	return err
 }

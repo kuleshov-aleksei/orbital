@@ -90,3 +90,44 @@ func TestGetLatestElectronSessionsAndBackfill(t *testing.T) {
 		t.Errorf("legacy backfilled version = %q, want 2.41.0 (deleted/unknown user)", got[""])
 	}
 }
+
+func TestUpdateLastSeenLeavesEndedCallsAlone(t *testing.T) {
+	db, err := storage.NewDB(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+	const user = "qkUrdzLDoqslx8EEy2cM7Q=="
+	repo := NewSessionRepository(db)
+	now := time.Now()
+	lastSeen := func() time.Time {
+		t.Helper()
+		all, err := repo.GetAll()
+		if err != nil || len(all) != 1 {
+			t.Fatalf("sessions %v, %v", all, err)
+		}
+		return all[0].LastSeen
+	}
+
+	ended := now.Add(-32 * 24 * time.Hour)
+	if err := repo.Create(newSession(user, "3.18.0", "", ended)); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateLastSeen(user, "room", now, now.Add(-5*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastSeen(); !got.Equal(ended) {
+		t.Errorf("a call that ended a month ago now ends at %s", got)
+	}
+
+	// The same call while it is still going on.
+	if err := repo.UpdateLastSeen(user, "room", ended.Add(time.Minute), ended.Add(-4*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastSeen(); !got.Equal(ended.Add(time.Minute)) {
+		t.Errorf("a live call was not extended: %s", got)
+	}
+}

@@ -91,7 +91,7 @@ func (h *Hub) recordSessionStart(userID, roomID, deviceInfo string) {
 				return
 			}
 		}
-		if err := h.sessionRepo.UpdateLastSeen(recent.UserID, recent.RoomID, now); err != nil {
+		if err := h.sessionRepo.UpdateLastSeen(recent.UserID, recent.RoomID, now, now.Add(-sessionDedupeWindow)); err != nil {
 			log.Printf("[Session] Failed to update last_seen on join for user %s: %v", userID, err)
 		}
 		return
@@ -116,12 +116,14 @@ func (h *Hub) recordSessionStart(userID, roomID, deviceInfo string) {
 }
 
 // updateSessionLastSeen refreshes the session row for a user in a room.
-// Called on every ping and on call exit to keep durations accurate.
+// Called on every ping and on call exit to keep durations accurate. A session
+// silent for longer than the dedupe window is over and stays as it is.
 func (h *Hub) updateSessionLastSeen(userID, roomID string) {
 	if h.sessionRepo == nil || userID == "" || roomID == "" {
 		return
 	}
-	if err := h.sessionRepo.UpdateLastSeen(userID, roomID, time.Now()); err != nil {
+	now := time.Now()
+	if err := h.sessionRepo.UpdateLastSeen(userID, roomID, now, now.Add(-sessionDedupeWindow)); err != nil {
 		log.Printf("[Session] Failed to update last_seen for user %s in room %s: %v", userID, roomID, err)
 	}
 }

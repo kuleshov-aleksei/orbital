@@ -152,6 +152,18 @@ export function variablesCss(theme: ThemeDefinition): string {
   return `${root}${FLOATING}{${opaque}}.orb-settings{background-color:${solid["--orb-bg-primary"]};}`
 }
 
+/**
+ * Turns the active theme's custom CSS and background image off (and on again)
+ * without changing the theme, for a full-window view that must look the same
+ * in every theme (Orbital Wrapped). Pin the tokens with themeVariables().
+ */
+export function suspendThemeCss(suspended: boolean): void {
+  for (const id of [BACKGROUND_ID, CSS_ID]) {
+    const element = document.getElementById(id)
+    if (element instanceof HTMLStyleElement) element.disabled = suspended
+  }
+}
+
 let generation = 0
 
 /**

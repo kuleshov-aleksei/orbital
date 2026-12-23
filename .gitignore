@@ -277,3 +277,6 @@ TODO.md
 native/win-audiocap/target/
 
 scratchdir/
+
+# Copy of the production database (emails, password hashes)
+/orbital-prod.db*

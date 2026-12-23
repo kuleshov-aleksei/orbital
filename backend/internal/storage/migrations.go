@@ -1008,6 +1008,42 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_bot_commands_name ON bot_commands(name);`,
 		// their BOT badge. Only the super admin sets it; a transfer clears it.
 		SQL: `ALTER TABLE bots ADD COLUMN official INTEGER NOT NULL DEFAULT 0;`,
 	},
+	{
+		Version: 76,
+		Name:    "create_wrapped_stats",
+		// Orbital Wrapped (service/wrapped): one JSON summary per user and
+		// year, kept so later years can compare. Times are unix ms; seen_at
+		// is when the user first opened it.
+		SQL: `CREATE TABLE IF NOT EXISTS wrapped_stats (
+			user_id TEXT NOT NULL,
+			year INTEGER NOT NULL,
+			stats TEXT NOT NULL,
+			computed_at INTEGER NOT NULL,
+			seen_at INTEGER,
+			PRIMARY KEY (user_id, year)
+		);`,
+	},
+	{
+		Version: 77,
+		Name:    "repair_stretched_sessions",
+		// A late ping or leave used to move the end of a call that was long
+		// over to "now" (fixed in SessionRepository.UpdateLastSeen). Stored
+		// times end in the writing server's uptime in seconds ("m=+56.1"), so
+		// most of these calls show: they started over an hour ago, but were
+		// ended by a server that had just started. How long they really were
+		// is unknown: they keep their row with no duration.
+		SQL: `UPDATE user_sessions SET last_seen = first_seen WHERE id IN (
+			SELECT id FROM (
+				SELECT id,
+					(julianday(substr(last_seen, 1, 19)) - julianday(substr(first_seen, 1, 19))) * 86400 AS duration,
+					CASE WHEN instr(last_seen, 'm=+') > 0
+						THEN CAST(substr(last_seen, instr(last_seen, 'm=+') + 3) AS REAL) END AS uptime
+				FROM user_sessions
+			)
+			WHERE duration > 16 * 3600
+				OR (duration > 3600 AND uptime < 120 AND duration > uptime + 60)
+		);`,
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.

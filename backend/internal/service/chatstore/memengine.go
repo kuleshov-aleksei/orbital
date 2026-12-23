@@ -191,6 +191,27 @@ func (e *MemoryEngine) NewestSeqs(ctx context.Context, roomIDs []string) (map[st
 	return out, nil
 }
 
+func (e *MemoryEngine) ScanStats(_ context.Context, from, to int64, fn func(StatsMessage)) error {
+	if err := e.check(); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	var out []StatsMessage
+	for _, d := range e.docs {
+		if !d.IsDeleted && d.CreatedAtTS >= from && d.CreatedAtTS < to {
+			c := d.clone()
+			out = append(out, StatsMessage{
+				RoomID: c.RoomID, SenderID: c.SenderID, CreatedAtTS: c.CreatedAtTS, Reactions: c.Reactions, GIF: c.GIF,
+			})
+		}
+	}
+	e.mu.Unlock()
+	for _, m := range out {
+		fn(m)
+	}
+	return nil
+}
+
 func (e *MemoryEngine) MaxSeq(context.Context) (int64, error) {
 	if err := e.check(); err != nil {
 		return 0, err

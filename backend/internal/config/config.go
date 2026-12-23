@@ -125,6 +125,9 @@ type SeasonalConfig struct {
 	// NY2026 enables the Christmas 2026 advent calendar and trees
 	// (NY2026_ENABLED, default true). Off, the season reports itself inactive.
 	NY2026 bool `yaml:"ny2026"`
+	// Wrapped enables the year-end personal stats (WRAPPED_ENABLED, default
+	// true). Off, nothing is computed and clients show no Wrapped.
+	Wrapped bool `yaml:"wrapped"`
 }
 
 // ChatConfig configures persistent text channels. Messages are stored in
@@ -389,7 +392,8 @@ func DefaultConfig() *Config {
 			MaxCustom: 2000,
 		},
 		Seasonal: SeasonalConfig{
-			NY2026: true,
+			NY2026:  true,
+			Wrapped: true,
 		},
 		RateLimit: RateLimitConfig{
 			AuthPerMinute:        10,
@@ -656,6 +660,7 @@ func (c *Config) loadFromEnv() {
 		"CHAT_ML_CLIP_ENABLED":       &c.ChatML.CLIPEnabled,
 		"CHAT_LINK_PREVIEWS_ENABLED": &c.Chat.LinkPreviews,
 		"NY2026_ENABLED":             &c.Seasonal.NY2026,
+		"WRAPPED_ENABLED":            &c.Seasonal.Wrapped,
 	} {
 		if v, err := strconv.ParseBool(os.Getenv(key)); err == nil {
 			*dst = v

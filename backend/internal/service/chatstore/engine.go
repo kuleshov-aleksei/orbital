@@ -82,5 +82,9 @@ type Engine interface {
 	// the user directly or through one of RoleIDs, per query.
 	CountMentions(ctx context.Context, qs []MentionCountQuery) ([]int, error)
 
+	// ScanStats calls fn for every non-deleted message created in [from, to)
+	// (unix ms), in any order. Message text is never requested.
+	ScanStats(ctx context.Context, from, to int64, fn func(StatsMessage)) error
+
 	Tasks(ctx context.Context, uids []int64) (map[int64]TaskStatus, error)
 }

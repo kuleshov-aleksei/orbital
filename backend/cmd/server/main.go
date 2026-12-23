@@ -34,6 +34,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/service/outbound"
 	"github.com/kuleshov-aleksei/orbital/internal/service/push"
 	"github.com/kuleshov-aleksei/orbital/internal/service/push/webpush"
+	"github.com/kuleshov-aleksei/orbital/internal/service/wrapped"
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
 	"github.com/kuleshov-aleksei/orbital/internal/version"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
@@ -324,6 +325,20 @@ func main() {
 		log.Printf("Text channels enabled (Meilisearch at %s, index %s)", cfg.Chat.MeiliURL, cfg.Chat.MeiliIndex)
 	} else {
 		log.Println("MEILI_URL is not set, text channels are disabled")
+	}
+
+	// Year-end personal stats, computed in the background at every start.
+	var wrappedHandler *handlers.WrappedHandler
+	if appDB != nil {
+		wrappedService := wrapped.NewService(wrapped.Options{
+			Store: repository.NewWrappedRepository(appDB), Sessions: sessionRepo, Users: userRepo,
+			Rooms: roomService.GetRooms, Settings: appSettings, Disabled: !cfg.Seasonal.Wrapped,
+		})
+		if textChat != nil {
+			wrappedService.SetChat(textChat.Store)
+		}
+		go wrappedService.Run(context.Background())
+		wrappedHandler = handlers.NewWrappedHandler(wrappedService, permissionService)
 	}
 
 	// Initialize avatar service
@@ -800,6 +815,12 @@ func main() {
 		r.Handle("/api/ny2026/trees/{userId}/ornaments", auth(withRateLimit("ny2026-decorate", 30, time.Minute, userOrIPKey, http.HandlerFunc(ny2026Handler.SaveOrnaments)))).Methods("PUT")
 	}
 
+	// Orbital Wrapped: the caller's own year-end stats (no permission bit).
+	if wrappedHandler != nil {
+		r.Handle("/api/wrapped/me", auth(http.HandlerFunc(wrappedHandler.Me))).Methods("GET")
+		r.Handle("/api/wrapped/seen", auth(withRateLimit("wrapped-seen", 30, time.Minute, userOrIPKey, http.HandlerFunc(wrappedHandler.Seen)))).Methods("POST")
+	}
+
 	// Shared audio management (manage_audio)
 	if audioHandler != nil {
 		r.Handle("/api/admin/audio/{id}", requirePerm(permissions.ManageAudio, audioHandler.DeleteAudio)).Methods("DELETE")
@@ -862,6 +883,10 @@ func main() {
 	superAdminRouter.HandleFunc("/outbound-proxy", outboundProxyHandler.Get).Methods("GET")
 	superAdminRouter.HandleFunc("/outbound-proxy", outboundProxyHandler.Update).Methods("PUT")
 	superAdminRouter.HandleFunc("/outbound-proxy/test", outboundProxyHandler.Test).Methods("POST")
+	if wrappedHandler != nil {
+		superAdminRouter.HandleFunc("/wrapped-message", wrappedHandler.GetMessage).Methods("GET")
+		superAdminRouter.HandleFunc("/wrapped-message", wrappedHandler.UpdateMessage).Methods("PUT")
+	}
 	superAdminRouter.HandleFunc("/emails", authHandler.ListEmailLog).Methods("GET")
 	superAdminRouter.HandleFunc("/emails/test", authHandler.SendTestEmail).Methods("POST")
 	if themeHandler != nil {

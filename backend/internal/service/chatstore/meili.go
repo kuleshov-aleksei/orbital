@@ -250,6 +250,29 @@ func (m *Meili) Fetch(ctx context.Context, ids []string) ([]*Message, error) {
 	return resp.Results, err
 }
 
+// ScanStats pages through /documents/fetch, which unlike /search is not
+// capped by maxTotalHits.
+func (m *Meili) ScanStats(ctx context.Context, from, to int64, fn func(StatsMessage)) error {
+	const batch = 1000
+	filter := fmt.Sprintf("is_deleted = false AND created_at_ts >= %d AND created_at_ts < %d", from, to)
+	for offset := 0; ; offset += batch {
+		var page struct {
+			Results []StatsMessage `json:"results"`
+		}
+		if err := m.do(ctx, http.MethodPost, m.indexPath("/documents/fetch"), map[string]any{
+			"filter": filter, "fields": statsFields, "limit": batch, "offset": offset,
+		}, &page); err != nil {
+			return err
+		}
+		for _, msg := range page.Results {
+			fn(msg)
+		}
+		if len(page.Results) < batch {
+			return nil
+		}
+	}
+}
+
 type searchResp struct {
 	Hits []*Message `json:"hits"`
 }

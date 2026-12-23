@@ -89,6 +89,18 @@ func TestMeiliEngineIntegration(t *testing.T) {
 	if stored.ContentSearch != "oops" {
 		t.Fatalf("content_search = %q", stored.ContentSearch)
 	}
+	var scanned []StatsMessage
+	now := time.Now().UnixMilli()
+	if err := s.ScanStats(ctx, now-3_600_000, now+60_000, func(m StatsMessage) { scanned = append(scanned, m) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(scanned) != 2 || scanned[0].SenderID == "" || scanned[0].RoomID != "r" || scanned[0].CreatedAtTS == 0 {
+		t.Fatalf("stats scan = %+v, want the two messages that aren't deleted", scanned)
+	}
+	scanned = nil
+	if err := s.ScanStats(ctx, 0, now-3_600_000, func(m StatsMessage) { scanned = append(scanned, m) }); err != nil || len(scanned) != 0 {
+		t.Fatalf("stats scan outside the period = %+v, %v", scanned, err)
+	}
 	newest, err := eng.NewestSeqs(ctx, []string{"r", "empty"})
 	if err != nil || newest["r"] != reply.Seq || newest["empty"] != 0 {
 		t.Fatalf("newest seqs = %v, %v", newest, err)

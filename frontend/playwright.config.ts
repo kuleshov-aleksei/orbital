@@ -58,9 +58,9 @@ export default defineConfig({
         "sh -c 'rm -f data/orbital-e2e.db data/orbital-e2e.db-* && " +
         'KEYS=$(grep -E "^(MEILI_MASTER_KEY|MEILI_API_KEY|GARAGE_DEFAULT_ACCESS_KEY|GARAGE_DEFAULT_SECRET_KEY|GARAGE_DEFAULT_BUCKET)=" ../.env 2>/dev/null | tr -d "\\"" | xargs); ' +
         'if [ -n "$KEYS" ]; then export $KEYS; fi; ' +
-        // Seasonal events off: in season the advent calendar pops up over the
-        // app and blocks every click.
-        "NY2026_ENABLED=false " +
+        // Seasonal events off: in season the advent calendar and Wrapped pop up
+        // over the app and block every click.
+        "NY2026_ENABLED=false WRAPPED_ENABLED=false " +
         "MEILI_INDEX=text_messages_playwright DATABASE_PATH=data/orbital-e2e.db DATA_DIR=data " +
         "RATE_LIMIT_AUTH_PER_MINUTE=1000 RATE_LIMIT_GUEST_PER_HOUR=1000 " +
         "RATE_LIMIT_OAUTH_PER_MINUTE=1000 RATE_LIMIT_GUEST_UPLOAD_PER_HOUR=1000 " +

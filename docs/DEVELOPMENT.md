@@ -150,7 +150,7 @@ Optional, when you use them: `8025:8025` (Mailpit UI, `make mail-up`) and `3090:
 - **nvm refuses to run.** The VM sets `NPM_CONFIG_PREFIX`, which nvm rejects. The script unsets it, and adds `unset NPM_CONFIG_PREFIX` to `~/.bashrc` for interactive shells.
 - **No `git push`.** `origin` uses SSH (port 22 is closed) and the sandbox has no GitHub credentials. That is intended: push from the host. Fetching works over HTTPS (`git fetch https://github.com/kuleshov-aleksei/orbital`).
 - **Push notifications are off.** `FCM_CREDENTIALS_FILE` in `.env` points at a host path that doesn't exist in the VM. The backend only logs a warning and turns mobile push off.
-- **The advent calendar is off in test servers.** Playwright e2e and `make screenshots-seed` start their backends with `NY2026_ENABLED=false`; in season the calendar pops up over the app and blocks clicks. `make dev` keeps it on.
+- **The advent calendar and Wrapped are off in test servers.** Playwright e2e and `make screenshots-seed` start their backends with `NY2026_ENABLED=false` and `WRAPPED_ENABLED=false`; in season both pop up over the app and block clicks. `make dev` keeps it on.
 
 ## Related docs
 

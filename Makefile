@@ -1,4 +1,4 @@
-.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots test-official-bots lint-official-bots bots-up bots-down music-check visual-check screenshots-seed ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
+.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots test-official-bots lint-official-bots bots-up bots-down music-check visual-check screenshots-seed dev-stats ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
 
 # Default target
 help:
@@ -23,6 +23,7 @@ help:
 	@echo "  bots-up / bots-down - Build and start / stop the official bots against make dev"
 	@echo "  music-check        - Live media check of the music bot (NodeLink + dev LiveKit)"
 	@echo "  visual-check       - Live check of the music bot's screen share visualizer"
+	@echo "  dev-stats         - Update the lines-of-code graph of Orbital Wrapped (needs cloc)"
 	@echo "  screenshots-seed  - Seeded demo server for screenshots on a throwaway backend (frontend on :3090)"
 	@echo "  meili-up          - Start the dev Meilisearch container (text channels)"
 	@echo "  meili-down        - Stop the dev Meilisearch container"
@@ -355,6 +356,11 @@ e2e-bots: meili-up
 # Ctrl+C stops it and deletes everything. Env: SEED_PORT, SEED_FRONTEND_PORT.
 screenshots-seed: meili-up
 	@MEILI_URL=$(MEILI_TEST_URL) MEILI_KEY=$(MEILI_TEST_KEY) bash scripts/screenshots-seed.sh
+
+# Lines-of-code history for the "How Orbital was built" slide of Orbital
+# Wrapped (needs cloc). Commit the result; rerun it before a release that shows it.
+dev-stats:
+	@node scripts/dev-stats.mjs
 
 # Run frontend unit tests
 test-unit:

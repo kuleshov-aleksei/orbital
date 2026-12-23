@@ -98,6 +98,7 @@ All configuration values can be overridden via environment variables:
 | `DATABASE_PATH` | SQLite database path | ./data/orbital.db |
 | `DATA_DIR` | Uploaded files (avatars, audio, soundboard, emojis, badges, debug logs) | data |
 | `NY2026_ENABLED` | Christmas 2026 advent calendar and trees. `false` reports the season inactive (no popup, no trees) and refuses opening days and decorating; test servers set it | true |
+| `WRAPPED_ENABLED` | Orbital Wrapped 2026 (year-end personal stats, desktop only). `false` computes nothing and hides it; test servers set it | true |
 | `WS_PING_TIMEOUT` | WebSocket ping timeout | 30s |
 | `WS_PING_CHECK_INTERVAL` | WebSocket ping check interval | 10s |
 | `RATE_LIMIT_AUTH_PER_MINUTE` | Login/register attempts per IP per minute | 10 |
