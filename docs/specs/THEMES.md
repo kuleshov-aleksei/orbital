@@ -102,6 +102,8 @@ Editor (`components/themes/ThemeEditor.vue`): every valid edit is previewed on t
 
 Safety net: a non-built-in theme with CSS must be confirmed in 15 s (`ThemeKeepDialog`, drawn in Default colors; hiding it only undoes the theme), and is saved only when kept. `Ctrl+Shift+Alt+X` or `?safe-theme=1` resets to Default and turns custom CSS off until restart.
 
+**A full-window view that must look the same in every theme** (Orbital Wrapped, `components/wrapped/WrappedDeck.vue`) sets the Default theme's `themeVariables()` as inline style on its root, and calls `suspendThemeCss(true)` (`apply.ts`) while it is open and `suspendThemeCss(false)` when it closes: custom CSS can match any element, so pinned tokens alone are not enough. Only for views that cover the whole window, because the app behind loses its custom CSS and background meanwhile. Everything else follows the theme.
+
 ## Sharing
 
 - **Submit** (`POST /api/themes`, `PUT /api/themes/{id}` for a new version; needs `submit_themes`, not granted to guests): validated, external images copied. A version with custom CSS is stored as `pending` and waits for review; one without custom CSS (colors, gradients, fonts, radius, background images only) is published at once, replacing any version still pending (`ThemeService.Submit`); a super admin can still take it down. Limits: 10 themes, 3 pending (CSS-free submissions don't count), 50 images per user (at the cap the oldest image no stored theme uses is replaced), 10 submissions a day.

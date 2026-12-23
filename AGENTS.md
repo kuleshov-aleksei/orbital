@@ -90,6 +90,10 @@ Rules:
 
 `useLiveKit` disconnects from LiveKit in `onUnmounted`, so never unmount `VoiceCallView` / `SpatialWorldView` to show something else. `MainContent.vue` keeps it mounted and hides it with `v-show` (e.g. while a text channel is open); overlays such as `TermsAcceptanceGate` cover it instead.
 
+### Call history must stay truthful
+
+`user_sessions` (one row per call) feeds both Admin → Analytics and Orbital Wrapped. Only extend a call that was active within `sessionDedupeWindow`: pass `since` to `SessionRepository.UpdateLastSeen`. Pings and leaves can arrive without a recorded join, and once stretched finished calls by weeks. Before building stats on this table, check real data for impossible values (calls lasting days, the same time in every hour of the day).
+
 ### Keep the Privacy Policy true
 
 A change that collects new personal data, stores it longer, or sends it to a new outside service (OAuth provider, third-party API, analytics, a new kind of log) must update `frontend/src/components/legal/PrivacyPolicy.vue` (and `lastUpdated` in `legalInfo.ts`) in the same change. What it currently promises, and the consent rules: [docs/specs/ACCOUNTS.md](docs/specs/ACCOUNTS.md#legal-documents-terms-of-service-privacy-policy). Data the user creates that stays on their device and is never sent anywhere (composer drafts, local preferences) needs no policy change, as long as anything tied to the account is cleared on sign out.
