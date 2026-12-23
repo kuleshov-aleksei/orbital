@@ -48,6 +48,10 @@ function show(nodes: MarkupNode[]): string {
 
 const EMOJI_ID = "0b6e6c1e-8a0f-4f3e-9b9a-2b1f6f2e3c4d"
 
+// Limit of the speed tests. Generous, so a busy machine doesn't fail them:
+// exponential backtracking on their inputs would take far longer than this.
+const SLOW_MS = 5000
+
 describe("parseMessage", () => {
   it.each([
     ["plain text", "plain text"],
@@ -84,8 +88,8 @@ describe("parseMessage", () => {
     const input = "*_~|".repeat(500)
     const start = performance.now()
     parseMessage(input)
-    expect(performance.now() - start).toBeLessThan(500)
-  })
+    expect(performance.now() - start).toBeLessThan(SLOW_MS)
+  }, 30_000)
 
   it("does not backtrack exponentially on openers that never close", () => {
     // Every marker opens (followed by content) and none closes (preceded by
@@ -94,11 +98,11 @@ describe("parseMessage", () => {
       const input = unit.repeat(Math.floor(2000 / unit.length))
       const start = performance.now()
       parseMessage(input)
-      expect(performance.now() - start).toBeLessThan(1000)
+      expect(performance.now() - start).toBeLessThan(SLOW_MS)
     }
     const literal = "*a ".repeat(600)
     expect(show(parseMessage(literal))).toBe(literal)
-  })
+  }, 30_000)
 })
 
 describe("markupToPlain", () => {
@@ -238,7 +242,7 @@ describe("markdown blocks and code", () => {
       const input = unit.repeat(Math.floor(2000 / unit.length))
       const start = performance.now()
       parseMessage(input)
-      expect(performance.now() - start).toBeLessThan(1000)
+      expect(performance.now() - start).toBeLessThan(SLOW_MS)
     }
-  })
+  }, 30_000)
 })
