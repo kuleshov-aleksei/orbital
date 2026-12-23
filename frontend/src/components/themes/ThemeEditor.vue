@@ -199,6 +199,20 @@
         <li v-for="(issue, i) in cssIssues" :key="i">{{ issue.message }}</li>
       </ul>
       <SettingsCallout
+        v-if="cssColors"
+        tone="info"
+        :title="`This CSS sets ${cssColors.count} ${cssColors.count === 1 ? 'color' : 'colors'}`"
+        class="mt-2"
+        data-testid="theme-editor-css-colors">
+        Move them to the color and gradient fields, so the fields, readability warnings and theme
+        card match.
+        <div class="mt-2">
+          <SettingsButton data-testid="theme-editor-move-colors" @click="moveCssColors">
+            Move to the fields
+          </SettingsButton>
+        </div>
+      </SettingsCallout>
+      <SettingsCallout
         v-if="externalUrls.length"
         tone="info"
         title="Images from other sites"
@@ -221,6 +235,7 @@
         Images: url() to an uploaded theme image or an https address (copied to the server). No
         @import or @font-face. Ctrl+Shift+Alt+X turns custom CSS off if something goes wrong.
       </p>
+      <ThemeAgentPrompt class="mt-3" />
       <details class="mt-3 rounded-lg border border-theme-border-subtle px-3 py-2">
         <summary class="cursor-pointer select-none text-sm text-theme-text-secondary">
           Hooks and tokens
@@ -323,6 +338,7 @@ import { TOKENS, TOKEN_GROUPS, type TokenGroup, type TokenName } from "@/service
 import { HOOKS } from "@/services/theme/hooks"
 import {
   FONT_IDS,
+  GRADIENT_SLOTS,
   type FontId,
   type GradientSlot,
   type RadiusPreset,
@@ -337,6 +353,7 @@ import {
   cssExternalUrls,
   parseTheme,
 } from "@/services/theme/parse"
+import { extractRootTokens } from "@/services/theme/rootTokens"
 import { resolveTokens, themeVariables } from "@/services/theme/resolve"
 import {
   GRADIENT_SLOT_LABELS,
@@ -354,6 +371,7 @@ import SettingsButton from "@/components/settings/ui/SettingsButton.vue"
 import SettingsCallout from "@/components/settings/ui/SettingsCallout.vue"
 import ColorInput from "@/components/settings/ui/ColorInput.vue"
 import GradientInput from "@/components/settings/ui/GradientInput.vue"
+import ThemeAgentPrompt from "./ThemeAgentPrompt.vue"
 import ThemeBackgroundSection from "./ThemeBackgroundSection.vue"
 import ThemeShareSection from "./ThemeShareSection.vue"
 import ThemeUnsavedDialog from "./ThemeUnsavedDialog.vue"
@@ -489,6 +507,25 @@ function setFont(slot: "sans" | "heading" | "mono", value: string) {
 const resolved = computed(() => resolveTokens(draft))
 const cssIssues = computed(() => (draft.css ? checkCss(draft.css) : []))
 const externalUrls = computed(() => (draft.css ? cssExternalUrls(draft.css) : []))
+/** Colors the CSS sets on :root, which the fields could hold instead. */
+const cssColors = computed(() => {
+  if (!draft.css || cssIssues.value.length) return null
+  const found = extractRootTokens(draft.css)
+  return found.count ? found : null
+})
+
+function moveCssColors() {
+  const found = cssColors.value
+  if (!found) return
+  if (found.base) draft.base = found.base
+  Object.assign(draft.tokens, found.tokens)
+  for (const slot of GRADIENT_SLOTS) {
+    const value = found.gradients[slot]
+    if (value !== undefined) setGradient(slot, value ?? undefined)
+  }
+  draft.css = found.css || undefined
+}
+
 const copying = ref(false)
 const copyError = ref("")
 

@@ -52,6 +52,26 @@ test.describe("themes", () => {
     expect(await page.evaluate(() => document.getElementById("orb-theme-css")?.textContent ?? "")).toBe("")
   })
 
+  test("colors in pasted CSS can be moved to the fields", async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const user = await ensureUser(request, { email: `paste-${suffix}@orbital-e2e.test`, nickname: `Paste${suffix}` })
+    await loginViaUi(page, user.email, TEST_PASSWORD)
+    await openAppearance(page)
+    await page.getByTestId("theme-new").click()
+    await expect(page.getByTestId("theme-agent-prompt-text")).toContainText("--orb-bg-primary")
+    await expect(page.getByTestId("theme-agent-copy")).toBeVisible()
+
+    const css = page.getByTestId("theme-editor-css")
+    const rule = ".orb-header { letter-spacing: 0.02em; }"
+    await css.fill(`:root {\n  color-scheme: dark;\n  --orb-accent: #e11d48;\n}\n${rule}`)
+    await expect.poll(() => accentOf(page)).toBe("#e11d48")
+    await page.getByTestId("theme-editor-move-colors").click()
+    await expect(page.getByTestId("theme-editor-css-colors")).toHaveCount(0)
+    await expect(css).toHaveValue(rule)
+    await expect(page.getByTestId("theme-token-accent").locator('input[type="text"]')).toHaveValue("#e11d48")
+    expect(await accentOf(page)).toBe("#e11d48")
+  })
+
   test("closing the editor with unsaved changes asks to save them", async ({ page, request }) => {
     const suffix = Date.now().toString(36)
     const user = await ensureUser(request, { email: `unsaved-${suffix}@orbital-e2e.test`, nickname: `Unsaved${suffix}` })

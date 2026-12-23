@@ -67,7 +67,8 @@ export function resolveTokens(theme: ThemeDefinition): ResolvedTokens {
   return out
 }
 
-const RADII: Record<"square" | "round", Record<string, string>> = {
+/** `--radius-*` values of the non-default corner presets. */
+export const RADII: Record<"square" | "round", Record<string, string>> = {
   square: {
     xs: "0px",
     sm: "0px",
