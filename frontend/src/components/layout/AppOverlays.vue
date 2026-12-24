@@ -23,70 +23,10 @@
     v-if="appStore.mobileSidebarOpen || appStore.mobileUserSidebarOpen"
     class="lg:hidden fixed inset-0 bg-black/60 z-30"
     @click="appStore.closeAllMobileSidebars()"></div>
-
-  <!-- Update Overlay -->
-  <UpdateOverlay
-    v-if="showUpdateOverlay"
-    :update-state="appStore.updateState"
-    :update-error="appStore.updateError"
-    :update-progress="appStore.updateProgress"
-    @retry="retryUpdate" />
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from "vue"
 import { useAppStore } from "@/stores"
-import {
-  isElectron,
-  isElectronDev,
-  onUpdateChecking,
-  onUpdateAvailable,
-  onUpdateProgress,
-  onUpdateDownloaded,
-  onUpdateError,
-  onUpdateNotAvailable,
-} from "@/services/electron"
-import UpdateOverlay from "@/components/UpdateOverlay.vue"
 
 const appStore = useAppStore()
-
-const showUpdateOverlay = computed(() => {
-  if (!isElectron() || isElectronDev()) return false
-  const showStates = ["checking", "available", "downloading", "ready"]
-  return showStates.includes(appStore.updateState)
-})
-
-function retryUpdate() {
-  appStore.setUpdateState("checking")
-}
-
-onMounted(() => {
-  onUpdateChecking(() => {
-    appStore.setUpdateState("checking")
-  })
-
-  onUpdateAvailable(() => {
-    appStore.setUpdateState("available")
-  })
-
-  onUpdateProgress((info) => {
-    appStore.setUpdateState("downloading")
-    appStore.setUpdateProgress(info.percent, info.transferred, info.total)
-  })
-
-  onUpdateDownloaded(() => {
-    appStore.setUpdateState("ready")
-  })
-
-  onUpdateError((info) => {
-    appStore.setUpdateState("error", info.message)
-  })
-
-  onUpdateNotAvailable(() => {
-    appStore.setUpdateState("not-available")
-    setTimeout(() => {
-      appStore.setUpdateState("idle")
-    }, 2000)
-  })
-})
 </script>

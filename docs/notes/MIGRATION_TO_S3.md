@@ -139,6 +139,15 @@ aws-cli guesses the type from the extension and knows neither `.apk` nor `.AppIm
 Without a type (Garage also sends `nosniff`), mobile Chrome renders the file as text
 instead of downloading it.
 
+The AppImage is stored as `Orbital-<version>.AppImage` but its `Content-Disposition`
+saves it as `Orbital.AppImage`. electron-updater renames an AppImage on update only
+when its name contains a version; without one it replaces the file in place, so
+shortcuts keep working and AppImageLauncher (which knows apps by path) doesn't ask to
+integrate it again. The object key must keep the version: a build uploads before the
+release is published, and a fixed key would overwrite the live file and break its
+checksum. Users who downloaded a versioned AppImage keep that behaviour until they
+download it again.
+
 ## OTA frontend (over-the-air renderer updates)
 
 Most releases only change the frontend. The desktop and Android apps download
@@ -187,9 +196,11 @@ The installer/APK update runs only when the **shell** changed.
   `GET /api/releases/latest` (`android_ota_manifest_url`). Bundles go to
   `files/ota/bundles/<version>/` and are served through Capacitor's
   `setServerBasePath`. Capacitor drops that path itself when a new APK is installed.
-- **Applying**: automatic, with no prompt (`stores/ota.ts`): as soon as the app is
-  hidden, after 2 min without input, or on the next launch. It is never applied
-  during a call or over unsaved theme edits.
+- **Applying**: automatic, with no prompt (`stores/ota.ts`): on desktop after 5 s
+  without input, or right at page load when a bundle is already waiting; on both
+  platforms as soon as the app is hidden, after 2 min without input, or on the next
+  launch. Never when it would lose work (`services/reloadSafety.ts`). Details:
+  `docs/LIFECYCLE.md`.
 - **Rollback**: the web app calls `confirmBoot` on mount. A bundle that doesn't
   confirm within 30 s, crashes the renderer, or fails to load is marked bad, and
   the app goes back to the bundle inside the installer/APK.

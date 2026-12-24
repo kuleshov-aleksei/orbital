@@ -149,6 +149,9 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     return uploads.value.filter((u) => u.roomId === roomId)
   }
 
+  /** Files in any composer that aren't part of a sent message yet (kept in memory only). */
+  const hasUnsent = computed(() => uploads.value.length > 0)
+
   function maxBytes(kind: AttachmentKind): number {
     const cfg = configStore.attachments
     if (!cfg) return 0
@@ -453,6 +456,7 @@ export const useAttachmentsStore = defineStore("attachments", () => {
     evictionNotice,
     composerError,
     enabled,
+    hasUnsent,
     forRoom,
     maxBytes,
     addFiles,

@@ -97,7 +97,7 @@ export const useAppUpdateStore = defineStore("appUpdate", () => {
       }
       applyRelease(release)
       // Below the minimum but the new bundle is here: switch to it right away.
-      if (required.value && otaStore.readyVersion) void otaStore.apply()
+      if (required.value && otaStore.readyVersion) void otaStore.apply(true)
     } catch (err) {
       debugLog("[AppUpdate] release check failed", err)
     } finally {

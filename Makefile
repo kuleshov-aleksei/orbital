@@ -207,7 +207,7 @@ hooks:
 # the ota/appUpdate stores that decide when to apply or prompt for an APK)
 test-ota:
 	node --test electron/main/features/otaPlan.test.ts electron/main/features/uiScalePlan.test.ts electron/main/features/pipWindowPlan.test.ts electron/main/features/kwinKeepAbovePlan.test.ts electron/main/features/customHotkeysPlan.test.ts scripts/ota-manifest.test.mjs
-	cd frontend && pnpm exec vitest run src/stores/ota.test.ts src/stores/appUpdate.test.ts
+	cd frontend && pnpm exec vitest run src/stores/ota.test.ts src/stores/appUpdate.test.ts src/services/reloadSafety.test.ts src/services/autoInstall.test.ts
 
 # Desktop OTA state (docs/notes/OTA_TEST_PLAN.md): bundles, state.json and the
 # electron-updater download cache. Cleared, the app behaves like a fresh launch.

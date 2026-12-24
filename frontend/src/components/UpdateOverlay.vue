@@ -78,7 +78,8 @@ const isAnimating = computed(() => {
   return (
     props.updateState === "checking" ||
     props.updateState === "available" ||
-    props.updateState === "downloading"
+    props.updateState === "downloading" ||
+    props.updateState === "installing"
   )
 })
 
@@ -98,6 +99,8 @@ const statusText = computed(() => {
       return "Downloading update..."
     case "ready":
       return "Update ready to install"
+    case "installing":
+      return "Restarting to finish the update..."
     case "error":
       return "An error occurred"
     case "not-available":

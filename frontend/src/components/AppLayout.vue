@@ -108,7 +108,7 @@ import {
 } from "@/composables"
 import { useOfflinePersistence } from "@/composables/useOfflinePersistence"
 import { createVersionChecker } from "@/services/version"
-import { useThemeEditorStore } from "@/stores/themeEditor"
+import { wouldLoseWork } from "@/services/reloadSafety"
 import { isNative } from "@/services/platform"
 import { useRoute, useRouter } from "vue-router"
 import { useModalStore } from "@/stores/modal"
@@ -125,7 +125,6 @@ const customEmojisStore = useCustomEmojisStore()
 const textChatStore = useTextChatStore()
 const dmStore = useDirectMessagesStore()
 const configStore = useConfigStore()
-const themeEditorStore = useThemeEditorStore()
 const roomStore = useRoomStore()
 const appStore = useAppStore()
 const roomManager = useRoomManager()
@@ -140,8 +139,8 @@ let versionChecker: ReturnType<typeof createVersionChecker> | null = null
 
 // Handle update availability
 const handleUpdateAvailable = (isInCall: boolean) => {
-  if (isInCall || themeEditorStore.hasUnsavedChanges) {
-    // Show the banner instead: a reload would end the call or drop unsaved theme edits
+  if (isInCall || wouldLoseWork()) {
+    // Show the banner instead: a reload would end the call or drop unsaved work
     showUpdateNotification.value = true
   } else {
     // Auto-reload when not in call

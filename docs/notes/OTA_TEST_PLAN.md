@@ -7,7 +7,7 @@ after changes to:
 
 - `electron/main/features/ota.ts`, `otaPlan.ts`, `protocol.ts` or `update.ts`
 - `OtaBundlePlugin.java`
-- `frontend/src/services/ota.ts`, `stores/ota.ts` or `stores/appUpdate.ts`
+- `frontend/src/services/ota.ts`, `reloadSafety.ts`, `autoInstall.ts`, `stores/ota.ts` or `stores/appUpdate.ts`
 - `scripts/ota-manifest.mjs`, or the release workflows
 
 Everything below runs against a **local feed** (a folder served over HTTP), so
@@ -170,7 +170,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
    - [ ] `grep -c 'GET /ota/electron/files/' ~/ota-test/feed.log` prints the same K.
    - [ ] `cat ~/.config/orbital-desktop/ota/state.json` shows `"pending": "1.0.1"`.
    - [ ] No prompt appears (OTA bundles apply without asking).
-3. Minimize the window (or leave it untouched for 2 min).
+3. Don't touch the window for 5 s (with no dialog open and no text in a focused field).
    - [ ] The app reloads by itself.
    - [ ] The red **OTA 1.0.1** banner is visible.
    - [ ] `grep -E 'Applying|booted' ~/.config/orbital-desktop/logs/main.log` shows
@@ -186,7 +186,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
    - [ ] `cat ~/.config/orbital-desktop/ota/state.json` shows `"active": "1.0.1"`.
    - [ ] `grep '\[OTA\] Latest' ~/.config/orbital-desktop/logs/main.log` shows `nothing to do (up to date)`.
 
-### A3. A busy user gets it on the next launch
+### A3. A busy user gets it on Ctrl+R or the next launch
 
 1. Create v1.0.2 and launch:
    ```bash
@@ -195,17 +195,18 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
    : > ~/ota-test/feed.log; : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
-2. Keep the window focused and keep clicking or typing (under 2 min between
-   inputs) until `grep '\[OTA\] Staged 1.0.2' ~/.config/orbital-desktop/logs/main.log`
+2. Open a text channel, type something and leave it unsent (or keep clicking, under
+   5 s between inputs) until `grep '\[OTA\] Staged 1.0.2' ~/.config/orbital-desktop/logs/main.log`
    shows the line.
    - [ ] The app still shows **OTA 1.0.1** and nothing reloaded.
    - [ ] `grep -c 'GET /ota/electron/files/' ~/ota-test/feed.log` prints about 7,
      the K in `grep '\[OTA\] Staged 1.0.2' ~/.config/orbital-desktop/logs/main.log`
      (everything else reused from bundle 1.0.1).
-3. Relaunch:
+3. Press Ctrl+R, or relaunch:
    ```bash
    pkill -f 'Orbital-.*\.AppImage'; ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
+   - [ ] The unsent text is still in the composer.
    - [ ] The banner shows **OTA 1.0.2** without any prompt.
    - [ ] `ls ~/.config/orbital-desktop/ota/bundles/` shows only `1.0.2` (after the boot is confirmed).
 
@@ -222,8 +223,8 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
    - [ ] Nothing reloads while in the call.
    - [ ] `grep '\[OTA\] Staged 1.0.3' ~/.config/orbital-desktop/logs/main.log` shows the
      line, and the call was not interrupted.
-3. Leave the call, then minimize the window (or leave it untouched for 2 min).
-   - [ ] Within ~15 s the app reloads into **OTA 1.0.3**.
+3. Leave the call, then don't touch the window.
+   - [ ] Within ~7 s the app reloads into **OTA 1.0.3**.
 
 ### A5. A newer shell needs the native update
 
@@ -293,7 +294,7 @@ pkill -f 'Orbital-.*\.AppImage'; : > ~/.config/orbital-desktop/logs/main.log
    : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
-2. Once it's staged, minimize the window (or wait 2 min) so it applies.
+2. Once it's staged, don't touch the window for 5 s so it applies.
    - [ ] The window shows "broken 1.1.0".
    - [ ] Within **30 s** it goes back by itself to the **built-in** bundle (no banner).
    - [ ] `grep 'failed to boot' ~/.config/orbital-desktop/logs/main.log` shows
@@ -368,8 +369,30 @@ back to the full installer download.
      `0` — **no 200 MB installer download** (the old build printed `1`).
    - [ ] `grep 'Retrying the bundle' …/main.log` shows the 60 s retry; move the
      blob back (`mv ~/ota-test/feed/$SHA.away ~/ota-test/feed/ota/electron/files/$SHA`)
-     and within ~60 s `[OTA] Staged 1.0.3` appears (and applies once the window is
-     minimized or idle).
+     and within ~60 s `[OTA] Staged 1.0.3` appears (and applies after 5 s
+     without input).
+
+### A11. Installer updates restart by themselves
+
+1. Build 1.0.0 (A0), then 1.2.0 as in A8 but **without launching it**, and serve it:
+   ```bash
+   cp ~/github/orbital/electron/release/{Orbital-1.2.0.AppImage,latest-linux.yml} ~/ota-test/feed/
+   rm -f ~/ota-test/feed/ota-electron.json     # unreadable OTA feed: goes to the installer
+   mkdir -p ~/ota-test/app && cp ~/github/orbital/electron/release/Orbital-1.0.0.AppImage ~/ota-test/app/Orbital.AppImage
+   make -C ~/github/orbital ota-reset
+   ~/ota-test/app/Orbital.AppImage &
+   ```
+   - [ ] The overlay downloads, shows "Restarting to finish the update..." for ~3 s, and
+     the app restarts into 1.2.0 without a click.
+   - [ ] `ls ~/ota-test/app/` shows only `Orbital.AppImage` (replaced in place).
+2. Failed install: with the app closed, put 1.0.0 back as `Orbital.AppImage` and launch it.
+   - [ ] The same version isn't tried again: "Install & Restart" waits for a click.
+3. AppImageLauncher (on a desktop that has it): integrate `Orbital.AppImage` first, then
+   repeat step 1 with the integrated file (clear the app's `localStorage`, or serve 1.2.1).
+   - [ ] No integration prompt on the restart or on the next launch from the menu. If there
+     is one, set `APPIMAGELAUNCHER_DISABLE=1` before `quitAndInstall` (needs a shell bump).
+4. Windows: install 1.0.0 with the Setup exe and serve 1.2.0 with its `latest.yml`.
+   - [ ] It installs with no wizard and no admin prompt, and starts again.
 
 ---
 

@@ -38,6 +38,7 @@ description: Use when changing Electron builds, auto-update feeds, S3/Garage art
   `docs/notes/MIGRATION_TO_S3.md` "Old GitHub clients".
 - Never delete the old GitHub releases that still carry assets (2.55.x and the
   asset-era releases): they are the last migration path for a pre-bridge client.
+- The AppImage's S3 key keeps the version; only its download name (`Content-Disposition`) is the fixed `Orbital.AppImage`. Never make the key fixed: uploads happen before the release is published.
 - Do not pin tool versions in multiple places.
 
 ## References

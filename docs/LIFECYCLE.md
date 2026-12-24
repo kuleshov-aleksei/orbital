@@ -7,10 +7,11 @@ installing) must respect the same rules:
 
 - **Never during a call.** A reload disconnects from LiveKit
   (`roomStore.isInRoom`).
-- **Never over unsaved user work.** Right now that means unsaved theme edits
-  (`useThemeEditorStore().hasUnsavedChanges`). A new editor with unsaved
-  state should register through the same store, or a similar flag that the
-  paths below check.
+- **Never over unsaved user work**: unsaved theme edits and composer
+  attachments that aren't sent yet. Unsent message text is safe
+  (`services/composerDrafts.ts` restores it).
+- Both rules live in `wouldLoseWork()` (`frontend/src/services/reloadSafety.ts`).
+  Every automatic path calls it; don't check the stores one by one.
 - A path that may not reload shows a prompt instead, and leaves the decision
   to the user.
 
@@ -18,10 +19,10 @@ installing) must respect the same rules:
 
 | # | Where it runs | What detects the update | Interval | Reload / apply | Blocks automatic reload when |
 |---|---|---|---|---|---|
-| 1 | Web (browser, installed PWA) | `VersionChecker` (`frontend/src/services/version.ts`) compares `GET /api/version` with the build's `__APP_VERSION__` | First check after 30 s, then every 60 s while the tab is visible; also on becoming visible | `AppLayout.vue` `handleUpdateAvailable`: **reloads at once**, or shows `UpdateNotification` (Reload button) | In a call, or unsaved theme edits |
+| 1 | Web (browser, installed PWA) | `VersionChecker` (`frontend/src/services/version.ts`) compares `GET /api/version` with the build's `__APP_VERSION__` | First check after 30 s, then every 60 s while the tab is visible; also on becoming visible | `AppLayout.vue` `handleUpdateAvailable`: **reloads at once**, or shows `UpdateNotification` (Reload button) | `wouldLoseWork()` |
 | 2 | Web with a service worker (production, or dev with `VITE_PWA_DEV=true`) | `watchForUpdates` (`services/pwa.ts`) sees a waiting worker | `reg.update()` hourly and on becoming visible | Only on request: `WebUpdateToast` → `applyUpdate()` (`SKIP_WAITING`, then reload on `controllerchange`). Otherwise the next start, once every tab is closed | Never automatic; the toast is hidden during a call |
-| 3 | Electron and Android OTA frontend bundle | Shell downloads the bundle: Electron main `electron/main/features/ota.ts` (at startup, then every 30 min); Android via `services/ota.ts` `stage()`. The renderer learns via `ota.onReady` / `pendingVersion` (`stores/ota.ts`) | — | **Automatically**, no prompt: `otaStore` `tick()` → `apply()` as soon as the app is hidden, or after 2 min without pointer/key input (checked every 15 s); otherwise at next launch | In a call, or unsaved theme edits |
-| 4 | Electron installer (new shell) | `checkForUpdates` (`electron/main/features/update.ts`): only when the OTA check returns `native` (the release needs a newer shell) or `unreachable`. Uses `electron-updater` | At startup only; native updates otherwise wait for the next launch | `UpdateOverlay` (`components/layout/AppOverlays.vue`) shows progress; install (`quitAndInstall`) only when the user clicks | Never automatic |
+| 3 | Electron and Android OTA frontend bundle | Shell downloads the bundle: Electron main `electron/main/features/ota.ts` (at startup, then every 30 min); Android via `services/ota.ts` `stage()`. The renderer learns via `ota.onReady` / `pendingVersion` (`stores/ota.ts`) | — | **Automatically**, no prompt (`stores/ota.ts`, checked every 2 s). Desktop: after 5 s without pointer/key input unless `isUserBusy()` (open dialog, half-typed field), and at once when the bundle was already waiting at page load, so Ctrl+R switches to it. Desktop and Android: as soon as the app is hidden, or after 2 min without input. Otherwise at next launch | `wouldLoseWork()` |
+| 4 | Electron installer (new shell) | `checkForUpdates` (`electron/main/features/update.ts`): only when the OTA check returns `native` (the release needs a newer shell) or `unreachable`. Uses `electron-updater` | At startup only; native updates otherwise wait for the next launch | `UpdateOverlay` (`components/appupdate/DesktopUpdate.vue`, mounted in `App.vue`) shows progress, then the app installs and restarts by itself (`services/autoInstall.ts`). Each version is tried once (`orbital_auto_install_version` in `localStorage`); if it is offered again, the install failed and the user gets the "Install & Restart" button, so a broken install can't loop | `wouldLoseWork()`; it installs when that ends |
 | 5 | Android APK (new shell) | `appUpdateStore.check()` (`stores/appUpdate.ts`), see `docs/notes/ANDROID_UPDATES.md` | At startup, then every 6 h (`App.vue`) | `AppUpdatePrompt` opens the APK link; the user installs | Never automatic; the prompt is hidden during a call |
 | 6 | Any client below the admin-set minimum | Backend answers 426 / WS close 4426 → `appUpdateStore.markRefused` | On every request | `AppOutdatedScreen` blocks the app until updated | — (the app is unusable anyway) |
 
@@ -47,7 +48,6 @@ frontend").
 
 1. Expose a synchronous flag from a store, as `themeEditorStore.hasUnsavedChanges`
    does (set while dirty, cleared on unmount).
-2. Check it in the automatic paths: `handleUpdateAvailable` in
-   `components/AppLayout.vue` and `tick()` in `stores/ota.ts`.
-3. Add a test next to the "while theme edits are unsaved" case in
-   `stores/ota.test.ts`.
+2. Add it to `wouldLoseWork()` in `services/reloadSafety.ts`. If it is only an
+   interruption and not lost work, add it to `isUserBusy()` instead.
+3. Add a case to `services/reloadSafety.test.ts`.

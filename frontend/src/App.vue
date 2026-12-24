@@ -30,6 +30,7 @@
     <NY2026Root />
     <!-- Orbital Wrapped: year-end stats, desktop only (stores/wrapped.ts). -->
     <WrappedRoot />
+    <DesktopUpdate v-if="isElectron()" />
     <!-- Android app updates (stores/appUpdate.ts); the prompt waits until no call is active. -->
     <AppOutdatedScreen v-if="appUpdateStore.required" />
     <AppUpdatePrompt v-else-if="appUpdateStore.updateAvailable && !roomStore.isInRoom" />
@@ -75,6 +76,7 @@ import UserProfilePopover from "@/components/UserProfilePopover.vue"
 import NY2026Root from "@/components/ny2026/NY2026Root.vue"
 import WrappedRoot from "@/components/wrapped/WrappedRoot.vue"
 import AppOutdatedScreen from "@/components/appupdate/AppOutdatedScreen.vue"
+import DesktopUpdate from "@/components/appupdate/DesktopUpdate.vue"
 import AppUpdatePrompt from "@/components/appupdate/AppUpdatePrompt.vue"
 import ThemeKeepDialog from "@/components/themes/ThemeKeepDialog.vue"
 import FloatingThemeEditor from "@/components/themes/FloatingThemeEditor.vue"
