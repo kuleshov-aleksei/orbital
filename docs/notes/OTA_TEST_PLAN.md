@@ -8,7 +8,7 @@ after changes to:
 - `electron/main/features/ota.ts`, `otaPlan.ts`, `protocol.ts` or `update.ts`
 - `OtaBundlePlugin.java`
 - `frontend/src/services/ota.ts`, `reloadSafety.ts`, `autoInstall.ts`, `stores/ota.ts` or `stores/appUpdate.ts`
-- `scripts/ota-manifest.mjs`, or the release workflows
+- `scripts/ota-manifest.mjs`, `scripts/make-ota-test-bundle.sh`, or the release workflows
 
 Everything below runs against a **local feed** (a folder served over HTTP), so
 it never touches the production bucket or the production installer.
@@ -38,52 +38,20 @@ Reset the desktop app's OTA state between runs with `make ota-reset` (removes
 like a fresh launch). Override `OTA_USER_DATA` for another product name.
 
 Every "new" bundle is the built-in build with two changes, made by the helper
-below: the version baked into its JS is replaced with the bundle version (as a
+script (0.3): the version baked into its JS is replaced with the bundle version (as a
 real release build has it), and a red banner is added to `index.html` so you can
 see which bundle is running. Only those files change: about 7 of ~220 (a few JS
 chunks plus `index.html`), which is how the delta-download checks work.
 
-Bundles made with an older copy of the helper still report `1.0.0` from their JS,
-so the app shows the APK prompt ("You have 1.0.0") right after applying them.
-Re-create the helper (0.3), then run `adb shell pm clear app.orbital.dev` (or, on
-desktop, `rm -rf ~/.config/orbital-desktop/ota`) and rebuild the bundles.
+If the app shows the APK prompt ("You have 1.0.0") right after applying a bundle, the
+bundle still reports the built-in version: run the check in 0.3.
 
 ### 0.3 Helper script
 
-Create `~/ota-test/make-bundle.sh`:
+`scripts/make-ota-test-bundle.sh` builds the bundles. Run it with no arguments for its
+usage. It writes to `~/ota-test/feed`; set `OTA_TEST_ROOT` to use another folder.
 
-```bash
-mkdir -p ~/ota-test/feed
-cat > ~/ota-test/make-bundle.sh <<'EOF'
-#!/usr/bin/env bash
-# make-bundle.sh <srcDist> <electron|android> <version> <backendUrl> <label> [broken]
-# Copies a built dist, stamps the bundle version into its JS (as a real release
-# build would), adds a visible banner (or breaks it), and writes the OTA
-# manifest + blobs into ~/ota-test/feed.
-set -euo pipefail
-SRC="$1" PLATFORM="$2" VERSION="$3" BACKEND="$4" LABEL="$5" MODE="${6:-}"
-ROOT="${OTA_TEST_ROOT:-$HOME/ota-test}"
-WORK="$ROOT/work-$PLATFORM-$VERSION" FEED="$ROOT/feed"
-REPO="$HOME/github/orbital"
-rm -rf "$WORK" && cp -r "$SRC" "$WORK"
-# The dist reports the version it was built with; make it report $VERSION.
-BT='`'
-OLD=$(grep -rhoE 'Frontend version: [0-9]+\.[0-9]+\.[0-9]+[^ "`]*' "$WORK/assets" | head -1 | awk '{print $3}' || true)
-[ -n "$OLD" ] || { echo "built-in version not found in $WORK/assets" >&2; exit 1; }
-FILES=$(grep -rlF "$OLD" "$WORK/assets" || true)
-[ -n "$FILES" ] && printf '%s\n' "$FILES" | xargs sed -i "s/${BT}${OLD//./\\.}${BT}/${BT}${VERSION}${BT}/g; s/Frontend version: ${OLD//./\\.}/Frontend version: ${VERSION}/g"
-if [ "$MODE" = "broken" ]; then
-  # Valid HTML that never loads the app, so it never calls confirmBoot.
-  printf '<!doctype html><html><body>broken %s</body></html>\n' "$VERSION" > "$WORK/index.html"
-else
-  sed -i "s|<body>|<body><div style=\"position:fixed;top:0;left:0;z-index:99999;background:#d00;color:#fff;padding:2px 8px;font:12px monospace\">$LABEL</div>|" "$WORK/index.html"
-fi
-node "$REPO/scripts/ota-manifest.mjs" "$WORK" "$PLATFORM" "$VERSION" "$BACKEND" "$FEED"
-EOF
-chmod +x ~/ota-test/make-bundle.sh
-```
-
-Check that a bundle reports its own version (after the first `make-bundle.sh` run):
+Check that a bundle reports its own version (after the first run):
 
 ```bash
 grep -rhoE 'Frontend version: [^ `"]+' ~/ota-test/work-android-1.0.1/assets | sort -u   # must show 1.0.1
@@ -95,7 +63,7 @@ Run it in its own terminal and keep it running. Its access log goes to
 `~/ota-test/feed.log` (appended, so it can be emptied between steps):
 
 ```bash
-cd ~/ota-test/feed && python -u -m http.server 8765 --bind 0.0.0.0 2>&1 | tee -a ~/ota-test/feed.log
+mkdir -p ~/ota-test/feed && cd ~/ota-test/feed && python -u -m http.server 8765 --bind 0.0.0.0 2>&1 | tee -a ~/ota-test/feed.log
 ```
 
 Two commands used in many checks:
@@ -117,7 +85,7 @@ cd ~/github/orbital && make build-electron UPDATE_URL=http://127.0.0.1:8765/
 
 - The installed (built-in) version is `electron/package.json` `version` (`1.0.0`).
 - The backend URL baked into the build defaults to `https://orb.encamy.com`. Pass
-  the **same** value as `<backendUrl>` to `make-bundle.sh`.
+  the **same** value as `<backendUrl>` to `make-ota-test-bundle.sh`.
 
 Commands used throughout Part A:
 
@@ -160,7 +128,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
 1. Create v1.0.1 and launch:
    ```bash
    pkill -f 'Orbital-.*\.AppImage'
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.1 https://orb.encamy.com "OTA 1.0.1"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.1 https://orb.encamy.com "OTA 1.0.1"
    : > ~/ota-test/feed.log; : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
@@ -191,7 +159,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
 1. Create v1.0.2 and launch:
    ```bash
    pkill -f 'Orbital-.*\.AppImage'
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.2 https://orb.encamy.com "OTA 1.0.2"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.2 https://orb.encamy.com "OTA 1.0.2"
    : > ~/ota-test/feed.log; : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
@@ -215,7 +183,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
 1. Create v1.0.3 and launch:
    ```bash
    pkill -f 'Orbital-.*\.AppImage'
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.3 https://orb.encamy.com "OTA 1.0.3"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.3 https://orb.encamy.com "OTA 1.0.3"
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
 2. **Join a voice room right away**, before the bundle is staged (the check runs at
@@ -230,7 +198,7 @@ rm -rf ~/ota-test/feed/* && : > ~/.config/orbital-desktop/logs/main.log
 
 ```bash
 pkill -f 'Orbital-.*\.AppImage'
-~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.4 https://orb.encamy.com "OTA 1.0.4"
+~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.4 https://orb.encamy.com "OTA 1.0.4"
 sed -i 's/"shell_api": [0-9]*/"shell_api": 99/' ~/ota-test/feed/ota-electron.json
 jq '{version, shell_api}' ~/ota-test/feed/ota-electron.json   # must show 1.0.4 / 99
 : > ~/ota-test/feed.log; : > ~/.config/orbital-desktop/logs/main.log
@@ -256,20 +224,20 @@ pkill -f 'Orbital-.*\.AppImage'; : > ~/.config/orbital-desktop/logs/main.log
 
 1. **Older shell:**
    ```bash
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.5 https://orb.encamy.com "OTA 1.0.5"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.5 https://orb.encamy.com "OTA 1.0.5"
    sed -i 's/"shell_api": [0-9]*/"shell_api": 0/' ~/ota-test/feed/ota-electron.json
    ```
    - [ ] `grep '\[OTA\] Latest' ~/.config/orbital-desktop/logs/main.log` shows
      `nothing to do (shell is newer than the bundle)`. No overlay.
 2. **Other backend:**
    ```bash
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.6 https://other.example.com "OTA 1.0.6"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.6 https://other.example.com "OTA 1.0.6"
    ```
    - [ ] `grep '\[OTA\] Latest' ~/.config/orbital-desktop/logs/main.log` shows
      `nothing to do (bundle is built for another backend)`.
 3. **Corrupt blob:**
    ```bash
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.7 https://orb.encamy.com "OTA 1.0.7"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.7 https://orb.encamy.com "OTA 1.0.7"
    H=$(jq -r '.files[] | select(.path=="index.html") | .sha256' ~/ota-test/feed/ota-electron.json)
    echo tampered > ~/ota-test/feed/ota/electron/files/$H
    ```
@@ -279,7 +247,7 @@ pkill -f 'Orbital-.*\.AppImage'; : > ~/.config/orbital-desktop/logs/main.log
    - [ ] After another relaunch, `ls ~/.config/orbital-desktop/ota/bundles/` shows no `*.tmp` folder.
 4. **Invalid manifest:**
    ```bash
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.8 https://orb.encamy.com "OTA 1.0.8"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.8 https://orb.encamy.com "OTA 1.0.8"
    sed -i 's|"path": "index.html"|"path": "../index.html"|' ~/ota-test/feed/ota-electron.json
    ```
    - [ ] `grep -E '\[OTA\] Invalid manifest|Checking for update' ~/.config/orbital-desktop/logs/main.log`
@@ -290,7 +258,7 @@ pkill -f 'Orbital-.*\.AppImage'; : > ~/.config/orbital-desktop/logs/main.log
 1. Create a broken v1.1.0 and launch:
    ```bash
    pkill -f 'Orbital-.*\.AppImage'
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.1.0 https://orb.encamy.com x broken
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.1.0 https://orb.encamy.com x broken
    : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
@@ -346,7 +314,7 @@ back to the full installer download.
    ```bash
    pkill -f 'Orbital-.*\.AppImage'
    mkdir -p ~/.config/orbital-desktop/ota/bundles/1.0.1.tmp/assets
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.1 https://orb.encamy.com "OTA 1.0.1"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.1 https://orb.encamy.com "OTA 1.0.1"
    : > ~/.config/orbital-desktop/logs/main.log
    ~/github/orbital/electron/release/Orbital-1.0.0.AppImage &
    ```
@@ -357,7 +325,7 @@ back to the full installer download.
 2. A file that 404s must retry and must **not** start the installer:
    ```bash
    pkill -f 'Orbital-.*\.AppImage'; rm -rf ~/.config/orbital-desktop/ota
-   ~/ota-test/make-bundle.sh ~/github/orbital/electron/dist electron 1.0.3 https://orb.encamy.com "OTA 1.0.3"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/github/orbital/electron/dist electron 1.0.3 https://orb.encamy.com "OTA 1.0.3"
    SHA=$(node -e 'const m=require(process.env.HOME+"/ota-test/feed/ota-electron.json");console.log(m.files.find(f=>f.path.startsWith("assets/")).sha256)')
    mv ~/ota-test/feed/ota/electron/files/$SHA ~/ota-test/feed/$SHA.away
    : > ~/.config/orbital-desktop/logs/main.log
@@ -454,7 +422,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
 
 1. Create v1.0.1, then open the app:
    ```bash
-   ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.0.1 https://orb-dev.encamy.com "OTA 1.0.1"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/ota-test/android-dist android 1.0.1 https://orb-dev.encamy.com "OTA 1.0.1"
    : > ~/ota-test/feed.log; adb logcat -c
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
@@ -468,7 +436,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    leave the app untouched for 2 min, and reopen it.
    - [ ] The red **OTA 1.0.1** banner shows.
    - [ ] **No** "Update available" APK prompt appears after the reload. If it says
-     "You have 1.0.0", the bundle was made with an old helper: see 0.2.
+     "You have 1.0.0", the bundle reports the wrong version: see 0.3.
    - [ ] `adb logcat -d -s OtaBundle` shows `Applying 1.0.1`, then `Bundle 1.0.1 booted`.
    - [ ] You are still signed in, and cached channels and unread badges are kept
      (same `https://localhost` origin).
@@ -486,7 +454,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
 
 1. Create v1.0.2 and point `latest.yml` at it, then restart the backend:
    ```bash
-   ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.0.2 https://orb-dev.encamy.com "OTA 1.0.2"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/ota-test/android-dist android 1.0.2 https://orb-dev.encamy.com "OTA 1.0.2"
    echo 'version: 1.0.2' > ~/ota-test/feed/latest.yml
    ```
 2. Background the app and bring it back (resume triggers a check):
@@ -509,7 +477,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
 1. Create v1.0.3, raise its shell API above the APK's, point `latest.yml` at it,
    then restart the backend:
    ```bash
-   ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.0.3 https://orb-dev.encamy.com "OTA 1.0.3"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/ota-test/android-dist android 1.0.3 https://orb-dev.encamy.com "OTA 1.0.3"
    sed -i 's/"shell_api": [0-9]*/"shell_api": 99/' ~/ota-test/feed/ota-android.json
    jq '{version, shell_api}' ~/ota-test/feed/ota-android.json   # must show 1.0.3 / 99
    echo 'version: 1.0.3' > ~/ota-test/feed/latest.yml
@@ -530,7 +498,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
 
 1. Create a broken v1.1.0 and point `latest.yml` at it, then restart the backend:
    ```bash
-   ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.1.0 https://orb-dev.encamy.com x broken
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/ota-test/android-dist android 1.1.0 https://orb-dev.encamy.com x broken
    echo 'version: 1.1.0' > ~/ota-test/feed/latest.yml
    ```
 2. Restart the app, wait for `Staged 1.1.0`, then press Home and reopen it:
@@ -546,7 +514,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
 3. Variant, killed before it confirms: create another broken version, restart the
    backend, restart the app, background it once staged, and force-stop within 30 s:
    ```bash
-   ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.1.1 https://orb-dev.encamy.com x broken
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/ota-test/android-dist android 1.1.1 https://orb-dev.encamy.com x broken
    echo 'version: 1.1.1' > ~/ota-test/feed/latest.yml
    # restart the backend, restart the app, press Home once staged, then right away:
    adb shell am force-stop app.orbital.dev
@@ -586,7 +554,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
 1. Stage v1.3.0, but keep it from applying (stay in the app and keep tapping,
    under 2 min between taps):
    ```bash
-   ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.3.0 https://orb-dev.encamy.com "OTA 1.3.0"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/ota-test/android-dist android 1.3.0 https://orb-dev.encamy.com "OTA 1.3.0"
    echo 'version: 1.3.0' > ~/ota-test/feed/latest.yml
    # restart the backend, then:
    adb logcat -c; adb shell am force-stop app.orbital.dev
@@ -626,7 +594,7 @@ is a guard against future reordering — check it stays green:
    adb logcat -c
    adb shell run-as app.orbital.dev mkdir -p files/ota/bundles/1.4.0.tmp/assets 2>/dev/null \
      || echo "run-as unavailable on a release APK; skip the leftover check"
-   ~/ota-test/make-bundle.sh ~/ota-test/android-dist android 1.4.0 https://orb-dev.encamy.com "OTA 1.4.0"
+   ~/github/orbital/scripts/make-ota-test-bundle.sh ~/ota-test/android-dist android 1.4.0 https://orb-dev.encamy.com "OTA 1.4.0"
    # restart the backend, then:
    adb shell am force-stop app.orbital.dev
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1

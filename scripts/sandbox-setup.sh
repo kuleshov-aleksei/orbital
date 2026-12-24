@@ -27,6 +27,8 @@ APT_PACKAGES=(gcc make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tool
 # visualizer without a GPU, with these fonts.
 CLANG_VERSION="${CLANG_VERSION:-22}"
 APT_PACKAGES+=("clang-$CLANG_VERSION" libglib2.0-dev libegl1 libgles2 libgbm1 libegl-mesa0 libgl1-mesa-dri fonts-montserrat fonts-dejavu-core)
+# Running the desktop AppImage (docs/notes/OTA_TEST_PLAN.md): it mounts itself with FUSE.
+APT_PACKAGES+=(fuse3 libfuse2t64 libgtk-3-0t64)
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${CLAUDE_ENV_FILE:-/etc/sandbox-persistent.sh}"
@@ -80,7 +82,10 @@ for p in "${APT_PACKAGES[@]}"; do
 done
 if [ "${#missing_pkgs[@]}" -gt 0 ]; then
     sudo apt-get update
-    sudo apt-get install -y --no-install-recommends "${missing_pkgs[@]}"
+    # Keep the image's config files: without a terminal, dpkg's question about a
+    # changed one fails the install and leaves packages half configured.
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "${missing_pkgs[@]}"
 else
     echo "all installed"
 fi
