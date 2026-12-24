@@ -116,7 +116,7 @@ Decisions so far: bot video shows as a **screen share** (SCREEN_SHARE + SCREEN_S
 
 ## 6a. Visualizer
 
-The music bot streams a visualization as its screen share: three scenes, `silk`, `stage` and `vinyl`, the last two with timed lyrics. Off by default (`MUSIC_VISUALIZER=1`). How it works, its settings and which scene a song gets: [the bot's README](../../official-bots/music/README.md#how-it-works). Measurements: [notes/VISUAL_GPU_SPIKE.md](../notes/VISUAL_GPU_SPIKE.md).
+The music bot streams a visualization as its screen share: four scenes, `silk`, `stage`, `vinyl` and `tunnel`, all but `silk` with timed lyrics. Off by default (`MUSIC_VISUALIZER=1`). How it works, its settings and which scene a song gets: [the bot's README](../../official-bots/music/README.md#how-it-works). Measurements: [notes/VISUAL_GPU_SPIKE.md](../notes/VISUAL_GPU_SPIKE.md).
 
 **Pipeline.** Shaders draw on the GPU and pack the frame to NV12; ffmpeg encodes H.264 (rkmpp, NVENC or libx264); LiveKit sends that as is. The track **must** be published with the `PreEncoded` video encoder backend: without it LiveKit accepts every frame but sends none. Viewers negotiate constrained baseline (`42e01f`). A keyframe comes every second, which answers viewers' PLIs.
 

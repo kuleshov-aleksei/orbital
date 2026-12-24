@@ -4,7 +4,7 @@
 #   scripts/live-check.sh            no GPU: libx264, 640x360
 #   scripts/live-check.sh rkmpp      Orange Pi: Mali GPU, h264_rkmpp, 1080p
 #   scripts/live-check.sh nvenc      NVIDIA GPU (Container Toolkit), h264_nvenc, 1080p
-#   scripts/live-check.sh bench silk|stage|vinyl [OPTIONS]
+#   scripts/live-check.sh bench silk|stage|vinyl|tunnel [OPTIONS]
 #                                    only draws and encodes that scene, on the
 #                                    Orange Pi's GPU or else an NVIDIA one
 # Environment: LIVEKIT_API_KEY, LIVEKIT_API_SECRET (default: the dev LiveKit's),

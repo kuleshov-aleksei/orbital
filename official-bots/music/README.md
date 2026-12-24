@@ -41,7 +41,7 @@ Compose passes the `VISUALIZER*` settings from `MUSIC_VISUALIZER*` in `.env`, ex
 | `VISUALIZER_BITRATE` | `8000000` | Its bitrate, bits/s |
 | `VISUALIZER_ENCODER` | `libx264` | `h264_rkmpp`, `h264_nvenc` or `libx264` (see below; set by the compose overrides) |
 | `VISUALIZER_GOP_S` | `1` | Seconds between keyframes: the longest a new viewer waits for a picture. Not passed by compose |
-| `VISUALIZER_STYLE` | | `silk`, `stage` or `vinyl`: always that scene. Empty: see "Scenes". `waveform`, an older name, means `silk` |
+| `VISUALIZER_STYLE` | | `silk`, `stage`, `vinyl` or `tunnel`: always that scene. Empty: see "Scenes". `waveform`, an older name, means `silk` |
 | `VISUALIZER_LYRICS` | `1` | `0` never looks lyrics up. Lookups send the song's title and artist to Deezer and LRCLIB (the bot's privacy page says so) |
 | `VISUALIZER_SOFTWARE_GL` | `0` | `1` draws on the CPU when there is no GPU, for checks. Not passed by compose |
 | `FFMPEG_PATH` | image: `/usr/lib/jellyfin-ffmpeg/ffmpeg` | The ffmpeg binary |
@@ -66,9 +66,9 @@ The LiveKit URL comes from the server (`POST /rooms/{id}/voice`): it is `LIVEKIT
 
 ### Scenes
 
-`silk` is folds of silk without lyrics; `stage` (light beams) and `vinyl` (a record) show timed lyrics, word by word where the provider times words. **A song keeps its scene to the end**, with one exception:
+`silk` is folds of silk without lyrics; `stage` (light beams), `vinyl` (a record) and `tunnel` (a steady flight through the central opening of a 3D Menger sponge, with colors that pulse on the beat) show timed lyrics, word by word where the provider times words. **A song keeps its scene to the end**, with one exception:
 
-- While its lyrics are being looked up, a song starts on `silk`. If timed lyrics arrive, it switches once, to `stage` or `vinyl` in turn. If there are none, or the lookup fails or times out, it stays on `silk`.
+- While its lyrics are being looked up, a song starts on `silk`. If timed lyrics arrive, it switches once, to another of these three than the last song with lyrics had. If there are none, or the lookup fails or times out, it stays on `silk`.
 - Without a lookup (live streams, `VISUALIZER_LYRICS=0`) it gets one scene at the start, another than the last song's.
 
 Lyrics are looked up only while someone watches, once per song; the last answers are remembered.
@@ -135,7 +135,7 @@ make visual-check     # the same, watching the screen share
 - Needs clang 21 or newer as `clang++` (or `CXX`), `libglib2.0-dev`, and the fonts `fonts-montserrat` and `fonts-dejavu-core`. In the sandbox, `scripts/sandbox-setup.sh` installs them.
 - The first build downloads LiveKit's prebuilt WebRTC from GitHub; `target/` grows to about 2 GB. `LK_CUSTOM_WEBRTC` points it at an unpacked copy instead.
 - `reqwest` and `tokio-tungstenite` stay on the versions the `livekit` crate uses: newer ones bring a second TLS provider, and the bot then panics on `wss://`.
-- `src/visual/`: `visualizer.rs` is the drawing thread, `show.rs` decides what is on, `scene.rs` picks the scene, `captions.rs` places the words, `render.rs` runs the shaders.
+- `src/visual/`: `visualizer.rs` is the drawing thread, `show.rs` decides what is on, `scene.rs` picks the scene, `captions.rs` places the words, `render.rs` runs the shaders. The shaders are our own: most of Shadertoy is CC BY-NC-SA, which doesn't fit the bot's MIT licence, so take ideas from there, not code.
 
 ### Checking a machine's GPU
 
@@ -143,7 +143,7 @@ make visual-check     # the same, watching the screen share
 
 ```bash
 docker build -t orbital-bot-music-check official-bots/music
-official-bots/music/scripts/live-check.sh bench stage   # only draws and encodes; also silk, vinyl
+official-bots/music/scripts/live-check.sh bench stage   # only draws and encodes; also silk, vinyl, tunnel
 official-bots/music/scripts/live-check.sh rkmpp         # Orange Pi, through LiveKit; nvenc for NVIDIA, none without a GPU
 ```
 

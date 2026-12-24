@@ -1,4 +1,4 @@
-//! The passes of each scene: its soft background at quarter size, the picture,
+//! The passes of each scene: its soft or heavy parts at a smaller size, the picture,
 //! the text on it, a glow from its bright parts (two blur passes at half size),
 //! then NV12.
 
@@ -33,6 +33,7 @@ pub struct Renderer {
     beams: glow::Program,
     stage: glow::Program,
     vinyl: glow::Program,
+    tunnel: glow::Program,
     letters: glow::Program,
     check: glow::Program,
     blur: glow::Program,
@@ -114,6 +115,7 @@ impl Renderer {
                 beams: program(gl, "beams", include_str!("shaders/beams.frag"))?,
                 stage: program(gl, "stage", include_str!("shaders/stage.frag"))?,
                 vinyl: program(gl, "vinyl", include_str!("shaders/vinyl.frag"))?,
+                tunnel: program(gl, "tunnel", include_str!("shaders/tunnel.frag"))?,
                 letters: link(gl, "text", include_str!("shaders/text.vert"), include_str!("shaders/text.frag"))?,
                 check: program(gl, "check", include_str!("shaders/check.frag"))?,
                 blur: program(gl, "blur", include_str!("shaders/blur.frag"))?,
@@ -171,6 +173,10 @@ impl Renderer {
                     self.pass(gl, self.vinyl, &self.picture, &[self.spectrum], f);
                     marks.done(gl, "vinyl");
                 }
+                Style::Tunnel => {
+                    self.pass(gl, self.tunnel, &self.picture, &[], f);
+                    marks.done(gl, "tunnel");
+                }
             }
             // Onto the picture, which is still bound.
             self.draw_text(gl);
@@ -200,7 +206,7 @@ impl Renderer {
                 gl.active_texture(glow::TEXTURE0 + unit as u32);
                 gl.bind_texture(glow::TEXTURE_2D, Some(*texture));
             }
-            // Each shader has at most one of each pair.
+            // Each shader has at most one for each unit.
             for (name, unit) in [("uSpectrum", 0), ("uFolds", 0), ("uMist", 1), ("uBack", 1)] {
                 gl.uniform_1_i32(at(gl, p, name).as_ref(), unit);
             }

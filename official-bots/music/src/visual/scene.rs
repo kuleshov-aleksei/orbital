@@ -11,10 +11,12 @@ pub enum Style {
     Stage,
     /// A record that plays, with the lyrics as a poster.
     Vinyl,
+    /// A flight through a fractal tunnel, with the lyrics as on the stage.
+    Tunnel,
 }
 
 impl Style {
-    pub const ALL: [Style; 3] = [Style::Silk, Style::Stage, Style::Vinyl];
+    pub const ALL: [Style; 4] = [Style::Silk, Style::Stage, Style::Vinyl, Style::Tunnel];
 
     /// A VISUALIZER_STYLE; `waveform` is what silk replaced.
     pub fn named(name: &str) -> Option<Style> {
@@ -29,6 +31,7 @@ impl Style {
             Style::Silk => "silk",
             Style::Stage => "stage",
             Style::Vinyl => "vinyl",
+            Style::Tunnel => "tunnel",
         }
     }
 
@@ -134,6 +137,7 @@ pub fn colours(style: Style, seed: f32) -> (Rgb, Rgb) {
         // The folds have a palette of their own; these tint the title.
         Style::Silk => (hsl(seed, 0.6, 0.85), hsl(seed + 0.15, 0.6, 0.85)),
         Style::Stage => (hsl(seed, 0.95, 0.6), hsl(seed + 0.83, 1.0, 0.62)),
+        Style::Tunnel => (hsl(seed, 1.0, 0.56), hsl(seed + 0.38, 1.0, 0.58)),
         Style::Vinyl => {
             const INKS: [(Rgb, Rgb); 5] = [
                 ([1.0, 0.35, 0.21], [1.0, 0.95, 0.84]),

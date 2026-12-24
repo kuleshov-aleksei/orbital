@@ -15,6 +15,7 @@ The first music bot (Node, drawing with Skia on the CPU) couldn't hold 1080p30 o
 - **Through LiveKit** (`live-check.sh rkmpp`, 1080p30): 30.4 fps received, p95 gap 49 ms, longest 106 ms, sound 100 %, nothing refused or dropped; 36 % of one core and 77 MiB.
 - **The real bot**, 720p30: a steady 30.0 fps with `late 0, busy 0`; 44 % of one core and 64 MiB.
 - **Image build** on the Pi: 7 min 44 s the first time.
+- **Not measured on the Pi yet:** `tunnel` ray marches a four-level Menger sponge at full resolution. The camera follows its central shaft. Benchmark on the target GPU before choosing a resolution, since each ray can take up to 80 steps in `tunnel.frag`.
 - **Not measured with these scenes:** 60 fps. The first spike held 1080p60, with a simpler scene.
 
 On the dev machine (RTX 5060, NVENC), 1080p30 draws in 1.8 ms (p95).

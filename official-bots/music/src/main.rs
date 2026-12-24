@@ -147,7 +147,7 @@ fn visual_settings(setting: &impl Fn(&str) -> Option<String>) -> visualizer::Set
     let style = setting("VISUALIZER_STYLE");
     let pinned = style.as_deref().and_then(Style::named);
     if let (Some(style), None) = (style, pinned) {
-        log!("VISUALIZER_STYLE={style} is not silk, stage or vinyl; using a random one per song");
+        log!("VISUALIZER_STYLE={style} is not silk, stage, vinyl or tunnel; using a random one per song");
     }
     let fps = number("VISUALIZER_FPS", 30.0, 10.0, 60.0) as u32;
     // Sizes the NV12 packing and 4:2:0 allow.

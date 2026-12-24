@@ -22,7 +22,7 @@ pub fn compose(text: &mut Text, frame: &Frame, w: f32, h: f32) -> f32 {
     let mut page = Page { text, w, h, a, b, beat: frame.features.beat, bass: frame.features.bass };
     match frame.style {
         Style::Silk => page.silk(song),
-        Style::Stage => page.stage(song),
+        Style::Stage | Style::Tunnel => page.stage(song),
         Style::Vinyl => page.vinyl(song),
     }
 }
@@ -114,7 +114,7 @@ impl Page<'_> {
         0.0
     }
 
-    // ---- stage: the lyrics in the middle ---------------------------------------
+    // ---- stage and tunnel: the lyrics in the middle ---------------------------------------
 
     fn stage(&mut self, song: &Song) -> f32 {
         let (w, h, ms) = (self.w, self.h, song.ms);
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn words_light_up_in_turn() {
-        for style in [Style::Stage, Style::Vinyl] {
+        for style in [Style::Stage, Style::Vinyl, Style::Tunnel] {
             let quads = at(style, 5250.0, Some(&two_lines())).0;
             let progress: Vec<f32> = quads.iter().map(|q| q.wipe[2]).filter(|&p| p < 1.0).collect();
             assert_eq!(progress, [0.5, 0.5, 0.5, 0.0, 0.0, 0.0], "{style:?}");

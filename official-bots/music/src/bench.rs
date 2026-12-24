@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const USAGE: &str = "usage: orbital-bot-music bench [--probe] [--size 1920x1080] [--fps 30] [--seconds 10] [--sync]
-                               [--scene silk|stage|vinyl] [--seed 0.7] [--png PATH|- [--at 3]]
+                               [--scene silk|stage|vinyl|tunnel] [--seed 0.7] [--png PATH|- [--at 3]]
                                [--encode h264_rkmpp|h264_nvenc|libx264 [--out PATH|-]]
   --probe     find a headless context, print the driver, check colours, stop
   --fps 0     as fast as it goes
@@ -49,7 +49,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--help" => return Err(USAGE.into()),
             "--probe" => out.probe = true,
             "--sync" => out.sync = true,
-            "--scene" => out.style = Style::named(&value()?).ok_or("--scene is silk, stage or vinyl")?,
+            "--scene" => out.style = Style::named(&value()?).ok_or("--scene is silk, stage, vinyl or tunnel")?,
             "--seed" => out.seed = value()?.parse().map_err(|_| "bad --seed")?,
             "--png" => out.png = Some(value()?),
             "--at" => out.at = value()?.parse().map_err(|_| "bad --at")?,

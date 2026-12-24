@@ -113,6 +113,7 @@ pub struct Analyzer {
     peak: f32,
     features: Features,
     flux: VecDeque<f32>,
+    low_peak: f32,
     since_beat: f32,
 }
 
@@ -131,6 +132,7 @@ impl Analyzer {
             peak: 0.6,
             features: Features::default(),
             flux: VecDeque::new(),
+            low_peak: 0.0,
             since_beat: f32::INFINITY,
         }
     }
@@ -172,12 +174,21 @@ impl Analyzer {
         // With this window a full-scale sine peaks at a quarter of the length.
         let scale = 4.0 / FFT as f32;
         let mut flux = 0.0;
+        let mut low_peak = 0.0f32;
         for k in 1..FFT / 2 {
-            let level = (20.0 * (self.re[k].hypot(self.im[k]) * scale + 1e-9).log10() / RANGE_DB + 1.0).clamp(0.0, 1.0);
+            let amplitude = self.re[k].hypot(self.im[k]) * scale;
+            if k as f32 * RATE / FFT as f32 <= 160.0 {
+                low_peak = low_peak.max(amplitude);
+            }
+            let level = (20.0 * (amplitude + 1e-9).log10() / RANGE_DB + 1.0).clamp(0.0, 1.0);
             flux += (level - self.levels[k]).max(0.0);
             self.levels[k] = level;
         }
         flux /= (FFT / 2) as f32;
+        // A rounded kick can light only a few bins. Give its attack a vote
+        // independent of the hundreds of treble bins in the broadband flux.
+        flux += 0.25 * (low_peak - self.low_peak).max(0.0);
+        self.low_peak = low_peak;
 
         let (up, down) = (ease(0.7, dt), ease(0.12, dt));
         let (mut bass, mut basses) = (0.0, 0.0);
@@ -296,6 +307,30 @@ mod tests {
             (0..60).map(|_| a.features(24_000, DT).bands.iter().copied().fold(0.0, f32::max)).last().unwrap()
         };
         assert!((bands(0.9) - bands(0.12)).abs() < 0.25, "{} and {}", bands(0.9), bands(0.12));
+    }
+
+    #[test]
+    fn kicks_between_frames_trigger_within_one_frame() {
+        // 25,200 samples between kicks, with a soft attack and no sharp click.
+        let pcm = sound(6.0, |t| {
+            let age = t % 0.525;
+            0.05 * sine(300.0)(t) + 0.8 * sine(70.0)(age) * (1.0 - (-age * 250.0).exp()) * (-age * 30.0).exp()
+        });
+        for fps in [30, 60] {
+            let step = 48_000 / fps;
+            let mut a = Analyzer::new();
+            let mut hits = Vec::new();
+            for (n, piece) in pcm.chunks(step * 2).enumerate() {
+                a.push(piece);
+                if a.features((n * step) as u64, 1.0 / fps as f32).beat == 1.0 {
+                    hits.push(n * step);
+                }
+            }
+            assert_eq!(hits.len(), 11, "{fps} fps: {hits:?}");
+            for (i, hit) in hits.iter().enumerate() {
+                assert!(hit.abs_diff((i + 1) * 25_200) <= step, "{fps} fps: {hits:?}");
+            }
+        }
     }
 
     #[test]
