@@ -20,7 +20,7 @@ Shared code:
    replace github.com/kuleshov-aleksei/orbital/official-bots/orbitalbot-go/v3 => ../orbitalbot-go
    ```
 
-   Keep the `go` line at the minor release (`go 1.27.0`) and put the current patch in `toolchain go1.27.x`: the builder image runs with `GOTOOLCHAIN=local`, so a `go 1.27.4` line fails on a host whose cached `golang:1.27-alpine` is older.
+   Put the full patch version in the `go` line (`go 1.27.5`), as in `backend/go.mod`. The builder image runs with `GOTOOLCHAIN=local`, so the build fails on a host whose cached `golang:1.27-alpine` is older: run `docker pull golang:1.27-alpine` there.
 
    Bots in another language follow the same rules. The music bot is a Rust package (`Cargo.toml`, `Cargo.lock`); its image build runs `cargo clippy` and `cargo test`. Its client (`music/src/orbital.rs`) follows `backend/internal/botapi/devdocs/examples/orbital-bot.mjs`.
 2. **A `README.md` per bot** lists its commands, the intents and permissions to approve, its environment, the outside services it calls, and how to run it locally. Add it to the table above.

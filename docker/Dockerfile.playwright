@@ -6,11 +6,11 @@
 #
 #   docker build -t orbital-playwright-tests -f docker/Dockerfile.playwright .
 
-FROM golang:1.27.4-alpine AS go
+FROM golang:1.27.5-alpine AS go
 
 FROM livekit/livekit-server:v1.14.1 AS livekit
 
-FROM mcr.microsoft.com/playwright:v1.65.1-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
 
 # The Go toolchain comes from the pinned golang image above. Keep it local so
 # `go run` cannot try to download a different toolchain at test time.
