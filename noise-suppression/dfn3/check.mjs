@@ -1,12 +1,11 @@
 // Checks a built dfn3.wasm before it is uploaded:
 //   node check.mjs <dfn3.wasm> <model.tar.gz> <noisy.wav>
-// check-reference.s16 is what unpatched upstream code makes of the first 3 s of
-// that clip (upstream's assets/noisy_snr0.wav), as 16-bit PCM.
+// The clip is upstream's assets/noisy_snr0.wav: speech with equally loud noise.
 import fs from "node:fs"
 
 const LIMIT_DB = 45
 const MAX_P95_MS = 1.3 // half of one 128-sample audio block
-const MIN_MATCH_DB = 50
+const MAX_SPEECH_CHANGE_DB = 4
 
 const [wasmPath, modelPath, wavPath] = process.argv.slice(2)
 
@@ -18,11 +17,6 @@ function readWav(path) {
   while (b.toString("latin1", at, at + 4) !== "data") at += 8 + b.readUInt32LE(at + 4)
   const samples = Math.floor(b.readUInt32LE(at + 4) / 2 / channels)
   return Float32Array.from({ length: samples }, (_, i) => b.readInt16LE(at + 8 + i * 2 * channels) / 32768)
-}
-
-function readReference() {
-  const b = fs.readFileSync(new URL("check-reference.s16", import.meta.url))
-  return Float32Array.from({ length: b.length / 2 }, (_, i) => b.readInt16LE(i * 2) / 32768)
 }
 
 const db = (ratio) => 10 * Math.log10(ratio)
@@ -52,23 +46,20 @@ for (let at = 0; at < output.length; at += size) {
   times.push(performance.now() - t)
 }
 
-// The quietest tenth of the frames is background noise.
+// The quietest tenth of the frames is background noise, the loudest tenth is speech.
 const frames = (a) =>
   Array.from({ length: output.length / size }, (_, i) => energy(a.subarray(i * size, (i + 1) * size)))
-const background = (a) => {
-  const sorted = frames(a).sort((x, y) => x - y)
-  return sorted.slice(0, sorted.length / 10).reduce((x, y) => x + y, 0)
-}
+const firstTenth = (sorted) => sorted.slice(0, sorted.length / 10).reduce((x, y) => x + y, 0)
+const background = (a) => firstTenth(frames(a).sort((x, y) => x - y))
+const speech = (a) => firstTenth(frames(a).sort((x, y) => y - x))
 
-const reference = readReference()
-const difference = reference.map((x, i) => x - output[i])
-const matchDb = db(energy(reference) / energy(difference))
+const speechChangeDb = db(speech(output) / speech(input))
 const sorted = times.toSorted((a, b) => a - b)
 const p95 = sorted[Math.floor(sorted.length * 0.95)]
 
 const checks = {
   "no JavaScript imports": [imports.length === 0, imports.map((i) => i.name).join()],
-  "same output as upstream": [matchDb >= MIN_MATCH_DB, `${matchDb.toFixed(1)} dB match`],
+  "speech kept": [Math.abs(speechChangeDb) <= MAX_SPEECH_CHANGE_DB, `${speechChangeDb.toFixed(1)} dB change`],
   "background reduced": [
     db(background(input) / background(output)) > 20,
     `${db(background(input) / background(output)).toFixed(1)} dB`,

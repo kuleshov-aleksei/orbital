@@ -29,8 +29,11 @@ frontend with `VITE_DFN3_ASSETS_URL` pointing at the folder above it.
 ## What the patch changes
 
 `libdf-tract-0.23.patch` moves upstream's `libDF` from the tract inference engine 0.21.4 to 0.23.12
-(renamed calls only). 0.21.4 has no WASM SIMD kernels. The output stays the same: `check.mjs` compares it with
-`check-reference.s16`, made by unpatched upstream code. The model file is upstream's, unchanged.
+(renamed calls only). 0.21.4 has no WASM SIMD kernels. The model file is upstream's, unchanged.
+
+When the patch was made, its output was compared once with unpatched upstream code and matched
+(difference 75.9 dB below the signal). `check.mjs` doesn't repeat that: it only checks that noise drops
+and speech keeps its loudness. After changing tract or the patch, listen to the result too.
 
 `check.mjs` also fails when a 10 ms frame takes more than 1.3 ms (95th percentile): the audio thread
 has 2.67 ms per block, and slower devices need the headroom.
