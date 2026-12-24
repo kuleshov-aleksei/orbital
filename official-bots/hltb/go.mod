@@ -1,8 +1,6 @@
 module github.com/kuleshov-aleksei/orbital/official-bots/hltb
 
-go 1.27.0
-
-toolchain go1.27.4
+go 1.27.5
 
 require (
 	github.com/forbiddencoding/howlongtobeat v0.0.0-20261017173411-e9446045bef0
