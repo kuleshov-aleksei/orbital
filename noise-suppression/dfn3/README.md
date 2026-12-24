@@ -26,6 +26,18 @@ plain C interface (`src/lib.rs`), without JavaScript glue. The frontend runs it 
 To test a build before uploading, serve `dist/` with CORS headers under `/<build id>/` and start the
 frontend with `VITE_DFN3_ASSETS_URL` pointing at the folder above it.
 
+## Updating dependencies
+
+By hand only: Renovate skips this folder (`ignorePaths` in `renovate.json`). It can't update
+`Cargo.lock`, because `vendor/` exists only during the Docker build, and a merged bump would change
+nothing until someone rebuilds and uploads the WASM.
+
+1. Edit `Cargo.toml`, the `rust:` tag in `Dockerfile`, or the tract versions in the patch.
+2. For crate changes, create the patched `vendor/DeepFilterNet` with the `git` commands from
+   `Dockerfile`, then run `cargo update` here (`-p <crate>` for a single one) to refresh `Cargo.lock`.
+   The Docker build uses `--locked` and fails if it is out of date.
+3. Rebuild, listen to the result, and upload, as above.
+
 ## Settings
 
 `src/lib.rs` keeps all filter stages running (thresholds −15/35/35 dB, as in upstream's command-line

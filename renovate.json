@@ -81,7 +81,8 @@
   ],
   "ignorePaths": [
     ".github/workflows/build-electron.yml",
-    ".github/workflows/deploy.yml"
+    ".github/workflows/deploy.yml",
+    "noise-suppression/dfn3/**"
   ],
   "rangeStrategy": "bump"
 }
