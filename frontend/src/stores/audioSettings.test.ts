@@ -63,6 +63,33 @@ describe("audio settings: output device and volume", () => {
   })
 })
 
+describe("audio settings: noise suppression algorithm", () => {
+  function storeWithSaved(algorithm: string) {
+    localStorage.setItem(
+      AUDIO_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ noiseSuppression: { enabled: true, algorithm }, inputDeviceId: "mic-1" }),
+    )
+    return useAudioSettingsStore()
+  }
+
+  it("defaults to RNNoise", () => {
+    expect(useAudioSettingsStore().noiseSuppressionAlgorithm).toBe("rnnoise")
+  })
+
+  it.each(["livekit-native", "something-else"])("replaces %s with the default", (algorithm) => {
+    const store = storeWithSaved(algorithm)
+
+    expect(store.noiseSuppressionAlgorithm).toBe("rnnoise")
+    expect(store.inputDeviceId).toBe("mic-1")
+    const saved = JSON.parse(localStorage.getItem(AUDIO_SETTINGS_STORAGE_KEY)!)
+    expect(saved.noiseSuppression.algorithm).toBe("rnnoise")
+  })
+
+  it("keeps a saved DeepFilterNet3 choice", () => {
+    expect(storeWithSaved("deepfilternet").noiseSuppressionAlgorithm).toBe("deepfilternet")
+  })
+})
+
 describe("helpers", () => {
   it("scales per-user volume (0..200) by the master volume (0..100)", () => {
     expect(outputElementVolume(80, 100)).toBeCloseTo(0.4)

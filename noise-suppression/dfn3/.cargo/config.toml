@@ -1,0 +1,10 @@
+[build]
+target = "wasm32-unknown-unknown"
+
+# simd128: every browser we support has it, and it is what makes real time possible.
+# getrandom's default backend needs generated JS glue; lib.rs supplies its own.
+[target.wasm32-unknown-unknown]
+rustflags = [
+  "-C", "target-feature=+simd128,+bulk-memory,+nontrapping-fptoint",
+  "--cfg", "getrandom_backend=\"custom\"",
+]

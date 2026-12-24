@@ -203,6 +203,14 @@ OCR and CLIP embeddings for image attachments come from an Immich machine-learni
 
 Never expose Immich ML publicly. In production, attach the backend to Immich's network or publish port 3003 on a private interface.
 
+## Noise suppression model (DeepFilterNet3)
+
+The frontend downloads the DeepFilterNet3 files (about 13 MB, once per user, only for users who pick
+it) from `https://orbital-updates.encamy.com/models/dfn3`. To host them yourself, build and upload
+them ([noise-suppression/dfn3](../noise-suppression/dfn3/README.md)) and set `VITE_DFN3_ASSETS_URL`
+when building the frontend. The server must allow cross-origin `GET` requests. Without the files,
+DeepFilterNet3 falls back to RNNoise.
+
 ## Metrics (Prometheus)
 
 Set `METRICS_ADDR` (YAML: `server.metrics_addr`), e.g. `:9090`, to serve Prometheus metrics at `http://<backend>:9090/metrics`. It is a separate listener on purpose: nginx forwards all of `/api` to the backend, and this port is never proxied. Don't publish it beyond the network Prometheus scrapes from. Code: `backend/internal/metrics`.

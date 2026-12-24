@@ -1,4 +1,4 @@
-.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots test-official-bots lint-official-bots bots-up bots-down music-check visual-check screenshots-seed dev-stats ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
+.PHONY: help hooks install build dev dev-public dev-electron lint lint-full check prettier test test-unit test-ota test-backend test-integration e2e-textchat e2e-bots test-official-bots lint-official-bots bots-up bots-down music-check visual-check screenshots-seed dev-stats ota-reset meili-up meili-down ml-up ml-down garage-up garage-down mail-up mail-down test-e2e-docker docker-build-test clean docker-build docker-up certs run-built licenses dfn3-build build-electron build-electron-win build-electron-linux build-win-audiocap build-electron-all build-android-web build-android build-android-dev check-android-jdk dev-android
 
 # Default target
 help:
@@ -41,6 +41,7 @@ help:
 	@echo "  docker-up         - Run with Docker Compose"
 	@echo "  run-built         - Run production build locally (nginx + binary, no Docker)"
 	@echo "  licenses          - Generate frontend licenses JSON"
+	@echo "  dfn3-build        - Build the DeepFilterNet3 noise suppression WASM (Docker)"
 	@echo "  build-electron       - Build Electron desktop app"
 	@echo "  build-electron-win   - Build Electron for Windows"
 	@echo "  build-electron-linux - Build Electron for Linux"
@@ -385,6 +386,10 @@ clean:
 	rm -rf backend/bin
 	rm -rf bin
 	rm -rf certs
+
+# DeepFilterNet3 noise suppression WASM (noise-suppression/dfn3/README.md)
+dfn3-build:
+	./noise-suppression/dfn3/build.sh
 
 # Docker commands
 docker-build:

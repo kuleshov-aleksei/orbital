@@ -1,23 +1,25 @@
-import type { AudioProcessor, NoiseSuppressionAlgorithm } from "@/types/audio"
+import type {
+  AudioProcessor,
+  NoiseSuppressionAlgorithm,
+  WasmNoiseSuppressionAlgorithm,
+} from "@/types/audio"
 import type { AudioProcessorOptions, Track, TrackProcessor } from "livekit-client"
 import { BrowserNativeProcessor } from "./browser"
 import { createNoNoiseSuppressionProcessor } from "./noNoiseSuppression"
-import { createLiveKitNativeProcessor } from "../livekit-audio-processors"
+import { DeepFilterNetProcessor } from "./DeepFilterNetProcessor"
 import { createRNNoiseProcessor } from "./RNNoiseProcessor"
 import { createSpeexProcessor } from "./SpeexProcessor"
 
 /**
  * Audio Processor Registry
  * Factory for creating audio processors based on algorithm type
- * Simplified: Only LiveKit native, browser native, and off options
  */
 
-// WASM algorithms (rnnoise, speex) are not constraint providers: they run as LiveKit
+// WASM algorithms (deepfilternet, rnnoise, speex) are not constraint providers: they run as LiveKit
 // TrackProcessors via getTrackProcessor() and use the default constraints
 const processorRegistry = new Map<NoiseSuppressionAlgorithm, () => AudioProcessor>([
   ["browser-native", () => new BrowserNativeProcessor()],
   ["off", () => createNoNoiseSuppressionProcessor()],
-  ["livekit-native", () => createLiveKitNativeProcessor()],
 ])
 
 /**
@@ -64,22 +66,25 @@ export function getConstraintsForAlgorithm(
 
 export { BrowserNativeProcessor }
 export { createNoNoiseSuppressionProcessor } from "./noNoiseSuppression"
-export {
-  createLiveKitNativeProcessor,
-  LiveKitNativeProcessor,
-  getLiveKitAudioConstraints,
-} from "../livekit-audio-processors"
+export { getLiveKitAudioConstraints } from "../livekit-audio-processors"
+export { isDeepFilterNetLoaded, preloadDeepFilterNet } from "./DeepFilterNetProcessor"
 export { createRNNoiseProcessor, RNNoiseProcessor } from "./RNNoiseProcessor"
 export { createSpeexProcessor, SpeexProcessor } from "./SpeexProcessor"
 
 /**
  * Get a LiveKit TrackProcessor for WASM-based noise suppression
- * Returns null for algorithms that don't use TrackProcessor (browser-native, livekit-native, off)
+ * Returns null for algorithms that don't use TrackProcessor (browser-native, off)
+ *
+ * @param onFailure Called when a running processor breaks or can't keep up
+ * (only DeepFilterNet3 reports this)
  */
 export function getTrackProcessor(
   algorithm: NoiseSuppressionAlgorithm,
+  onFailure?: (reason: string) => void,
 ): TrackProcessor<Track.Kind.Audio, AudioProcessorOptions> | null {
   switch (algorithm) {
+    case "deepfilternet":
+      return new DeepFilterNetProcessor(onFailure)
     case "rnnoise":
       return createRNNoiseProcessor()
     case "speex":
@@ -92,6 +97,8 @@ export function getTrackProcessor(
 /**
  * Check if an algorithm uses WASM-based processing (requires TrackProcessor)
  */
-export function isWasmAlgorithm(algorithm: NoiseSuppressionAlgorithm): boolean {
-  return algorithm === "rnnoise" || algorithm === "speex"
+export function isWasmAlgorithm(
+  algorithm: NoiseSuppressionAlgorithm,
+): algorithm is WasmNoiseSuppressionAlgorithm {
+  return algorithm === "deepfilternet" || algorithm === "rnnoise" || algorithm === "speex"
 }

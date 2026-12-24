@@ -1,21 +1,23 @@
-import { ref } from "vue"
+import { ref, watch } from "vue"
 import { useAudioSettingsStore } from "@/stores/audioSettings"
 import { useCallStore } from "@/stores/call"
 import { useRoomStore } from "@/stores/room"
 import { usePermissionsStore } from "@/stores/permissions"
 import { Permission } from "@/types/permissions"
 import { getLiveKitAudioConstraints } from "@/services/livekit-audio-processors"
-import { getTrackProcessor, isWasmAlgorithm } from "@/services/audio"
+import {
+  getTrackProcessor,
+  isDeepFilterNetLoaded,
+  isWasmAlgorithm,
+  preloadDeepFilterNet,
+} from "@/services/audio"
+import type { NoiseSuppressionAlgorithm, WasmNoiseSuppressionAlgorithm } from "@/types/audio"
 import { createLocalAudioTrack } from "livekit-client"
 import type { LocalAudioTrack, LocalTrackPublication } from "livekit-client"
 import { debugLog, debugWarn, debugError } from "@/utils/debug"
 import type { LiveKitState } from "./useLiveKitState"
 
 const RNNOISE_REQUIRED_SAMPLE_RATE = 48000
-
-function getFallbackAlgorithm(): "livekit-native" | "browser-native" {
-  return "livekit-native"
-}
 
 function getPublicationSid(publication: LocalTrackPublication | null): string {
   // Takes the publication as a parameter (rather than reading
@@ -37,7 +39,113 @@ export function useLiveKitAudio(state: LiveKitState) {
     if (!permissionsStore.loaded || !roomId) return true
     return permissionsStore.can(Permission.Speak, { roomId })
   }
-  const activeWasmAlgorithm = ref<"rnnoise" | "speex" | null>(null)
+  const activeWasmAlgorithm = ref<WasmNoiseSuppressionAlgorithm | null>(null)
+
+  // DeepFilterNet3 failed in this call: don't try it again until the next one.
+  let deepFilterNetFailed = false
+
+  /** A new call, or a new choice in settings: DeepFilterNet3 gets another chance. */
+  const resetNoiseSuppressionFallback = (): void => {
+    state.noiseSuppressionNotice.value = null
+    if (!deepFilterNetFailed) return
+    deepFilterNetFailed = false
+    // The track may be reused by the next call, with the fallback still noted.
+    if (activeWasmAlgorithm.value && audioSettingsStore.noiseSuppressionEnabled) {
+      if (audioSettingsStore.noiseSuppressionAlgorithm === "deepfilternet") {
+        activeWasmAlgorithm.value = "deepfilternet"
+      }
+    }
+  }
+  watch(() => audioSettingsStore.noiseSuppressionAlgorithm, resetNoiseSuppressionFallback)
+
+  // What to run when DeepFilterNet3 can't. Decided when the microphone opens:
+  // once a processor is attached, the track reports the processed rate instead.
+  let lightAlgorithm: "rnnoise" | "speex" = "rnnoise"
+
+  const attachProcessor = async (
+    track: LocalAudioTrack,
+    algorithm: NoiseSuppressionAlgorithm,
+    onFailure?: (reason: string) => void,
+  ): Promise<void> => {
+    const processor = getTrackProcessor(algorithm, onFailure)
+    if (!processor) return
+    debugLog(`[LiveKit][INFO]: Applying ${algorithm} noise suppression processor`)
+    await track.setProcessor(processor)
+    debugLog(`[LiveKit][INFO]: ${algorithm} noise suppression processor applied successfully`)
+  }
+
+  /** False once the call, track or algorithm moved on while something was loading. */
+  const stillWantsDeepFilterNet = (track: LocalAudioTrack, room: unknown): boolean =>
+    state.room.value === room &&
+    state.localAudioTrack.value === track &&
+    state.localAudioPublication.value !== null &&
+    activeWasmAlgorithm.value === "deepfilternet"
+
+  const fallBackFromDeepFilterNet = async (
+    track: LocalAudioTrack,
+    room: unknown,
+    reason: unknown,
+  ): Promise<void> => {
+    if (!stillWantsDeepFilterNet(track, room)) return
+    const fallback = lightAlgorithm
+    debugWarn(`[LiveKit][WARN]: DeepFilterNet3 failed, using ${fallback} for this call:`, reason)
+    deepFilterNetFailed = true
+    activeWasmAlgorithm.value = fallback
+    state.noiseSuppressionNotice.value = `DeepFilterNet3 couldn't run on this device. Using ${
+      fallback === "rnnoise" ? "RNNoise" : "Speex"
+    } for this call.`
+    if (track.getProcessor()?.name !== fallback) await attachProcessor(track, fallback)
+  }
+
+  const attachDeepFilterNet = async (track: LocalAudioTrack, room: unknown): Promise<void> => {
+    try {
+      await attachProcessor(track, "deepfilternet", (reason) => {
+        fallBackFromDeepFilterNet(track, room, reason).catch((e: unknown) =>
+          debugError("[LiveKit][ERROR]: Failed to apply the fallback noise suppression:", e),
+        )
+      })
+    } catch (error) {
+      await fallBackFromDeepFilterNet(track, room, error)
+    }
+  }
+
+  let deepFilterNetSwap = 0
+
+  /** Waits for the model download, then replaces the light processor. */
+  const swapToDeepFilterNet = async (track: LocalAudioTrack, room: unknown): Promise<void> => {
+    const swap = ++deepFilterNetSwap
+    try {
+      await preloadDeepFilterNet()
+    } catch (error) {
+      if (swap === deepFilterNetSwap) await fallBackFromDeepFilterNet(track, room, error)
+      return
+    }
+    if (swap !== deepFilterNetSwap || !stillWantsDeepFilterNet(track, room)) return
+    await attachDeepFilterNet(track, room)
+  }
+
+  /** Attaches the active algorithm to the published microphone track. */
+  const applyNoiseSuppression = async (track: LocalAudioTrack): Promise<void> => {
+    const algorithm = activeWasmAlgorithm.value
+    if (!algorithm) return
+    if (algorithm !== "deepfilternet") {
+      await attachProcessor(track, algorithm)
+      return
+    }
+    const room = state.room.value
+    if (isDeepFilterNetLoaded()) {
+      await attachDeepFilterNet(track, room)
+      return
+    }
+    // The first download can take a while: talk through a light filter until then.
+    try {
+      await attachProcessor(track, lightAlgorithm)
+    } finally {
+      swapToDeepFilterNet(track, room).catch((e: unknown) =>
+        debugError("[LiveKit][ERROR]: Failed to switch to DeepFilterNet3:", e),
+      )
+    }
+  }
 
   const ensureLocalStream = async (): Promise<MediaStream | null> => {
     if (!state.localAudioTrack.value) {
@@ -92,13 +200,15 @@ export function useLiveKitAudio(state: LiveKitState) {
 
           if (!noiseSuppressionEnabled) {
             selectedAlgorithm = "off"
+          } else if (selectedAlgorithm === "deepfilternet" && deepFilterNetFailed) {
+            selectedAlgorithm = "rnnoise"
           }
 
           const inputDeviceId = audioSettingsStore.inputDeviceId
 
           debugLog(`[LiveKit][INFO]: Initializing audio track with algorithm: ${selectedAlgorithm}`)
 
-          if (selectedAlgorithm === "rnnoise" || selectedAlgorithm === "speex") {
+          if (isWasmAlgorithm(selectedAlgorithm)) {
             try {
               const audioConstraints = getLiveKitAudioConstraints(selectedAlgorithm)
 
@@ -110,13 +220,19 @@ export function useLiveKitAudio(state: LiveKitState) {
                 // everything downstream) from being stereo with an empty channel.
                 channelCount: 1,
                 sampleRate:
-                  selectedAlgorithm === "rnnoise" ? RNNOISE_REQUIRED_SAMPLE_RATE : undefined,
+                  selectedAlgorithm === "speex" ? undefined : RNNOISE_REQUIRED_SAMPLE_RATE,
                 deviceId: inputDeviceId ? { exact: inputDeviceId } : undefined,
               })
 
               const trackSettings = track.mediaStreamTrack.getSettings()
               const actualSampleRate = trackSettings.sampleRate
               debugLog(`[LiveKit][INFO]: Audio track created with sample rate: ${actualSampleRate}`)
+
+              // RNNoise only works at 48 kHz.
+              lightAlgorithm =
+                actualSampleRate === undefined || actualSampleRate === RNNOISE_REQUIRED_SAMPLE_RATE
+                  ? "rnnoise"
+                  : "speex"
 
               if (
                 selectedAlgorithm === "rnnoise" &&
@@ -126,11 +242,10 @@ export function useLiveKitAudio(state: LiveKitState) {
                 debugWarn(
                   `[LiveKit][WARN]: RNNoise requires ${RNNOISE_REQUIRED_SAMPLE_RATE}Hz but got ${actualSampleRate}Hz. Falling back to speex`,
                 )
-                track.stop()
                 selectedAlgorithm = "speex"
               }
 
-              if (selectedAlgorithm === "rnnoise" || selectedAlgorithm === "speex") {
+              if (isWasmAlgorithm(selectedAlgorithm)) {
                 activeWasmAlgorithm.value = selectedAlgorithm
                 state.localAudioTrack.value = track
                 debugLog(
@@ -143,12 +258,7 @@ export function useLiveKitAudio(state: LiveKitState) {
                 `[LiveKit][ERROR]: Failed to create audio track with ${selectedAlgorithm}:`,
                 error,
               )
-              const fallback = "speex"
-              if (selectedAlgorithm === "rnnoise") {
-                selectedAlgorithm = fallback
-              } else {
-                selectedAlgorithm = getFallbackAlgorithm()
-              }
+              selectedAlgorithm = "browser-native"
             }
           }
 
@@ -216,27 +326,16 @@ export function useLiveKitAudio(state: LiveKitState) {
         `[LiveKit][INFO]: 'Audio track published successfully' (sid: ${publication.trackSid}, muted: ${publication.isMuted})`,
       )
 
-      const algorithm = activeWasmAlgorithm.value
-
-      if (algorithm && isWasmAlgorithm(algorithm)) {
-        const processor = getTrackProcessor(algorithm)
-        if (processor) {
-          try {
-            debugLog(`[LiveKit][INFO]: Applying ${algorithm} noise suppression processor`)
-            await state.localAudioTrack.value.setProcessor(processor)
-            debugLog(
-              `[LiveKit][INFO]: ${algorithm} noise suppression processor applied successfully`,
-            )
-          } catch (processorError) {
-            // Non-fatal, but must be loud: the mic keeps working with raw audio while
-            // noise suppression is silently off. A later retry (settings change,
-            // reinitialize, reconnect recovery) can restore it.
-            debugError(
-              `[LiveKit][ERROR]: Failed to apply ${algorithm} processor, continuing with raw audio:`,
-              processorError,
-            )
-          }
-        }
+      try {
+        await applyNoiseSuppression(track)
+      } catch (processorError) {
+        // Non-fatal, but must be loud: the mic keeps working with raw audio while
+        // noise suppression is silently off. A later retry (settings change,
+        // reinitialize, reconnect recovery) can restore it.
+        debugError(
+          `[LiveKit][ERROR]: Failed to apply ${activeWasmAlgorithm.value} processor, continuing with raw audio:`,
+          processorError,
+        )
       }
     } catch (error) {
       console.error("Failed to publish audio track:", error)
@@ -413,23 +512,13 @@ export function useLiveKitAudio(state: LiveKitState) {
 
       // Track is alive and published - rebuild the noise suppression pipeline,
       // since the SDK's in-reconnect processor restart may have failed.
-      const algorithm = activeWasmAlgorithm.value
-      if (algorithm && isWasmAlgorithm(algorithm)) {
-        try {
-          const processor = getTrackProcessor(algorithm)
-          if (processor) {
-            debugLog(`[LiveKit][INFO]: Re-applying ${algorithm} processor after reconnect`)
-            await track.setProcessor(processor)
-            debugLog(
-              `[LiveKit][INFO]: ${algorithm} processor re-applied successfully after reconnect`,
-            )
-          }
-        } catch (processorError) {
-          debugError(
-            `[LiveKit][ERROR]: Failed to re-apply ${algorithm} processor after reconnect, continuing with raw audio:`,
-            processorError,
-          )
-        }
+      try {
+        await applyNoiseSuppression(track)
+      } catch (processorError) {
+        debugError(
+          `[LiveKit][ERROR]: Failed to re-apply ${activeWasmAlgorithm.value} processor after reconnect, continuing with raw audio:`,
+          processorError,
+        )
       }
 
       // Sync the SDK mute state with the call store in case it drifted during reconnect
@@ -458,5 +547,6 @@ export function useLiveKitAudio(state: LiveKitState) {
     handleMuteToggle,
     reinitializeAudioStream,
     recoverLocalAudioAfterReconnect,
+    resetNoiseSuppressionFallback,
   }
 }

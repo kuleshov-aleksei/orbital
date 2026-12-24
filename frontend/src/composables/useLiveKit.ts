@@ -71,6 +71,7 @@ export function useLiveKit(options: UseLiveKitOptions) {
 
   const initializeLiveKit = async (): Promise<boolean> => {
     supervisor.reset()
+    audio.resetNoiseSuppressionFallback()
     state.connectionFailed.value = false
     let connected = false
     try {
@@ -165,5 +166,6 @@ export function useLiveKit(options: UseLiveKitOptions) {
     cleanup,
     isRunningInElectron: screenShare.isRunningInElectron,
     screenShareAudioWarning: state.screenShareAudioWarning,
+    noiseSuppressionNotice: state.noiseSuppressionNotice,
   }
 }

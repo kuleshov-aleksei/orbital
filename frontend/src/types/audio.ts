@@ -1,10 +1,12 @@
 /**
  * Audio processing types and interfaces for The Orbital
- * Simplified: Only LiveKit native, browser native, and off options
  */
 
 export type NoiseSuppressionAlgorithm =
-  "off" | "browser-native" | "livekit-native" | "rnnoise" | "speex"
+  "off" | "browser-native" | "deepfilternet" | "rnnoise" | "speex"
+
+/** Algorithms that run as a LiveKit track processor on the microphone. */
+export type WasmNoiseSuppressionAlgorithm = "deepfilternet" | "rnnoise" | "speex"
 
 export interface NoiseSuppressionConfig {
   enabled: boolean
@@ -143,12 +145,13 @@ export const SOUND_VOLUME_KEY = "orbital_sound_volume"
 /** List of available algorithms with metadata */
 export const availableAlgorithms: AudioAlgorithmInfo[] = [
   {
-    id: "livekit-native",
-    name: "LiveKit Native",
-    description: "Built-in LiveKit noise suppression (SFU-optimized, low latency)",
+    id: "deepfilternet",
+    name: "DeepFilterNet3",
+    description:
+      "Strongest filter for typing, fans and other noise. Adds a little delay, uses more battery on phones, and downloads about 13 MB the first time.",
     isSupported: true,
     isAvailable: true,
-    sampleRate: null,
+    sampleRate: 48000,
   },
   {
     id: "browser-native",

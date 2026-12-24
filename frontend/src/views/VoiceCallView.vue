@@ -91,6 +91,26 @@
         </div>
       </Transition>
 
+      <Transition name="slide-in">
+        <div
+          v-if="noiseSuppressionNotice && !connectionFailed"
+          class="absolute top-20 right-4 left-4 sm:left-auto z-40"
+          role="status"
+          data-testid="noise-suppression-notice">
+          <div
+            class="bg-theme-bg-secondary text-theme-text-primary border border-theme-border px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 sm:max-w-sm">
+            <PhWarning class="w-5 h-5 flex-shrink-0 text-theme-text-muted" />
+            <span class="text-sm flex-1">{{ noiseSuppressionNotice }}</span>
+            <button
+              type="button"
+              class="flex-shrink-0 rounded-md px-2 py-1 text-sm text-theme-text-muted transition-colors hover:bg-theme-bg-hover hover:text-theme-text-primary"
+              @click="noiseSuppressionNotice = null">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      </Transition>
+
       <!-- Screen Share Quality Modal handled by parent -->
 
       <!-- Main Call Area -->
@@ -335,6 +355,7 @@ const {
   localScreenViewers,
   screenShareVersion,
   screenShareAudioWarning,
+  noiseSuppressionNotice,
   cleanup,
   room,
   remoteAudioTracks,
@@ -503,29 +524,6 @@ const currentRoom = computed(() => {
     id: props.roomId,
   }
 })
-
-// Track reinitialization state
-let isReinitializing = false
-
-// Watch specifically for noise suppression algorithm changes
-watch(
-  () => audioSettingsStore.noiseSuppressionAlgorithm,
-  async (newAlgorithm, oldAlgorithm) => {
-    // Only reinitialize if algorithm actually changed and we're in a call
-    if (props.roomId && newAlgorithm !== oldAlgorithm && !isReinitializing) {
-      console.log(
-        `Noise suppression algorithm changed from ${oldAlgorithm} to ${newAlgorithm}, reinitializing audio stream...`,
-      )
-
-      isReinitializing = true
-      try {
-        await reinitializeAudioStream()
-      } finally {
-        isReinitializing = false
-      }
-    }
-  },
-)
 
 // Watch call store mute/deafen state and apply to LiveKit audio
 // This ensures sidebar controls affect the actual audio

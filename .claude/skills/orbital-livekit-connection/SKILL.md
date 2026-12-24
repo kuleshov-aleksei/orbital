@@ -32,6 +32,14 @@ description: Use when changing or debugging LiveKit join/reconnect, mute/deafen,
 - Snapshots go over the room WebSocket (ordered after `join_room`); while it is not open the latest snapshot is stored and replayed inside `join_room.media_state` on reconnect.
 - `presence.ts` forwards only `is_speaking` to the room store. Do not add another writer of media flags to `roomStore.updateUserStatus`.
 
+## Noise suppression (DeepFilterNet3)
+
+- `DeepFilterNetProcessor` runs in its own 48 kHz `AudioContext`, not LiveKit's: the model needs that rate, and only closing the context frees its WASM memory. Every path must end in `destroy()`.
+- Joining never waits for the model download. `applyNoiseSuppression` (`useLiveKitAudio.ts`) publishes with a light algorithm and swaps when the download is done, if the track, room and algorithm are still the same.
+- On failure or overload it falls back for the rest of the call and sets `noiseSuppressionNotice`; the saved setting stays. `resetNoiseSuppressionFallback` runs on a fresh join, not on supervisor rejoins.
+- With a processor attached, `track.mediaStreamTrack` is the *processed* track: read the microphone's sample rate before attaching one.
+- To test with a real signal, start Chromium with `--use-file-for-fake-audio-capture=<file.wav>`.
+
 ## Camera devices (switch camera)
 
 - Until the page has camera permission, `enumerateDevices()` lists one placeholder `videoinput` with an empty `deviceId` and label (always the case on a fresh Android WebView start). A list read at mount therefore says "one camera" even on a phone with two.

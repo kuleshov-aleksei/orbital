@@ -62,7 +62,13 @@ _staging/<version>/latest.yml
 _staging/<version>/latest-linux.yml
 _staging/<version>/ota-electron.json
 _staging/<version>/ota-android.json
+models/dfn3/<build id>/        # DeepFilterNet3 noise suppression (noise-suppression/dfn3/README.md)
 ```
+
+`models/` is not part of a release: `scripts/upload-noise-model.sh` fills it by hand, before the
+frontend with that build id is deployed. Browsers fetch it from other origins, so the bucket has a
+CORS rule (`GET`/`HEAD` from `*`); the script adds it. The model archive must be served without
+`Content-Encoding`.
 
 `latest.yml` / `latest-linux.yml` use **relative filenames**, resolved against
 the feed root (`UPDATE_URL`), so the binaries must sit at the bucket root next

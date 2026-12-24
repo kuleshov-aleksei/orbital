@@ -352,7 +352,7 @@ export const SETTINGS_ITEMS: SettingsSearchItem[] = [
     section: "processing",
     label: "Noise suppression",
     description: "Filter out background noise",
-    keywords: ["noise", "rnnoise", "speex", "background", "krisp", "denoise"],
+    keywords: ["noise", "rnnoise", "deepfilternet", "speex", "background", "krisp", "denoise"],
   },
   {
     page: "voice",

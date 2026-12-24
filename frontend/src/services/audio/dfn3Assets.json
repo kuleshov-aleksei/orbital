@@ -1,0 +1,7 @@
+{
+  "build": "984d043229ab",
+  "files": {
+    "dfn3.wasm": "sha256-mE0EMimrgRchCf/xZCSoFZSBDJyl52iSTdXpyAxxvQE=",
+    "DeepFilterNet3_onnx.tar.gz": "sha256-yU2R9wkRAByUbg+rtKqa3DcEX0WgO1YAjLDIJEy2NhY="
+  }
+}

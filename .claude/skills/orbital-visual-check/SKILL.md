@@ -55,7 +55,18 @@ Then read the PNGs with the Read tool and say what you see. Take the same shot b
 
 - **Switch theme**: pass the id as the second argument of the template. Ids are in `frontend/src/services/theme/builtins.ts` (`default`, `classic-95` (light), `vgui-olive`, …). Check at least Default and one light theme for colour work.
 - **Settings / theme editor**: `getByTitle("Settings").first()` → `getByRole("button", { name: "Appearance" }).first()` → `theme-new`; upload with `getByTestId("theme-background-file").setInputFiles(path)`; `theme-editor-apply`; close with `getByLabel("Close settings")`.
-- **Useful test ids**: `channel-notify-button`, `text-search-input`, `text-composer`, `settings-close`, `welcome-view`. Voice room: click its name (e.g. `ARC Gaiders`); the mic fails in headless Chromium, which is fine for screenshots.
+- **Useful test ids**: `channel-notify-button`, `text-search-input`, `text-composer`, `settings-close`, `welcome-view`. Voice room: click its name (e.g. `ARC Gaiders`), or `room-card-<id>`. Room order can change, so rejoin by id, not by position.
+- **Voice calls with a microphone** (needs the dev LiveKit): the mic only fails in headless Chromium without the fake-device flags. Launch with them and grant the permission:
+
+  ```js
+  const browser = await chromium.launch({ args: [
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream", // beeps; add the next flag for real sound
+    "--use-file-for-fake-audio-capture=/abs/path/speech.wav", // 16-bit PCM WAV, loops
+  ] })
+  const ctx = await browser.newContext({ permissions: ["microphone"] })
+  ```
+  For two people in a call, launch two browsers (the WAV applies to the whole browser) and log in as different users.
 - **Why does it look like that**: `getComputedStyle(el)` values and CSS variables (`getPropertyValue("--orb-accent")`), and the rules that match an element:
 
   ```js

@@ -26,7 +26,7 @@ And even apps for Steam OS and Android!
 - **Voice rooms** for small groups. The room size limit is configurable; LiveKit itself handles far more people per room.
 - **Camera and screen sharing** with presets: Adaptive, Full HD 60 fps, Text Optimized (5 fps, sharp text for code and documents).
 - **App audio sharing**: share the sound of one application (desktop app: Linux with PipeWire, Windows 10 2004+ / 11).
-- **Noise suppression** of your choice: LiveKit, browser built-in, RNNoise (ML-based) or Speex, plus echo cancellation and automatic gain control.
+- **Noise suppression** of your choice: DeepFilterNet3 (strongest), RNNoise, Speex or the browser's built-in filter, plus echo cancellation and automatic gain control.
 - **Soundboard**: upload short clips and play them to the room.
 - **Sound packs** for join/leave/mute/screen share events. Everyone hears the pack you picked, and you can override it for others ([make your own](docs/SOUND_PACKS.md)).
 

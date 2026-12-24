@@ -179,9 +179,9 @@ export const useAudioSettingsStore = defineStore("audioSettings", () => {
     switch (algorithm) {
       case "browser-native":
       case "off":
-      case "livekit-native":
         return { isSupported: true }
 
+      case "deepfilternet":
       case "rnnoise":
       case "speex": {
         const hasWasm = typeof WebAssembly === "object"
@@ -263,6 +263,13 @@ export const useAudioSettingsStore = defineStore("audioSettings", () => {
             ...defaultAudioSettings.noiseSuppression,
             ...parsed.noiseSuppression,
           },
+        }
+        // Algorithms that no longer exist ("livekit-native", which never filtered
+        // anything on a self-hosted server) become the default.
+        const { noiseSuppression } = settings.value
+        if (!availableAlgorithms.some((a) => a.id === noiseSuppression.algorithm)) {
+          noiseSuppression.algorithm = defaultAudioSettings.noiseSuppression.algorithm
+          saveSettings()
         }
       }
       isLoaded.value = true

@@ -54,6 +54,8 @@ export interface LiveKitState {
   isStoppingScreenShare: Ref<boolean>
   isStartingScreenShare: Ref<boolean>
   screenShareAudioWarning: Ref<string | null>
+  /** Shown in the call when noise suppression fell back to another algorithm. */
+  noiseSuppressionNotice: Ref<string | null>
   localStreamPromise: Ref<Promise<LocalAudioTrack | null> | null>
   currentPing: Ref<number>
   participantStats: Ref<Map<string, ConnectionStats>>
@@ -116,6 +118,7 @@ export function useLiveKitState(options: UseLiveKitStateOptions): LiveKitState {
   const isStoppingScreenShare = ref(false)
   const isStartingScreenShare = ref(false)
   const screenShareAudioWarning = ref<string | null>(null)
+  const noiseSuppressionNotice = ref<string | null>(null)
 
   const localStreamPromise = ref<Promise<LocalAudioTrack | null> | null>(null)
 
@@ -163,6 +166,7 @@ export function useLiveKitState(options: UseLiveKitStateOptions): LiveKitState {
     isStoppingScreenShare: isStoppingScreenShare as Ref<boolean>,
     isStartingScreenShare: isStartingScreenShare as Ref<boolean>,
     screenShareAudioWarning: screenShareAudioWarning as Ref<string | null>,
+    noiseSuppressionNotice: noiseSuppressionNotice as Ref<string | null>,
     localStreamPromise: localStreamPromise as Ref<Promise<LocalAudioTrack | null> | null>,
     currentPing: currentPing as Ref<number>,
     participantStats: participantStats as Ref<Map<string, ConnectionStats>>,
