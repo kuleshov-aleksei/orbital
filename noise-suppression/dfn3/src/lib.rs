@@ -16,7 +16,12 @@ pub struct Denoiser {
 
 impl Denoiser {
     pub fn new(model_tar_gz: &[u8], limit_db: f32) -> Option<Self> {
-        let params = RuntimeParams::default_with_ch(1).with_atten_lim(limit_db);
+        // The library's default thresholds skip filter stages whenever a frame seems
+        // clean. On a good microphone that switches mid-speech, and the voice crackles.
+        // These are the ones upstream's own command-line tool uses.
+        let params = RuntimeParams::default_with_ch(1)
+            .with_atten_lim(limit_db)
+            .with_thresholds(-15., 35., 35.);
         let model = DfTract::new(DfParams::from_bytes(model_tar_gz).ok()?, &params).ok()?;
         let hop = model.hop_size;
         Some(Self {
