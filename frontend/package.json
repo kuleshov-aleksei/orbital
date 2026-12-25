@@ -38,7 +38,7 @@
     "libsodium-wrappers": "^0.8.4",
     "livekit-client": "^2.26.3",
     "pinia": "^4.1.1",
-    "pixi.js": "^8.23.0",
+    "pixi.js": "^8.24.0",
     "qr": "^0.7.2",
     "vue": "^3.5.47",
     "vue-advanced-cropper": "^2.8.9",
