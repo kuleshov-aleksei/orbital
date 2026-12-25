@@ -80,3 +80,4 @@ Besides the bit itself, a new permission touches several easy-to-miss places:
 5. A new published LiveKit track needs its source mapped in `PublishSourcesFor` (`backend/internal/service/livekitservice.go`).
 6. A voice permission (one that matters only with Connect) goes into `voiceScoped`, and with it into `BotVoiceMask` (`permissions.go`). Otherwise every bot gets it from @everyone as soon as it is in `DefaultEveryone`. Add the case to `TestBotVoiceMask`.
 7. Backend tests for the denied path.
+8. `backend/internal/botapi/devdocs/llms.txt`: a row in the permission table (`TestDocsGuideComplete` fails without it).
