@@ -375,7 +375,7 @@ OTA would be skipped. Build with an explicit version instead:
 cd ~/github/orbital
 make build-android-web ANDROID_BACKEND_URL=https://orb-dev.encamy.com VERSION=1.0.0
 rm -rf ~/ota-test/android-dist && cp -r mobile/dist ~/ota-test/android-dist   # later builds overwrite mobile/dist
-cd mobile/android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk \
+cd mobile/android && JAVA_HOME=/usr/lib/jvm/java-25-openjdk \
   ./gradlew assembleDebug -PorbitalDev -PversionName=1.0.0 -PversionCode=1000000
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -538,7 +538,7 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    ```bash
    cd ~/github/orbital
    make build-android-web ANDROID_BACKEND_URL=https://orb-dev.encamy.com VERSION=1.2.0
-   cd mobile/android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk \
+   cd mobile/android && JAVA_HOME=/usr/lib/jvm/java-25-openjdk \
      ./gradlew assembleDebug -PorbitalDev -PversionName=1.2.0 -PversionCode=1002000
    adb logcat -c; adb install -r app/build/outputs/apk/debug/app-debug.apk
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1

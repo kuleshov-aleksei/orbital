@@ -20,8 +20,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends unzip ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
-# JDK 21, same as local builds (ANDROID_JAVA_HOME in the Makefile): Gradle support
-# lags behind new JDK releases
+# Keep the JDK major in step with local builds (ANDROID_JAVA_HOME in the Makefile and
+# scripts/sandbox-setup.sh). Gradle and AGP support lags behind new JDK releases:
+# check both before a bump, PR CI doesn't build this image.
 COPY --from=eclipse-temurin:25-jdk /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk
 

@@ -7,7 +7,7 @@
 # Everything here changes only the VM, never the host:
 #   - apt packages for the CGO backend build and the dev scripts (cloc: make dev-stats)
 #   - Node (nvm), pnpm, Go, golangci-lint, Rust (rustup), Playwright Chromium
-#   - JDK 21 and the Android SDK (make build-android), mingw-w64 (make build-win-audiocap)
+#   - JDK 25 and the Android SDK (make build-android), mingw-w64 (make build-win-audiocap)
 #   - container and backend data on VM disk (ORBITAL_DEV_DATA, DATABASE_PATH, DATA_DIR)
 #   - a docker-compose shim (the Makefile calls the v1 binary; the VM has the v2 plugin)
 #   - links node/npm/npx/pnpm/golangci-lint and the Rust tools into ~/.local/bin, because the
@@ -31,7 +31,7 @@ APT_PACKAGES+=("clang-$CLANG_VERSION" libglib2.0-dev libegl1 libgles2 libgbm1 li
 # Running the desktop AppImage (docs/notes/OTA_TEST_PLAN.md): it mounts itself with FUSE.
 APT_PACKAGES+=(fuse3 libfuse2t64 libgtk-3-0t64)
 # The Android app (make build-android) and the Windows audio helper (make build-win-audiocap).
-APT_PACKAGES+=(openjdk-21-jdk-headless ca-certificates-java unzip gcc-mingw-w64-x86-64)
+APT_PACKAGES+=(openjdk-25-jdk-headless ca-certificates-java unzip gcc-mingw-w64-x86-64)
 WIN_RUST_TARGET=x86_64-pc-windows-gnu
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -42,7 +42,10 @@ PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
 NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 CARGO_BIN="${CARGO_HOME:-$HOME/.cargo}/bin"
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
-ANDROID_JAVA_HOME="${ANDROID_JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}"
+# Sandboxes set up before the move to JDK 25 have the old default in the env file.
+OLD_ANDROID_JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+if [ "${ANDROID_JAVA_HOME:-}" = "$OLD_ANDROID_JAVA_HOME" ]; then unset ANDROID_JAVA_HOME; fi
+ANDROID_JAVA_HOME="${ANDROID_JAVA_HOME:-/usr/lib/jvm/java-25-openjdk-amd64}"
 
 step() { echo; echo "== $*"; }
 
@@ -201,6 +204,12 @@ add_env DATABASE_PATH "$DATA_ROOT/backend/orbital.db"
 add_env DATA_DIR "$DATA_ROOT/backend"
 add_env LIVEKIT_NODE_IP 127.0.0.1
 add_env ANDROID_HOME "$ANDROID_HOME"
+old_line="export ANDROID_JAVA_HOME=$OLD_ANDROID_JAVA_HOME"
+if grep -qxF "$old_line" "$ENV_FILE" 2>/dev/null; then
+    # Rewritten in place: /etc isn't writable, so `sed -i` can't make its temp file.
+    kept="$(grep -vxF "$old_line" "$ENV_FILE" || true)"
+    printf '%s\n' "$kept" >"$ENV_FILE"
+fi
 add_env ANDROID_JAVA_HOME "$ANDROID_JAVA_HOME"
 
 # The harness ignores PATH changes in the env file; link into a dir already on PATH.
