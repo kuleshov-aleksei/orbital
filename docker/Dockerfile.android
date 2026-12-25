@@ -22,7 +22,7 @@ RUN apt-get update && \
 
 # JDK 21, same as local builds (ANDROID_JAVA_HOME in the Makefile): Gradle support
 # lags behind new JDK releases
-COPY --from=eclipse-temurin:21-jdk /opt/java/openjdk /opt/java/openjdk
+COPY --from=eclipse-temurin:25-jdk /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk
 
 # Android SDK (rarely changes — cached layer). compileSdk lives in
