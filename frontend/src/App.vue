@@ -203,26 +203,19 @@ const handleBeforeUnload = (e: BeforeUnloadEvent) => {
   }
 }
 
-const cleanupOnUnload = () => {
+// The tab closes or reloads: leave the call now, so the others don't see us
+// until the ping timeout. keepalive lets the request outlive the page.
+const leaveCallOnPageHide = (e: PageTransitionEvent) => {
+  // Kept in the back/forward cache: the page may come back.
+  if (e.persisted) return
+
   const roomId = roomStore.activeRoomId
   const userId = userStore.userId
+  if (!roomId || !userId || !getAuthToken()) return
 
-  if (!roomId || !userId) return
-
-  const token = getAuthToken()
-  if (token) {
-    const data = JSON.stringify({ user_id: userId })
-    navigator.sendBeacon(`/api/rooms/${roomId}/leave`, data)
-  }
-
-  const ws = window.location.protocol === "https:" ? "wss:" : "ws:"
-  const wsUrl = `${ws}//${window.location.host}/ws/${roomId}`
-  const wsLeave = new WebSocket(wsUrl)
-  wsLeave.onopen = () => {
-    const msg = JSON.stringify({ type: "leave_room", data: { user_id: userId } })
-    wsLeave.send(msg)
-    wsLeave.close()
-  }
+  apiService.leaveRoom(roomId, userId, { keepalive: true }).catch(() => {
+    // Nothing left to tell; the ping timeout cleans up.
+  })
 }
 
 watch(
@@ -250,7 +243,7 @@ onMounted(() => {
   )
   window.addEventListener("resize", checkMobile)
   window.addEventListener("beforeunload", handleBeforeUnload)
-  window.addEventListener("unload", cleanupOnUnload)
+  window.addEventListener("pagehide", leaveCallOnPageHide)
   roomStore.loadUserVolumes()
 
   // Route 401-driven session loss through the user store so the AuthView
@@ -320,7 +313,7 @@ onUnmounted(() => {
   if (appUpdateInterval) clearInterval(appUpdateInterval)
   window.removeEventListener("resize", checkMobile)
   window.removeEventListener("beforeunload", handleBeforeUnload)
-  window.removeEventListener("unload", cleanupOnUnload)
+  window.removeEventListener("pagehide", leaveCallOnPageHide)
   document.removeEventListener("visibilitychange", handleVisibilityChange)
   window.removeEventListener("focus", handleWindowFocus)
   window.removeEventListener("online", handleOnline)

@@ -6,6 +6,13 @@ A voice chat app for small groups.
 
 ### Voice
 
+**Call**:
+The time from the first member joining a voice room until the last one leaves. Bots count as members.
+
+**Call member**:
+A person or bot in a **call**.
+_Avoid_: Participant, room user
+
 **Noise suppression**:
 Removing background sounds (typing, fans, traffic) from a user's own microphone before others hear it.
 _Avoid_: Noise cancellation, denoising

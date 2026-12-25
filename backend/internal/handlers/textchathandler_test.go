@@ -25,6 +25,7 @@ type textHandlerFixture struct {
 	openText   *models.Room
 	hiddenText *models.Room
 	notify     *repository.TextNotifyRepository
+	readState  *repository.TextReadStateRepository
 	events     *recordedEvents
 }
 
@@ -44,6 +45,7 @@ func newTextHandlerFixture(t *testing.T) *textHandlerFixture {
 		t.Fatal(err)
 	}
 	readState := repository.NewTextReadStateRepository(f.db)
+	f.readState = readState
 	f.notify = repository.NewTextNotifyRepository(f.db)
 	f.events = &recordedEvents{}
 	f.text = NewTextChatHandler(TextChatDeps{

@@ -113,12 +113,12 @@ func (h *Hub) JoinVoiceAs(bot *models.User, roomID string) (BotVoiceSession, err
 	})
 	if err != nil {
 		if !alreadyIn {
-			h.RemoveUserFromRoom(roomID, bot.ID, "left")
+			h.LeaveCall(roomID, bot.ID, LeaveReasonLeft)
 		}
 		return BotVoiceSession{}, fmt.Errorf("livekit token: %w", err)
 	}
 	if inPrev {
-		h.leaveBotVoice(prev, bot.ID)
+		h.LeaveCall(prev, bot.ID, LeaveReasonLeft)
 	}
 	// The token carries these permissions; a later change is pushed live.
 	h.swapAppliedGrant(roomID+"|"+bot.ID, perms)
@@ -158,19 +158,11 @@ func (h *Hub) LeaveVoiceAs(bot *models.User, roomID string) error {
 		return service.ErrRBACNotFound
 	}
 	if h.roomService != nil && h.roomService.IsUserInRoom(roomID, bot.ID) {
-		h.leaveBotVoice(roomID, bot.ID)
+		h.LeaveCall(roomID, bot.ID, LeaveReasonLeft)
 		return nil
 	}
 	_, _, err := h.voiceRoomFor(bot, roomID)
 	return err
-}
-
-func (h *Hub) leaveBotVoice(roomID, botID string) {
-	if h.RemoveUserFromRoom(roomID, botID, "left") {
-		h.forgetAppliedGrant(roomID + "|" + botID)
-		h.refreshPresence(botID)
-		log.Printf("[BotVoice] Bot %s left voice room %s", botID, roomID)
-	}
 }
 
 // SetVoiceStateAs changes the media flags people see for a bot in a voice

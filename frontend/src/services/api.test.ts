@@ -198,6 +198,25 @@ describe("apiService payload contract", () => {
   })
 })
 
+describe("leaveRoom", () => {
+  // On page close nothing runs after the call returns: the request must be
+  // sent, with its token, before the first await.
+  it("sends an authenticated keepalive request synchronously", () => {
+    setAuthToken("token-1")
+    fetchMock.mockResolvedValue(jsonResponse({ status: "success" }))
+
+    void apiService.leaveRoom("20261110145113MiTbtB", "qkUrdzLDoqslx8EEy2cM7Q==", {
+      keepalive: true,
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe("/api/rooms/20261110145113MiTbtB/leave")
+    expect(init?.keepalive).toBe(true)
+    expect((init?.headers as Record<string, string>)["Authorization"]).toBe("Bearer token-1")
+  })
+})
+
 describe("client version gate", () => {
   it("reports an outdated app on 426 instead of a session error", async () => {
     const outdated = vi.fn()

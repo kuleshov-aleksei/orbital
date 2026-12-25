@@ -785,9 +785,14 @@ export const apiService = {
     })
   },
 
-  // Leave a room
-  async leaveRoom(roomId: string, userId: string): Promise<{ status: string }> {
+  // Leave a room. keepalive: the request survives the page closing.
+  async leaveRoom(
+    roomId: string,
+    userId: string,
+    options: { keepalive?: boolean } = {},
+  ): Promise<{ status: string }> {
     return apiRequest<{ status: string }>(`/rooms/${roomId}/leave`, {
+      ...options,
       method: "POST",
       body: JSON.stringify({ user_id: userId }),
     })

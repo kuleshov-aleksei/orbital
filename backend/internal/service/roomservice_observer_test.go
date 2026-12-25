@@ -61,8 +61,12 @@ func TestRoomObserver(t *testing.T) {
 	if got := o.take(); got != "join:"+alice+",join:"+bob {
 		t.Fatalf("joins: %q", got)
 	}
-	rs.LeaveRoom(room.ID, alice)
-	rs.LeaveRoom(room.ID, alice) // not a member any more
+	if left, empty := rs.LeaveRoom(room.ID, alice); left == nil || left.ID != alice || empty {
+		t.Fatalf("leave = %+v, empty %v", left, empty)
+	}
+	if left, empty := rs.LeaveRoom(room.ID, alice); left != nil || empty { // not a member any more
+		t.Fatalf("second leave = %+v, empty %v", left, empty)
+	}
 	if got := o.take(); got != "leave:"+alice {
 		t.Fatalf("leave: %q", got)
 	}

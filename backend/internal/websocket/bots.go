@@ -28,7 +28,7 @@ func (h *Hub) BotHeartbeat(botID string) {
 // connection), takes it out of voice and tells every client.
 func (h *Hub) BotDisconnected(user *models.User) {
 	if roomID, ok := h.botVoiceRoom(user.ID); ok {
-		h.leaveBotVoice(roomID, user.ID)
+		h.LeaveCall(roomID, user.ID, LeaveReasonLeft)
 	}
 	h.mu.Lock()
 	delete(h.onlineUsers, user.ID)

@@ -20,6 +20,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
+	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
 type rbacFixture struct {
@@ -28,7 +29,10 @@ type rbacFixture struct {
 	rooms    *service.RoomService
 	cats     *service.CategoryService
 	ps       *service.PermissionService
+	hub      *websocket.Hub
+	auth     *service.AuthService
 	room     *RoomHandler
+	category *CategoryHandler
 	livekit  *LiveKitHandler
 	rbac     *RBACHandler
 	claims   map[string]*models.JWTClaims
@@ -99,7 +103,12 @@ func newRBACFixture(t *testing.T) *rbacFixture {
 		t.Fatal(err)
 	}
 
-	f.room = NewRoomHandler(f.rooms, f.cats, nil, f.ps, nil)
+	f.auth = service.NewAuthService(&config.AuthConfig{JWTSecret: "this_is_a_test_secret_key_with_32_chars"}, f.users)
+	f.hub = websocket.NewHub(f.rooms, f.auth, nil, service.NewChatService(), nil,
+		&config.Config{WebSocket: config.WebSocketConfig{PingTimeout: 30 * time.Second, PingCheckInterval: time.Hour}})
+	f.hub.SetPermissionService(f.ps)
+	f.room = NewRoomHandler(f.rooms, f.cats, nil, f.ps, f.hub)
+	f.category = NewCategoryHandler(f.cats, f.rooms, f.room, f.ps, f.hub)
 	lk, err := service.NewLiveKitService(&config.LiveKitConfig{URL: "ws://localhost:7880", APIKey: "key", APISecret: "secret"})
 	if err != nil {
 		t.Fatal(err)

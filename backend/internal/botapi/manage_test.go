@@ -9,14 +9,17 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 
+	"github.com/kuleshov-aleksei/orbital/internal/config"
 	"github.com/kuleshov-aleksei/orbital/internal/handlers"
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	orbws "github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
 const bobID = "Zm9vYmFyYmF6cXV4MTIzNA=="
@@ -76,10 +79,14 @@ func newManage(t *testing.T, intents ...string) *manageFixture {
 	f.rooms.SetObserver(f.gw)
 	f.ps.Subscribe(func(service.PermissionChange) { f.gw.PermissionsChanged() })
 
+	hub := orbws.NewHub(f.rooms, nil, nil, nil, nil,
+		&config.Config{WebSocket: config.WebSocketConfig{PingTimeout: 30 * time.Second, PingCheckInterval: time.Hour}})
+	hub.SetPermissionService(f.ps)
+
 	r := mux.NewRouter()
 	r.Handle(Base+"/gateway", f.gw)
 	NewREST(RESTDeps{Bots: f.bots, Perms: f.ps, Users: lookup,
-		RoomActions: handlers.NewRoomHandler(f.rooms, f.cats, nil, f.ps, nil),
+		RoomActions: handlers.NewRoomHandler(f.rooms, f.cats, nil, f.ps, hub),
 		RoomState:   f.rooms, Categories: f.cats, Members: f.gw}).Register(r)
 	f.srv = httptest.NewServer(r)
 	t.Cleanup(f.srv.Close)

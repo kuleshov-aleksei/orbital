@@ -415,26 +415,7 @@ func (h *RoomHandler) LeaveRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	req.UserID = claims.UserID
 
-	leftUser := h.roomService.LeaveRoom(roomID, req.UserID)
-
-	// Remove from LiveKit
-	if leftUser != nil && h.livekitService != nil {
-		if err := h.livekitService.RemoveParticipant(roomID, req.UserID); err != nil {
-			log.Printf("Failed to remove user %s from LiveKit room %s: %v", req.UserID, roomID, err)
-		}
-	}
-
-	// Broadcast room user left event to clients that can see the room
-	if h.wsHub != nil && leftUser != nil {
-		roomUserLeftMessage := map[string]interface{}{
-			"type": "room_user_left",
-			"data": map[string]interface{}{
-				"room_id": roomID,
-				"user":    leftUser,
-			},
-		}
-		h.wsHub.BroadcastRoomScoped(roomID, roomUserLeftMessage)
-	}
+	h.wsHub.LeaveCall(roomID, req.UserID, websocket.LeaveReasonLeft)
 
 	w.Header().Set("Content-Type", "application/json")
 	writeJSON(w, map[string]string{"status": "success"})
@@ -456,21 +437,9 @@ func (h *RoomHandler) KickUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.wsHub != nil {
-		if !h.wsHub.RemoveUserFromRoom(roomID, userID, "kicked") {
-			http.Error(w, "User not found in room", http.StatusNotFound)
-			return
-		}
-	} else {
-		if h.roomService.KickUser(roomID, userID) == nil {
-			http.Error(w, "User not found in room", http.StatusNotFound)
-			return
-		}
-		if h.livekitService != nil {
-			if err := h.livekitService.RemoveParticipant(roomID, userID); err != nil {
-				log.Printf("Failed to remove user %s from LiveKit room %s: %v", userID, roomID, err)
-			}
-		}
+	if !h.wsHub.LeaveCall(roomID, userID, websocket.LeaveReasonKicked) {
+		http.Error(w, "User not found in room", http.StatusNotFound)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -598,21 +567,37 @@ func (h *RoomHandler) DeleteRoom(w http.ResponseWriter, r *http.Request) {
 // DeleteRoomAs deletes a room and everything in it for sub (manage_rooms
 // in the room). A room sub can't view is not found.
 func (h *RoomHandler) DeleteRoomAs(ctx context.Context, sub service.Subject, roomID string) error {
+	room, err := h.checkDeleteRoom(sub, roomID)
+	if err != nil {
+		return err
+	}
+	return h.deleteRoom(ctx, room)
+}
+
+// checkDeleteRoom returns the room if sub may delete it.
+func (h *RoomHandler) checkDeleteRoom(sub service.Subject, roomID string) (*models.Room, error) {
 	perms := h.permissions.RoomPerms(sub, roomID)
 	if !perms.Has(permissions.ViewRoom) {
-		return roomNotFound("Room not found")
+		return nil, roomNotFound("Room not found")
 	}
 	if !perms.Has(permissions.ManageRooms) {
-		return roomForbidden("Missing permission")
+		return nil, roomForbidden("Missing permission")
 	}
 	room, exists := h.roomService.GetRoom(roomID)
 	if !exists {
-		return roomNotFound("Room not found")
+		return nil, roomNotFound("Room not found")
 	}
 	if room.IsDM() {
-		return roomInvalid("Direct messages cannot be deleted")
+		return nil, roomInvalid("Direct messages cannot be deleted")
 	}
+	return room, nil
+}
 
+// deleteRoom ends the room's call and deletes the room with everything in
+// it. The caller has checked checkDeleteRoom.
+func (h *RoomHandler) deleteRoom(ctx context.Context, room *models.Room) error {
+	roomID := room.ID
+	h.wsHub.EndCall(roomID)
 	if err := h.roomService.DeleteRoom(roomID); err != nil {
 		return err
 	}

@@ -967,38 +967,9 @@ func (c *Client) handleLeaveRoom(data interface{}) {
 	roomID := c.roomID
 	c.mu.RUnlock()
 
+	// Also when the REST leave already ended the membership.
 	c.hub.unsubscribeClientFromRoom(c, roomID)
-	c.hub.roomService.LeaveRoom(roomID, userID)
-	c.hub.refreshPresence(userID)
-
-	// Finalize the call session last_seen so short calls get accurate durations
-	c.hub.updateSessionLastSeen(userID, roomID)
-
-	// Broadcast user left message
-	leaveMessage := models.WebSocketMessage{
-		Type: "user_left",
-		Data: map[string]string{"user_id": userID},
-	}
-	c.hub.BroadcastToRoom(roomID, leaveMessage)
-
-	// Broadcast updated user list to all remaining users
-	users := c.hub.roomService.GetRoomUsers(roomID)
-	usersUpdate := models.WebSocketMessage{
-		Type: "room_users",
-		Data: users,
-	}
-	c.hub.BroadcastToRoom(roomID, usersUpdate)
-
-	// Clear chat history when last user leaves
-	if len(users) == 0 && c.hub.chatService != nil {
-		c.hub.chatService.ClearRoom(roomID)
-		log.Printf("[Chat] Chat history cleared for room %s (last user left)", roomID)
-	}
-
-	// Note: We don't delete the LiveKit room here even if WebSocket room is empty.
-	// LiveKit has its own empty timeout (300s) and will auto-delete the room.
-	// This prevents disconnecting users who are still connected via LiveKit
-	// but may have temporarily lost their WebSocket connection.
+	c.hub.LeaveCall(roomID, userID, LeaveReasonLeft)
 }
 
 // handleNicknameChange handles user nickname changes
@@ -1329,13 +1300,7 @@ func (h *Hub) checkPingTimeouts() {
 	// Remove each timed-out user from rooms
 	for _, user := range timedOutUsers {
 		log.Printf("Ping timeout for user %s in room %s - removing from room", user.UserID, user.RoomID)
-		// A bot has no client to reconnect to LiveKit by itself: take it
-		// out of LiveKit too.
-		if u, ok := h.roomService.GetUserByID(user.UserID); ok && u.IsBot {
-			h.leaveBotVoice(user.RoomID, user.UserID)
-			continue
-		}
-		h.disconnectUserDueToTimeout(user.RoomID, user.UserID)
+		h.LeaveCall(user.RoomID, user.UserID, LeaveReasonTimeout)
 	}
 
 	// Check global clients for ping timeouts (clients not in any room)
@@ -1405,76 +1370,6 @@ func (h *Hub) checkGlobalPresenceTimeouts() {
 		h.forgetPresence(userID)
 		log.Printf("User %s marked offline due to inactivity (30s timeout), will be synced via online_users broadcast", userID)
 	}
-}
-
-// disconnectUserDueToTimeout removes a user from a room due to ping timeout
-func (h *Hub) disconnectUserDueToTimeout(roomID, userID string) {
-	if userID == "" {
-		log.Printf("WARNING: disconnectUserDueToTimeout called with empty userID for room %s", roomID)
-		return
-	}
-
-	log.Printf("Disconnecting user %s from room %s due to ping timeout", userID, roomID)
-
-	// Get user info before removing them from the room
-	roomUsers := h.roomService.GetRoomUsers(roomID)
-	var leftUser interface{}
-	for _, u := range roomUsers {
-		if u.ID == userID {
-			leftUser = u
-			break
-		}
-	}
-
-	// Remove user from room service
-	h.roomService.LeaveRoom(roomID, userID)
-	h.refreshPresence(userID)
-
-	// Finalize the call session last_seen (ping timeout)
-	h.updateSessionLastSeen(userID, roomID)
-
-	// Broadcast user_left message globally
-	leaveMessage := models.WebSocketMessage{
-		Type: "user_left",
-		Data: map[string]string{
-			"user_id": userID,
-			"room_id": roomID,
-		},
-	}
-	h.BroadcastRoomScoped(roomID, leaveMessage)
-
-	// Broadcast room_user_left message to everyone who can see the room (for room list updates)
-	if leftUser != nil {
-		roomUserLeftMessage := models.WebSocketMessage{
-			Type: "room_user_left",
-			Data: map[string]interface{}{
-				"room_id": roomID,
-				"user":    leftUser,
-			},
-		}
-		h.BroadcastRoomScoped(roomID, roomUserLeftMessage)
-	}
-
-	// Broadcast updated room users to the room
-	users := h.roomService.GetRoomUsers(roomID)
-	usersUpdate := models.WebSocketMessage{
-		Type: "room_users",
-		Data: users,
-	}
-	h.BroadcastToRoom(roomID, usersUpdate)
-
-	// Clear chat history when last user leaves due to ping timeout
-	if len(users) == 0 && h.chatService != nil {
-		h.chatService.ClearRoom(roomID)
-		log.Printf("[Chat] Chat history cleared for room %s (last user left due to ping timeout)", roomID)
-	}
-
-	// Note: We don't delete the LiveKit room here even if WebSocket room is empty.
-	// LiveKit has its own empty timeout (300s) and will auto-delete the room.
-	// This prevents disconnecting users who are still connected via LiveKit
-	// but may have temporarily lost their WebSocket connection.
-
-	log.Printf("User %s successfully removed from room %s due to ping timeout", userID, roomID)
 }
 
 // handleSendMessage handles sending a chat message
@@ -1555,7 +1450,7 @@ func (c *Client) handleSendMessage(data interface{}) {
 	}
 }
 
-// ClearChatHistory clears chat history for a room (called when LiveKit room is deleted)
+// ClearChatHistory clears the in-call chat of a room (called when its call ends)
 func (h *Hub) ClearChatHistory(roomID string) {
 	if h.chatService != nil {
 		h.chatService.ClearRoom(roomID)

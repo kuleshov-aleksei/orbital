@@ -11,7 +11,7 @@ import (
 func (h *Hub) AccountDeleted(userID string) {
 	if h.roomService != nil {
 		if roomID, ok := h.roomService.GetUserRoomID(userID); ok {
-			h.RemoveUserFromRoom(roomID, userID, "account_deleted")
+			h.LeaveCall(roomID, userID, LeaveReasonAccountDeleted)
 		}
 		h.roomService.ForgetUser(userID)
 	}

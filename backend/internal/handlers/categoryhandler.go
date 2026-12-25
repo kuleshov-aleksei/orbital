@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -16,17 +17,17 @@ import (
 type CategoryHandler struct {
 	categoryService *service.CategoryService
 	roomService     *service.RoomService
-	livekitService  *service.LiveKitService
+	rooms           *RoomHandler // deletes the rooms of a deleted category
 	permissions     *service.PermissionService
 	wsHub           *websocket.Hub
 }
 
 // NewCategoryHandler creates a new CategoryHandler
-func NewCategoryHandler(categoryService *service.CategoryService, roomService *service.RoomService, livekitService *service.LiveKitService, permissionService *service.PermissionService, wsHub *websocket.Hub) *CategoryHandler {
+func NewCategoryHandler(categoryService *service.CategoryService, roomService *service.RoomService, rooms *RoomHandler, permissionService *service.PermissionService, wsHub *websocket.Hub) *CategoryHandler {
 	return &CategoryHandler{
 		categoryService: categoryService,
 		roomService:     roomService,
-		livekitService:  livekitService,
+		rooms:           rooms,
 		permissions:     permissionService,
 		wsHub:           wsHub,
 	}
@@ -123,7 +124,8 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	categoryID := vars["id"]
 
-	if _, ok := requireCategoryPerm(w, r, h.permissions, categoryID, permissions.ManageRooms); !ok {
+	sub, ok := requireCategoryPerm(w, r, h.permissions, categoryID, permissions.ManageRooms)
+	if !ok {
 		return
 	}
 
@@ -132,6 +134,20 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 		// If no body provided, use defaults (migrate to general)
 		req.DeleteRooms = false
 		req.TargetCategoryID = ""
+	}
+
+	// All or nothing: one room the user may not delete keeps the category. The
+	// answer doesn't say which one, as they may not be able to see it.
+	var doomed []*models.Room
+	if req.DeleteRooms {
+		for _, r := range h.roomService.GetRoomsByCategory(categoryID) {
+			room, err := h.rooms.checkDeleteRoom(sub, r.ID)
+			if err != nil {
+				http.Error(w, "You can't delete some of the rooms in this category", http.StatusForbidden)
+				return
+			}
+			doomed = append(doomed, room)
+		}
 	}
 
 	targetCategoryID, err := h.categoryService.DeleteCategory(categoryID, req.DeleteRooms, req.TargetCategoryID)
@@ -164,42 +180,22 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 				if h.wsHub != nil {
 					roomUpdateMessage := map[string]interface{}{
 						"type": "room_updated",
-						"data": room,
+						"data": map[string]interface{}{
+							"room_id":      room.ID,
+							"room":         room,
+							"old_category": categoryID,
+						},
 					}
 					h.wsHub.BroadcastRoomScoped(room.ID, roomUpdateMessage)
 				}
 			}
 		}
-	} else if req.DeleteRooms {
-		// Delete all rooms in the category
-		rooms := h.roomService.GetRoomsByCategory(categoryID)
-		for _, room := range rooms {
-			// Leave all users from the room first
-			roomUsers := h.roomService.GetRoomUsers(room.ID)
-			for _, user := range roomUsers {
-				h.roomService.LeaveRoom(room.ID, user.ID)
-			}
-			// Delete the room
-			if err := h.roomService.DeleteRoom(room.ID); err != nil {
-				log.Printf("Failed to delete room %s: %v", room.ID, err)
-				continue
-			}
-			h.permissions.ForgetTarget(models.OverwriteTargetRoom, room.ID)
-			if h.livekitService != nil {
-				if err := h.livekitService.DeleteRoom(room.ID); err != nil {
-					log.Printf("Failed to delete LiveKit room %s: %v", room.ID, err)
-				}
-			}
-			// Broadcast room deletion to all clients
-			if h.wsHub != nil {
-				roomDeletedMessage := map[string]interface{}{
-					"type": "room_deleted",
-					"data": map[string]string{
-						"room_id": room.ID,
-					},
-				}
-				h.wsHub.BroadcastToAll(roomDeletedMessage)
-			}
+	}
+	// A closed browser tab must not stop this halfway.
+	ctx := context.WithoutCancel(r.Context())
+	for _, room := range doomed {
+		if err := h.rooms.deleteRoom(ctx, room); err != nil {
+			log.Printf("Failed to delete room %s: %v", room.ID, err)
 		}
 	}
 

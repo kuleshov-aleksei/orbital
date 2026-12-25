@@ -366,7 +366,7 @@ func main() {
 	if textChat != nil {
 		roomHandler.SetTextChat(textChat)
 	}
-	categoryHandler := handlers.NewCategoryHandler(categoryService, roomService, livekitService, permissionService, wsHub)
+	categoryHandler := handlers.NewCategoryHandler(categoryService, roomService, roomHandler, permissionService, wsHub)
 	authHandler := handlers.NewAuthHandler(authService, roleService, cfg.Server.ExternalURL, cfg.Server.ElectronRedirectURL)
 	if pushDevices != nil {
 		authHandler.SetSessionHooks(pushDevices, wsHub)

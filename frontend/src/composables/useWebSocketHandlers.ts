@@ -85,12 +85,13 @@ export function useWebSocketHandlers() {
   const callStore = useCallStore()
   const hasConnected = ref(false)
 
-  // The server dropped us from the active room without us asking. reason is
-  // "kicked" / "permission_revoked" (Hub.RemoveUserFromRoom); it is absent for
-  // a ping timeout or a /leave sent by another session of the same account.
+  // We left the active room without this session asking for it. reason comes
+  // from the server (LeaveReason, Hub.LeaveCall): "timeout", "kicked",
+  // "permission_revoked", "room_deleted", or "left" when another session of
+  // the same account left.
   const logRemovedFromRoom = (roomId: string, reason?: string) => {
     debugLog(
-      `[WebSocket] Current user was removed from room ${roomId} (reason: ${reason || "none: ping timeout or another session left"}), cleaning up...`,
+      `[WebSocket] Current user was removed from room ${roomId} (reason: ${reason || "none"}), cleaning up...`,
     )
   }
 

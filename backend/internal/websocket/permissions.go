@@ -134,48 +134,6 @@ func (h *Hub) BroadcastPermissionsUpdated(reason string) {
 	})
 }
 
-// RemoveUserFromRoom forcibly removes a user from a room (kick or lost
-// permission) and notifies everyone who can see the room. Returns false if
-// the user was not in the room.
-func (h *Hub) RemoveUserFromRoom(roomID, userID, reason string) bool {
-	if h.roomService == nil || !h.roomService.IsUserInRoom(roomID, userID) {
-		return false
-	}
-	removed := h.roomService.KickUser(roomID, userID)
-	if removed == nil {
-		return false
-	}
-	if h.livekitService != nil {
-		if err := h.livekitService.RemoveParticipant(roomID, userID); err != nil {
-			log.Printf("[WebSocket] Failed to remove %s from LiveKit room %s: %v", userID, roomID, err)
-		}
-	}
-	h.updateSessionLastSeen(userID, roomID)
-
-	// Unsubscribe the user's sockets from the room's channel.
-	h.mu.Lock()
-	for client := range h.roomClients[roomID] {
-		if client.userID == userID {
-			delete(h.roomClients[roomID], client)
-		}
-	}
-	h.mu.Unlock()
-
-	msg := models.WebSocketMessage{
-		Type: "room_user_left",
-		Data: map[string]interface{}{
-			"room_id": roomID,
-			"user":    removed,
-			"reason":  reason,
-		},
-	}
-	h.BroadcastRoomScoped(roomID, msg)
-	// The removed user may no longer be able to see the room; tell them directly.
-	h.SendToUserEverywhere(userID, msg)
-	h.BroadcastToRoom(roomID, models.WebSocketMessage{Type: "room_users", Data: h.roomService.GetRoomUsers(roomID)})
-	return true
-}
-
 // coerceMediaState clears screen share / camera flags the user is not allowed to have.
 func (h *Hub) coerceMediaState(c *Client, state *models.UpdateMediaStateRequest) {
 	ps := h.permissionService()
@@ -246,8 +204,7 @@ func (h *Hub) OnPermissionsChanged(change service.PermissionChange) {
 				key := room.ID + "|" + userID
 				if !perms.Has(permissions.ViewRoom | permissions.Connect) {
 					log.Printf("[RBAC] Removing %s from room %s: permission revoked (%s)", userID, room.ID, change.Reason)
-					h.RemoveUserFromRoom(room.ID, userID, "permission_revoked")
-					h.forgetAppliedGrant(key)
+					h.LeaveCall(room.ID, userID, LeaveReasonPermissionRevoked)
 					continue
 				}
 				if h.swapAppliedGrant(key, perms) {

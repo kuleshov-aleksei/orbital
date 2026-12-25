@@ -383,113 +383,42 @@ func (rs *RoomService) JoinRoom(roomID, userID, nickname string) (*models.User, 
 	}, nil
 }
 
-// LeaveRoom removes a user from a room
-func (rs *RoomService) LeaveRoom(roomID, userID string) *models.RoomPreviewUser {
-	left := false
+// LeaveRoom ends a user's membership of a room. It returns the member as they
+// were when leaving, nil if they were not one, and whether the room is now
+// empty. Only the membership ends here: Hub.LeaveCall does the rest.
+func (rs *RoomService) LeaveRoom(roomID, userID string) (left *models.RoomPreviewUser, empty bool) {
 	defer func() {
-		if left && rs.observer != nil {
+		if left != nil && rs.observer != nil {
 			rs.observer.VoiceLeft(roomID, userID)
 		}
 	}()
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 
-	var leftUser *models.RoomPreviewUser
-
-	var member *models.RoomMember
-	if rs.members[roomID] != nil {
-		if m, exists := rs.members[roomID][userID]; exists {
-			member = m
-		}
+	member := rs.members[roomID][userID]
+	if member == nil {
+		return nil, false
 	}
+	delete(rs.members[roomID], userID)
 
-	if user, exists := rs.users[userID]; exists {
+	left = &models.RoomPreviewUser{
+		ID:              userID,
+		Role:            member.Role,
+		IsMuted:         member.IsMuted,
+		IsDeafened:      member.IsDeafened,
+		IsSpeaking:      member.IsSpeaking,
+		IsScreenSharing: member.IsScreenSharing,
+		IsCameraEnabled: member.IsCameraEnabled,
+		SoundPack:       "default",
+	}
+	if user := rs.users[userID]; user != nil {
 		user.LastSeen = time.Now()
-		soundPack := user.SoundPack
-		if soundPack == "" {
-			soundPack = "default"
-		}
-		leftUser = &models.RoomPreviewUser{
-			ID:              user.ID,
-			Nickname:        user.Nickname,
-			Role:            "member",
-			IsMuted:         false,
-			IsDeafened:      false,
-			IsSpeaking:      false,
-			IsScreenSharing: false,
-			SoundPack:       soundPack,
-		}
-		if member != nil {
-			leftUser.Role = member.Role
-			leftUser.IsMuted = member.IsMuted
-			leftUser.IsDeafened = member.IsDeafened
-			leftUser.IsSpeaking = member.IsSpeaking
-			leftUser.IsScreenSharing = member.IsScreenSharing
-			leftUser.IsCameraEnabled = member.IsCameraEnabled
+		left.Nickname = user.Nickname
+		if user.SoundPack != "" {
+			left.SoundPack = user.SoundPack
 		}
 	}
-
-	if member != nil {
-		delete(rs.members[roomID], userID)
-		left = true
-	}
-
-	log.Printf("User %s left room %s", userID, roomID)
-	return leftUser
-}
-
-// KickUser removes a user from a room (admin action)
-func (rs *RoomService) KickUser(roomID, userID string) *models.RoomPreviewUser {
-	left := false
-	defer func() {
-		if left && rs.observer != nil {
-			rs.observer.VoiceLeft(roomID, userID)
-		}
-	}()
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-
-	var kickedUser *models.RoomPreviewUser
-
-	var member *models.RoomMember
-	if rs.members[roomID] != nil {
-		if m, exists := rs.members[roomID][userID]; exists {
-			member = m
-		}
-	}
-
-	if user, exists := rs.users[userID]; exists {
-		soundPack := user.SoundPack
-		if soundPack == "" {
-			soundPack = "default"
-		}
-		kickedUser = &models.RoomPreviewUser{
-			ID:              user.ID,
-			Nickname:        user.Nickname,
-			Role:            "member",
-			IsMuted:         false,
-			IsDeafened:      false,
-			IsSpeaking:      false,
-			IsScreenSharing: false,
-			SoundPack:       soundPack,
-		}
-		if member != nil {
-			kickedUser.Role = member.Role
-			kickedUser.IsMuted = member.IsMuted
-			kickedUser.IsDeafened = member.IsDeafened
-			kickedUser.IsSpeaking = member.IsSpeaking
-			kickedUser.IsScreenSharing = member.IsScreenSharing
-			kickedUser.IsCameraEnabled = member.IsCameraEnabled
-		}
-	}
-
-	if member != nil {
-		delete(rs.members[roomID], userID)
-		left = true
-	}
-
-	log.Printf("User %s kicked from room %s", userID, roomID)
-	return kickedUser
+	return left, len(rs.members[roomID]) == 0
 }
 
 // GetRoomUsers returns all users in a room with member-specific information

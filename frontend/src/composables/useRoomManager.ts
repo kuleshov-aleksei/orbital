@@ -147,8 +147,8 @@ export function useRoomManager() {
       try {
         await apiService.leaveRoom(roomId, userId)
       } catch (error) {
-        // Offline: leave locally anyway. The server drops the membership when
-        // the room socket closes.
+        // Offline: leave locally anyway. The server drops the membership at
+        // the ping timeout (a closed socket alone doesn't end it).
         if (!isNetworkError(error)) throw error
         console.warn("Leave request failed (network), leaving locally:", error)
       }
