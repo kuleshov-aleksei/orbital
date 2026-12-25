@@ -54,7 +54,7 @@
     "@eslint/js": "^10.0.1",
     "@iconify-json/logos": "^1.2.21",
     "@iconify-json/simple-icons": "^1.2.107",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/howler": "^2.2.13",
