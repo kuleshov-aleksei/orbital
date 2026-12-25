@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/ratelimit"
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
@@ -62,8 +63,9 @@ func newBotHandlerEnv(t *testing.T) *botHandlerEnv {
 	r.HandleFunc("/api/developers/bots", h.List).Methods("GET")
 	r.HandleFunc("/api/developers/bots/"+BotIDPattern, h.Get).Methods("GET")
 	r.HandleFunc("/api/developers/bots/"+BotIDPattern, h.Update).Methods("PATCH")
+	guard := RequireSuperadmin(newTestSuperadmin(t), ratelimit.New())
 	for _, action := range []string{"approve", "official"} {
-		r.HandleFunc("/api/admin/bots/"+BotIDPattern+"/"+action, h.AdminAction(action)).Methods("POST")
+		r.Handle("/api/superadmin/bots/"+BotIDPattern+"/"+action, guard(h.AdminAction(action))).Methods("POST")
 	}
 	r.HandleFunc("/api/bots/"+BotIDPattern+"/profile", h.Profile).Methods("GET")
 	return &botHandlerEnv{router: r}
@@ -133,12 +135,12 @@ func TestBotHandlerCreateAndOwnership(t *testing.T) {
 	if rec := e.do("GET", "/api/bots/"+id+"/profile", devOtherID, false, models.RoleUser, nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("pending bot profile: %d", rec.Code)
 	}
-	// Review is for the super admin only (also enforced by the router).
-	if rec := e.do("POST", "/api/admin/bots/"+id+"/approve", devOwnerID, false, models.RoleUser, nil); rec.Code != http.StatusForbidden {
+	// Review is the superadmin's: a signed-in user has no way in.
+	if rec := e.do("POST", "/api/superadmin/bots/"+id+"/approve", devOwnerID, false, models.RoleUser, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("owner approving own bot: %d", rec.Code)
 	}
 	// So is the official mark: an owner can't make their own bot look official.
-	if rec := e.do("POST", "/api/admin/bots/"+id+"/official", devOwnerID, false, models.RoleUser, nil); rec.Code != http.StatusForbidden {
+	if rec := e.do("POST", "/api/superadmin/bots/"+id+"/official", devOwnerID, false, models.RoleUser, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("owner marking own bot official: %d", rec.Code)
 	}
 }

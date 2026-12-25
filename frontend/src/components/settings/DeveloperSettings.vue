@@ -3,7 +3,7 @@
     <SettingsSection
       id="bots"
       title="Your bots"
-      description="Bots are accounts your own code drives through the Bot API. They only see messages that ping them, and the server owner reviews every bot before it can connect.">
+      description="Bots are accounts your own code drives through the Bot API. They only see messages that ping them, and the superadmin reviews every bot before it can connect.">
       <div v-if="!canDevelop" class="py-3">
         <SettingsCallout>
           Sign in with a full account to make bots. Guest accounts can't own them.
@@ -101,7 +101,7 @@
                   <span
                     v-if="bot.official"
                     class="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-medium bg-theme-accent text-theme-text-on-accent"
-                    title="Official Orbital Bot: set by the server owner"
+                    title="Official Orbital Bot: set by the superadmin"
                     data-testid="bot-official">
                     <PhCheck class="h-3 w-3" weight="bold" aria-hidden="true" />
                     Official

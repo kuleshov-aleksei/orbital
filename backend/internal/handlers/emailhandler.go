@@ -182,7 +182,7 @@ func (h *AuthHandler) signInAfterRecovery(w http.ResponseWriter, r *http.Request
 	writeJSON(w, models.LoginResponse{Token: token, User: *user, ExpiresAt: expiry})
 }
 
-// ListEmailLog handles GET /api/admin/emails?limit=&before= (super admin).
+// ListEmailLog handles GET /api/superadmin/emails?limit=&before= (superadmin).
 func (h *AuthHandler) ListEmailLog(w http.ResponseWriter, r *http.Request) {
 	if h.emailAuth == nil {
 		writeJSON(w, map[string]interface{}{"enabled": false, "entries": []models.EmailLogEntry{}})
@@ -206,7 +206,7 @@ func (h *AuthHandler) ListEmailLog(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]interface{}{"enabled": h.emailEnabled(), "entries": entries})
 }
 
-// SendTestEmail handles POST /api/admin/emails/test {to} (super admin): a
+// SendTestEmail handles POST /api/superadmin/emails/test {to} (superadmin): a
 // synchronous send that reports the SMTP error, to check the configuration.
 func (h *AuthHandler) SendTestEmail(w http.ResponseWriter, r *http.Request) {
 	if !h.emailEnabled() {
@@ -223,7 +223,7 @@ func (h *AuthHandler) SendTestEmail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid email address", http.StatusBadRequest)
 		return
 	}
-	err := h.emailAuth.Mailer().SendNow(r.Context(), UserIDFromContext(r.Context()), req.To, mailsvc.PurposeTest, mailsvc.Data{}, "")
+	err := h.emailAuth.Mailer().SendNow(r.Context(), "", req.To, mailsvc.PurposeTest, mailsvc.Data{}, "")
 	if err != nil {
 		writeJSON(w, map[string]interface{}{"ok": false, "error": err.Error()})
 		return

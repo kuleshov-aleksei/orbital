@@ -73,7 +73,7 @@ import { Permission, PERMISSION_INFO, type PermissionName } from "@/types/permis
 /**
  * Picks a bot's permissions and event access. With
  * `approvedPermissions` / `approvedIntents` it marks what will wait for the
- * super admin ("Needs review") and what goes away ("Removed").
+ * superadmin ("Needs review") and what goes away ("Removed").
  */
 const props = defineProps<{
   permissions: number

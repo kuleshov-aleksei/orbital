@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 )
 
@@ -75,9 +74,8 @@ func latestRelease(version string, err error) LatestReleaseFunc {
 	}
 }
 
-func putClientVersions(h http.Handler, body string, role string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPut, "/api/admin/client-versions", strings.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), userContextKey, &models.JWTClaims{UserID: "qkUrdzLDoqslx8EEy2cM7Q==", Role: role}))
+func putClientVersions(h http.Handler, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPut, "/api/superadmin/client-versions", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
@@ -86,26 +84,19 @@ func putClientVersions(h http.Handler, body string, role string) *httptest.Respo
 func TestUpdateClientVersions(t *testing.T) {
 	versions := newTestClientVersions(t, "")
 	h := NewClientVersionHandler(versions, latestRelease("1.6.0", nil))
-	guarded := (&AuthHandler{}).RequireSuperAdmin(http.HandlerFunc(h.Update))
-
-	if rec := putClientVersions(guarded, `{"android_min_version":"1.5.0"}`, models.RoleUser); rec.Code != http.StatusForbidden {
-		t.Fatalf("non-superadmin: status = %d, want 403", rec.Code)
-	}
-	if versions.AndroidMinVersion() != "" {
-		t.Fatal("forbidden request changed the floor")
-	}
+	update := http.HandlerFunc(h.Update)
 
 	for _, body := range []string{`{"android_min_version":"1.5"}`, `{"android_min_version":"latest"}`, `{`} {
-		if rec := putClientVersions(guarded, body, models.RoleSuperAdmin); rec.Code != http.StatusBadRequest {
+		if rec := putClientVersions(update, body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want 400", body, rec.Code)
 		}
 	}
 	// Above the newest release: nobody could update, refuse.
-	if rec := putClientVersions(guarded, `{"android_min_version":"1.7.0"}`, models.RoleSuperAdmin); rec.Code != http.StatusBadRequest {
+	if rec := putClientVersions(update, `{"android_min_version":"1.7.0"}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("floor above latest: status = %d, want 400", rec.Code)
 	}
 
-	if rec := putClientVersions(guarded, `{"android_min_version":"1.6.0"}`, models.RoleSuperAdmin); rec.Code != http.StatusOK {
+	if rec := putClientVersions(update, `{"android_min_version":"1.6.0"}`); rec.Code != http.StatusOK {
 		t.Fatalf("valid floor: status = %d (%s)", rec.Code, rec.Body.String())
 	}
 	if versions.AndroidMinVersion() != "1.6.0" {
@@ -114,11 +105,11 @@ func TestUpdateClientVersions(t *testing.T) {
 
 	// Clearing needs no release lookup.
 	h.latest = latestRelease("", errors.New("feed down"))
-	if rec := putClientVersions(guarded, `{"android_min_version":""}`, models.RoleSuperAdmin); rec.Code != http.StatusOK {
+	if rec := putClientVersions(update, `{"android_min_version":""}`); rec.Code != http.StatusOK {
 		t.Fatalf("clear: status = %d", rec.Code)
 	}
 	// Raising it while the feed is down is refused rather than guessed.
-	if rec := putClientVersions(guarded, `{"android_min_version":"1.0.0"}`, models.RoleSuperAdmin); rec.Code != http.StatusBadGateway {
+	if rec := putClientVersions(update, `{"android_min_version":"1.0.0"}`); rec.Code != http.StatusBadGateway {
 		t.Fatalf("feed down: status = %d, want 502", rec.Code)
 	}
 }

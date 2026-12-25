@@ -6,7 +6,7 @@ Related: [CHAT_SYSTEM.md](CHAT_SYSTEM.md) (messages, slash commands, polls, ephe
 
 Bots are programs run outside the server that act in it through the Bot API:
 
-- A bot belongs to one user (its **owner**), who creates it in the **developer portal**. The **super admin** approves it before it can connect.
+- A bot belongs to one user (its **owner**), who creates it in the **developer portal**. The **superadmin** approves it before it can connect.
 - A bot is shown like a user in the member list, with a **BOT** badge. It is online while its gateway connection is open.
 - A bot receives **direct pings only**, never all messages: an `@mention` of it or of its role, a reply to its message with reply-ping on, or a message in a DM with it.
 - A bot answers with plain text, **message components** (layout, buttons, text inputs, media galleries), **polls** and **ephemeral** replies.
@@ -55,7 +55,7 @@ Part of the stable contract.
 | 4000 | `unknown_error` | Reconnect with backoff |
 | 4001 | `auth_failed` | Bad or missing token. Don't retry |
 | 4002 | `not_approved` | Pending or rejected review. Don't retry |
-| 4003 | `suspended` | Suspended by the super admin. Don't retry |
+| 4003 | `suspended` | Suspended by the superadmin. Don't retry |
 | 4004 | `invalid_intents` | Unknown intent, or an intent that was not approved |
 | 4005 | `already_connected` | Another connection of this bot took over |
 | 4006 | `identify_timeout` | No `identify` within 10 s |
@@ -82,7 +82,7 @@ Bots choose event families (**intents**) in `identify`. Every requested intent m
 - `message_create` carries `ping_reason`: `mention`, `role`, `reply` or `dm` (the first that applies, in that order).
 - `message_update` (the text was edited) and `message_delete {id, room_id}` are sent only for messages the bot wrote, or received as a ping **on the current connection** (the gateway remembers the latest 2000 per connection; nothing survives a reconnect).
 - Messages use the API's own `Message` type: `{id, room_id, author: {id, name, avatar_url, is_bot}, content, created_at_ts, edited_at_ts, reply_to_id, mention_user_ids, mention_role_ids, attachments, reactions: [{emoji, count, me}], poll?, pinned, interaction?, components?}`, times in Unix ms. A poll is the bot's own view (results once it voted or the poll closed).
-- **Live access changes:** when the super admin takes an intent away, the connection stops getting its events at once (`bot_permissions_update` carries the new list). A newly approved intent needs a reconnect, since `identify` picks the intents.
+- **Live access changes:** when the superadmin takes an intent away, the connection stops getting its events at once (`bot_permissions_update` carries the new list). A newly approved intent needs a reconnect, since `identify` picks the intents.
 - **Sources:** message events come from the hub (`websocket.BotEvents`), voice and room events from `service.RoomObserver` (`RoomService.SetObserver`), member events from `UserRepository.SetOnChange` and permission changes. The gateway diffs rooms per connection and members once (`botapi/server_events.go`), so every path that changes them (user API, bot API, category deletion, timeouts, kicks) is covered.
 - **Every event is filtered per bot through `PermissionService`**: the bot needs `ViewRoom` on the event's room, as a user would. Events from DMs reach only a bot that is a member.
 
@@ -145,13 +145,13 @@ Tables (migrations 73 `create_bots`, 74 `create_bot_commands` and 75 `bots_offic
 
 ## 6. Permissions
 
-- Each bot has a **managed role** (`roles.managed_by = <bot id>`) holding its approved permissions. A managed role can't be deleted, renamed or assigned by hand, and only the super admin edits its bits directly. Admins position it in the role list like any other role, so the hierarchy rules (manage, assign and kick only below your top role) apply to bots unchanged.
-- **Creation:** the owner picks the requested permissions and intents. The super admin approves the bot with those permissions (or fewer).
+- Each bot has a **managed role** (`roles.managed_by = <bot id>`) holding its approved permissions. A managed role can't be deleted, renamed or assigned by hand, and only the superadmin edits its bits directly. Admins position it in the role list like any other role, so the hierarchy rules (manage, assign and kick only below your top role) apply to bots unchanged.
+- **Creation:** the owner picks the requested permissions and intents. The superadmin approves the bot with those permissions (or fewer).
 - **Decrease by the owner:** applied to the role at once, then `PermissionService.Notify`, so it takes effect live.
-- **Increase by the owner:** stored in `requested_permissions` / `requested_intents` and shown to the super admin, who approves or rejects it. Until then the bot keeps its current access.
-- **Super admin:** may add or remove anything at any time, or suspend the bot.
-- A bot gets `Administrator` only if the super admin sets it.
-- **Other roles:** only the server owner may add a role to a bot (another role would widen what was approved); anyone allowed to manage a role may take it off a bot. Like every member, a bot also gets `@everyone` and the room overwrites for `@everyone`.
+- **Increase by the owner:** stored in `requested_permissions` / `requested_intents` and shown to the superadmin, who approves or rejects it. Until then the bot keeps its current access.
+- **Superadmin:** may add or remove anything at any time, or suspend the bot.
+- A bot gets `Administrator` only if the superadmin sets it.
+- **Other roles:** only the superadmin may add a role to a bot (another role would widen what was approved); anyone allowed to manage a role may take it off a bot. Like every member, a bot also gets `@everyone` and the room overwrites for `@everyone`.
 - All bot actions go through the same checks as users' (`requireRoomPerm`, `RequirePermission`, `canInRoom`), with the bot's `Subject`. Bots get no shortcut.
 - Changes apply live: `Hub.OnPermissionsChanged` re-checks event delivery, and the bot gets `bot_permissions_update`.
 
@@ -239,7 +239,7 @@ Bot REST handlers (`botapi/manage.go`) call the same code as the user handlers, 
 
 - A room the bot can't view, and any direct message, is `404`.
 - A bot can never change its own managed role (`PATCH`, `DELETE`, adding or removing it) nor set overwrites on itself or its role: `403`.
-- Only the server owner gives a bot another role, so `PUT /members/{bot}/roles/...` by a bot is `403`.
+- Only the superadmin gives a bot another role, so `PUT /members/{bot}/roles/...` by a bot is `403`.
 - Overwrites need manage_roles and manage_rooms in the room. An `@everyone` overwrite applies to the bot too, so it can't later undo a deny of a bit it then lacks (as for users).
 - Not supported: category management, voice moderation (kick, move), reordering roles and rooms.
 
@@ -256,7 +256,7 @@ Bot REST handlers (`botapi/manage.go`) call the same code as the user handlers, 
 
 Exploration and the engine choice for music bots: [AUDIO_BOTS.md](AUDIO_BOTS.md).
 
-- **Permissions:** `connect` (join), `speak` (publish audio, LiveKit source MICROPHONE), `screenshare` (video and its audio as SCREEN_SHARE / SCREEN_SHARE_AUDIO, shown to people as a screen share) and the new `listen_voice` (subscribe). For a bot, `permissions.BotVoiceMask` (`connect` and every voice-scoped bit) is dropped from `@everyone` and from `@everyone` room overwrite allows (denies still apply): it gets them only from its managed role (asked for in the portal, approved by the super admin), another role it holds, or an overwrite for one of those or for the bot. `listen_voice` is role + override, enforced for bots only (people always hear), shown in the roles editor except on `@everyone`, and in the portal picker with a warning.
+- **Permissions:** `connect` (join), `speak` (publish audio, LiveKit source MICROPHONE), `screenshare` (video and its audio as SCREEN_SHARE / SCREEN_SHARE_AUDIO, shown to people as a screen share) and the new `listen_voice` (subscribe). For a bot, `permissions.BotVoiceMask` (`connect` and every voice-scoped bit) is dropped from `@everyone` and from `@everyone` room overwrite allows (denies still apply): it gets them only from its managed role (asked for in the portal, approved by the superadmin), another role it holds, or an overwrite for one of those or for the bot. `listen_voice` is role + override, enforced for bots only (people always hear), shown in the roles editor except on `@everyone`, and in the portal picker with a warning.
 - **REST** (`botapi/voice.go`, hub side in `websocket/botvoice.go`): `POST /rooms/{id}/voice` → `VoiceConnection {room_id, url, token, permissions}`; `PATCH` the same path `VoiceStateEdit {muted?, screen_sharing?}` → `VoiceState`; `DELETE` → `204` (also when not in the room). Checks: the room exists, is not a DM and the bot can view it (else `404`), is not a text channel (`400`), `connect` (`403`), the bot's gateway connection is open (`409 not_connected`), room capacity (`409 room_full`). `screen_sharing: true` needs `screenshare`. Joins and leaves share a limit of 5 per 10 s per bot.
 - **Membership:** the join goes through `RoomService.JoinRoom` (presence, `room_user_joined`, `room_users`, the gateway's `voice_state_update`). One room at a time: joining another leaves the first; joining the same room again returns a new token. Gateway heartbeats refresh the bot's room ping (`Hub.BotHeartbeat`); the gateway closing (`BotDisconnected`, not a takeover by a new connection), a room ping timeout, a kick, a lost `connect` or `view_room` remove it from the room and from LiveKit (`Hub.LeaveCall`).
 - **LiveKit token** (`service.grantFor`): publish sources from the room permissions as for people (`PublishSourcesFor`); `canSubscribe` only with `listen_voice`; no data channel (it carries the clients' spatial and boombox sync) and no metadata updates. Valid 10 minutes for connecting; the bot POSTs again before a LiveKit reconnect. `url` is `LIVEKIT_BOT_URL` (bots on the server's network) or `LIVEKIT_URL`.
@@ -277,11 +277,11 @@ Settings → Developer (`frontend/src/components/settings/DeveloperSettings.vue`
 
 API: `/api/developers/bots` (`GET`, `POST`), `/api/developers/bots/{id}` (`GET`, `PATCH`, `DELETE`), `.../token` (`POST`), `.../transfer` (`POST`, `DELETE`), `/api/developers/transfers/{bot_id}/accept|decline` (`POST`). Guests get `403` on all of them. Only the owner may change a bot: checked in the handler (`bots.owner_id`), not only in the UI.
 
-## 9. Super admin review
+## 9. Superadmin review
 
-A "Bots" tab in the Admin panel (`components/admin/BotAdmin.vue`, super admin only): the pending queue with the owner and requested permissions and intents, approve (optionally with fewer) or reject with a reason, pending increases, suspend / unsuspend (suspending closes the gateway with `4003` and removes the commands), edit permissions, delete.
+A "Bots" tab in the superadmin console (`components/admin/BotAdmin.vue`): the pending queue with the owner and requested permissions and intents, approve (optionally with fewer) or reject with a reason, pending increases, suspend / unsuspend (suspending closes the gateway with `4003` and removes the commands), edit permissions, delete.
 
-**Official mark:** for approved and suspended bots, "Mark as official" / "Remove official mark" (`POST /api/admin/bots/{id}/official|unofficial`, `BotService.SetOfficial`). It is meant for the bots we ship (§15). The change reaches every client at once as `user_updated`. Accepting an ownership transfer clears it (the new owner runs other code); the owner can't set it. The Bot API doesn't expose it.
+**Official mark:** for approved and suspended bots, "Mark as official" / "Remove official mark" (`POST /api/superadmin/bots/{id}/official|unofficial`, `BotService.SetOfficial`). It is meant for the bots we ship (§15). The change reaches every client at once as `user_updated`. Accepting an ownership transfer clears it (the new owner runs other code); the owner can't set it. The Bot API doesn't expose it.
 
 ## 10. Deletion
 
@@ -333,4 +333,4 @@ Bots send user data to third parties (the bot operators): the content of message
 
 ## 15. Official bots
 
-Bots we ship with the server live in `official-bots/<name>/`, each its own module, and run as hardened containers in both compose files (no ports, the backend over the internal network, their own token only, read-only, 512 MB / 1 CPU). They use only the public Bot API, like any outside bot. Go bots share the client in `official-bots/orbitalbot-go`. Rules, the compose template and the checklist for a new bot: [official-bots/README.md](../../official-bots/README.md). First bot: `hltb` (`/hltb`, `/howlongtobeat`). After approving one, the super admin marks it official (§9) so its BOT badge shows the checkmark.
+Bots we ship with the server live in `official-bots/<name>/`, each its own module, and run as hardened containers in both compose files (no ports, the backend over the internal network, their own token only, read-only, 512 MB / 1 CPU). They use only the public Bot API, like any outside bot. Go bots share the client in `official-bots/orbitalbot-go`. Rules, the compose template and the checklist for a new bot: [official-bots/README.md](../../official-bots/README.md). First bot: `hltb` (`/hltb`, `/howlongtobeat`). After approving one, the superadmin marks it official (§9) so its BOT badge shows the checkmark.

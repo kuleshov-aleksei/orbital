@@ -92,6 +92,7 @@ All configuration values can be overridden via environment variables:
 | `ROOM_MAX_USERS` | Maximum users per room | 6 in `configs/config.yaml` (10 without a config file; the deploy compose sets 20) |
 | `ROOM_DEFAULT_MAX_USERS` | Default max users | 6 in `configs/config.yaml` (10 without a config file and in the deploy compose) |
 | `JWT_SECRET` | JWT secret for token signing | change-this-in-production |
+| `SUPERADMIN_KEY` | The superadmin key, at least 32 characters. While set, it is the only valid key. See [Superadmin key](DEPLOYMENT.md#superadmin-key) | generated on the first start |
 | `LOG_LEVEL` | Log level (debug, info, warn, error) | info |
 | `LOG_REQUESTS` | Enable request logging | true |
 | `METRICS_ADDR` | Listen address of the Prometheus endpoint (`/metrics`), e.g. `:9090`. See [Metrics](#metrics-prometheus) | unset (off) |
@@ -368,7 +369,7 @@ export LIVEKIT_URL=wss://your-domain.com/livekit
 
 4. **OAuth Secrets**: Never commit `DISCORD_CLIENT_SECRET` or `GOOGLE_CLIENT_SECRET` to version control.
 
-5. **Security self-check**: Sign in as a super admin and open **Admin → Security** to review the running backend configuration. Each check includes an exact remediation step. Restart the backend after changing environment variables.
+5. **Security self-check**: Open `/superadmin` with the superadmin key, then **Security**, to review the running backend configuration. Each check includes an exact remediation step. Restart the backend after changing environment variables.
 
 ## Deployment
 

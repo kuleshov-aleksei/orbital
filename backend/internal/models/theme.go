@@ -4,7 +4,7 @@ package models
 const (
 	// ThemeReviewNone: nothing waiting; the live version (if any) is current.
 	ThemeReviewNone = ""
-	// ThemeReviewPending: a submitted version waits for a super admin.
+	// ThemeReviewPending: a submitted version waits for review.
 	ThemeReviewPending = "pending"
 	// ThemeReviewDenied: the last submission (or the live version, when taken
 	// down) was refused; ReviewNote says why.

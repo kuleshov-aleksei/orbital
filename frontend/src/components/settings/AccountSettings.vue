@@ -98,7 +98,7 @@
       </SettingRow>
     </SettingsSection>
 
-    <!-- Admin Panel Button - owner, or users who can manage roles/audio -->
+    <!-- Admin Panel Button - users who can manage roles or shared content -->
     <SettingsSection v-if="canOpenAdminPanel" id="admin" title="Administration">
       <SettingRow
         label="Admin panel"
@@ -159,11 +159,11 @@ const { logout } = useLogout()
 
 const canOpenAdminPanel = computed(
   () =>
-    userStore.isSuperAdmin ||
     permissionsStore.can(Permission.ManageRoles) ||
     permissionsStore.can(Permission.ManageAudio) ||
     permissionsStore.can(Permission.ManageSoundboard) ||
-    permissionsStore.can(Permission.ManageEmojis),
+    permissionsStore.can(Permission.ManageEmojis) ||
+    permissionsStore.can(Permission.ManageThemes),
 )
 
 function handleLoginWithDiscord() {

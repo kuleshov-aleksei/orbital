@@ -48,7 +48,7 @@
             >
           </label>
           <p v-if="!filteredUsers.length" class="p-4 text-center text-sm text-theme-text-muted">
-            {{ isLoadingUsers ? "Loading members…" : "No members match your search" }}
+            No members match your search
           </p>
         </div>
 
@@ -79,23 +79,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { computed, ref } from "vue"
 import { PhX } from "@phosphor-icons/vue"
-import { useBadgesStore, useUsersStore, type Badge } from "@/stores"
+import { useSuperadminStore, type Badge } from "@/stores"
 
 const props = defineProps<{ badge: Badge }>()
 const emit = defineEmits<{ close: [] }>()
 
-const badgesStore = useBadgesStore()
-const usersStore = useUsersStore()
+const superadmin = useSuperadminStore()
 
 const query = ref("")
 const isSaving = ref(false)
-const isLoadingUsers = ref(false)
 const error = ref<string | null>(null)
 
 // Members that hold the badge when the dialog opened, to save only changes.
-const initial = new Set(badgesStore.holderIDs(props.badge.id))
+const initial = new Set(superadmin.badgeHolderIds(props.badge.id))
 const checked = ref(new Set<string>(initial))
 
 const dirty = computed(() => {
@@ -106,7 +104,7 @@ const dirty = computed(() => {
 
 const filteredUsers = computed(() => {
   const q = query.value.trim().toLowerCase()
-  const users = usersStore.sortedUsers
+  const users = superadmin.sortedUsers
   return q ? users.filter((u) => u.nickname.toLowerCase().includes(q)) : users
 })
 
@@ -117,30 +115,20 @@ function toggle(userId: string, on: boolean) {
   checked.value = next
 }
 
-onMounted(async () => {
-  if (usersStore.allUsers.length) return
-  isLoadingUsers.value = true
-  try {
-    await usersStore.fetchAllUsers()
-  } finally {
-    isLoadingUsers.value = false
-  }
-})
-
 async function save() {
   if (isSaving.value) return
   isSaving.value = true
   error.value = null
   try {
-    for (const user of usersStore.sortedUsers) {
-      const current = badgesStore.assignments[user.id] ?? []
+    for (const user of superadmin.sortedUsers) {
+      const current = superadmin.badgeAssignments[user.id] ?? []
       const held = current.some((b) => b.badge_id === props.badge.id)
       const want = checked.value.has(user.id)
       if (held === want) continue
       // setUserBadges replaces the whole set, so keep the user's other badges.
       const ids = current.map((b) => b.badge_id).filter((id) => id !== props.badge.id)
       if (want) ids.push(props.badge.id)
-      await badgesStore.setUserBadges(user.id, ids)
+      await superadmin.setUserBadges(user.id, ids)
     }
     emit("close")
   } catch (err) {

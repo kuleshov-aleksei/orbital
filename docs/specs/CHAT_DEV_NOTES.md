@@ -35,7 +35,7 @@ Text channel WS events (`text_*`) go to the global socket only; listen with `wsS
 ## Direct messages (spec §7.21)
 
 - DMs are rooms of `type: "dm"` whose permissions come from membership (`DirectMessageService`), never from roles or overwrites.
-- **Only the two members may ever read one, Administrator and the owner included.** The DM branch in `PermissionService` must stay ahead of `permissions.Compute`, which gives the owner and Administrator every bit.
+- **Only the two members may ever read one, Administrator included.** The DM branch in `PermissionService` must stay ahead of `permissions.Compute`, which gives Administrator every bit.
 - Use `room.HasChat()` (text or dm) for chat paths and keep DMs out of anything that lists channels.
 - Any new admin view that shows message or attachment details must redact DMs.
 - On the client, DM rooms are not in `roomStore.rooms`: `textChatStore.chatRooms` merges them in.
@@ -64,7 +64,7 @@ Polls are per-viewer: results stay hidden until the viewer voted, and anonymous 
 
 ## Outbound proxy
 
-- The server's calls to the internet can go through a proxy a super admin sets in Admin → Network (`internal/service/outbound`, stored in `app_settings`, not env).
+- The server's calls to the internet can go through a proxy the superadmin sets in the console, Network (`internal/service/outbound`, stored in `app_settings`, not env).
 - New outbound HTTP clients that reach arbitrary internet hosts should use `outbound.Proxy.Func()` as their transport's `Proxy` (env `HTTP(S)_PROXY` is deliberately ignored).
 - The dev machine reaches some sites (e.g. YouTube) only through a local proxy, so a direct fetch can fail where curl works; `E2E_PROXY_URL=http://127.0.0.1:1081 make e2e-textchat` checks a preview through it.
 

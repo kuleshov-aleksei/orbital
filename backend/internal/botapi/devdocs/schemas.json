@@ -1239,7 +1239,7 @@
           "type": "integer"
         },
         "system": {
-          "description": "System is set on built-in roles: everyone, guest, owner (treat unknown values as a role you can't assign).",
+          "description": "System is set on built-in roles: everyone, guest (treat unknown values as a role you can't assign).",
           "type": "string"
         }
       },

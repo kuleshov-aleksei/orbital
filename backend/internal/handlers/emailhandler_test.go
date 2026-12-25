@@ -65,7 +65,7 @@ func newEmailHandlerEnv(t *testing.T, withSMTP bool) *emailHandlerEnv {
 	users := repository.NewUserRepository(db)
 	auth := service.NewAuthService(&config.AuthConfig{JWTSecret: "test-secret"}, users)
 	auth.SetSessionRepository(repository.NewAuthSessionRepository(db))
-	handler := NewAuthHandler(auth, service.NewRoleService(users), "", "")
+	handler := NewAuthHandler(auth, "", "")
 	closer := &closeAllRecorder{}
 	handler.SetSessionHooks(nil, closer)
 
@@ -213,26 +213,14 @@ func TestEmailEndpointsDisabledWithoutSMTP(t *testing.T) {
 	}
 }
 
-func TestEmailLogSuperAdminOnly(t *testing.T) {
+func TestEmailLogHidesTokens(t *testing.T) {
 	env := newEmailHandlerEnv(t, true)
-	list := env.handler.RequireSuperAdmin(http.HandlerFunc(env.handler.ListEmailLog))
-
-	call := func(role string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/api/admin/emails", nil)
-		req = req.WithContext(context.WithValue(req.Context(), userContextKey, &models.JWTClaims{UserID: "qkUrdzLDoqslx8EEy2cM7Q==", Role: role}))
-		rec := httptest.NewRecorder()
-		list.ServeHTTP(rec, req)
-		return rec
-	}
-	if rec := call(models.RoleUser); rec.Code != http.StatusForbidden {
-		t.Fatalf("user: %d, want 403", rec.Code)
-	}
-
 	decodeLoginUser(t, postRegister(env.handler, true, "dave@example.com", "dave"))
 	token := env.lastToken(t)
-	rec := call(models.RoleSuperAdmin)
+	rec := httptest.NewRecorder()
+	env.handler.ListEmailLog(rec, httptest.NewRequest(http.MethodGet, "/api/superadmin/emails", nil))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("super admin: %d", rec.Code)
+		t.Fatalf("status %d", rec.Code)
 	}
 	if bytes.Contains(rec.Body.Bytes(), []byte(token)) {
 		t.Fatal("email log exposes a live token")

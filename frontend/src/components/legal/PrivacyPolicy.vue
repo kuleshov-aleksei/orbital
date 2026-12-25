@@ -140,36 +140,38 @@
         you blocked isn't told about it; they just can't send you direct messages any more.
       </li>
       <li>
-        <strong>Administrators</strong> can see account details, logs you sent and usage totals, and
-        can delete accounts and content.
+        <strong>Members who look after the server</strong> can delete content and messages in the
+        channels they can see, and remove people from calls, depending on the permissions they were
+        given.
       </li>
       <li>
         <strong>Bots</strong> are programs run by members, or by people they work with, outside our
-        servers. The server owner checks each bot, and what it may do, before it can join. A bot
-        receives a message only when it's addressed to it: you mention the bot or its role, reply to
-        its message with the reply ping on, or write to it in a direct message. It then gets that
-        message, with any file details, and your member ID, nickname and avatar. When you run one of
-        a bot's slash commands, the bot gets the command, what you filled in for it and the channel,
-        with the same details about you. The same goes when you click a button on a bot's message
-        (the bot learns which one) or send a form it showed you (it gets what you typed). Like a
-        member, a bot can also open a message in a channel it can see if it knows the message, and
-        look up members' public profiles. If the server owner allows it, a bot can also learn when
-        you join or leave a voice room it can see, and get the member list (member IDs, nicknames,
-        avatars and roles) with changes to it. A bot the server owner lets into voice can join a
-        voice room and play audio or video there; it shows in the room's member list like anyone.
-        Only a bot the server owner also lets listen hears the room: while it's in a voice room, it
-        receives the voices and streams of everyone there. What a bot's operator does with this is
-        covered by the bot's own privacy policy, linked from its profile; we don't control it.
-        <strong>Official bots</strong> are the exception: we run them on our own servers. Each has
-        its own short privacy policy, linked from its profile.
+        servers. We check each bot, and what it may do, before it can join. A bot receives a message
+        only when it's addressed to it: you mention the bot or its role, reply to its message with
+        the reply ping on, or write to it in a direct message. It then gets that message, with any
+        file details, and your member ID, nickname and avatar. When you run one of a bot's slash
+        commands, the bot gets the command, what you filled in for it and the channel, with the same
+        details about you. The same goes when you click a button on a bot's message (the bot learns
+        which one) or send a form it showed you (it gets what you typed). Like a member, a bot can
+        also open a message in a channel it can see if it knows the message, and look up members'
+        public profiles. If we allow it, a bot can also learn when you join or leave a voice room it
+        can see, and get the member list (member IDs, nicknames, avatars and roles) with changes to
+        it. A bot we let into voice can join a voice room and play audio or video there; it shows in
+        the room's member list like anyone. Only a bot we also let listen hears the room: while it's
+        in a voice room, it receives the voices and streams of everyone there. What a bot's operator
+        does with this is covered by the bot's own privacy policy, linked from its profile; we don't
+        control it. <strong>Official bots</strong> are the exception: we run them on our own
+        servers. Each has its own short privacy policy, linked from its profile.
       </li>
       <li>
-        <strong>Shared themes</strong> are checked by the server owner before they appear in the
-        gallery; once approved, every member can see and use them, with your nickname as the author.
+        <strong>Shared themes</strong> that contain custom code are checked by members we trust with
+        it before they appear in the gallery; once approved, every member can see and use them, with
+        your nickname as the author.
       </li>
       <li>
-        <strong>The people who run the server</strong> have technical access to everything on it,
-        and use it only to run and protect Orbital or when the law requires it.
+        <strong>The people who run the server</strong> can see account details, logs you sent and
+        usage totals, and can delete accounts. They have technical access to everything on the
+        server, and use it only to run and protect Orbital or when the law requires it.
       </li>
     </ul>
     <p>A few outside companies are involved in specific features:</p>
@@ -221,7 +223,7 @@
     <ul>
       <li>
         <strong>Account, profile and call history:</strong> until your account is deleted. Guest
-        accounts stay until an administrator deletes them or you ask us to.
+        accounts stay until we delete them or you ask us to.
       </li>
       <li><strong>Messages and files:</strong> until they or their channel are deleted.</li>
       <li>

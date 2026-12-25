@@ -7,16 +7,15 @@
         <h2 class="text-lg font-semibold text-theme-text-primary">Roles</h2>
         <p class="text-sm text-theme-text-muted">
           Roles apply from the bottom up: <em>@everyone</em>, then <em>Guest</em> (guest accounts),
-          then custom roles. <em>Owner</em> sits on top and only sets the owner's name and colour.
-          Each role can allow (✓), deny (✕) or inherit (/) a permission, and higher roles win. Room
-          and category overrides are set from each room's menu.
+          then custom roles. Each role can allow (✓), deny (✕) or inherit (/) a permission, and
+          higher roles win. Room and category overrides are set from each room's menu.
         </p>
       </div>
       <button
         type="button"
         data-testid="create-role"
         class="orb-button orb-button-primary px-3 py-1.5 text-sm bg-theme-accent hover:bg-theme-accent-hover text-theme-text-on-accent rounded transition-colors flex-shrink-0 disabled:opacity-50"
-        :disabled="busy || !permissionsStore.canManageRoles"
+        :disabled="busy || !source.canManageRoles"
         @click="createRole">
         Create role
       </button>
@@ -43,7 +42,7 @@
               :style="{ backgroundColor: role.color || '#6b7280' }"></span>
             <span class="truncate text-theme-text-secondary">{{ role.name }}</span>
             <PhLock
-              v-if="!permissionsStore.canManageRole(role)"
+              v-if="!source.canManageRole(role)"
               class="w-3.5 h-3.5 text-theme-text-faint flex-shrink-0"
               title="Above your highest role" />
             <PhRobot
@@ -115,14 +114,10 @@
             It can't be renamed, deleted or given to anyone else. You can move it and change its
             colour;
             {{
-              userStore.isSuperAdmin
-                ? "as the owner you can also change its permissions here."
-                : "only the server owner can change its permissions."
+              source.isSuperadmin
+                ? "you can also change its permissions here."
+                : "only the superadmin can change its permissions."
             }}
-          </p>
-          <p v-else-if="isOwnerRole" class="text-sm text-theme-text-muted">
-            Held automatically by the server owner and always shown on top. The owner bypasses every
-            permission, so only the name and colour can be changed.
           </p>
           <p v-else-if="selected.system_key === 'everyone'" class="text-sm text-theme-text-muted">
             The base layer for every signed-in user, including guests. Other roles inherit from it.
@@ -240,15 +235,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue"
 import { PhLock, PhCaretUp, PhCaretDown, PhRobot } from "@phosphor-icons/vue"
-import { usePermissionsStore, useUsersStore, useUserStore } from "@/stores"
+import type { RolesSource } from "@/composables/useRolesSource"
 import PermissionTriState, { type TriState } from "@/components/PermissionTriState.vue"
 import NicknameColorPreview from "@/components/admin/NicknameColorPreview.vue"
-import { apiService } from "@/services/api"
 import { Permission, PERMISSION_INFO, hasPermission, type Role } from "@/types/permissions"
 
-const permissionsStore = usePermissionsStore()
-const usersStore = useUsersStore()
-const userStore = useUserStore()
+const { source } = defineProps<{ source: RolesSource }>()
 
 const selectedId = ref<string | null>(null)
 const draft = ref<{ name: string; color: string; permissions: number; deny: number } | null>(null)
@@ -256,24 +248,21 @@ const busy = ref(false)
 const error = ref("")
 const memberToAdd = ref("")
 
-// Owner on top, custom roles highest first, then Guest, then @everyone (like Discord's list).
+// Custom roles highest first, then Guest, then @everyone (like Discord's list).
 const orderedRoles = computed<Role[]>(() => {
-  const list: Role[] = []
-  if (permissionsStore.ownerRole) list.push(permissionsStore.ownerRole)
-  list.push(...permissionsStore.customRoles)
-  if (permissionsStore.guestRole) list.push(permissionsStore.guestRole)
-  if (permissionsStore.everyoneRole) list.push(permissionsStore.everyoneRole)
-  return list
+  const system = (key: Role["system_key"]) => source.roles.filter((r) => r.system_key === key)
+  return [
+    ...source.roles.filter((r) => !r.system_key).sort((a, b) => b.position - a.position),
+    ...system("guest"),
+    ...system("everyone"),
+  ]
 })
 
 const selected = computed(() => orderedRoles.value.find((r) => r.id === selectedId.value) ?? null)
-const editable = computed(() => !!selected.value && permissionsStore.canManageRole(selected.value))
+const editable = computed(() => !!selected.value && source.canManageRole(selected.value))
 const isEveryoneRole = computed(() => selected.value?.system_key === "everyone")
-const isOwnerRole = computed(() => selected.value?.system_key === "owner")
-// Name and colour can be changed on custom roles and on Owner.
-const isCustomisable = computed(
-  () => !!selected.value && (!selected.value.system_key || isOwnerRole.value),
-)
+// Name and colour can be changed on custom roles.
+const isCustomisable = computed(() => !!selected.value && !selected.value.system_key)
 
 // Every role is tri-state; @everyone is the base layer, so "not allowed" = denied.
 const stateOf = (bit: number): TriState => {
@@ -303,8 +292,6 @@ const groups = computed(() => {
       items: PERMISSION_INFO.filter((p) => p.group === "voice"),
     },
   ]
-  // The owner bypasses permissions; there is nothing to toggle.
-  if (isOwnerRole.value) return []
   if (isEveryoneRole.value) {
     // Giving everyone Administrator is refused by the backend. Listen only
     // matters for bots, which never get it from @everyone.
@@ -316,15 +303,13 @@ const groups = computed(() => {
   return all
 })
 
-const grantable = computed(() => permissionsStore.grantable())
-
 // You can only toggle permissions you hold yourself (backend enforces the same).
-// A bot's role holds what the super admin approved: only the owner edits its bits.
+// A bot's role holds what the superadmin approved: only they edit its bits.
 const isManaged = computed(() => !!selected.value?.managed_by)
 const isToggleable = (bit: number) =>
   editable.value &&
-  hasPermission(grantable.value, bit) &&
-  (!isManaged.value || userStore.isSuperAdmin)
+  hasPermission(source.grantable, bit) &&
+  (!isManaged.value || source.isSuperadmin)
 
 const dirty = computed(() => {
   if (!selected.value || !draft.value) return false
@@ -339,24 +324,18 @@ const dirty = computed(() => {
 const members = computed(() => {
   if (!selected.value) return []
   const id = selected.value.id
-  return usersStore.allUsers.filter((u) => permissionsStore.roleIdsOf(u.id).includes(id))
+  return source.users.filter((u) => source.roleIdsOf(u.id).includes(id))
 })
 
-// Preview with a real member's name when there is one, else your own
-// (the Owner role has no explicit members; the owner is the one editing it).
-const previewNickname = computed(
-  () => members.value[0]?.nickname || userStore.nickname || "Nickname",
-)
+// Preview with a real member's name when there is one.
+const previewNickname = computed(() => members.value[0]?.nickname || source.previewName)
 
 const nonMembers = computed(() => {
   const memberIds = new Set(members.value.map((m) => m.id))
   return (
-    usersStore.allUsers
-      // Only the owner may give a bot another role.
-      .filter(
-        (u) =>
-          !memberIds.has(u.id) && u.role !== "super_admin" && (!u.is_bot || userStore.isSuperAdmin),
-      )
+    source.users
+      // Only the superadmin may give a bot another role.
+      .filter((u) => !memberIds.has(u.id) && (!u.is_bot || source.isSuperadmin))
       .sort((a, b) => a.nickname.localeCompare(b.nickname))
   )
 })
@@ -383,14 +362,14 @@ const select = (id: string) => {
 const isCustom = (role?: Role) => !!role && !role.system_key
 
 const canMove = (a: Role, b?: Role) =>
-  !!b && isCustom(b) && permissionsStore.canManageRole(a) && permissionsStore.canManageRole(b)
+  !!b && isCustom(b) && source.canManageRole(a) && source.canManageRole(b)
 
 const run = async (fn: () => Promise<void>) => {
   busy.value = true
   error.value = ""
   try {
     await fn()
-    await permissionsStore.refresh()
+    await source.refresh()
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Request failed"
   } finally {
@@ -400,7 +379,7 @@ const run = async (fn: () => Promise<void>) => {
 
 const createRole = () =>
   run(async () => {
-    const role = await apiService.createRole({ name: "new role" })
+    const role = await source.createRole({ name: "new role" })
     selectedId.value = role.id
   })
 
@@ -408,11 +387,11 @@ const save = () =>
   run(async () => {
     if (!selected.value || !draft.value) return
     const role = selected.value
-    await apiService.updateRole(role.id, {
+    await source.updateRole(role.id, {
       name: isCustomisable.value ? draft.value.name : undefined,
       color: isCustomisable.value ? draft.value.color : undefined,
-      permissions: isOwnerRole.value ? undefined : draft.value.permissions,
-      denyPermissions: isEveryoneRole.value || isOwnerRole.value ? undefined : draft.value.deny,
+      permissions: draft.value.permissions,
+      denyPermissions: isEveryoneRole.value ? undefined : draft.value.deny,
     })
   })
 
@@ -421,23 +400,23 @@ const deleteRole = () =>
     if (!selected.value) return
     if (!window.confirm(`Delete role "${selected.value.name}"? Members lose its permissions.`))
       return
-    await apiService.deleteRole(selected.value.id)
+    await source.deleteRole(selected.value.id)
     selectedId.value = orderedRoles.value[0]?.id ?? null
   })
 
 const swap = (a: Role, b?: Role) =>
   run(async () => {
     if (!b) return
-    await apiService.reorderRoles({ [a.id]: b.position, [b.id]: a.position })
+    await source.reorderRoles({ [a.id]: b.position, [b.id]: a.position })
   })
 
 const setMembership = (userId: string, add: boolean) =>
   run(async () => {
     if (!selected.value) return
-    const current = permissionsStore.roleIdsOf(userId)
+    const current = source.roleIdsOf(userId)
     const id = selected.value.id
     const next = add ? [...new Set([...current, id])] : current.filter((r) => r !== id)
-    await apiService.setUserRoles(userId, next)
+    await source.setUserRoles(userId, next)
   })
 
 const addMember = async () => {
@@ -449,7 +428,11 @@ const addMember = async () => {
 const removeMember = (userId: string) => setMembership(userId, false)
 
 onMounted(async () => {
-  await Promise.all([permissionsStore.refresh(), usersStore.fetchAllUsers()])
+  try {
+    await source.refresh()
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Couldn't load roles"
+  }
   if (!selectedId.value) selectedId.value = orderedRoles.value[0]?.id ?? null
 })
 </script>

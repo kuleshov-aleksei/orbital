@@ -64,7 +64,7 @@ func NewClientVersionHandler(versions *service.ClientVersionService, latest Late
 	return &ClientVersionHandler{versions: versions, latest: latest}
 }
 
-// ClientVersionsResponse is the body of GET/PUT /api/admin/client-versions.
+// ClientVersionsResponse is the body of GET/PUT /api/superadmin/client-versions.
 type ClientVersionsResponse struct {
 	AndroidMinVersion string `json:"android_min_version"`
 	// LatestVersion is "" when the release feed can't be reached.
@@ -75,7 +75,7 @@ type updateClientVersionsRequest struct {
 	AndroidMinVersion string `json:"android_min_version"`
 }
 
-// Get handles GET /api/admin/client-versions.
+// Get handles GET /api/superadmin/client-versions.
 func (h *ClientVersionHandler) Get(w http.ResponseWriter, r *http.Request) {
 	resp := ClientVersionsResponse{AndroidMinVersion: h.versions.AndroidMinVersion()}
 	if release, err := h.latest(r.Context()); err == nil {
@@ -87,7 +87,7 @@ func (h *ClientVersionHandler) Get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, resp)
 }
 
-// Update handles PUT /api/admin/client-versions. A minimum above the newest
+// Update handles PUT /api/superadmin/client-versions. A minimum above the newest
 // published release is refused: it would block every app with no update to
 // install.
 func (h *ClientVersionHandler) Update(w http.ResponseWriter, r *http.Request) {

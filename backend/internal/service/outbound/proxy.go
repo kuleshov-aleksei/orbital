@@ -1,5 +1,5 @@
 // Package outbound holds the proxy for the server's calls to the internet
-// (link previews today). It is set by a super admin in the admin panel
+// (link previews today). It is set by the superadmin in the console
 // (Network tab) and stored in app_settings, never in the environment.
 //
 // To route a new outbound HTTP client through it, set the transport's

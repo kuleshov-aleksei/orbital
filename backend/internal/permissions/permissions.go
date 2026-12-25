@@ -69,13 +69,16 @@ const (
 	// Overwritable per room/category.
 	AddReactions Permission = 1 << 22
 	// SubmitThemes allows sending themes to the gallery for review and
-	// uploading theme images. Publishing still needs a super admin's
-	// approval. Server-wide, role-level only.
+	// uploading theme images. Publishing still needs the approval of
+	// someone with ManageThemes. Server-wide, role-level only.
 	SubmitThemes Permission = 1 << 23
 	// ListenVoice lets a bot hear (subscribe to) the media of a voice room
 	// it joined. Enforced for bots only: people always hear the room.
 	// Overwritable per room/category.
 	ListenVoice Permission = 1 << 24
+	// ManageThemes allows reviewing themes submitted to the gallery
+	// (approve, deny) and taking published ones down. Role-level only.
+	ManageThemes Permission = 1 << 25
 )
 
 // All is every defined permission.
@@ -83,11 +86,12 @@ const All = Administrator | ManageRoles | ManageRooms | ManageAudio |
 	UploadSounds | ManageSoundboard | UploadEmojis | ManageEmojis |
 	ViewRoom | Connect | Speak | Video | Screenshare | SendMessages |
 	UseBoombox | KickMembers | MuteMembers | MoveMembers | UseSoundboard |
-	ManageMessages | AttachFiles | SendDirectMessages | AddReactions | SubmitThemes | ListenVoice
+	ManageMessages | AttachFiles | SendDirectMessages | AddReactions | SubmitThemes | ListenVoice |
+	ManageThemes
 
 // RoleOnly are permissions that cannot be set through overwrites.
 const RoleOnly = Administrator | ManageRoles | ManageAudio | UploadSounds | ManageSoundboard |
-	UploadEmojis | ManageEmojis | SendDirectMessages | SubmitThemes
+	UploadEmojis | ManageEmojis | SendDirectMessages | SubmitThemes | ManageThemes
 
 // Overwritable are permissions that may appear in room/category overwrites.
 const Overwritable = All &^ RoleOnly
@@ -111,10 +115,15 @@ const DefaultEveryone = ViewRoom | Connect | Speak | Video | Screenshare | SendM
 // DefaultGuestDeny is the seed deny mask for the Guest system role.
 const DefaultGuestDeny = Video | Screenshare | UploadSounds | AttachFiles | SendDirectMessages | SubmitThemes
 
-// DefaultAdmin is the seed permission set for the migrated Admin role. It
-// matches exactly what the legacy "admin" global role could do.
+// DefaultAdmin is the seed permission set of the role migration 34 creates.
+// It matches exactly what the legacy "admin" global role could do. Migration
+// 78 renames the role to Moderator and adds ModeratorExtra.
 const DefaultAdmin = ManageRooms | KickMembers | ManageAudio | ManageSoundboard |
 	UploadEmojis | ManageEmojis | ManageMessages
+
+// ModeratorExtra is what the Moderator role holds on top of DefaultAdmin.
+// Never Administrator: moderators don't see private rooms.
+const ModeratorExtra = ManageRoles | ManageThemes
 
 // Has reports whether p contains every bit in want.
 func (p Permission) Has(want Permission) bool { return p&want == want }
@@ -147,6 +156,7 @@ var Names = map[string]Permission{
 	"add_reactions":        AddReactions,
 	"submit_themes":        SubmitThemes,
 	"listen_voice":         ListenVoice,
+	"manage_themes":        ManageThemes,
 }
 
 // Overwrite is an allow/deny pair for one subject on one room or category.
@@ -164,8 +174,6 @@ type RoleGrant struct {
 
 // Input is everything needed to compute a user's effective permissions.
 type Input struct {
-	// IsOwner short-circuits to All (the single super admin).
-	IsOwner bool
 	// IsBot drops BotVoiceMask from the @everyone layer (role and overwrite
 	// allows; its denies still apply).
 	IsBot bool
@@ -184,9 +192,6 @@ type Input struct {
 
 // Base computes server-level permissions (no channel overwrites).
 func Base(in Input) Permission {
-	if in.IsOwner {
-		return All
-	}
 	p := in.Everyone
 	if in.IsBot {
 		p &^= BotVoiceMask

@@ -177,14 +177,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue"
-import { apiService } from "@/services/api"
+import { superadminApi } from "@/services/superadminApi"
 import { useConnectionStore } from "@/stores"
 import { BOT_INTENTS, type Bot, type BotIntent } from "@/types/bots"
 import SettingsButton from "@/components/settings/ui/SettingsButton.vue"
 import BotAccessPicker from "@/components/developer/BotAccessPicker.vue"
 import BotSummary from "./BotSummary.vue"
 
-/** Admin → Bots: review and manage every bot (super admin). */
+/** Superadmin console → Bots: review and manage every bot (superadmin). */
 const connectionStore = useConnectionStore()
 
 const bots = ref<Bot[]>([])
@@ -245,7 +245,7 @@ async function load() {
   loading.value = true
   error.value = ""
   try {
-    const list = await apiService.listAllBots()
+    const list = await superadminApi.listAllBots()
     bots.value = list
     for (const bot of list) resetDraft(bot)
     loaded.value = true
@@ -283,7 +283,7 @@ function act(
         : action === "official" || action === "unofficial"
           ? {}
           : { reason: draft.reason.trim() }
-    put(await apiService.reviewBot(bot.id, action, review))
+    put(await superadminApi.reviewBot(bot.id, action, review))
     if (action !== "official" && action !== "unofficial") draft.reason = ""
   })
 }
@@ -297,7 +297,7 @@ function saveAccess(bot: Bot) {
   const draft = drafts[bot.id]
   void run(bot, async () => {
     put(
-      await apiService.setBotAccess(bot.id, {
+      await superadminApi.setBotAccess(bot.id, {
         permissions: draft.permissions,
         intents: draft.intents,
       }),
@@ -308,7 +308,7 @@ function saveAccess(bot: Bot) {
 
 function remove(bot: Bot) {
   void run(bot, async () => {
-    await apiService.adminDeleteBot(bot.id)
+    await superadminApi.adminDeleteBot(bot.id)
     bots.value = bots.value.filter((b) => b.id !== bot.id)
     deleting.value = ""
   })

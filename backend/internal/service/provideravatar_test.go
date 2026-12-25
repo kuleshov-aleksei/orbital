@@ -23,9 +23,9 @@ import (
 )
 
 const (
-	avUserID   = "qkUrdzLDoqslx8EEy2cM7Q=="
-	avUserID2  = "Zb3xQm9LkP0aV1sT7yWc2A=="
-	avUserID3  = "Hn5_Rt8-Ue2iOp4As6Df0g=="
+	avUserID     = "qkUrdzLDoqslx8EEy2cM7Q=="
+	avUserID2    = "Zb3xQm9LkP0aV1sT7yWc2A=="
+	avUserID3    = "Hn5_Rt8-Ue2iOp4As6Df0g=="
 	discordPic   = "https://cdn.discordapp.com/avatars/80351110224678912/8342729096ea3675442027381ff50dfe.png"
 	discordPic2  = "https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3d4e5f60718293a4b5c6d7e8f90.png"
 	googlePic    = "https://lh3.googleusercontent.com/a/ACg8ocJ7Zx2bQ_K3mVwq=s96-c"
@@ -64,7 +64,7 @@ func TestAvatarSourceAllowlist(t *testing.T) {
 	for raw, want := range map[string]bool{
 		discordPic: true,
 		googlePic:  true,
-		"http://cdn.discordapp.com/avatars/1/2.png":         false,
+		"http://cdn.discordapp.com/avatars/1/2.png":          false,
 		"https://evil.example.com/a.png":                     false,
 		"https://cdn.discordapp.com.evil.com/a.png":          false,
 		"https://user@cdn.discordapp.com/avatars/1/2.png":    false,

@@ -16,7 +16,7 @@ What a bot developer needs to build a bot for an Orbital server. Every server se
 ## Getting a bot running
 
 1. **Create the bot:** Settings → Developer → New bot. Pick the permissions and **intents** (event families) it needs. Copy the token: it is shown once.
-2. **Wait for review:** the server owner approves it (possibly with fewer permissions). Until then the gateway closes with `4002`.
+2. **Wait for review:** the superadmin approves it (possibly with fewer permissions). Until then the gateway closes with `4002`.
 3. **Run it:** download `examples/orbital-bot.mjs` and `examples/dice-bot.mjs` into one folder, then `ORBITAL_URL=https://your.server ORBITAL_BOT_TOKEN=… node dice-bot.mjs`.
 
 The server URL is its public `https://` address. A bot that runs next to the server on a private network (a container on its Docker network) can use the backend's plain `http://host:port`; the gateway is then `ws://`.

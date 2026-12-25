@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test"
 import type { ReporterDescription } from "@playwright/test"
+import { E2E_SUPERADMIN_KEY } from "./tests/e2e/_superadmin"
 
 const FRONTEND_URL = "http://127.0.0.1:3000"
 const BACKEND_URL = "http://127.0.0.1:8080"
@@ -48,9 +49,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // E2E uses a dedicated SQLite DB that is wiped before each run so the
-      // first registered user deterministically becomes super_admin (needed
-      // for admin-gated room create/delete) and real dev data stays untouched.
+      // E2E uses a dedicated SQLite DB that is wiped before each run so runs
+      // don't affect each other and real dev data stays untouched. The admin
+      // user is appointed with SUPERADMIN_KEY (ensureAdmin in _helpers.ts).
       // Text channels and attachments: only the Meilisearch and Garage keys
       // come from ../.env (when present), and messages go to their own index,
       // never the dev one. Without them those specs skip.
@@ -61,6 +62,7 @@ export default defineConfig({
         // Seasonal events off: in season the advent calendar and Wrapped pop up
         // over the app and block every click.
         "NY2026_ENABLED=false WRAPPED_ENABLED=false " +
+        `SUPERADMIN_KEY=${E2E_SUPERADMIN_KEY} ` +
         "MEILI_INDEX=text_messages_playwright DATABASE_PATH=data/orbital-e2e.db DATA_DIR=data " +
         "RATE_LIMIT_AUTH_PER_MINUTE=1000 RATE_LIMIT_GUEST_PER_HOUR=1000 " +
         "RATE_LIMIT_OAUTH_PER_MINUTE=1000 RATE_LIMIT_GUEST_UPLOAD_PER_HOUR=1000 " +

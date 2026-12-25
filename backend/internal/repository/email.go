@@ -109,7 +109,7 @@ func (r *EmailTokenRepository) DeleteExpired(now time.Time) (int64, error) {
 	return res.RowsAffected()
 }
 
-// EmailLogRepository stores the super-admin log of sent mail.
+// EmailLogRepository stores the superadmin log of sent mail.
 type EmailLogRepository struct {
 	db *storage.DB
 }

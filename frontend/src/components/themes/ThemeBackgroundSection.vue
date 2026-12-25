@@ -37,7 +37,7 @@
       class="mb-2 text-xs text-theme-danger"
       data-testid="theme-background-load-error">
       The image was uploaded but can't be loaded from the server's storage, so the background stays
-      empty. Ask the server owner to check the media storage address.
+      empty. Ask whoever runs this server to check the media storage address.
     </p>
 
     <template v-if="modelValue && !isBuiltin">

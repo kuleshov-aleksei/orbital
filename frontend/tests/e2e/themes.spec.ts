@@ -4,7 +4,7 @@ import { ADMIN_EMAIL, TEST_PASSWORD, ensureAdmin, ensureUser, guestLogin, loginV
 const BACKEND_URL = process.env.SEED_BACKEND_URL ?? "http://127.0.0.1:8080"
 
 // Themes (docs/specs/THEMES.md): local editor + safety net, and the
-// moderated gallery (submit → super admin approves → others use it).
+// moderated gallery (submit → a reviewer approves → others use it).
 
 async function openAppearance(page: Page) {
   await page.getByTitle("Settings").first().click()
@@ -151,7 +151,7 @@ test.describe("themes", () => {
     expect(expanded.y + expanded.height).toBeLessThanOrEqual(viewport.height + 1)
   })
 
-  test("submitted themes appear in the gallery after the owner approves them", async ({ page, request, browser }) => {
+  test("submitted themes appear in the gallery after a reviewer approves them", async ({ page, request, browser }) => {
     const admin = await ensureAdmin(request)
     const suffix = Date.now().toString(36)
     const author = await ensureUser(request, { email: `author-${suffix}@orbital-e2e.test`, nickname: `Author${suffix}` })
@@ -174,11 +174,11 @@ test.describe("themes", () => {
 
     // Not public before review.
     const before = await request.get(`${BACKEND_URL}/api/themes/${theme.id}`, { headers: { Authorization: `Bearer ${admin.token}` } })
-    expect(before.status()).toBe(200) // the owner of the server may look
+    expect(before.status()).toBe(200) // a reviewer may look
     const gallery = await request.get(`${BACKEND_URL}/api/themes?sort=new`, { headers: { Authorization: `Bearer ${author.token}` } })
     expect(JSON.stringify(await gallery.json())).not.toContain(name)
 
-    // The super admin approves it in the admin panel.
+    // Someone with Manage Themes approves it in the admin panel.
     await loginViaUi(page, ADMIN_EMAIL, TEST_PASSWORD)
     await page.goto("/admin")
     await page.getByRole("button", { name: "Themes" }).click()

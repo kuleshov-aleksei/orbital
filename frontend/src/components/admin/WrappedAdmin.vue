@@ -72,14 +72,12 @@ import { computed, onMounted, ref } from "vue"
 import { PhPlanet } from "@phosphor-icons/vue"
 import SlideOutro from "@/components/wrapped/SlideOutro.vue"
 import { PINNED_THEME_STYLE } from "@/components/wrapped/pinnedTheme"
-import { apiService } from "@/services/api"
-import { useWrappedStore } from "@/stores"
+import { superadminApi } from "@/services/superadminApi"
 
 /** wrapped.MaxMessageRunes and wrapped.Year on the backend. */
 const MAX_LENGTH = 1000
 const EDITION = 2026
 
-const wrapped = useWrappedStore()
 const saved = ref("")
 const draft = ref("")
 const loading = ref(false)
@@ -103,7 +101,7 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    saved.value = (await apiService.getWrappedMessage()).message
+    saved.value = (await superadminApi.getWrappedMessage()).message
     draft.value = saved.value
   } catch (err) {
     error.value = errorText(err, "Failed to load the message")
@@ -116,9 +114,8 @@ async function submit(message: string) {
   saving.value = true
   error.value = null
   try {
-    saved.value = (await apiService.updateWrappedMessage(message)).message
+    saved.value = (await superadminApi.updateWrappedMessage(message)).message
     draft.value = saved.value
-    void wrapped.load()
   } catch (err) {
     error.value = errorText(err, "Failed to save the message")
   } finally {

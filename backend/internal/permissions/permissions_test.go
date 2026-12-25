@@ -12,11 +12,6 @@ func TestCompute(t *testing.T) {
 		wantNot Permission // bits that must be clear
 	}{
 		{
-			name: "owner gets everything even with denies",
-			in:   Input{IsOwner: true, EveryoneOverwrite: ow(0, ViewRoom)},
-			want: All,
-		},
-		{
 			name:    "everyone defaults",
 			in:      Input{Everyone: DefaultEveryone},
 			want:    DefaultEveryone,

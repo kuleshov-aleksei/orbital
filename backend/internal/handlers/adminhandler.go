@@ -13,61 +13,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
-// StatsSubscribe subscribes the requesting admin to stats for a room (super_admin only)
-func (h *AdminHandler) StatsSubscribe(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	vars := mux.Vars(r)
-	roomID := vars["id"]
-	if roomID == "" {
-		http.Error(w, "Missing room ID", http.StatusBadRequest)
-		return
-	}
-
-	if h.wsHub != nil {
-		// Subscribe this admin via their WebSocket connection
-		// We find their global WS client and subscribe it to room stats
-		h.wsHub.SubscribeAdminByUserID(claims.UserID, roomID)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	writeJSON(w, map[string]string{
-		"status":  "success",
-		"message": "Subscribed to room stats",
-	})
-}
-
-// StatsUnsubscribe unsubscribes the requesting admin from stats for a room (super_admin only)
-func (h *AdminHandler) StatsUnsubscribe(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	vars := mux.Vars(r)
-	roomID := vars["id"]
-	if roomID == "" {
-		http.Error(w, "Missing room ID", http.StatusBadRequest)
-		return
-	}
-
-	if h.wsHub != nil {
-		h.wsHub.UnsubscribeAdminByUserID(claims.UserID, roomID)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	writeJSON(w, map[string]string{
-		"status":  "success",
-		"message": "Unsubscribed from room stats",
-	})
-}
-
-// EnableStats enables stats collection for a room (super_admin only)
+// EnableStats enables stats collection for a room (superadmin)
 func (h *AdminHandler) EnableStats(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	roomID := vars["id"]
@@ -87,7 +33,7 @@ func (h *AdminHandler) EnableStats(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// DisableStats disables stats collection for a room (super_admin only)
+// DisableStats disables stats collection for a room (superadmin)
 func (h *AdminHandler) DisableStats(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	roomID := vars["id"]
@@ -107,7 +53,7 @@ func (h *AdminHandler) DisableStats(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GetStatsStatus returns which rooms have stats collection enabled (super_admin only)
+// GetStatsStatus returns which rooms have stats collection enabled (superadmin)
 func (h *AdminHandler) GetStatsStatus(w http.ResponseWriter, r *http.Request) {
 	var statuses []models.StatsStatus
 	if h.wsHub != nil {
@@ -120,19 +66,33 @@ func (h *AdminHandler) GetStatsStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, statuses)
 }
 
-// GetAnalyticsReport returns pre-calculated usage analytics (super_admin only)
+// statsRoom is a voice room the stats page can collect from: only what its
+// picker shows.
+type statsRoom struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	UserCount int    `json:"user_count"`
+}
+
+// ListStatsRooms returns the voice rooms (superadmin)
+func (h *AdminHandler) ListStatsRooms(w http.ResponseWriter, _ *http.Request) {
+	out := []statsRoom{}
+	for _, room := range h.rooms.GetRooms() {
+		if !room.HasChat() {
+			out = append(out, statsRoom{ID: room.ID, Name: room.Name, UserCount: room.UserCount})
+		}
+	}
+	writeJSON(w, out)
+}
+
+// GetRoomStats returns the latest stats of a room's participants (superadmin).
+// The console polls it.
+func (h *AdminHandler) GetRoomStats(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, h.wsHub.RoomStats(mux.Vars(r)["id"]))
+}
+
+// GetAnalyticsReport returns pre-calculated usage analytics (superadmin)
 func (h *AdminHandler) GetAnalyticsReport(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	if claims.Role != models.RoleSuperAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-
 	if h.analyticsService == nil {
 		http.Error(w, "Analytics service not available", http.StatusInternalServerError)
 		return
@@ -150,7 +110,7 @@ func (h *AdminHandler) GetAnalyticsReport(w http.ResponseWriter, r *http.Request
 
 // AdminHandler handles admin-related HTTP requests
 type AdminHandler struct {
-	roleService      *service.RoleService
+	rooms            *service.RoomService
 	userRepo         *repository.UserRepository
 	debugLogService  *service.DebugLogService
 	analyticsService *service.AnalyticsService
@@ -169,28 +129,10 @@ func (h *AdminHandler) SetAccountService(accounts *service.AccountService) {
 	h.accounts = accounts
 }
 
-// NewAdminHandler creates a new admin handler
-func NewAdminHandler(roleService *service.RoleService, userRepo *repository.UserRepository) *AdminHandler {
-	return &AdminHandler{
-		roleService:     roleService,
-		userRepo:        userRepo,
-		debugLogService: nil,
-	}
-}
-
-// NewAdminHandlerWithDebugLog creates a new admin handler with debug log service
-func NewAdminHandlerWithDebugLog(roleService *service.RoleService, userRepo *repository.UserRepository, debugLogService *service.DebugLogService) *AdminHandler {
-	return &AdminHandler{
-		roleService:     roleService,
-		userRepo:        userRepo,
-		debugLogService: debugLogService,
-	}
-}
-
 // NewAdminHandlerWithHub creates a new admin handler with hub and debug log service
-func NewAdminHandlerWithHub(roleService *service.RoleService, userRepo *repository.UserRepository, debugLogService *service.DebugLogService, analyticsService *service.AnalyticsService, wsHub *websocket.Hub) *AdminHandler {
+func NewAdminHandlerWithHub(rooms *service.RoomService, userRepo *repository.UserRepository, debugLogService *service.DebugLogService, analyticsService *service.AnalyticsService, wsHub *websocket.Hub) *AdminHandler {
 	return &AdminHandler{
-		roleService:      roleService,
+		rooms:            rooms,
 		userRepo:         userRepo,
 		debugLogService:  debugLogService,
 		analyticsService: analyticsService,
@@ -198,7 +140,7 @@ func NewAdminHandlerWithHub(roleService *service.RoleService, userRepo *reposito
 	}
 }
 
-// ListUsers returns all users with their roles (admin+)
+// ListUsers returns all users with their roles (superadmin)
 func (h *AdminHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := h.userRepo.GetAll()
 	if err != nil {
@@ -210,44 +152,12 @@ func (h *AdminHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, users)
 }
 
-// GetUserRole returns the role of a specific user (admin+)
-func (h *AdminHandler) GetUserRole(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	userID := vars["id"]
-	if userID == "" {
-		http.Error(w, "Missing user ID", http.StatusBadRequest)
-		return
-	}
-
-	role, err := h.roleService.GetUserRole(userID)
-	if err != nil {
-		http.Error(w, "Failed to get user role: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	writeJSON(w, map[string]string{
-		"role": role,
-	})
-}
-
-// DeleteUser deletes a user (super_admin only)
+// DeleteUser deletes a user (superadmin)
 func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
 	vars := mux.Vars(r)
 	targetUserID := vars["id"]
 	if targetUserID == "" {
 		http.Error(w, "Missing user ID", http.StatusBadRequest)
-		return
-	}
-
-	if targetUserID == claims.UserID {
-		http.Error(w, "Cannot delete yourself", http.StatusForbidden)
 		return
 	}
 
@@ -258,11 +168,6 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if targetUser == nil || targetUser.DeletedAt != nil {
 		http.Error(w, "User not found", http.StatusNotFound)
-		return
-	}
-
-	if targetUser.Role == models.RoleSuperAdmin {
-		http.Error(w, "Cannot delete super admin", http.StatusForbidden)
 		return
 	}
 
@@ -282,14 +187,8 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// DeleteAllGuests deletes all guest users (super_admin only)
+// DeleteAllGuests deletes all guest users (superadmin)
 func (h *AdminHandler) DeleteAllGuests(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
 	guestIDs, err := h.userRepo.GetGuestIDs()
 	if err != nil {
 		http.Error(w, "Failed to fetch guest users: "+err.Error(), http.StatusInternalServerError)
@@ -366,14 +265,8 @@ func (h *AdminHandler) UploadDebugLog(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ListDebugLogs returns all debug logs (super_admin only)
+// ListDebugLogs returns all debug logs (superadmin)
 func (h *AdminHandler) ListDebugLogs(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
 	if h.debugLogService == nil {
 		http.Error(w, "Debug log service not available", http.StatusInternalServerError)
 		return
@@ -389,14 +282,8 @@ func (h *AdminHandler) ListDebugLogs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, logs)
 }
 
-// GetDebugLog returns a specific debug log file content (super_admin only)
+// GetDebugLog returns a specific debug log file content (superadmin)
 func (h *AdminHandler) GetDebugLog(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
 	vars := mux.Vars(r)
 	logIDStr := vars["id"]
 	if logIDStr == "" {
@@ -433,14 +320,8 @@ func (h *AdminHandler) GetDebugLog(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// DeleteDebugLog deletes a debug log (super_admin only)
+// DeleteDebugLog deletes a debug log (superadmin)
 func (h *AdminHandler) DeleteDebugLog(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
 	vars := mux.Vars(r)
 	logIDStr := vars["id"]
 	if logIDStr == "" {

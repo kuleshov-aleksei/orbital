@@ -86,7 +86,7 @@ export const useDeveloperStore = defineStore("developer", () => {
   }
 
   /**
-   * A bot_updated / bot_removed / bot_transfer_* event: the super admin
+   * A bot_updated / bot_removed / bot_transfer_* event: the superadmin
    * reviewed a bot, a transfer was answered or offered. Refetch if the
    * portal was opened in this session.
    */

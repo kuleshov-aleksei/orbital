@@ -322,12 +322,12 @@ const subjects = computed(() => {
 
 const addableRoles = computed(() =>
   permissionsStore.roles.filter(
-    (r) => r.system_key !== "everyone" && r.system_key !== "owner" && !drafts.value[`role:${r.id}`],
+    (r) => r.system_key !== "everyone" && !drafts.value[`role:${r.id}`],
   ),
 )
 const addableUsers = computed(() =>
   usersStore.allUsers
-    .filter((u) => u.role !== "super_admin" && !drafts.value[`user:${u.id}`])
+    .filter((u) => !drafts.value[`user:${u.id}`])
     .sort((a, b) => a.nickname.localeCompare(b.nickname)),
 )
 

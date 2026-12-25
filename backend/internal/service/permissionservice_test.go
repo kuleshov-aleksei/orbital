@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -63,6 +64,27 @@ func (f *permFixture) user(t *testing.T, id, role string, guest bool) Subject {
 	return SubjectFromUser(u)
 }
 
+// superadmin manages any role and holds no permission in rooms.
+var superadmin = Subject{IsSuperadmin: true}
+
+// administrator creates a user holding a role with every permission, ranked
+// above the roles tests create.
+func (f *permFixture) administrator(t *testing.T, id string) Subject {
+	t.Helper()
+	sub := f.user(t, id, models.RoleUser, false)
+	role, err := f.ps.CreateRole(superadmin, RoleInput{Name: ptr("Administrators"), Permissions: ptr(uint64(permissions.Administrator))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.ps.ReorderRoles(superadmin, map[string]int{role.ID: 1 << 20}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.ps.SetUserRoles(superadmin, id, []string{role.ID}); err != nil {
+		t.Fatal(err)
+	}
+	return sub
+}
+
 func TestMigrationMovesLegacyAdminsToAdminRole(t *testing.T) {
 	// Build a pre-RBAC (v33) database with legacy roles, then upgrade it.
 	db, err := storage.NewDB(filepath.Join(t.TempDir(), "legacy.db"))
@@ -90,7 +112,8 @@ func TestMigrationMovesLegacyAdminsToAdminRole(t *testing.T) {
 	if len(ur["a1"]) != 1 || ur["a1"][0] != "admin" {
 		t.Fatalf("legacy admin not migrated: %v", ur)
 	}
-	if len(ur["o1"]) != 0 || len(ur["u1"]) != 0 {
+	// The former super admin is an ordinary user with the same role.
+	if len(ur["o1"]) != 1 || ur["o1"][0] != "admin" || len(ur["u1"]) != 0 {
 		t.Fatalf("unexpected assignments: %v", ur)
 	}
 	var role string
@@ -104,7 +127,7 @@ func TestMigrationMovesLegacyAdminsToAdminRole(t *testing.T) {
 
 func TestPermissionServiceDefaults(t *testing.T) {
 	f := newPermFixture(t, nil)
-	owner := f.user(t, "owner", models.RoleSuperAdmin, false)
+	owner := f.administrator(t, "owner")
 	user := f.user(t, "user", models.RoleUser, false)
 	guest := f.user(t, "guest", models.RoleGuest, true)
 
@@ -132,7 +155,7 @@ func TestPermissionServiceDefaults(t *testing.T) {
 
 func TestPermissionServiceHierarchyAndOverwrites(t *testing.T) {
 	f := newPermFixture(t, nil)
-	owner := f.user(t, "owner", models.RoleSuperAdmin, false)
+	owner := f.administrator(t, "owner")
 	mod := f.user(t, "mod", models.RoleUser, false)
 	user := f.user(t, "user", models.RoleUser, false)
 	general := f.cats.GetGeneralCategoryID()
@@ -215,7 +238,7 @@ func TestPermissionServiceHierarchyAndOverwrites(t *testing.T) {
 
 func TestPermissionServiceCategorySync(t *testing.T) {
 	f := newPermFixture(t, nil)
-	owner := f.user(t, "owner", models.RoleSuperAdmin, false)
+	owner := f.administrator(t, "owner")
 	user := f.user(t, "user", models.RoleUser, false)
 	cat, err := f.cats.CreateCategory("vip")
 	if err != nil {
@@ -244,7 +267,7 @@ func ptr[T any](v T) *T { return &v }
 
 func TestRoleTriStateFollowsHierarchy(t *testing.T) {
 	f := newPermFixture(t, nil)
-	owner := f.user(t, "owner", models.RoleSuperAdmin, false)
+	owner := f.administrator(t, "owner")
 	guest := f.user(t, "guest", models.RoleGuest, true)
 	user := f.user(t, "user", models.RoleUser, false)
 	room, _ := f.rooms.CreateRoom("r", f.cats.GetGeneralCategoryID(), 5, "voice")
@@ -293,65 +316,81 @@ func TestRoleTriStateFollowsHierarchy(t *testing.T) {
 	}
 }
 
-func TestOwnerSystemRole(t *testing.T) {
+func TestSuperadminManagesRolesOnly(t *testing.T) {
 	f := newPermFixture(t, nil)
-	owner := f.user(t, "owner", models.RoleSuperAdmin, false)
-	admin := f.user(t, "admin", models.RoleUser, false)
 	room, _ := f.rooms.CreateRoom("r", f.cats.GetGeneralCategoryID(), 5, "voice")
+	cat := f.cats.GetGeneralCategoryID()
 
-	// Seeded by migration, on top of the hierarchy.
-	roles := f.ps.Roles()
-	if len(roles) == 0 || roles[0].SystemKey != models.SystemRoleOwner {
-		t.Fatalf("expected Owner role first, got %+v", roles)
+	// No place in rooms, not even what @everyone has.
+	if p := f.ps.RoomPerms(superadmin, room.ID); p != 0 {
+		t.Fatalf("room perms = %b, want 0", p)
+	}
+	if p := f.ps.CategoryPerms(superadmin, cat); p != 0 {
+		t.Fatalf("category perms = %b, want 0", p)
+	}
+	if _, err := f.ps.SetOverwrite(superadmin, models.PermissionOverwrite{TargetType: models.OverwriteTargetRoom, TargetID: room.ID,
+		SubjectType: models.OverwriteSubjectRole, SubjectID: models.SystemRoleEveryone, Allow: uint64(permissions.ViewRoom)}); !errors.Is(err, ErrPermissionDenied) {
+		t.Fatalf("room override by the superadmin: %v", err)
 	}
 
-	// Even a full Administrator cannot edit the Owner role.
-	adminRole, err := f.ps.CreateRole(owner, RoleInput{Name: ptr("Admin2"), Permissions: ptr(uint64(permissions.All))})
-	if err != nil {
+	// A fresh server has nobody who may manage roles: the superadmin appoints one.
+	user := f.user(t, "qkUrdzLDoqslx8EEy2cM7Q==", models.RoleUser, false)
+	if f.ps.CanServer(user, permissions.ManageRoles) {
+		t.Fatal("a new user must not manage roles")
+	}
+	if _, err := f.ps.SetUserRoles(superadmin, user.UserID, []string{"admin"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ps.SetUserRoles(owner, admin.UserID, []string{adminRole.ID}); err != nil {
-		t.Fatal(err)
+	if !f.ps.CanServer(user, permissions.ManageRoles|permissions.ManageThemes) || f.ps.CanServer(user, permissions.Administrator) {
+		t.Fatalf("moderator perms = %b", f.ps.ServerPerms(user))
 	}
-	if _, err := f.ps.UpdateRole(admin, models.SystemRoleOwner, RoleInput{Color: ptr("#ff0000")}); !errors.Is(err, ErrPermissionDenied) {
-		t.Fatalf("expected forbidden editing Owner role, got %v", err)
-	}
+}
 
-	// The owner may rename and recolour it; permission bits are dropped.
-	updated, err := f.ps.UpdateRole(owner, models.SystemRoleOwner, RoleInput{
-		Name: ptr("Captain"), Color: ptr("#ffaa00"), Permissions: ptr(uint64(permissions.ManageRooms)),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updated.Name != "Captain" || updated.Color != "#ffaa00" || updated.Permissions != 0 || updated.DenyPermissions != 0 {
-		t.Fatalf("unexpected Owner role after update: %+v", updated)
-	}
-	if _, err := f.ps.UpdateRole(owner, models.SystemRoleOwner, RoleInput{Color: ptr("red")}); !errors.Is(err, ErrRBACInvalid) {
-		t.Fatalf("expected invalid colour rejected, got %v", err)
-	}
-
-	// Persisted across reloads.
-	if err := f.ps.LoadFromDB(); err != nil {
-		t.Fatal(err)
-	}
-	if r := f.ps.Roles()[0]; r.Name != "Captain" || r.Color != "#ffaa00" {
-		t.Fatalf("Owner role not persisted: %+v", r)
-	}
-
-	// Not assignable, deletable, reorderable, or usable in overwrites.
-	if _, err := f.ps.SetUserRoles(owner, admin.UserID, []string{models.SystemRoleOwner}); !errors.Is(err, ErrRBACInvalid) {
-		t.Fatalf("expected Owner role unassignable, got %v", err)
-	}
-	if err := f.ps.DeleteRole(owner, models.SystemRoleOwner); !errors.Is(err, ErrRBACInvalid) {
-		t.Fatalf("expected Owner role undeletable, got %v", err)
-	}
-	if err := f.ps.ReorderRoles(owner, map[string]int{models.SystemRoleOwner: 1}); !errors.Is(err, ErrRBACInvalid) {
-		t.Fatalf("expected Owner role not reorderable, got %v", err)
-	}
-	if _, err := f.ps.SetOverwrite(owner, models.PermissionOverwrite{TargetType: models.OverwriteTargetRoom, TargetID: room.ID,
-		SubjectType: models.OverwriteSubjectRole, SubjectID: models.SystemRoleOwner, Allow: uint64(permissions.ViewRoom)}); !errors.Is(err, ErrRBACInvalid) {
-		t.Fatalf("expected Owner role overwrite rejected, got %v", err)
+// Migration 78: the super admin account becomes an ordinary Moderator.
+func TestMigrationRetiresSuperAdminUser(t *testing.T) {
+	const ownerID = "qkUrdzLDoqslx8EEy2cM7Q=="
+	for name, tc := range map[string]struct{ prepare, wantName string }{
+		"untouched": {"", "Moderator"},
+		"renamed":   {`UPDATE roles SET name = 'Crew' WHERE id = 'admin'`, "Crew"},
+		"deleted":   {`DELETE FROM roles WHERE id = 'admin'`, "Moderator"},
+		"denied":    {fmt.Sprintf(`UPDATE roles SET deny_permissions = %d WHERE id = 'admin'`, permissions.ManageRoles), "Moderator"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newPermFixture(t, func(db *storage.DB) {
+				if err := storage.RunMigrationsUpTo(db, 77); err != nil {
+					t.Fatal(err)
+				}
+				for _, stmt := range []string{
+					`INSERT INTO users (id, nickname, created_at, last_seen, auth_provider, is_guest, role) VALUES
+						('` + ownerID + `', 'owner', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'discord', 0, 'super_admin')`,
+					`INSERT INTO user_color_roles (user_id, role_id) VALUES ('` + ownerID + `', 'owner')`,
+					tc.prepare,
+				} {
+					if _, err := db.Exec(stmt); err != nil {
+						t.Fatal(err)
+					}
+				}
+			})
+			sub := f.ps.SubjectByID(ownerID)
+			perms := f.ps.ServerPerms(sub)
+			if !perms.Has(permissions.DefaultAdmin|permissions.ModeratorExtra) || perms.Has(permissions.Administrator) {
+				t.Errorf("perms = %b", perms)
+			}
+			if u, _ := f.users.GetByID(ownerID); u.Role != models.RoleUser {
+				t.Errorf("account role = %q", u.Role)
+			}
+			if len(f.ps.ColorRoles()) != 0 {
+				t.Error("the pick of the Owner role is still stored")
+			}
+			for _, r := range f.ps.Roles() {
+				if r.ID == "owner" {
+					t.Error("the Owner role is still there")
+				}
+				if r.ID == "admin" && (r.Name != tc.wantName || r.DenyPermissions != 0) {
+					t.Errorf("role = %+v", r)
+				}
+			}
+		})
 	}
 }
 
@@ -394,7 +433,7 @@ func TestMigrationGrantsSoundboardPermissionsToExistingRoles(t *testing.T) {
 
 func TestMePrivateRooms(t *testing.T) {
 	f := newPermFixture(t, nil)
-	owner := f.user(t, "qkUrdzLDoqslx8EEy2cM7Q==", models.RoleSuperAdmin, false)
+	owner := f.administrator(t, "qkUrdzLDoqslx8EEy2cM7Q==")
 	user := f.user(t, "Zm9vYmFyYmF6cXV4MTIzNA==", models.RoleUser, false)
 	general := f.cats.GetGeneralCategoryID()
 	vip, err := f.cats.CreateCategory("vip")

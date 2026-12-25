@@ -18,7 +18,7 @@ const proxyTestTimeout = 10 * time.Second
 // defaultProxyTestURL is checked when the admin gives no URL.
 const defaultProxyTestURL = "https://www.youtube.com/"
 
-// OutboundProxyHandler serves the super admin Network tab: the proxy for
+// OutboundProxyHandler serves the superadmin Network tab: the proxy for
 // the server's calls to the internet (outbound.Proxy).
 type OutboundProxyHandler struct {
 	proxy *outbound.Proxy
@@ -28,7 +28,7 @@ func NewOutboundProxyHandler(proxy *outbound.Proxy) *OutboundProxyHandler {
 	return &OutboundProxyHandler{proxy: proxy}
 }
 
-// OutboundProxyResponse is the body of GET/PUT /api/admin/outbound-proxy.
+// OutboundProxyResponse is the body of GET/PUT /api/superadmin/outbound-proxy.
 // The password is masked ("xxxxx"); sending the masked URL back keeps it.
 type OutboundProxyResponse struct {
 	ProxyURL string `json:"proxy_url"`
@@ -38,13 +38,13 @@ type outboundProxyRequest struct {
 	ProxyURL string `json:"proxy_url"`
 }
 
-// Get handles GET /api/admin/outbound-proxy.
+// Get handles GET /api/superadmin/outbound-proxy.
 func (h *OutboundProxyHandler) Get(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	writeJSON(w, OutboundProxyResponse{ProxyURL: h.proxy.Redacted()})
 }
 
-// Update handles PUT /api/admin/outbound-proxy ("" = direct connections).
+// Update handles PUT /api/superadmin/outbound-proxy ("" = direct connections).
 func (h *OutboundProxyHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var req outboundProxyRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
@@ -75,7 +75,7 @@ type OutboundProxyTestResponse struct {
 	Error     string `json:"error,omitempty"`
 }
 
-// Test handles POST /api/admin/outbound-proxy/test: fetches a URL through
+// Test handles POST /api/superadmin/outbound-proxy/test: fetches a URL through
 // the given proxy, so the admin can check it before saving.
 func (h *OutboundProxyHandler) Test(w http.ResponseWriter, r *http.Request) {
 	var req outboundProxyTestRequest

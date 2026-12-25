@@ -1,81 +1,76 @@
-import { ref, onUnmounted } from "vue"
+import { computed, onUnmounted, ref } from "vue"
 import type { ClientStatsBatch, StatsStatus } from "@/types"
-import { apiService } from "@/services/api"
+import { superadminApi, type StatsRoom } from "@/services/superadminApi"
 
+const POLL_INTERVAL_MS = 2000
+
+/** Live connection stats of one room, polled while collection is on. */
 export function useAdminStats() {
-  const rooms = ref<{ id: string; name: string; user_count: number }[]>([])
-  const activeRoomId = ref<string | null>(null)
-  const statsEnabled = ref(false)
+  const rooms = ref<StatsRoom[]>([])
+  const activeRoomId = ref("")
   const statsStatuses = ref<StatsStatus[]>([])
   const reports = ref<Record<string, ClientStatsBatch>>({})
-  const loading = ref(false)
   const toggling = ref(false)
+  let timer: ReturnType<typeof setTimeout> | null = null
+  /** Bumped to drop the answer of a poll that was replaced meanwhile. */
+  let generation = 0
 
-  const loadRooms = async () => {
+  const isRoomEnabled = (roomId: string) =>
+    statsStatuses.value.some((s) => s.room_id === roomId && s.enabled)
+  const statsEnabled = computed(() => isRoomEnabled(activeRoomId.value))
+  const enabledRoomsCount = computed(() => statsStatuses.value.filter((s) => s.enabled).length)
+
+  async function load() {
     try {
-      const allRooms = await apiService.getRooms()
-      rooms.value = allRooms.map((r) => ({
-        id: r.id,
-        name: r.name,
-        user_count: r.user_count,
-      }))
+      const [roomList, statuses] = await Promise.all([
+        superadminApi.getStatsRooms(),
+        superadminApi.getStatsStatus(),
+      ])
+      rooms.value = roomList
+      statsStatuses.value = statuses
     } catch (error) {
-      console.error("Failed to load rooms:", error)
+      console.error("Failed to load stats rooms:", error)
     }
   }
 
-  const loadStatsStatus = async () => {
+  function stop() {
+    generation++
+    if (timer) clearTimeout(timer)
+    timer = null
+  }
+
+  async function poll(current: number) {
     try {
-      statsStatuses.value = await apiService.getStatsStatus()
+      const stats = await superadminApi.getRoomStats(activeRoomId.value)
+      if (current !== generation) return
+      reports.value = stats.reports ?? {}
     } catch (error) {
-      console.error("Failed to load stats status:", error)
+      console.error("Failed to load room stats:", error)
     }
+    // Asked again only after the answer, so a slow server is never flooded.
+    if (current === generation) timer = setTimeout(() => void poll(current), POLL_INTERVAL_MS)
   }
 
-  const isRoomEnabled = (roomId: string): boolean => {
-    return statsStatuses.value.some((s) => s.room_id === roomId && s.enabled)
-  }
-
-  const selectRoom = async (roomId: string) => {
-    // Unsubscribe from previous room
-    if (activeRoomId.value && activeRoomId.value !== roomId) {
-      try {
-        await apiService.unsubscribeRoomStats(activeRoomId.value)
-      } catch {
-        // Ignore errors on unsubscribe
-      }
-    }
-
-    activeRoomId.value = roomId
+  function restart() {
+    stop()
     reports.value = {}
-    statsEnabled.value = isRoomEnabled(roomId)
-
-    if (statsEnabled.value) {
-      try {
-        await apiService.subscribeRoomStats(roomId)
-      } catch (error) {
-        console.error("Failed to subscribe to room stats:", error)
-      }
-    }
+    if (statsEnabled.value) void poll(generation)
   }
 
-  const toggleStats = async (roomId: string) => {
+  function selectRoom(roomId: string) {
+    activeRoomId.value = roomId
+    restart()
+  }
+
+  async function toggleStats() {
+    const roomId = activeRoomId.value
+    if (!roomId) return
     toggling.value = true
     try {
-      const statuses = await apiService.getStatsStatus()
-      const currentlyEnabled = statuses.some((s) => s.room_id === roomId && s.enabled)
-
-      if (currentlyEnabled) {
-        await apiService.disableRoomStats(roomId)
-        await apiService.unsubscribeRoomStats(roomId)
-        statsEnabled.value = false
-        reports.value = {}
-      } else {
-        await apiService.enableRoomStats(roomId)
-        await apiService.subscribeRoomStats(roomId)
-        statsEnabled.value = true
-      }
-      await loadStatsStatus()
+      if (statsEnabled.value) await superadminApi.disableRoomStats(roomId)
+      else await superadminApi.enableRoomStats(roomId)
+      statsStatuses.value = await superadminApi.getStatsStatus()
+      restart()
     } catch (error) {
       console.error("Failed to toggle stats:", error)
     } finally {
@@ -83,35 +78,20 @@ export function useAdminStats() {
     }
   }
 
-  const getReporterIds = (): string[] => {
-    return Object.keys(reports.value)
-  }
+  const getLatestRtt = (reporterId: string): number => reports.value[reporterId]?.rtt ?? 0
 
-  const getLatestRtt = (reporterId: string): number => {
-    const batch = reports.value[reporterId]
-    return batch?.rtt ?? 0
-  }
-
-  onUnmounted(() => {
-    if (activeRoomId.value) {
-      apiService.unsubscribeRoomStats(activeRoomId.value).catch(() => {})
-    }
-  })
+  onUnmounted(stop)
 
   return {
     rooms,
     activeRoomId,
     statsEnabled,
-    statsStatuses,
+    enabledRoomsCount,
     reports,
-    loading,
     toggling,
-    loadRooms,
-    loadStatsStatus,
-    isRoomEnabled,
+    load,
     selectRoom,
     toggleStats,
-    getReporterIds,
     getLatestRtt,
   }
 }

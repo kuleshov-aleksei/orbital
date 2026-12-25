@@ -4,7 +4,7 @@
       class="absolute left-1/2 top-1/2 h-[150cqh] w-[150cqh] -translate-x-1/2 -translate-y-1/2 opacity-15" />
     <SlideFrame :active="active">
       <div class="mx-auto flex max-h-full w-full max-w-[56rem] flex-col items-center text-center">
-        <!-- Written by the server owner in the admin panel. Always plain text. -->
+        <!-- Written in the superadmin console. Always plain text. -->
         <div
           v-if="view.outro_message"
           class="message"

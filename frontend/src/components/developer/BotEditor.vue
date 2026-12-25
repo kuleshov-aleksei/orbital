@@ -56,7 +56,7 @@
     </div>
 
     <p class="text-xs text-theme-text-muted">
-      Every bot is reviewed by the server owner before it can connect. Removing a permission applies
+      Every bot is reviewed by the superadmin before it can connect. Removing a permission applies
       at once; adding one waits for review again.
     </p>
     <BotAccessPicker

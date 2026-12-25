@@ -2,16 +2,17 @@
 // Run through `make e2e-textchat` (scripts/e2e-textchat.sh), which starts a
 // throwaway backend with its own database and index and cleans up after.
 //
-// Usage: node scripts/e2e-textchat.mjs <base-url> <sqlite-db-path>
-// The database is needed to promote the "owner" user to super admin.
-import { execFileSync } from "node:child_process"
+// Usage: SUPERADMIN_KEY=... node scripts/e2e-textchat.mjs <base-url>
+// The key gives the "owner" user an Administrator role.
 import { readFileSync } from "node:fs"
+import { grantAdministrator, superadmin } from "./lib-superadmin.mjs"
 
-const [BASE, DB] = process.argv.slice(2)
-if (!BASE || !DB) {
-  console.error("usage: node scripts/e2e-textchat.mjs <base-url> <sqlite-db-path>")
+const [BASE] = process.argv.slice(2)
+if (!BASE) {
+  console.error("usage: SUPERADMIN_KEY=... node scripts/e2e-textchat.mjs <base-url>")
   process.exit(2)
 }
+const sudo = superadmin(BASE)
 const WS_BASE = BASE.replace(/^http/, "ws")
 const PASSWORD = "e2e-password-123"
 
@@ -47,11 +48,9 @@ async function user(nickname) {
     nickname,
     password: PASSWORD,
   })
-  if (nickname === "owner") {
-    execFileSync("sqlite3", [DB, "UPDATE users SET role='super_admin' WHERE nickname='owner'"])
-  }
   const r = await api("POST", "/api/auth/login", null, { login: nickname, password: PASSWORD })
   if (!r.json?.token) throw new Error(`login ${nickname} failed: ${r.status} ${r.text}`)
+  if (nickname === "owner") await grantAdministrator(sudo, r.json.user.id)
   return { token: r.json.token, id: r.json.user.id }
 }
 
@@ -258,16 +257,19 @@ async function contentSearchChecks() {
   const retried = await api("POST", `/api/attachments/${file}/content/retry`, alice.token)
   check("content view: uploader can retry", retried.status === 202, String(retried.status))
 
-  // Admin panel "Search indexing" (GET /api/admin/attachments/extraction).
-  const stats = await api("GET", "/api/admin/attachments/extraction", owner.token)
+  // Superadmin console "Search indexing".
+  const stats = await sudo("GET", "/attachments/extraction")
   check(
     "indexing status: counts the images",
     stats.status === 200 && stats.json?.enabled === true && stats.json.done + stats.json.due + stats.json.unqueued >= 1 &&
       !stats.json.paused_since && Array.isArray(stats.json.problems),
     stats.text,
   )
-  const statsDenied = await api("GET", "/api/admin/attachments/extraction", bob.token)
-  check("indexing status: super admin only", statsDenied.status === 403, String(statsDenied.status))
+  // The owner here is an Administrator: that opens no superadmin route.
+  for (const [who, u] of Object.entries({ bob, administrator: owner })) {
+    const refused = await api("GET", "/api/superadmin/attachments/extraction", u.token)
+    check(`indexing status: superadmin only (${who})`, refused.status === 401, String(refused.status))
+  }
 }
 
 // Link previews (spec §7.15): made by the backend after a send.
@@ -330,29 +332,29 @@ async function linkPreviewChecks() {
 // Outbound proxy (admin Network tab). E2E_PROXY_URL (e.g.
 // http://127.0.0.1:1081) also checks a YouTube preview through it.
 async function outboundProxyChecks() {
-  const denied = await api("PUT", "/api/admin/outbound-proxy", alice.token, {
+  const denied = await api("PUT", "/api/superadmin/outbound-proxy", alice.token, {
     proxy_url: "http://127.0.0.1:1081",
   })
-  check("proxy: non-admin rejected", denied.status === 403, String(denied.status))
-  const bad = await api("PUT", "/api/admin/outbound-proxy", owner.token, { proxy_url: "ftp://x:21" })
+  check("proxy: users rejected", denied.status === 401, String(denied.status))
+  const bad = await sudo("PUT", "/outbound-proxy", { proxy_url: "ftp://x:21" })
   check("proxy: invalid URL rejected", bad.status === 400, bad.text)
-  const masked = await api("PUT", "/api/admin/outbound-proxy", owner.token, {
+  const masked = await sudo("PUT", "/outbound-proxy", {
     proxy_url: "socks5://u:secret@127.0.0.1:1",
   })
   check("proxy: password masked", masked.json?.proxy_url === "socks5://u:xxxxx@127.0.0.1:1", masked.text)
 
   const proxyUrl = process.env.E2E_PROXY_URL
   if (!proxyUrl) {
-    await api("PUT", "/api/admin/outbound-proxy", owner.token, { proxy_url: "" })
+    await sudo("PUT", "/outbound-proxy", { proxy_url: "" })
     console.log("SKIP preview through a proxy — set E2E_PROXY_URL")
     return
   }
-  const tested = await api("POST", "/api/admin/outbound-proxy/test", owner.token, {
+  const tested = await sudo("POST", "/outbound-proxy/test", {
     proxy_url: proxyUrl,
     url: "https://www.youtube.com/",
   })
   check("proxy: test connection", tested.json?.ok === true, tested.text)
-  await api("PUT", "/api/admin/outbound-proxy", owner.token, { proxy_url: proxyUrl })
+  await sudo("PUT", "/outbound-proxy", { proxy_url: proxyUrl })
 
   wsAlice.send("text_message_send", {
     room_id: roomId,
@@ -374,7 +376,7 @@ async function outboundProxyChecks() {
     embed?.kind === "video" && !!embed.title && !!embed.image_id,
     JSON.stringify(embed),
   )
-  await api("PUT", "/api/admin/outbound-proxy", owner.token, { proxy_url: "" })
+  await sudo("PUT", "/outbound-proxy", { proxy_url: "" })
 }
 
 // Polls (docs/specs/CHAT_SYSTEM.md §7.18): per-viewer results, voters,

@@ -54,7 +54,7 @@ func publicAddr(a netip.Addr) bool {
 //     checked before each request (redirects included) and the proxy
 //     connects. The proxy resolves the name again, so a rebinding DNS server
 //     could still win that race; the proxy itself may be on a private
-//     address (it is set by a super admin).
+//     address (it is set by a superadmin).
 type Fetcher struct {
 	client *http.Client
 }

@@ -27,6 +27,7 @@ export const Permission = {
   AddReactions: 1 << 22,
   SubmitThemes: 1 << 23,
   ListenVoice: 1 << 24,
+  ManageThemes: 1 << 25,
 } as const
 
 /**
@@ -55,7 +56,8 @@ export const ROLE_ONLY_PERMISSIONS =
   Permission.UploadEmojis |
   Permission.ManageEmojis |
   Permission.SendDirectMessages |
-  Permission.SubmitThemes
+  Permission.SubmitThemes |
+  Permission.ManageThemes
 
 /** Human-readable labels and grouping for permission editors. */
 export const PERMISSION_INFO: Array<{
@@ -116,6 +118,12 @@ export const PERMISSION_INFO: Array<{
     key: "SubmitThemes",
     label: "Submit Themes",
     description: "Send themes to the gallery for review and upload theme images",
+    group: "server",
+  },
+  {
+    key: "ManageThemes",
+    label: "Manage Themes",
+    description: "Review themes submitted to the gallery and take published ones down",
     group: "server",
   },
   {
@@ -199,7 +207,7 @@ export interface Role {
   position: number
   permissions: number
   deny_permissions: number
-  system_key?: "everyone" | "guest" | "owner"
+  system_key?: "everyone" | "guest"
   /** A bot's own role: can't be deleted, renamed or assigned. */
   managed_by?: string
   created_at: string
@@ -225,7 +233,6 @@ export interface PermissionOverwrite {
 }
 
 export interface MyPermissions {
-  is_owner: boolean
   server: number
   rooms: Record<string, number>
   categories: Record<string, number>

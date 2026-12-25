@@ -253,9 +253,7 @@
                     :title="
                       r.system_key === 'guest'
                         ? 'Applied automatically to guest accounts'
-                        : r.system_key === 'owner'
-                          ? 'Server owner'
-                          : undefined
+                        : undefined
                     "
                     >{{ r.name }}</span
                   >
@@ -512,20 +510,17 @@ const presenceLabel = computed(() => PRESENCE_LABELS[status.value])
 // Assigned roles, highest first (Discord-like role list).
 const assignedRoles = computed(() => (user.value ? permissionsStore.rolesOf(user.value.id) : []))
 
-// Shown list: assigned roles plus the implicit system roles (Owner on top for
-// the super admin, Guest last for guest accounts). Those are applied
-// automatically and can't be added or removed here.
+// Shown list: assigned roles plus the implicit Guest role (last) for guest
+// accounts, which is applied automatically and can't be removed here.
 const userRoles = computed(() => (user.value ? permissionsStore.displayRolesOf(user.value.id) : []))
 
 // --- Role assignment (manage_roles; the backend enforces the hierarchy)
-const canEditRoles = computed(
-  () => !!user.value && permissionsStore.canEditRolesOf(user.value.role === "super_admin"),
-)
+const canEditRoles = computed(() => !!user.value && permissionsStore.canManageRoles)
 const addableRoles = computed(() => {
   const held = new Set(assignedRoles.value.map((r) => r.id))
-  // A bot's own role belongs to that bot only, and only the owner gives a
-  // bot another role.
-  if (user.value?.is_bot && !userStore.isSuperAdmin) return []
+  // A bot's own role belongs to that bot only, and only the
+  // superadmin gives a bot another role.
+  if (user.value?.is_bot) return []
   return permissionsStore.customRoles.filter((r) => !held.has(r.id) && !r.managed_by)
 })
 const isRolePickerOpen = ref(false)

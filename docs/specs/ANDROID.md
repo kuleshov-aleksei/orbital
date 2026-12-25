@@ -63,7 +63,7 @@ Spec: `docs/specs/CHAT_SYSTEM.md` §7.4. Web Push for browsers is in [docs/PWA.m
 
 ## App updates
 
-The app never downloads/installs updates itself; it offers the APK link (`android_url` from `/api/releases/latest`) in the system browser. A superadmin-set minimum version (Admin → App versions) blocks older apps: `X-Orbital-Client` header → 426, WS `?client=` → close 4426. Any new raw `fetch` to `/api` from the app should send the header (`services/appVersion.ts`). Details: [ANDROID_UPDATES.md](../notes/ANDROID_UPDATES.md).
+The app never downloads/installs updates itself; it offers the APK link (`android_url` from `/api/releases/latest`) in the system browser. A superadmin-set minimum version (superadmin console → App versions) blocks older apps: `X-Orbital-Client` header → 426, WS `?client=` → close 4426. Any new raw `fetch` to `/api` from the app should send the header (`services/appVersion.ts`). Details: [ANDROID_UPDATES.md](../notes/ANDROID_UPDATES.md).
 
 ## Release APK
 

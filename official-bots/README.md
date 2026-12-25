@@ -85,9 +85,9 @@ Every bot is a service in **both** `docker/docker-compose.deploy.yml` and `docke
 ## Running one
 
 1. In Orbital, Settings → Developer → New bot: the name, avatar and description users see, and the intents and permissions from the bot's README. Copy the token (shown once).
-2. In the bot's settings, set "Privacy policy link" to `https://<server>/legal/bots/<name>`, so its profile links to it. The server owner approves it in Admin → Bots, then clicks "Mark as official" so its BOT badge shows the checkmark ("Official Orbital Bot"). Until approval the gateway refuses it (`4002`) and the bot idles. Transferring the bot to another owner removes the mark.
+2. In the bot's settings, set "Privacy policy link" to `https://<server>/legal/bots/<name>`, so its profile links to it. The superadmin approves it in the console (`/superadmin` → Bots), then clicks "Mark as official" so its BOT badge shows the checkmark ("Official Orbital Bot"). Until approval the gateway refuses it (`4002`) and the bot idles. Transferring the bot to another owner removes the mark.
 3. Put the token in `.env` as `<NAME>_BOT_TOKEN` (production: `/opt/orbital/.env`), then `docker compose up -d bot-<name>` (dev: `make bots-up`, with `make dev` running).
 
-A bot with a helper service (the music bot's NodeLink) gets the same hardening for the helper, and in production a compose profile, so the server owner opts in (`COMPOSE_PROFILES=music`). In dev the helper has a network of its own, shared only with the bot. In production NodeLink runs on another host (`docker/docker-compose.nodelink.yml`), so it is the one service here with a published port: on a private address only.
+A bot with a helper service (the music bot's NodeLink) gets the same hardening for the helper, and in production a compose profile, so the operator opts in (`COMPOSE_PROFILES=music`). In dev the helper has a network of its own, shared only with the bot. In production NodeLink runs on another host (`docker/docker-compose.nodelink.yml`), so it is the one service here with a published port: on a private address only.
 
 Tests: `make test-official-bots`. Lint: `make lint` (or `make lint-official-bots`).

@@ -19,6 +19,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 	"github.com/kuleshov-aleksei/orbital/internal/storage"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
@@ -70,7 +71,7 @@ func newRBACFixture(t *testing.T) *rbacFixture {
 	for _, u := range []struct {
 		id, role string
 		guest    bool
-	}{{"owner", models.RoleSuperAdmin, false}, {"mod", models.RoleUser, false}, {"user", models.RoleUser, false}, {"guest", models.RoleGuest, true}} {
+	}{{"owner", models.RoleUser, false}, {"mod", models.RoleUser, false}, {"user", models.RoleUser, false}, {"guest", models.RoleGuest, true}} {
 		user := &models.User{ID: u.id, Nickname: u.id, OriginalNickname: u.id, CreatedAt: time.Now(), LastSeen: time.Now(),
 			AuthProvider: models.AuthProviderPassword, IsGuest: u.guest, Role: u.role}
 		if err := f.users.Create(user); err != nil {
@@ -78,7 +79,7 @@ func newRBACFixture(t *testing.T) *rbacFixture {
 		}
 		f.claims[u.id] = service.ClaimsFromUser(user)
 	}
-	f.ownerSub = service.SubjectFromClaims(f.claims["owner"])
+	f.ownerSub = servicetest.GrantAdministrator(t, f.ps, "owner")
 
 	general := f.cats.GetGeneralCategoryID()
 	if f.open, err = f.rooms.CreateRoom("open", general, 5, "voice"); err != nil {

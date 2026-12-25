@@ -44,6 +44,9 @@ for port in "$SEED_BACKEND_PORT" "$SEED_FRONT_PORT"; do
   fi
 done
 
+# Used by the seed and to open the console at /superadmin.
+export SUPERADMIN_KEY="orbsa_demo_$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/orbital-screenshots.XXXXXX")"
 SERVER_PID=""
 FRONTEND_PID=""
@@ -155,7 +158,8 @@ fi
 cat <<EOF
 
 Demo server is up: $FRONTEND_URL
-  Sign in as AdminUser (owner) or user1..7@test.com, password P@ssword123.
+  Sign in as AdminUser (Administrator) or user1..7@test.com, password P@ssword123.
+  Superadmin console: $FRONTEND_URL/superadmin, key $SUPERADMIN_KEY
   Voice screenshots (needs LiveKit):
     cd frontend && SEED_BACKEND_URL=$BACKEND_URL SEED_FRONTEND_URL=$FRONTEND_URL \\
       pnpm exec playwright test -c playwright.config.screenshots.ts join-rooms-screenshots

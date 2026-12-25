@@ -68,9 +68,16 @@ const router = createRouter({
       path: "/admin",
       name: "admin",
       component: () => import("@/views/AdminPanel.vue"),
-      // Owner, or anyone with a permission managed there (roles / shared audio).
+      // Anyone with a permission managed there (roles, shared content).
       // The backend authorizes every admin API call independently.
       meta: { requiresAdminPanel: true },
+    },
+    {
+      // Runs the instance; opened by the superadmin key, not by an account.
+      // Linked from nowhere in the app.
+      path: "/superadmin",
+      name: "superadmin",
+      component: () => import("@/views/SuperadminConsole.vue"),
     },
     {
       // Storage page for text channel attachments; opened in its own tab.
@@ -108,20 +115,19 @@ router.beforeEach(async (to, _from, next) => {
       next("/")
       return
     }
-    if (!userStore.isSuperAdmin) {
-      const permissionsStore = usePermissionsStore()
-      if (!permissionsStore.loaded) {
-        await permissionsStore.loadMine()
-      }
-      if (
-        !permissionsStore.can(Permission.ManageRoles) &&
-        !permissionsStore.can(Permission.ManageAudio) &&
-        !permissionsStore.can(Permission.ManageSoundboard) &&
-        !permissionsStore.can(Permission.ManageEmojis)
-      ) {
-        next("/")
-        return
-      }
+    const permissionsStore = usePermissionsStore()
+    if (!permissionsStore.loaded) {
+      await permissionsStore.loadMine()
+    }
+    if (
+      !permissionsStore.can(Permission.ManageRoles) &&
+      !permissionsStore.can(Permission.ManageAudio) &&
+      !permissionsStore.can(Permission.ManageSoundboard) &&
+      !permissionsStore.can(Permission.ManageEmojis) &&
+      !permissionsStore.can(Permission.ManageThemes)
+    ) {
+      next("/")
+      return
     }
   }
 

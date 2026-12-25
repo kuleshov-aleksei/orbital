@@ -121,7 +121,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
-import { apiService } from "@/services/api"
+import { superadminApi } from "@/services/superadminApi"
 import {
   PhArrowsClockwise,
   PhCheckCircle,
@@ -141,7 +141,7 @@ const loadReport = async () => {
   error.value = ""
 
   try {
-    report.value = await apiService.getSecuritySelfCheck()
+    report.value = await superadminApi.getSecuritySelfCheck()
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to run the security self-check."
   } finally {

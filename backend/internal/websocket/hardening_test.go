@@ -166,32 +166,24 @@ func TestDecodeStatsBatchAcceptsSmallPayload(t *testing.T) {
 	}
 }
 
-func TestSubscribeAdminByUserIDSubscribesEveryConnection(t *testing.T) {
-	// NewHub starts the ping monitor goroutine; a zero interval panics in NewTicker
+func TestRoomStatsReturnsACopyOfTheLatestReports(t *testing.T) {
+	const roomID, userID = "20261110145113MiTbtB", "qkUrdzLDoqslx8EEy2cM7Q=="
 	hub := NewHub(nil, nil, nil, nil, nil, &config.Config{WebSocket: config.WebSocketConfig{
 		PingTimeout:       30 * time.Second,
 		PingCheckInterval: time.Hour,
 	}})
-	// One tab = global connection + room connection, plus another unrelated user
-	global := &Client{hub: hub, send: make(chan []byte, 4), userID: "admin"}
-	room := &Client{hub: hub, send: make(chan []byte, 4), userID: "admin", roomID: "room-1"}
-	other := &Client{hub: hub, send: make(chan []byte, 4), userID: "someone-else"}
-	for _, c := range []*Client{global, room, other} {
-		hub.clients[c] = true
-	}
+	hub.statsRoomData[roomID] = map[string]models.ClientStatsBatch{userID: {RoomID: roomID, ReporterID: userID}}
 
-	hub.SubscribeAdminByUserID("admin", "room-1")
-	subs := hub.statsAdminSubs["room-1"]
-	if !subs[global] || !subs[room] {
-		t.Fatalf("expected both admin connections subscribed, got %v", subs)
+	got := hub.RoomStats(roomID)
+	if got.RoomID != roomID || got.Reports[userID].ReporterID != userID {
+		t.Fatalf("stats = %+v", got)
 	}
-	if subs[other] {
-		t.Fatal("unrelated user must not be subscribed")
+	delete(got.Reports, userID)
+	if len(hub.statsRoomData[roomID]) != 1 {
+		t.Fatal("the caller shares the hub's map")
 	}
-
-	hub.UnsubscribeAdminByUserID("admin", "room-1")
-	if _, ok := hub.statsAdminSubs["room-1"]; ok {
-		t.Fatal("expected all admin connections unsubscribed")
+	if other := hub.RoomStats("20261110145113Other0"); len(other.Reports) != 0 {
+		t.Fatalf("unknown room: %+v", other)
 	}
 }
 

@@ -1,11 +1,4 @@
-import type {
-  AvailableBotCommand,
-  Bot,
-  BotInput,
-  BotProfile,
-  BotReviewInput,
-  BotWithToken,
-} from "@/types/bots"
+import type { AvailableBotCommand, Bot, BotInput, BotProfile, BotWithToken } from "@/types/bots"
 import {
   Room,
   User,
@@ -16,7 +9,6 @@ import {
   RenameCategoryData,
   DeleteCategoryData,
   PublicUser,
-  DebugLog,
   AudioFile,
   SoundboardSound,
   CustomEmojiDto,
@@ -25,9 +17,6 @@ import {
   BadgeDto,
   BadgeAssignmentsDto,
   UserBadgeDto,
-  StatsStatus,
-  AnalyticsReport,
-  SecuritySelfCheckReport,
 } from "@/types"
 import type {
   TextHistoryCursor,
@@ -65,7 +54,7 @@ import { isCapacitor } from "./platform"
 import { CLIENT_HEADER, clientId, notifyClientOutdated } from "./appVersion"
 import type { ThemeDefinition } from "./theme/types"
 
-const API_BASE = typeof __BACKEND_URL__ !== "undefined" ? `${__BACKEND_URL__}/api` : "/api"
+export const API_BASE = typeof __BACKEND_URL__ !== "undefined" ? `${__BACKEND_URL__}/api` : "/api"
 
 export const BACKEND_BASE = typeof __BACKEND_URL__ !== "undefined" ? __BACKEND_URL__ : ""
 
@@ -172,13 +161,13 @@ export function setOnNetworkStatus(handler: NetworkStatusHandler | null) {
 
 // Requests (except uploads) give up after this long, so a dead mobile link
 // can't hold a spinner or a join flow forever.
-const REQUEST_TIMEOUT_MS = 15_000
+export const REQUEST_TIMEOUT_MS = 15_000
 
 /**
  * The caller's signal plus a deadline. Hand-rolled instead of AbortSignal.any /
  * AbortSignal.timeout, which older Android WebViews lack.
  */
-function withTimeout(callerSignal: AbortSignal | undefined, ms: number): AbortSignal {
+export function withTimeout(callerSignal: AbortSignal | undefined, ms: number): AbortSignal {
   const controller = new AbortController()
   const timer = setTimeout(() => {
     controller.abort(new DOMException("Request timed out", "TimeoutError"))
@@ -520,14 +509,14 @@ export interface LatestRelease {
   android_ota_manifest_url?: string
 }
 
-// Minimum app versions (superadmin, Admin → App versions).
+// Minimum app versions (superadmin console, App versions).
 export interface ClientVersions {
   android_min_version: string
   /** Newest published release; "" when the update feed can't be reached. */
   latest_version: string
 }
 
-/** Proxy for the server's calls to the internet (admin Network tab). */
+/** Proxy for the server's calls to the internet (superadmin console, Network). */
 export interface OutboundProxy {
   /** "" = direct connections. The password is masked as "xxxxx". */
   proxy_url: string
@@ -596,7 +585,7 @@ export interface ApiError extends Error {
   status?: number
 }
 
-function apiError(message: string, status: number): ApiError {
+export function apiError(message: string, status: number): ApiError {
   const error = new Error(message) as ApiError
   error.status = status
   return error
@@ -1006,64 +995,6 @@ export const apiService = {
     return apiRequest<LatestRelease>("/releases/latest")
   },
 
-  // Minimum app versions (super_admin only).
-  async getClientVersions(): Promise<ClientVersions> {
-    return apiRequest<ClientVersions>("/admin/client-versions")
-  },
-
-  async updateClientVersions(androidMinVersion: string): Promise<ClientVersions> {
-    return apiRequest<ClientVersions>("/admin/client-versions", {
-      method: "PUT",
-      body: JSON.stringify({ android_min_version: androidMinVersion }),
-    })
-  },
-
-  async getOutboundProxy(): Promise<OutboundProxy> {
-    return apiRequest<OutboundProxy>("/admin/outbound-proxy")
-  },
-
-  async updateOutboundProxy(proxyUrl: string): Promise<OutboundProxy> {
-    return apiRequest<OutboundProxy>("/admin/outbound-proxy", {
-      method: "PUT",
-      body: JSON.stringify({ proxy_url: proxyUrl }),
-    })
-  },
-
-  /** Fetches url through proxyUrl (unsaved; "" = direct) on the server. */
-  async testOutboundProxy(proxyUrl: string, url: string): Promise<OutboundProxyTestResult> {
-    return apiRequest<OutboundProxyTestResult>("/admin/outbound-proxy/test", {
-      method: "POST",
-      body: JSON.stringify({ proxy_url: proxyUrl, url }),
-    })
-  },
-
-  /** The server owner's text on the last slide of Orbital Wrapped (super_admin only). */
-  async getWrappedMessage(): Promise<{ message: string }> {
-    return apiRequest<{ message: string }>("/admin/wrapped-message")
-  },
-
-  /** An empty message removes it. */
-  async updateWrappedMessage(message: string): Promise<{ message: string }> {
-    return apiRequest<{ message: string }>("/admin/wrapped-message", {
-      method: "PUT",
-      body: JSON.stringify({ message }),
-    })
-  },
-
-  /** Sent-mail log, newest first (super_admin only). */
-  async getEmailLog(before?: number): Promise<EmailLogResponse> {
-    const query = before ? `?before=${before}` : ""
-    return apiRequest<EmailLogResponse>(`/admin/emails${query}`)
-  },
-
-  /** Sends a test email synchronously and reports the SMTP error. */
-  async sendTestEmail(to: string): Promise<TestEmailResult> {
-    return apiRequest<TestEmailResult>("/admin/emails/test", {
-      method: "POST",
-      body: JSON.stringify({ to }),
-    })
-  },
-
   /** Dev only: a test push to each of my browsers, with each push service's reply. */
   async testWebPush(): Promise<WebPushTestResult[]> {
     const res = await apiRequest<{ results: WebPushTestResult[] }>("/push/test", {
@@ -1413,15 +1344,6 @@ export const apiService = {
     return apiRequest<AuthStatus>("/auth/status")
   },
 
-  // Admin API calls
-  async getUsers(): Promise<User[]> {
-    return apiRequest<User[]>("/admin/users")
-  },
-
-  async getUserRole(userId: string): Promise<{ role: string }> {
-    return apiRequest<{ role: string }>(`/admin/users/${userId}/role`)
-  },
-
   // RBAC: permissions, roles, assignments and overwrites
   /** IDs of the users who can see a room (404 unless the caller can see it). */
   async getRoomViewers(roomId: string): Promise<{ user_ids: string[] }> {
@@ -1448,16 +1370,11 @@ export const apiService = {
     return apiRequest<Role>("/roles", { method: "POST", body: JSON.stringify(data) })
   },
 
-  async updateRole(
-    roleId: string,
-    data: { name?: string; color?: string; permissions?: number; denyPermissions?: number },
-  ): Promise<Role> {
-    const body: Record<string, unknown> = {}
-    if (data.name !== undefined) body.name = data.name
-    if (data.color !== undefined) body.color = data.color
-    if (data.permissions !== undefined) body.permissions = data.permissions
-    if (data.denyPermissions !== undefined) body.deny_permissions = data.denyPermissions
-    return apiRequest<Role>(`/roles/${roleId}`, { method: "PUT", body: JSON.stringify(body) })
+  async updateRole(roleId: string, data: RoleUpdate): Promise<Role> {
+    return apiRequest<Role>(`/roles/${roleId}`, {
+      method: "PUT",
+      body: JSON.stringify(roleUpdateBody(data)),
+    })
   },
 
   async deleteRole(roleId: string): Promise<{ status: string }> {
@@ -1525,21 +1442,6 @@ export const apiService = {
       method: "PUT",
       body: JSON.stringify({ permissions_synced: permissionsSynced }),
     })
-  },
-
-  async deleteUser(userId: string): Promise<{ status: string; message: string }> {
-    return apiRequest<{ status: string; message: string }>(`/admin/users/${userId}`, {
-      method: "DELETE",
-    })
-  },
-
-  async deleteAllGuests(): Promise<{ status: string; message: string; deleted_count: number }> {
-    return apiRequest<{ status: string; message: string; deleted_count: number }>(
-      `/admin/users/guests`,
-      {
-        method: "DELETE",
-      },
-    )
   },
 
   // Get all users (public information only)
@@ -1665,20 +1567,6 @@ export const apiService = {
         logs: logs,
         system_info: systemInfo ?? "",
       }),
-    })
-  },
-
-  async getLogs(): Promise<DebugLog[]> {
-    return apiRequest<DebugLog[]>("/admin/logs")
-  },
-
-  async getLog(logId: number): Promise<{ log: DebugLog; content: string }> {
-    return apiRequest<{ log: DebugLog; content: string }>(`/admin/logs/${logId}`)
-  },
-
-  async deleteLog(logId: number): Promise<{ status: string; message: string }> {
-    return apiRequest<{ status: string; message: string }>(`/admin/logs/${logId}`, {
-      method: "DELETE",
     })
   },
 
@@ -1823,52 +1711,13 @@ export const apiService = {
   },
 
   // Badge API calls (the library and assignments are readable by every
-  // signed-in user; mutations require the super admin)
+  // signed-in user; the superadmin console edits them)
   async getBadges(): Promise<BadgeDto[]> {
     return apiRequest<BadgeDto[]>("/badges")
   },
 
   async getBadgeAssignments(): Promise<BadgeAssignmentsDto> {
     return apiRequest<BadgeAssignmentsDto>("/badges/assignments")
-  },
-
-  async uploadBadge(input: { file: File; name: string; description: string }): Promise<BadgeDto> {
-    const form = new FormData()
-    form.append("image", input.file)
-    form.append("name", input.name)
-    form.append("description", input.description)
-    return apiRequest<BadgeDto>("/admin/badges", { method: "POST", body: form })
-  },
-
-  async updateBadge(id: string, patch: { name?: string; description?: string }): Promise<BadgeDto> {
-    return apiRequest<BadgeDto>(`/admin/badges/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
-    })
-  },
-
-  async replaceBadgeImage(id: string, file: File): Promise<BadgeDto> {
-    const form = new FormData()
-    form.append("image", file)
-    return apiRequest<BadgeDto>(`/admin/badges/${id}/image`, { method: "PUT", body: form })
-  },
-
-  async deleteBadge(id: string): Promise<void> {
-    await apiRequest<{ status: string }>(`/admin/badges/${id}`, { method: "DELETE" })
-  },
-
-  /** Replaces one user's whole badge set (super admin only). */
-  async setUserBadges(
-    userId: string,
-    badgeIds: string[],
-  ): Promise<{ user_id: string; badges: UserBadgeDto[] }> {
-    return apiRequest<{ user_id: string; badges: UserBadgeDto[] }>(
-      `/admin/users/${userId}/badges`,
-      {
-        method: "PUT",
-        body: JSON.stringify({ badge_ids: badgeIds }),
-      },
-    )
   },
 
   getBadgeImageUrl(badge: BadgeDto): string {
@@ -1910,62 +1759,6 @@ export const apiService = {
       return `${API_BASE}${sound.audio_url.slice("/api".length)}`
     }
     return `${API_BASE}/soundboard/${sound.id}/audio`
-  },
-
-  // ===== Remote Stats Collection API (super_admin only) =====
-  async enableRoomStats(roomId: string): Promise<{ status: string; message: string }> {
-    return apiRequest<{ status: string; message: string }>(`/admin/stats/rooms/${roomId}/enable`, {
-      method: "POST",
-    })
-  },
-
-  async disableRoomStats(roomId: string): Promise<{ status: string; message: string }> {
-    return apiRequest<{ status: string; message: string }>(`/admin/stats/rooms/${roomId}/disable`, {
-      method: "POST",
-    })
-  },
-
-  async subscribeRoomStats(roomId: string): Promise<{ status: string; message: string }> {
-    return apiRequest<{ status: string; message: string }>(
-      `/admin/stats/rooms/${roomId}/subscribe`,
-      {
-        method: "POST",
-      },
-    )
-  },
-
-  async unsubscribeRoomStats(roomId: string): Promise<{ status: string; message: string }> {
-    return apiRequest<{ status: string; message: string }>(
-      `/admin/stats/rooms/${roomId}/unsubscribe`,
-      {
-        method: "POST",
-      },
-    )
-  },
-
-  async getStatsStatus(): Promise<StatsStatus[]> {
-    return apiRequest<StatsStatus[]>("/admin/stats/status")
-  },
-
-  // ===== Usage Analytics API (super_admin only) =====
-  async getAnalyticsReport(): Promise<AnalyticsReport> {
-    return apiRequest<AnalyticsReport>("/admin/analytics/report")
-  },
-
-  // ===== Search indexing of attachments (super_admin only) =====
-  async getExtractionStatus(): Promise<ExtractionStatus> {
-    return apiRequest<ExtractionStatus>("/admin/attachments/extraction")
-  },
-
-  async retryFailedExtractions(): Promise<{ requeued: number }> {
-    return apiRequest<{ requeued: number }>("/admin/attachments/extraction/retry-failed", {
-      method: "POST",
-    })
-  },
-
-  // ===== Security self-check API (super_admin only) =====
-  async getSecuritySelfCheck(): Promise<SecuritySelfCheckReport> {
-    return apiRequest<SecuritySelfCheckReport>("/admin/self-check")
   },
 
   // ===== Themes (docs/specs/THEMES.md "Sharing") =====
@@ -2018,7 +1811,7 @@ export const apiService = {
     })
   },
 
-  // Review (super_admin only)
+  // Review (manage_themes)
   async getPendingThemes(): Promise<ServerTheme[]> {
     return (await apiRequest<{ themes: ServerTheme[] }>("/admin/themes")).themes
   },
@@ -2107,34 +1900,23 @@ export const apiService = {
   async getBotProfile(id: string): Promise<BotProfile> {
     return apiRequest<BotProfile>(`/bots/${encodeURIComponent(id)}/profile`)
   },
+}
 
-  // Bots: review (super_admin only)
-  async listAllBots(): Promise<Bot[]> {
-    return (await apiRequest<{ bots: Bot[] | null }>("/admin/bots")).bots ?? []
-  },
+export interface RoleUpdate {
+  name?: string
+  color?: string
+  permissions?: number
+  denyPermissions?: number
+}
 
-  async reviewBot(
-    id: string,
-    action: "approve" | "reject" | "suspend" | "unsuspend" | "official" | "unofficial",
-    review: BotReviewInput = {},
-  ): Promise<Bot> {
-    return apiRequest<Bot>(`/admin/bots/${encodeURIComponent(id)}/${action}`, {
-      method: "POST",
-      body: JSON.stringify(review),
-    })
-  },
-
-  /** Sets an approved bot's permissions and intents directly. */
-  async setBotAccess(id: string, review: BotReviewInput): Promise<Bot> {
-    return apiRequest<Bot>(`/admin/bots/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      body: JSON.stringify(review),
-    })
-  },
-
-  async adminDeleteBot(id: string): Promise<void> {
-    await apiRequest<void>(`/admin/bots/${encodeURIComponent(id)}`, { method: "DELETE" })
-  },
+/** RoleUpdate (camelCase) to the backend's snake_case body; unset fields stay out. */
+export function roleUpdateBody(data: RoleUpdate): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  if (data.name !== undefined) body.name = data.name
+  if (data.color !== undefined) body.color = data.color
+  if (data.permissions !== undefined) body.permissions = data.permissions
+  if (data.denyPermissions !== undefined) body.deny_permissions = data.denyPermissions
+  return body
 }
 
 /** BotInput (camelCase) to the backend's snake_case body; unset fields stay out. */
@@ -2168,7 +1950,7 @@ export interface ServerTheme {
   submitted_at: number
   /** The published version (gallery lists leave out its CSS). */
   definition?: ThemeDefinition
-  /** The version waiting for review (owner and super admin only). */
+  /** The version waiting for review (owner and reviewers only). */
   pending_definition?: ThemeDefinition
   /** Asset id → the external URL it was copied from (review only). */
   sources?: Record<string, string>

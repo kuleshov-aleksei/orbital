@@ -16,7 +16,7 @@ import (
 // A DM is a rooms row with type "dm" whose two members live here. Everything
 // keyed by room id (chat store, broadcasts, unread, push, attachments) works
 // unchanged; PermissionService gives the two members a fixed permission set
-// and everyone else nothing (Administrator and the owner included).
+// and everyone else nothing (Administrator included).
 
 var (
 	// ErrDMSelf: a user cannot message themselves.

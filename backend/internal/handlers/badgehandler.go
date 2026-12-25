@@ -18,7 +18,7 @@ type BadgeNotifier interface {
 }
 
 // BadgeHandler serves the profile badge library. Reads need an authenticated
-// user (everyone renders badges); mutations are super-admin only (the routes
+// user (everyone renders badges); mutations are superadmin only (the routes
 // live on the admin router).
 type BadgeHandler struct {
 	badges   *service.BadgeService
@@ -130,18 +130,13 @@ func badgeImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 }
 
 // UploadBadge adds a badge. Multipart fields: image, name, description.
-// POST /api/admin/badges
+// POST /api/superadmin/badges
 func (h *BadgeHandler) UploadBadge(w http.ResponseWriter, r *http.Request) {
-	sub, ok := subjectFromRequest(r)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
 	data, ok := badgeImage(w, r)
 	if !ok {
 		return
 	}
-	badge, err := h.badges.Create(sub.UserID, data, r.FormValue("name"), r.FormValue("description"))
+	badge, err := h.badges.Create(service.SuperadminActor, data, r.FormValue("name"), r.FormValue("description"))
 	if err != nil {
 		writeBadgeError(w, err)
 		return
@@ -153,7 +148,7 @@ func (h *BadgeHandler) UploadBadge(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateBadge edits a badge's name and/or description.
-// PATCH /api/admin/badges/{id}
+// PATCH /api/superadmin/badges/{id}
 func (h *BadgeHandler) UpdateBadge(w http.ResponseWriter, r *http.Request) {
 	var req models.UpdateBadgeRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
@@ -171,7 +166,7 @@ func (h *BadgeHandler) UpdateBadge(w http.ResponseWriter, r *http.Request) {
 }
 
 // ReplaceBadgeImage swaps a badge's image. Multipart field: image.
-// PUT /api/admin/badges/{id}/image
+// PUT /api/superadmin/badges/{id}/image
 func (h *BadgeHandler) ReplaceBadgeImage(w http.ResponseWriter, r *http.Request) {
 	data, ok := badgeImage(w, r)
 	if !ok {
@@ -188,7 +183,7 @@ func (h *BadgeHandler) ReplaceBadgeImage(w http.ResponseWriter, r *http.Request)
 }
 
 // DeleteBadge removes a badge and every assignment of it.
-// DELETE /api/admin/badges/{id}
+// DELETE /api/superadmin/badges/{id}
 func (h *BadgeHandler) DeleteBadge(w http.ResponseWriter, r *http.Request) {
 	if err := h.badges.Delete(mux.Vars(r)["id"]); err != nil {
 		writeBadgeError(w, err)
@@ -225,20 +220,15 @@ func (h *BadgeHandler) SetMyDisplayedBadge(w http.ResponseWriter, r *http.Reques
 }
 
 // SetUserBadges replaces one user's badge set.
-// PUT /api/admin/users/{id}/badges
+// PUT /api/superadmin/users/{id}/badges
 func (h *BadgeHandler) SetUserBadges(w http.ResponseWriter, r *http.Request) {
-	sub, ok := subjectFromRequest(r)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
 	var req models.SetUserBadgesRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 	userID := mux.Vars(r)["id"]
-	badges, err := h.badges.SetUserBadges(userID, req.BadgeIDs, sub.UserID)
+	badges, err := h.badges.SetUserBadges(userID, req.BadgeIDs, service.SuperadminActor)
 	if err != nil {
 		writeBadgeError(w, err)
 		return

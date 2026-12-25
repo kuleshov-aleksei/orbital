@@ -24,9 +24,8 @@ const (
 // owner" uses RBAC roles (see internal/permissions and PermissionService).
 // The legacy "admin" value was migrated to the "Admin" RBAC role in v34.
 const (
-	RoleGuest      = "guest"
-	RoleUser       = "user"
-	RoleSuperAdmin = "super_admin" // the single owner; bypasses all permissions
+	RoleGuest = "guest"
+	RoleUser  = "user"
 )
 
 // User represents a user in the system
@@ -52,7 +51,7 @@ type User struct {
 	// empty when the avatar is a custom upload or there is none.
 	AvatarSourceURL string `json:"-"`
 	IsGuest         bool   `json:"is_guest"`
-	Role            string `json:"role"` // guest, user, super_admin (owner)
+	Role            string `json:"role"` // guest, user
 	PasswordHash    string `json:"-"`    // Never exposed to frontend
 	TokenVersion    int64  `json:"-"`    // Bumped to revoke all issued tokens
 	// When the user accepted the Terms of Service and Privacy Policy; nil
@@ -75,7 +74,7 @@ type User struct {
 	IsOfficialBot bool `json:"is_official_bot,omitempty"`
 }
 
-// EmailLogEntry is one sent (or failed) email, as shown to super admins.
+// EmailLogEntry is one sent (or failed) email, as shown to superadmin.
 // Body never contains a live token (service/mail redacts it).
 type EmailLogEntry struct {
 	ID        int64     `json:"id"`
@@ -325,13 +324,7 @@ type NicknameChangeRequest struct {
 const (
 	SystemRoleEveryone = "everyone"
 	SystemRoleGuest    = "guest"
-	// SystemRoleOwner is held implicitly by the super admin. Only its name and
-	// colour are meaningful; the owner bypasses every permission check.
-	SystemRoleOwner = "owner"
 )
-
-// OwnerRolePosition keeps the Owner role above every custom role.
-const OwnerRolePosition = 1 << 30
 
 // Permission overwrite target/subject types
 const (
@@ -548,16 +541,6 @@ type DebugLogUploadRequest struct {
 	Version    string `json:"version"`
 	SystemInfo string `json:"system_info"`
 	Logs       string `json:"logs"`
-}
-
-// RequestLogsMessage is sent by a super admin to request logs from a target user
-type RequestLogsMessage struct {
-	TargetUserID string `json:"target_user_id"`
-}
-
-// RequestLogsCommand is sent by the server to a user whose logs were requested
-type RequestLogsCommand struct {
-	RequestID string `json:"request_id"`
 }
 
 // UpdateSoundPackRequest represents a request to update user's sound pack preference

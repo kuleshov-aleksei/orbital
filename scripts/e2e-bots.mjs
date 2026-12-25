@@ -6,18 +6,20 @@
 // Run through `make e2e-bots`, which starts a throwaway backend with its
 // own database and index and cleans up after.
 //
-// Usage: node scripts/e2e-bots.mjs <base-url> <sqlite-db-path>
-// The database is needed to promote the "owner" user to super admin.
+// Usage: SUPERADMIN_KEY=... node scripts/e2e-bots.mjs <base-url>
+// The key gives the "owner" user an Administrator role.
 // Never prints a bot token.
-import { execFileSync, spawn } from "node:child_process"
+import { spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { OrbitalBot, ApiError } from "../backend/internal/botapi/devdocs/examples/orbital-bot.mjs"
+import { grantAdministrator, superadmin } from "./lib-superadmin.mjs"
 
-const [BASE, DB] = process.argv.slice(2)
-if (!BASE || !DB) {
-  console.error("usage: node scripts/e2e-bots.mjs <base-url> <sqlite-db-path>")
+const [BASE] = process.argv.slice(2)
+if (!BASE) {
+  console.error("usage: SUPERADMIN_KEY=... node scripts/e2e-bots.mjs <base-url>")
   process.exit(2)
 }
+const sudo = superadmin(BASE)
 const WS_BASE = BASE.replace(/^http/, "ws")
 const PASSWORD = "e2e-password-123"
 
@@ -77,11 +79,9 @@ async function user(nickname) {
     password: PASSWORD,
     accepted_terms: true,
   })
-  if (nickname === "owner") {
-    execFileSync("sqlite3", [DB, "UPDATE users SET role='super_admin' WHERE nickname='owner'"])
-  }
   const r = await api("POST", "/api/auth/login", null, { login: nickname, password: PASSWORD })
   if (!r.json?.token) throw new Error(`login ${nickname} failed: ${r.status} ${r.text}`)
+  if (nickname === "owner") await grantAdministrator(sudo, r.json.user.id)
   return { token: r.json.token, id: r.json.user.id }
 }
 
@@ -183,16 +183,16 @@ try {
     )
   }
 
-  const approved = await api("POST", `/api/admin/bots/${encodeURIComponent(botId)}/approve`, owner.token, {})
-  check("review: super admin approves", approved.json?.status === "approved", approved.text)
-  const notAdmin = await api("POST", `/api/admin/bots/${encodeURIComponent(botId)}/approve`, alice.token, {})
-  check("review: members can't approve", notAdmin.status === 403, notAdmin.status)
+  const approved = await sudo("POST", `/bots/${encodeURIComponent(botId)}/approve`, {})
+  check("review: superadmin approves", approved.json?.status === "approved", approved.text)
+  const notAdmin = await api("POST", `/api/superadmin/bots/${encodeURIComponent(botId)}/approve`, owner.token, {})
+  check("review: an Administrator can't approve", notAdmin.status === 401, notAdmin.status)
   {
-    // The official mark: super admin only, carried in the member list.
-    const path = `/api/admin/bots/${encodeURIComponent(botId)}`
-    const denied = await api("POST", `${path}/official`, alice.token, {})
-    check("official: members can't mark a bot official", denied.status === 403, denied.status)
-    const marked = await api("POST", `${path}/official`, owner.token, {})
+    // The official mark: superadmin only, carried in the member list.
+    const path = `/bots/${encodeURIComponent(botId)}`
+    const denied = await api("POST", `/api/superadmin${path}/official`, alice.token, {})
+    check("official: members can't mark a bot official", denied.status === 401, denied.status)
+    const marked = await sudo("POST", `${path}/official`, {})
     const listed = await api("GET", "/api/users", alice.token)
     const entry = listed.json?.find?.((u) => u.id === botId)
     check(
@@ -200,7 +200,7 @@ try {
       marked.json?.official === true && entry?.is_official_bot === true,
       `${marked.text} ${JSON.stringify(entry)}`,
     )
-    const unmarked = await api("POST", `${path}/unofficial`, owner.token, {})
+    const unmarked = await sudo("POST", `${path}/unofficial`, {})
     check("official: the mark can be removed", unmarked.json?.official === false, unmarked.text)
   }
 
@@ -323,10 +323,10 @@ try {
   // ---- management, live permissions, events ---------------------------------
   const denied = await botRest(token, "POST", "/rooms", { name: "bot-made", type: "text" })
   check("manage: room create without manage_rooms is 403", denied.status === 403, denied.text)
-  const widened = await api("PATCH", `/api/admin/bots/${encodeURIComponent(botId)}`, owner.token, {
+  const widened = await sudo("PATCH", `/bots/${encodeURIComponent(botId)}`, {
     permissions: P.viewRoom | P.sendMessages | P.addReactions | P.manageRooms,
   })
-  check("review: super admin widens permissions", widened.status === 200, widened.text)
+  check("review: superadmin widens permissions", widened.status === 200, widened.text)
   const permEv = await waitFor(() => ev.take("bot_permissions_update", (d) => (d.permissions & P.manageRooms) !== 0))
   check("live: bot_permissions_update", !!permEv)
   const made = await botRest(token, "POST", "/rooms", { name: "bot-made", type: "text" })
@@ -348,7 +348,7 @@ try {
   const voicePath = `/rooms/${encodeURIComponent(voiceId)}/voice`
   const noConnect = await botRest(token, "POST", voicePath)
   check("voice: join without its own connect is 403 (@everyone doesn't count)", noConnect.status === 403, noConnect.text)
-  await api("PATCH", `/api/admin/bots/${encodeURIComponent(botId)}`, owner.token, {
+  await sudo("PATCH", `/bots/${encodeURIComponent(botId)}`, {
     permissions: basePerms | P.connect | P.speak,
   })
   await waitFor(() => ev.take("bot_permissions_update", (d) => (d.permissions & P.connect) !== 0))
@@ -378,12 +378,12 @@ try {
   check("voice: screen_sharing without screenshare is 403", share.status === 403, share.text)
   const mute = await botRest(token, "PATCH", voicePath, { muted: true })
   check("voice: muted flag set", mute.status === 200 && mute.json?.muted === true, mute.text)
-  await api("PATCH", `/api/admin/bots/${encodeURIComponent(botId)}`, owner.token, { permissions: basePerms })
+  await sudo("PATCH", `/bots/${encodeURIComponent(botId)}`, { permissions: basePerms })
   check(
     "voice: losing connect removes the bot live",
     !!(await waitFor(() => ev.take("voice_state_update", (v) => v.user_id === botId && v.prev_room_id === voiceId))),
   )
-  await api("PATCH", `/api/admin/bots/${encodeURIComponent(botId)}`, owner.token, {
+  await sudo("PATCH", `/bots/${encodeURIComponent(botId)}`, {
     permissions: basePerms | P.connect | P.speak,
   })
   await waitFor(() => ev.take("bot_permissions_update", (d) => (d.permissions & P.connect) !== 0))
@@ -424,7 +424,7 @@ try {
   // clicks included) is shared with everything alice did above.
   const diceRoom = await api("POST", "/api/rooms", owner.token, { name: "dice-e2e", type: "text", max_users: 10 })
   const diceRoomId = diceRoom.json?.id
-  await api("POST", `/api/admin/bots/${encodeURIComponent(diceId)}/approve`, owner.token, {})
+  await sudo("POST", `/bots/${encodeURIComponent(diceId)}/approve`, {})
   const example = fileURLToPath(new URL("../backend/internal/botapi/devdocs/examples/dice-bot.mjs", import.meta.url))
   const child = spawn(process.execPath, [example], {
     env: { ...process.env, ORBITAL_URL: BASE, ORBITAL_BOT_TOKEN: dice.json?.token },

@@ -20,7 +20,7 @@ import (
 )
 
 // Theme gallery (docs/specs/THEMES.md "Sharing"): users submit themes, a
-// super admin approves or denies them, approved ones are listed for
+// someone with manage_themes approves or denies them, approved ones are listed for
 // everyone. Every image a theme uses lives in object storage as a theme
 // asset; external URLs in submitted CSS are copied there at submit time, so
 // a published theme never makes clients contact another host.
@@ -77,7 +77,7 @@ type ThemeImageFetcher interface {
 }
 
 // ThemeView is a theme as clients see it. Definition is the published
-// version; PendingDefinition is only shown to the owner and super admins.
+// version; PendingDefinition is only shown to the owner and reviewers.
 type ThemeView struct {
 	*models.Theme
 	Definition        json.RawMessage `json:"definition,omitempty"`
@@ -280,7 +280,7 @@ func (s *ThemeService) prepare(ctx context.Context, ownerID string, raw []byte) 
 // Submit sends a new theme (themeID "") or a new version of the user's
 // theme. A version with custom CSS waits for review, and the published
 // version, if any, stays live until it is approved; a version without custom
-// CSS is published at once (super admins can still take it down).
+// CSS is published at once (a reviewer can still take it down).
 func (s *ThemeService) Submit(ctx context.Context, ownerID, themeID string, raw []byte) (*ThemeView, error) {
 	def, stored, err := s.prepare(ctx, ownerID, raw)
 	if err != nil {
@@ -493,17 +493,17 @@ func (s *ThemeService) Gallery(q, sort string, limit, offset int) ([]*ThemeView,
 }
 
 // Get returns a theme for a viewer: published themes for everyone; the
-// owner and super admins also see unpublished ones and the pending version.
-func (s *ThemeService) Get(viewerID string, superAdmin bool, id string) (*ThemeView, error) {
+// owner and reviewers also see unpublished ones and the pending version.
+func (s *ThemeService) Get(viewerID string, reviewer bool, id string) (*ThemeView, error) {
 	t, err := s.repo.Get(id)
 	if err != nil {
 		return nil, err
 	}
-	privileged := t != nil && (t.OwnerID == viewerID || superAdmin)
+	privileged := t != nil && (t.OwnerID == viewerID || reviewer)
 	if t == nil || (!t.Published() && !privileged) {
 		return nil, ErrThemeNotFound
 	}
-	return s.view(t, privileged, superAdmin), nil
+	return s.view(t, privileged, reviewer), nil
 }
 
 // Mine lists a user's themes with their review state.
@@ -519,7 +519,7 @@ func (s *ThemeService) Mine(ownerID string) ([]*ThemeView, error) {
 	return out, nil
 }
 
-// PendingReview lists submissions for super admins, with image sources.
+// PendingReview lists submissions for review, with image sources.
 func (s *ThemeService) PendingReview() ([]*ThemeView, error) {
 	themes, err := s.repo.ListPending()
 	if err != nil {

@@ -27,7 +27,6 @@ export const usePermissionsStore = defineStore("permissions", () => {
   const colorRoles = ref<Record<string, string>>({})
   const loaded = ref(false)
 
-  const isOwner = computed(() => me.value?.is_owner ?? userStore.isSuperAdmin)
   const serverPerms = computed(() => me.value?.server ?? 0)
 
   const rolesById = computed(() => {
@@ -43,8 +42,6 @@ export const usePermissionsStore = defineStore("permissions", () => {
 
   const everyoneRole = computed(() => roles.value.find((r) => r.system_key === "everyone"))
   const guestRole = computed(() => roles.value.find((r) => r.system_key === "guest"))
-  /** Held implicitly by the super admin; only its name and colour matter. */
-  const ownerRole = computed(() => roles.value.find((r) => r.system_key === "owner"))
 
   /**
    * Check a permission. Without a scope it checks server-level permissions;
@@ -54,11 +51,6 @@ export const usePermissionsStore = defineStore("permissions", () => {
     perm: number,
     scope?: { roomId?: string | null; categoryId?: string | null },
   ): boolean {
-    // The owner holds everything, except in direct messages: there the
-    // server's per-room value (members get a fixed set) is the truth. For
-    // every other room that value is "all" for the owner anyway.
-    const roomPerms = scope?.roomId ? me.value?.rooms[scope.roomId] : undefined
-    if (isOwner.value && roomPerms === undefined) return true
     if (!me.value) return false
     let perms = me.value.server
     if (scope?.roomId) {
@@ -71,7 +63,6 @@ export const usePermissionsStore = defineStore("permissions", () => {
 
   /** True if the user can manage rooms anywhere (server-wide or in some room/category). */
   const canManageAnyRooms = computed(() => {
-    if (isOwner.value) return true
     if (!me.value) return false
     if (hasPermission(me.value.server, Permission.ManageRooms)) return true
     return (
@@ -105,13 +96,12 @@ export const usePermissionsStore = defineStore("permissions", () => {
   }
 
   /**
-   * Roles to display for a user, highest first: the implicit Owner role for the
-   * super admin, assigned custom roles, then the implicit Guest role for guests.
+   * Roles to display for a user, highest first: assigned custom roles, then
+   * the implicit Guest role for guests.
    */
   function displayRolesOf(userId: string): Role[] {
     const list = rolesOf(userId)
     const accountRole = accountRoleOf(userId)
-    if (accountRole === "super_admin" && ownerRole.value) list.unshift(ownerRole.value)
     if (accountRole === "guest" && guestRole.value) list.push(guestRole.value)
     return list
   }
@@ -172,28 +162,24 @@ export const usePermissionsStore = defineStore("permissions", () => {
     return color ? { color } : undefined
   }
 
-  const myTopPosition = computed(() =>
-    isOwner.value ? Number.MAX_SAFE_INTEGER : (me.value?.top_position ?? 0),
-  )
+  const myTopPosition = computed(() => me.value?.top_position ?? 0)
 
-  /** Mirrors backend CanTarget: you can act on users strictly below you; never on the owner. */
-  function canTarget(targetUserId: string, targetIsOwner: boolean): boolean {
-    if (targetUserId === userStore.userId || targetIsOwner) return false
-    if (isOwner.value) return true
+  /** Mirrors backend CanTarget: you can act on users strictly below you. */
+  function canTarget(targetUserId: string): boolean {
+    if (targetUserId === userStore.userId) return false
     return myTopPosition.value > topPositionOf(targetUserId)
   }
 
   /** Whether the current user may edit/assign a role (it must be below their top role). */
   function canManageRole(role: Role): boolean {
     if (!canManageRoles.value) return false
-    if (role.system_key === "owner") return isOwner.value
     if (role.system_key) return true
     return role.position < myTopPosition.value
   }
 
   /** Permission bits the current user may toggle in editors. */
   function grantable(scope?: { roomId?: string | null; categoryId?: string | null }): number {
-    if (isOwner.value || can(Permission.Administrator)) return 0x7fffffff
+    if (can(Permission.Administrator)) return 0x7fffffff
     if (!me.value) return 0
     if (scope?.roomId) return me.value.rooms[scope.roomId] ?? 0
     if (scope?.categoryId) return me.value.categories[scope.categoryId] ?? 0
@@ -222,14 +208,6 @@ export const usePermissionsStore = defineStore("permissions", () => {
 
   async function refresh() {
     await Promise.all([loadMine(), loadRoles()])
-  }
-
-  /**
-   * Whether the current user can edit a user's role assignments at all. The
-   * owner's roles are only editable by the owner (e.g. for a name colour).
-   */
-  function canEditRolesOf(targetIsOwner: boolean): boolean {
-    return canManageRoles.value && (!targetIsOwner || isOwner.value)
   }
 
   /** Adds or removes one role for a user. The backend enforces the hierarchy. */
@@ -278,12 +256,10 @@ export const usePermissionsStore = defineStore("permissions", () => {
     userRoles,
     colorRoles,
     loaded,
-    isOwner,
     serverPerms,
     customRoles,
     everyoneRole,
     guestRole,
-    ownerRole,
     canManageAnyRooms,
     canManageRoles,
     myTopPosition,
@@ -300,7 +276,6 @@ export const usePermissionsStore = defineStore("permissions", () => {
     nameStyleOf,
     canTarget,
     canManageRole,
-    canEditRolesOf,
     toggleUserRole,
     grantable,
     isPrivateRoom,

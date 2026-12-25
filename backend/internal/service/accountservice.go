@@ -13,8 +13,6 @@ import (
 )
 
 var (
-	// ErrCannotDeleteOwner: the super admin must stay (there is exactly one).
-	ErrCannotDeleteOwner = errors.New("the server owner's account cannot be deleted")
 	// ErrDeleteNotConfirmed: wrong password or nickname in the confirmation.
 	ErrDeleteNotConfirmed = errors.New("account deletion not confirmed")
 )
@@ -98,9 +96,6 @@ func (s *AccountService) Erase(userID string) error {
 	}
 	if user == nil || user.DeletedAt != nil {
 		return nil
-	}
-	if user.Role == models.RoleSuperAdmin {
-		return ErrCannotDeleteOwner
 	}
 	if s.bots != nil {
 		if user.IsBot {

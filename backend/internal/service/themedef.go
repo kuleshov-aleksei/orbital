@@ -96,7 +96,7 @@ type ThemeBackground struct {
 	// the window is taller than wide (phones). Built-in images carry their
 	// own portrait variant, so it is only an uploaded asset id.
 	PortraitAsset  string  `json:"portrait_asset,omitempty"`
-	Fit           string  `json:"fit"`
+	Fit            string  `json:"fit"`
 	Position       string  `json:"position"`
 	Blur           float64 `json:"blur"`
 	Dim            float64 `json:"dim"`

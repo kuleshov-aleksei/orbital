@@ -111,7 +111,7 @@ type conn struct {
 	user      *models.User
 	sessionID string
 
-	// intents shrink live when the super admin takes one away.
+	// intents shrink live when the superadmin takes one away.
 	intentsMu sync.RWMutex
 	intents   []string
 

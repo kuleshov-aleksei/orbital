@@ -16,7 +16,7 @@ import (
 
 // ThemeHandler serves the theme gallery, submissions, review and theme
 // images (docs/specs/THEMES.md "Sharing"). Submitting and uploading need
-// submit_themes; reviewing is for super admins (routes on the super-admin
+// submit_themes; reviewing is for superadmin (routes on the superadmin
 // router); asset images are public like emoji images (CSS url() cannot send
 // an Authorization header; ids are random).
 type ThemeHandler struct {
@@ -100,7 +100,7 @@ func (h *ThemeHandler) Get(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	v, err := h.themes.Get(sub.UserID, IsSuperAdminFromContext(r.Context()), mux.Vars(r)["id"])
+	v, err := h.themes.Get(sub.UserID, h.permissions.CanServer(sub, permissions.ManageThemes), mux.Vars(r)["id"])
 	if err != nil {
 		writeThemeError(w, err)
 		return
@@ -209,8 +209,11 @@ func (h *ThemeHandler) AssetImage(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, u, http.StatusFound)
 }
 
-// Pending handles GET /api/admin/themes (super admin): the review queue.
+// Pending handles GET /api/admin/themes (manage_themes): the review queue.
 func (h *ThemeHandler) Pending(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireServerPerm(w, r, h.permissions, permissions.ManageThemes); !ok {
+		return
+	}
 	list, err := h.themes.PendingReview()
 	if err != nil {
 		writeThemeError(w, err)
@@ -226,9 +229,8 @@ type themeReviewRequest struct {
 // Review returns the handler of POST /api/admin/themes/{id}/{approve|deny|takedown}.
 func (h *ThemeHandler) Review(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		sub, ok := subjectFromRequest(r)
-		if !ok || !IsSuperAdminFromContext(r.Context()) {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+		sub, ok := requireServerPerm(w, r, h.permissions, permissions.ManageThemes)
+		if !ok {
 			return
 		}
 		id := mux.Vars(r)["id"]

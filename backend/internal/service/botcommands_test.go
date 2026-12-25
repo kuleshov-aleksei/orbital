@@ -23,7 +23,7 @@ func weatherCommand(name string) models.BotCommand {
 func (f *botFixture) approvedBot(t *testing.T) string {
 	t.Helper()
 	v, _ := f.create(t, uint64(permissions.SendMessages), models.BotIntentInteractions)
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
 	return v.ID
@@ -107,7 +107,7 @@ func TestBotCommandsRegistry(t *testing.T) {
 	if _, err := f.svc.SetCommands(v.ID, []models.BotCommand{weatherCommand("weather")}); !errors.Is(err, ErrBotConflict) {
 		t.Fatalf("a pending bot registered commands: %v", err)
 	}
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
 	b := v.ID
@@ -138,7 +138,7 @@ func TestBotCommandsRegistry(t *testing.T) {
 	}
 
 	// Suspension removes them at once; a suspended bot's command is gone.
-	if _, err := f.svc.SetSuspended(botAdminID, a, true, ""); err != nil {
+	if _, err := f.svc.SetSuspended(a, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	if c, _ := f.svc.Command(a, "weather"); c != nil {
@@ -148,7 +148,7 @@ func TestBotCommandsRegistry(t *testing.T) {
 		t.Fatalf("commands after suspension: %+v", got)
 	}
 	// Deleting the bot removes them too.
-	if err := f.svc.Delete(botOwnerID, false, b); err != nil {
+	if err := f.svc.Delete(botOwnerID, b); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := f.svc.Commands(b); len(got) != 0 {
@@ -162,7 +162,7 @@ func TestBotCommandsJanitor(t *testing.T) {
 	f := newBotFixture(t)
 	a, b := f.approvedBot(t), ""
 	v, _ := f.create(t, 0)
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
 	b = v.ID
@@ -227,7 +227,7 @@ func TestBotCommandsFor(t *testing.T) {
 	}
 	// A bot that can't view the channel offers nothing there.
 	bot, _, _ := f.svc.Lookup(a)
-	if _, err := f.ps.SetOverwrite(Subject{UserID: botAdminID, IsOwner: true}, models.PermissionOverwrite{
+	if _, err := f.ps.SetOverwrite(Subject{UserID: botAdminID}, models.PermissionOverwrite{
 		TargetType: models.OverwriteTargetRoom, TargetID: room, SubjectType: models.OverwriteSubjectRole,
 		SubjectID: bot.RoleID, Deny: uint64(permissions.ViewRoom)}); err != nil {
 		t.Fatal(err)

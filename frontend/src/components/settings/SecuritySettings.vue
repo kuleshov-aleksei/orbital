@@ -179,11 +179,7 @@
             Messages you posted stay visible as written by "Deleted user". This can't be undone.
           </p>
 
-          <p v-if="userStore.isSuperAdmin" class="text-theme-text-muted text-sm">
-            You own this server, so this account can't be deleted.
-          </p>
-
-          <form v-else-if="confirmingDelete" class="space-y-2" @submit.prevent="deleteAccount">
+          <form v-if="confirmingDelete" class="space-y-2" @submit.prevent="deleteAccount">
             <label class="block text-sm text-theme-text-secondary" for="delete-account-confirm">
               <template v-if="usesPassword">Enter your password to confirm.</template>
               <template v-else>

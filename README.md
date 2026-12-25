@@ -67,9 +67,12 @@ The voice room also has its own quick, temporary chat that is not saved.
 
 ### For admins
 
-The admin panel has:
-- user and role management;
-- soundboard, shared audio and custom emoji management;
+The admin panel is for members who look after the server, each seeing what their roles allow:
+- roles and who holds them;
+- soundboard, shared audio, custom emoji and theme review.
+
+The superadmin console (`/superadmin`) runs the instance. It opens with a [key](docs/DEPLOYMENT.md#superadmin-key), not with an account, and has:
+- accounts, badges and bot review;
 - a live network stats dashboard (jitter, packet loss, bitrate, codec, resolution and FPS per track);
 - usage analytics;
 - a security self-check;

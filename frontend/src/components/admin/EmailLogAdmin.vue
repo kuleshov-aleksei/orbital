@@ -126,7 +126,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue"
 import { PhEnvelopeSimple } from "@phosphor-icons/vue"
-import { apiService, type EmailLogEntry, type TestEmailResult } from "@/services/api"
+import { superadminApi } from "@/services/superadminApi"
+import { type EmailLogEntry, type TestEmailResult } from "@/services/api"
 
 const PAGE_SIZE = 50
 const PURPOSE_LABELS: Record<string, string> = {
@@ -160,7 +161,7 @@ async function load(older = false) {
   error.value = null
   try {
     const before = older ? entries.value[entries.value.length - 1]?.id : undefined
-    const page = await apiService.getEmailLog(before)
+    const page = await superadminApi.getEmailLog(before)
     enabled.value = page.enabled
     entries.value = older ? [...entries.value, ...page.entries] : page.entries
     hasMore.value = page.entries.length >= PAGE_SIZE
@@ -175,7 +176,7 @@ async function sendTest() {
   testing.value = true
   testResult.value = null
   try {
-    testResult.value = await apiService.sendTestEmail(testTo.value)
+    testResult.value = await superadminApi.sendTestEmail(testTo.value)
   } catch (err) {
     testResult.value = {
       ok: false,

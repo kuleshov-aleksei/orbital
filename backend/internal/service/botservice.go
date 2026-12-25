@@ -41,7 +41,7 @@ const (
 	BotURLMaxLen           = 500
 )
 
-// BotView is a bot as its owner and the super admin see it.
+// BotView is a bot as its owner and the superadmin see it.
 type BotView struct {
 	ID                   string              `json:"id"`
 	Name                 string              `json:"name"`
@@ -69,7 +69,7 @@ type BotView struct {
 
 // BotInput is the owner's create/edit request. Permissions and Intents are
 // the whole set the owner wants: anything removed applies at once, anything
-// added waits for the super admin.
+// added waits for the superadmin.
 type BotInput struct {
 	Name        *string
 	Description *string
@@ -79,7 +79,7 @@ type BotInput struct {
 	Intents     *[]string
 }
 
-// BotReview is what the super admin grants. nil fields mean "what was
+// BotReview is what the superadmin grants. nil fields mean "what was
 // requested" (approve) or "unchanged" (direct edit).
 type BotReview struct {
 	Permissions *uint64
@@ -97,8 +97,7 @@ const (
 	BotCloseDeleted          = 4012
 )
 
-// BotService owns the bot lifecycle: creation, editing, tokens, the super
-// admin's review, ownership transfers and deletion.
+// BotService owns the bot lifecycle: creation, editing, tokens, the superadmin's review, ownership transfers and deletion.
 type BotService struct {
 	repo   *repository.BotRepository
 	users  *repository.UserRepository
@@ -527,7 +526,7 @@ func (s *BotService) GetOwned(ownerID, botID string) (*BotView, error) {
 }
 
 // Update edits a bot. Removed permissions and intents apply at once;
-// added ones wait for the super admin.
+// added ones wait for the superadmin.
 func (s *BotService) Update(ownerID, botID string, in BotInput) (*BotView, error) {
 	s.mu.Lock()
 	bot, user, err := s.loadOwned(ownerID, botID)
@@ -681,14 +680,22 @@ func (s *BotService) RegenerateToken(ownerID, botID string) (*BotView, string, e
 	return s.view(bot, user, true), token, nil
 }
 
-// Delete removes a bot: its owner or the super admin.
-func (s *BotService) Delete(actorID string, isSuperAdmin bool, botID string) error {
+// Delete removes one of the owner's bots.
+func (s *BotService) Delete(ownerID, botID string) error {
 	bot, _, err := s.load(botID)
 	if err != nil {
 		return err
 	}
-	if bot.OwnerID != actorID && !isSuperAdmin {
+	if bot.OwnerID != ownerID {
 		return ErrBotNotFound
+	}
+	return s.DeleteAny(botID)
+}
+
+// DeleteAny removes a bot whoever owns it (superadmin).
+func (s *BotService) DeleteAny(botID string) error {
+	if _, _, err := s.load(botID); err != nil {
+		return err
 	}
 	if s.erase == nil {
 		return botConflict("deleting bots is not available")
@@ -805,9 +812,9 @@ func (s *BotService) AnswerTransfer(userID, botID string, accept bool) (*BotView
 	return s.view(bot, user, true), nil
 }
 
-// ---- super admin -------------------------------------------------------------
+// ---- superadmin -------------------------------------------------------------
 
-// ListAll returns every bot (super admin).
+// ListAll returns every bot (superadmin).
 func (s *BotService) ListAll() ([]*BotView, error) {
 	bots, err := s.repo.ListAll()
 	if err != nil {
@@ -838,7 +845,7 @@ func (s *BotService) ensureRole(bot *models.Bot, user *models.User) error {
 // Approve approves a pending (or rejected) bot, or the pending requests of
 // an approved one. Without explicit grants it grants what was requested on
 // top of what the bot already has.
-func (s *BotService) Approve(adminID, botID string, r BotReview) (*BotView, error) {
+func (s *BotService) Approve(botID string, r BotReview) (*BotView, error) {
 	s.mu.Lock()
 	bot, user, err := s.load(botID)
 	if err != nil {
@@ -872,7 +879,7 @@ func (s *BotService) Approve(adminID, botID string, r BotReview) (*BotView, erro
 	intentsShrank := len(splitOut(bot.ApprovedIntents, grantIntents)) > 0
 	now := s.now().UTC()
 	bot.Status, bot.StatusReason = models.BotStatusApproved, ""
-	bot.ReviewedBy, bot.ReviewedAt = adminID, &now
+	bot.ReviewedBy, bot.ReviewedAt = SuperadminActor, &now
 	bot.RequestedPermissions, bot.RequestedIntents = 0, []string{}
 	bot.ApprovedIntents = grantIntents
 	if err := s.repo.Update(bot); err != nil {
@@ -880,7 +887,7 @@ func (s *BotService) Approve(adminID, botID string, r BotReview) (*BotView, erro
 		return nil, fmt.Errorf("failed to approve bot: %w", err)
 	}
 	s.mu.Unlock()
-	log.Printf("[Bots] Super admin %s approved bot %s", adminID, botID)
+	log.Printf("[Bots] Superadmin approved bot %s", botID)
 	v := s.view(bot, user, true)
 	s.send(bot.OwnerID, "bot_updated", v)
 	s.afterAccessChange(botID, true, intentsShrank)
@@ -905,7 +912,7 @@ func splitOut(a, b []string) []string {
 // Reject rejects a pending bot (its request stays, so it can still be
 // approved), or declines the pending requests of an approved one (the bot
 // keeps what it has).
-func (s *BotService) Reject(adminID, botID, reason string) (*BotView, error) {
+func (s *BotService) Reject(botID, reason string) (*BotView, error) {
 	reason = strings.TrimSpace(reason)
 	if utf8.RuneCountInString(reason) > 500 {
 		return nil, botInvalid("reason is too long")
@@ -919,7 +926,7 @@ func (s *BotService) Reject(adminID, botID, reason string) (*BotView, error) {
 	now := s.now().UTC()
 	switch bot.Status {
 	case models.BotStatusPending:
-		// The request stays: the super admin may still approve it later.
+		// The request stays: the superadmin may still approve it later.
 		bot.Status = models.BotStatusRejected
 	case models.BotStatusApproved, models.BotStatusSuspended:
 		if bot.RequestedPermissions == 0 && len(bot.RequestedIntents) == 0 {
@@ -931,13 +938,13 @@ func (s *BotService) Reject(adminID, botID, reason string) (*BotView, error) {
 		s.mu.Unlock()
 		return nil, botConflict("the bot is already rejected")
 	}
-	bot.StatusReason, bot.ReviewedBy, bot.ReviewedAt = reason, adminID, &now
+	bot.StatusReason, bot.ReviewedBy, bot.ReviewedAt = reason, SuperadminActor, &now
 	if err := s.repo.Update(bot); err != nil {
 		s.mu.Unlock()
 		return nil, fmt.Errorf("failed to reject bot: %w", err)
 	}
 	s.mu.Unlock()
-	log.Printf("[Bots] Super admin %s rejected bot %s (or its requests)", adminID, botID)
+	log.Printf("[Bots] Superadmin rejected bot %s (or its requests)", botID)
 	v := s.view(bot, user, true)
 	s.send(bot.OwnerID, "bot_updated", v)
 	return v, nil
@@ -945,7 +952,7 @@ func (s *BotService) Reject(adminID, botID, reason string) (*BotView, error) {
 
 // SetSuspended suspends a bot (its connection ends, it can't reconnect) or
 // lifts the suspension.
-func (s *BotService) SetSuspended(adminID, botID string, suspended bool, reason string) (*BotView, error) {
+func (s *BotService) SetSuspended(botID string, suspended bool, reason string) (*BotView, error) {
 	reason = strings.TrimSpace(reason)
 	if utf8.RuneCountInString(reason) > 500 {
 		return nil, botInvalid("reason is too long")
@@ -970,7 +977,7 @@ func (s *BotService) SetSuspended(adminID, botID string, suspended bool, reason 
 	} else {
 		bot.Status, bot.StatusReason = models.BotStatusApproved, ""
 	}
-	bot.ReviewedBy, bot.ReviewedAt = adminID, &now
+	bot.ReviewedBy, bot.ReviewedAt = SuperadminActor, &now
 	if err := s.repo.Update(bot); err != nil {
 		s.mu.Unlock()
 		return nil, fmt.Errorf("failed to update bot: %w", err)
@@ -980,16 +987,16 @@ func (s *BotService) SetSuspended(adminID, botID string, suspended bool, reason 
 		s.fireKick(botID, BotCloseSuspended, "suspended")
 		s.dropCommands(botID)
 	}
-	log.Printf("[Bots] Super admin %s set suspended=%v on bot %s", adminID, suspended, botID)
+	log.Printf("[Bots] Superadmin set suspended=%v on bot %s", suspended, botID)
 	v := s.view(bot, user, true)
 	s.send(bot.OwnerID, "bot_updated", v)
 	return v, nil
 }
 
 // SetOfficial marks a bot as one we ship (official-bots/) or takes the mark
-// away (super admin). Every member sees it as a checkmark in the BOT badge.
+// away (superadmin). Every member sees it as a checkmark in the BOT badge.
 // Only listed bots (approved, suspended) can carry it.
-func (s *BotService) SetOfficial(adminID, botID string, official bool) (*BotView, error) {
+func (s *BotService) SetOfficial(botID string, official bool) (*BotView, error) {
 	s.mu.Lock()
 	bot, user, err := s.load(botID)
 	if err != nil {
@@ -1007,7 +1014,7 @@ func (s *BotService) SetOfficial(adminID, botID string, official bool) (*BotView
 	}
 	s.mu.Unlock()
 	user.IsOfficialBot = official
-	log.Printf("[Bots] Super admin %s set official=%v on bot %s", adminID, official, botID)
+	log.Printf("[Bots] Superadmin set official=%v on bot %s", official, botID)
 	v := s.view(bot, user, true)
 	s.send(bot.OwnerID, "bot_updated", v)
 	if s.userChanged != nil {
@@ -1016,9 +1023,8 @@ func (s *BotService) SetOfficial(adminID, botID string, official bool) (*BotView
 	return v, nil
 }
 
-// SetAccess sets an approved bot's permissions and intents directly (super
-// admin), e.g. to take rights away from a rogue bot.
-func (s *BotService) SetAccess(adminID, botID string, r BotReview) (*BotView, error) {
+// SetAccess sets an approved bot's permissions and intents directly (superadmin), e.g. to take rights away from a rogue bot.
+func (s *BotService) SetAccess(botID string, r BotReview) (*BotView, error) {
 	s.mu.Lock()
 	bot, user, err := s.load(botID)
 	if err != nil {
@@ -1061,7 +1067,7 @@ func (s *BotService) SetAccess(adminID, botID string, r BotReview) (*BotView, er
 		return nil, fmt.Errorf("failed to update bot: %w", err)
 	}
 	s.mu.Unlock()
-	log.Printf("[Bots] Super admin %s changed the access of bot %s", adminID, botID)
+	log.Printf("[Bots] Superadmin changed the access of bot %s", botID)
 	v := s.view(bot, user, true)
 	s.send(bot.OwnerID, "bot_updated", v)
 	s.afterAccessChange(botID, accessChanged, intentsShrank)

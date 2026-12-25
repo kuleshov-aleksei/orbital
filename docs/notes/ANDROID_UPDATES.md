@@ -32,7 +32,7 @@ satisfies the minimum-version gate. Details: `MIGRATION_TO_S3.md` "OTA frontend"
 
 ## Minimum version (hard block)
 
-The superadmin sets it in **Admin → App versions** (`PUT /api/admin/client-versions`).
+The superadmin sets it in the **superadmin console → App versions** (`PUT /api/superadmin/client-versions`).
 It is stored in SQLite `app_settings` (`android_min_version`) and kept in memory
 by `ClientVersionService`.
 
@@ -52,5 +52,5 @@ by `ClientVersionService`.
 ## Shipping a breaking backend change
 
 1. Tag and release as usual, then **publish** the draft (the APK becomes the latest).
-2. Admin → App versions → set the minimum to the new version.
+2. Superadmin console → App versions → set the minimum to the new version.
 3. To roll back, clear the minimum. Blocked users tap "Check again".

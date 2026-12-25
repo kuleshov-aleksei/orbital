@@ -18,7 +18,7 @@ import { useUsersStore } from "@/stores"
 
 /**
  * The "BOT" tag next to a bot's name, with a checkmark for official bots
- * (marked by the super admin in Admin → Bots). Renders nothing for people,
+ * (marked by the superadmin). Renders nothing for people,
  * so it can sit beside any name. `orb-bot-badge` and
  * `orb-bot-badge--official` are theme hooks: keep the classes.
  */

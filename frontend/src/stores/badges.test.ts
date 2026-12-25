@@ -5,11 +5,6 @@ import type { BadgeDto } from "@/types"
 const api = vi.hoisted(() => ({
   getBadges: vi.fn(),
   getBadgeAssignments: vi.fn(),
-  uploadBadge: vi.fn(),
-  updateBadge: vi.fn(),
-  replaceBadgeImage: vi.fn(),
-  deleteBadge: vi.fn(),
-  setUserBadges: vi.fn(),
   setDisplayedBadge: vi.fn(),
   getBadgeImageUrl: vi.fn((b: { image_url: string }) => `http://backend${b.image_url}`),
 }))
@@ -115,36 +110,6 @@ describe("badges store", () => {
     expect(badge.sourceUrl).toBe(
       `http://backend/api/badges/${BADGE_A}/image?v=${BADGE_A.slice(0, 8)}`,
     )
-  })
-
-  it("drops a deleted badge from definitions and assignments", async () => {
-    api.getBadges.mockResolvedValue([dto(BADGE_A, "Night Owl")])
-    api.getBadgeAssignments.mockResolvedValue({
-      assignments: {
-        [USER]: [{ badge_id: BADGE_A, assigned_at: "2026-11-20T12:00:00Z" }],
-      },
-    })
-    api.deleteBadge.mockResolvedValue(undefined)
-    const store = useBadgesStore()
-    await store.load()
-
-    await store.remove(BADGE_A)
-    expect(store.definitions).toHaveLength(0)
-    expect(store.badgesOf(USER)).toEqual([])
-  })
-
-  it("applies a saved badge set returned by the API", async () => {
-    api.getBadges.mockResolvedValue([dto(BADGE_A, "Night Owl")])
-    api.getBadgeAssignments.mockResolvedValue({ assignments: {} })
-    api.setUserBadges.mockResolvedValue({
-      user_id: USER,
-      badges: [{ badge_id: BADGE_A, assigned_at: "2026-11-20T12:00:00Z" }],
-    })
-    const store = useBadgesStore()
-    await store.load()
-
-    await store.setUserBadges(USER, [BADGE_A])
-    expect(store.badgesOf(USER).map((b) => b.id)).toEqual([BADGE_A])
   })
 
   it("shows the pinned badge next to the name, or the newest award", async () => {

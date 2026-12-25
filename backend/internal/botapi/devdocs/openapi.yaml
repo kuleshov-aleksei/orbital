@@ -407,7 +407,7 @@ paths:
   /members/{user_id}/roles/{role_id}:
     put:
       summary: Give a member a role (idempotent)
-      description: Roles below the bot's top role only. Only the server owner gives a bot a role.
+      description: Roles below the bot's top role only. Only the superadmin gives a bot a role.
       parameters: [{ $ref: "#/components/parameters/userId" }, { $ref: "#/components/parameters/roleId" }]
       responses:
         "204": { $ref: "#/components/responses/NoContent" }

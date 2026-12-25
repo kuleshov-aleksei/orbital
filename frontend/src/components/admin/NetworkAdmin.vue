@@ -104,7 +104,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue"
 import { PhGlobe } from "@phosphor-icons/vue"
-import { apiService, type OutboundProxyTestResult } from "@/services/api"
+import { superadminApi } from "@/services/superadminApi"
+import type { OutboundProxyTestResult } from "@/services/api"
 
 const saved = ref("")
 const draft = ref("")
@@ -131,7 +132,7 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    saved.value = (await apiService.getOutboundProxy()).proxy_url
+    saved.value = (await superadminApi.getOutboundProxy()).proxy_url
     draft.value = saved.value
   } catch (err) {
     error.value = errorText(err, "Failed to load the proxy setting")
@@ -144,7 +145,7 @@ async function submit(value: string) {
   saving.value = true
   error.value = null
   try {
-    saved.value = (await apiService.updateOutboundProxy(value)).proxy_url
+    saved.value = (await superadminApi.updateOutboundProxy(value)).proxy_url
     draft.value = saved.value
   } catch (err) {
     error.value = errorText(err, "Failed to save the proxy")
@@ -166,7 +167,7 @@ async function test() {
   result.value = null
   error.value = null
   try {
-    result.value = await apiService.testOutboundProxy(draft.value, testUrl.value)
+    result.value = await superadminApi.testOutboundProxy(draft.value, testUrl.value)
   } catch (err) {
     error.value = errorText(err, "Test failed")
   } finally {

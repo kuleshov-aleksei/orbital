@@ -419,19 +419,6 @@ func (r *UserRepository) SetAcceptedTermsAt(userID string, at time.Time) error {
 	return err
 }
 
-// HasSuperAdmin checks if any super_admin exists in the system
-func (r *UserRepository) HasSuperAdmin() (bool, error) {
-	var count int
-	err := r.db.QueryRow(
-		`SELECT COUNT(*) FROM users WHERE role = ?`,
-		models.RoleSuperAdmin,
-	).Scan(&count)
-	if err != nil {
-		return false, err
-	}
-	return count > 0, nil
-}
-
 // GetGuestIDs returns the IDs of all guest users (used before bulk deletion
 // so related data can be purged).
 func (r *UserRepository) GetGuestIDs() ([]string, error) {

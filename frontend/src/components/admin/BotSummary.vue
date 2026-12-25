@@ -69,7 +69,7 @@ import { PERMISSION_INFO, Permission } from "@/types/permissions"
 import { handleExternalLinkClick } from "@/utils/externalLink"
 import UserAvatar from "@/components/UserAvatar.vue"
 
-/** One bot's name, owner, status, description, links and access (Admin → Bots). */
+/** One bot's name, owner, status, description, links and access (superadmin console → Bots). */
 const props = defineProps<{ bot: Bot }>()
 
 const STATUS_LABELS: Record<Bot["status"], string> = {

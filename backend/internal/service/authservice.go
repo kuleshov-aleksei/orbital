@@ -84,7 +84,7 @@ func NewAuthService(cfg *config.AuthConfig, userRepo *repository.UserRepository)
 		oauthConfigs:         make(map[models.AuthProvider]*oauth2.Config),
 		electronOAuthConfigs: make(map[models.AuthProvider]*oauth2.Config),
 		androidOAuthConfigs:  make(map[models.AuthProvider]*oauth2.Config),
-		states:              make(map[string]oauthStateEntry),
+		states:               make(map[string]oauthStateEntry),
 		appCodes:             make(map[string]appLoginCodeEntry),
 	}
 

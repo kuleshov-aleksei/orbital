@@ -62,77 +62,49 @@
       </template>
 
       <!-- Role Management (manage_roles; only roles below your highest role) -->
-      <template
-        v-if="permissionsStore.canManageRoles && (targetUserIsOwner || assignableRoles.length > 0)">
+      <template v-if="permissionsStore.canManageRoles && assignableRoles.length > 0">
         <div class="border-t border-theme-border my-1"></div>
 
-        <!-- Only the owner may edit the owner's roles (e.g. to pick a name colour) -->
         <div
-          v-if="!permissionsStore.canEditRolesOf(targetUserIsOwner)"
-          class="px-3 py-2 text-sm text-theme-text-link flex items-center gap-2 cursor-not-allowed opacity-60"
-          title="The owner has every permission">
-          <PhCrown class="w-4 h-4" />
-          <span>Owner</span>
+          class="px-3 pt-1 pb-1 text-xs font-medium uppercase tracking-wide text-theme-text-muted">
+          Roles
         </div>
-
-        <template v-else>
-          <div
-            class="px-3 pt-1 pb-1 text-xs font-medium uppercase tracking-wide text-theme-text-muted">
-            Roles
+        <div v-if="showRoleSearch" class="relative px-3 pb-1">
+          <PhMagnifyingGlass
+            class="absolute left-5 top-1/2 -translate-y-1/2 -mt-0.5 w-4 h-4 text-theme-text-faint" />
+          <input
+            v-model="roleSearch"
+            type="text"
+            placeholder="Search roles..."
+            data-testid="context-role-search"
+            class="orb-input w-full pl-8 pr-3 py-1.5 rounded-lg border border-theme-border bg-theme-bg-tertiary/30 text-sm text-theme-text-secondary placeholder-theme-text-faint focus:border-theme-accent focus:outline-none"
+            @click.stop />
+        </div>
+        <div class="max-h-40 overflow-y-auto overscroll-contain" data-testid="context-role-list">
+          <div v-if="filteredRoles.length === 0" class="px-3 py-1.5 text-xs text-theme-text-muted">
+            No matching roles
           </div>
-          <div v-if="showRoleSearch" class="relative px-3 pb-1">
-            <PhMagnifyingGlass
-              class="absolute left-5 top-1/2 -translate-y-1/2 -mt-0.5 w-4 h-4 text-theme-text-faint" />
+          <label
+            v-for="role in filteredRoles"
+            :key="role.id"
+            class="orb-menu-item w-full px-3 py-1.5 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2 cursor-pointer"
+            :data-checked="targetRoleIds.includes(role.id) || undefined"
+            :class="{
+              'opacity-50 cursor-not-allowed': !permissionsStore.canManageRole(role) || savingRoles,
+            }"
+            @click.stop>
             <input
-              v-model="roleSearch"
-              type="text"
-              placeholder="Search roles..."
-              data-testid="context-role-search"
-              class="orb-input w-full pl-8 pr-3 py-1.5 rounded-lg border border-theme-border bg-theme-bg-tertiary/30 text-sm text-theme-text-secondary placeholder-theme-text-faint focus:border-theme-accent focus:outline-none"
-              @click.stop />
-          </div>
-          <div class="max-h-40 overflow-y-auto overscroll-contain" data-testid="context-role-list">
-            <div
-              v-if="filteredRoles.length === 0"
-              class="px-3 py-1.5 text-xs text-theme-text-muted">
-              No matching roles
-            </div>
-            <label
-              v-for="role in filteredRoles"
-              :key="role.id"
-              class="orb-menu-item w-full px-3 py-1.5 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2 cursor-pointer"
-              :data-checked="targetRoleIds.includes(role.id) || undefined"
-              :class="{
-                'opacity-50 cursor-not-allowed':
-                  !permissionsStore.canManageRole(role) || savingRoles,
-              }"
-              @click.stop>
-              <input
-                type="checkbox"
-                class="accent-theme-accent"
-                :checked="targetRoleIds.includes(role.id)"
-                :disabled="!permissionsStore.canManageRole(role) || savingRoles"
-                @change="toggleRole(role.id)" />
-              <span
-                class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                :style="{ backgroundColor: role.color || 'var(--orb-text-muted, #888)' }"></span>
-              <span class="truncate">{{ role.name }}</span>
-            </label>
-          </div>
-        </template>
-      </template>
-
-      <!-- Request Logs -->
-      <template v-if="canRequestLogs">
-        <div class="border-t border-theme-border my-1"></div>
-
-        <button
-          type="button"
-          class="orb-menu-item w-full px-3 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors flex items-center gap-2"
-          @click="handleRequestLogs">
-          <PhBug class="w-4 h-4" />
-          <span>Request Logs</span>
-        </button>
+              type="checkbox"
+              class="accent-theme-accent"
+              :checked="targetRoleIds.includes(role.id)"
+              :disabled="!permissionsStore.canManageRole(role) || savingRoles"
+              @change="toggleRole(role.id)" />
+            <span
+              class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+              :style="{ backgroundColor: role.color || 'var(--orb-text-muted, #888)' }"></span>
+            <span class="truncate">{{ role.name }}</span>
+          </label>
+        </div>
       </template>
 
       <!-- Kick User -->
@@ -166,10 +138,8 @@ import {
   PhMicrophone,
   PhMicrophoneSlash,
   PhSpeakerHigh,
-  PhCrown,
   PhSignOut,
   PhWarning,
-  PhBug,
   PhTreeEvergreen,
   PhMagnifyingGlass,
 } from "@phosphor-icons/vue"
@@ -184,7 +154,6 @@ import {
 } from "@/stores"
 import { Permission } from "@/types/permissions"
 import { apiService } from "@/services/api"
-import { wsService } from "@/services/websocket"
 import { useUserContextMenu } from "@/composables/useUserContextMenu"
 import { useEscapeToClose } from "@/composables/useEscapeToClose"
 
@@ -237,8 +206,6 @@ const isMuted = computed(() => {
 
 const permissionsStore = usePermissionsStore()
 
-const targetUserIsOwner = computed(() => targetUser.value?.role === "super_admin")
-
 // Every custom role is listed; ones at/above your highest role are shown disabled.
 const assignableRoles = computed(() => permissionsStore.customRoles)
 const targetRoleIds = computed(() => permissionsStore.roleIdsOf(effectiveUserId.value))
@@ -257,11 +224,7 @@ const filteredRoles = computed(() => {
 const canKick = computed(() => {
   if (!effectiveRoomId.value) return false
   if (!permissionsStore.can(Permission.KickMembers, { roomId: effectiveRoomId.value })) return false
-  return permissionsStore.canTarget(effectiveUserId.value, targetUserIsOwner.value)
-})
-
-const canRequestLogs = computed(() => {
-  return permissionsStore.isOwner && effectiveUserId.value !== userStore.userId
+  return permissionsStore.canTarget(effectiveUserId.value)
 })
 
 const MENU_MIN_WIDTH = 192
@@ -349,14 +312,6 @@ const handleKick = async () => {
   } finally {
     kicking.value = false
   }
-}
-
-const handleRequestLogs = () => {
-  if (!canRequestLogs.value) return
-  wsService.sendMessage("request_logs", {
-    target_user_id: effectiveUserId.value,
-  })
-  hideMenu()
 }
 
 useEscapeToClose(() => visible.value, hideMenu)

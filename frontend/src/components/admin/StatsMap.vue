@@ -92,7 +92,7 @@ import { ref, computed, onMounted, onUnmounted, useTemplateRef } from "vue"
 import type { ClientStatsBatch } from "@/types"
 import UserAvatar from "@/components/UserAvatar.vue"
 import StatsPopup from "./StatsPopup.vue"
-import { useUsersStore } from "@/stores"
+import { useSuperadminStore } from "@/stores"
 import { PhArrowRight } from "@phosphor-icons/vue"
 
 const props = defineProps<{
@@ -100,7 +100,7 @@ const props = defineProps<{
   getLatestRtt: (userId: string) => number
 }>()
 
-const usersStore = useUsersStore()
+const superadmin = useSuperadminStore()
 
 const containerRef = useTemplateRef<HTMLDivElement>("containerRef")
 const hoveredUserId = ref<string | null>(null)
@@ -166,8 +166,8 @@ const formatBitrate = (bps: number): string => {
 }
 
 const getShortLabel = (userId: string): string => {
-  const user = usersStore.allUsers.find((u) => u.id === userId)
-  const name = user?.nickname ?? `User_${userId.slice(0, 4)}`
+  const nickname = superadmin.nicknameOf(userId)
+  const name = nickname ?? `User_${userId.slice(0, 4)}`
   return name.length > 6 ? name.slice(0, 5) + "…" : name
 }
 
@@ -208,8 +208,8 @@ const connectionLines = computed(() => {
 })
 
 const getNickname = (userId: string): string => {
-  const user = usersStore.allUsers.find((u) => u.id === userId)
-  return user?.nickname ?? `User_${userId.slice(0, 6)}`
+  const nickname = superadmin.nicknameOf(userId)
+  return nickname ?? `User_${userId.slice(0, 6)}`
 }
 
 const onAvatarEnter = (userId: string) => {

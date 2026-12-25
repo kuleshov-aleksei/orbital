@@ -32,3 +32,25 @@ _Avoid_: Engine, model, filter
 **Fallback algorithm**:
 The **noise suppression algorithm** used for the rest of one call when the picked one can't run on the device. It never replaces the user's choice.
 _Avoid_: Default algorithm
+
+### Administration
+
+**Instance**:
+One running Orbital installation, run by the **superadmin**.
+_Avoid_: Server, deployment
+
+**Server**:
+A community with its own members, rooms and roles. An **instance** has exactly one today.
+_Avoid_: Guild, workspace
+
+**Superadmin**:
+The service identity that runs an **instance**, held by whoever has the superadmin key. Not a user, and never in a room.
+_Avoid_: Owner, super admin account, root
+
+**Administrator**:
+The permission that grants every other permission and opens every room except direct messages.
+_Avoid_: Admin
+
+**Moderator**:
+The default role for people who look after a **server**. It does not hold **Administrator**.
+_Avoid_: Admin, manager

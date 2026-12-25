@@ -15,7 +15,7 @@ description: Use to see a UI or CSS change in the real app — seeded demo serve
 - `make screenshots-seed` with `run_in_background: true` (log to a file). It needs Meilisearch (`make meili-up` runs automatically) and reads `.env`, so S3/Garage works when `make garage-up` is running.
 - It runs next to the user's `make dev` (own Vite cache). Ports: frontend **:3090**, backend **:8090**.
 - Wait without a foreground sleep: `curl -s -o /dev/null -w "%{http_code}" --retry 90 --retry-connrefused --retry-all-errors --retry-delay 2 http://127.0.0.1:3090/`. The script exits 1 and prints the frontend log if the frontend can't start.
-- Accounts: `AdminUser` (owner) or `user1..7@test.com`, password `P@ssword123`. Seeded: categories, voice rooms, text rooms `general-chat` and `hill-valley-1955`, messages, avatars, roles, and two approved bots owned by `AdminUser` with one message each in `general-chat`: `HowLongToBeat` (official: checkmark badge) and `Dice Goblin` (plain BOT badge).
+- Accounts: `AdminUser` (Administrator) or `user1..7@test.com`, password `P@ssword123`. The seed prints the key for the superadmin console (`/superadmin`). Seeded: categories, voice rooms, text rooms `general-chat` and `hill-valley-1955`, messages, avatars, roles, and two approved bots owned by `AdminUser` with one message each in `general-chat`: `HowLongToBeat` (official: checkmark badge) and `Dice Goblin` (plain BOT badge).
 
 ## Script template
 

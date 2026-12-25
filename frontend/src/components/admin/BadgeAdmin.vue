@@ -6,7 +6,7 @@
       <h2 class="text-lg font-semibold text-theme-text-primary">Badges</h2>
       <div class="flex items-center gap-3">
         <span class="text-sm text-theme-text-muted whitespace-nowrap">
-          {{ badgesStore.definitions.length }} badges
+          {{ superadmin.badgeDefinitions.length }} badges
         </span>
         <button
           type="button"
@@ -19,9 +19,9 @@
         <button
           type="button"
           class="orb-button orb-button-secondary px-3 py-1.5 text-sm bg-theme-bg-hover hover:bg-theme-bg-strong text-theme-text-primary rounded transition-colors"
-          :disabled="badgesStore.isLoading"
+          :disabled="isLoading"
           @click="reload">
-          {{ badgesStore.isLoading ? "Loading..." : "Refresh" }}
+          {{ isLoading ? "Loading..." : "Refresh" }}
         </button>
       </div>
     </div>
@@ -32,7 +32,7 @@
 
     <div class="divide-y divide-theme-border-subtle">
       <div
-        v-for="badge in badgesStore.allBadges"
+        v-for="badge in superadmin.badges"
         :key="badge.id"
         class="p-4 hover:bg-theme-bg-tertiary/50 transition-colors"
         :data-testid="`badge-row-${badge.id}`">
@@ -146,7 +146,7 @@
     </div>
 
     <div
-      v-if="!badgesStore.definitions.length && !badgesStore.isLoading"
+      v-if="!superadmin.badgeDefinitions.length && !isLoading"
       class="p-8 text-center"
       data-testid="badge-admin-empty">
       <PhMedal class="w-12 h-12 text-theme-text-faint mx-auto mb-4" />
@@ -171,15 +171,15 @@ import { PhMedal, PhPlus } from "@phosphor-icons/vue"
 import BadgeIcon from "@/components/badges/BadgeIcon.vue"
 import BadgeUploadModal from "@/components/admin/BadgeUploadModal.vue"
 import BadgeAssignModal from "@/components/admin/BadgeAssignModal.vue"
-import { useBadgesStore, useUsersStore, type Badge } from "@/stores"
+import { useSuperadminStore, type Badge } from "@/stores"
+import { superadminApi } from "@/services/superadminApi"
 
 // Keep in sync with backend/internal/service/badgeservice.go.
 const MAX_NAME = 48
 const MAX_DESCRIPTION = 200
 const MAX_IMAGE_BYTES = 512 * 1024
 
-const badgesStore = useBadgesStore()
-const usersStore = useUsersStore()
+const superadmin = useSuperadminStore()
 
 const isUploadOpen = ref(false)
 const awarding = ref<Badge | null>(null)
@@ -187,24 +187,32 @@ const editingId = ref<string | null>(null)
 const confirmDeleteId = ref<string | null>(null)
 const busyId = ref<string | null>(null)
 const error = ref<string | null>(null)
+const isLoading = ref(false)
 const draft = reactive({ name: "", description: "" })
 
 const imageInput = useTemplateRef<HTMLInputElement>("imageInput")
 let pendingImageId: string | null = null
 
-const holderCount = (badgeId: string) => badgesStore.holderIDs(badgeId).length
+const holderCount = (badgeId: string) => superadmin.badgeHolderIds(badgeId).length
 
 const badgeSize = (badgeId: string) => {
-  const dto = badgesStore.definitions.find((b) => b.id === badgeId)
+  const dto = superadmin.badgeDefinitions.find((b) => b.id === badgeId)
   return dto?.file_size ?? 0
 }
 
 const formatSize = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(0)} KB`
 
-function reload() {
+async function reload() {
   error.value = null
-  void badgesStore.load()
+  isLoading.value = true
+  try {
+    await Promise.all([superadmin.loadBadges(), superadmin.loadUsers()])
+  } catch (err) {
+    error.value = err instanceof Error && err.message ? err.message : "Failed to load badges"
+  } finally {
+    isLoading.value = false
+  }
 }
 
 function startEdit(badge: Badge) {
@@ -223,10 +231,11 @@ async function save(badge: Badge) {
   busyId.value = badge.id
   error.value = null
   try {
-    await badgesStore.update(badge.id, {
+    await superadminApi.updateBadge(badge.id, {
       name: draft.name.trim(),
       description: draft.description.trim(),
     })
+    await superadmin.loadBadges()
     editingId.value = null
   } catch (err) {
     error.value = err instanceof Error && err.message ? err.message : "Failed to save badge"
@@ -239,7 +248,8 @@ async function remove(id: string) {
   busyId.value = id
   error.value = null
   try {
-    await badgesStore.remove(id)
+    await superadminApi.deleteBadge(id)
+    await superadmin.loadBadges()
     confirmDeleteId.value = null
   } catch (err) {
     error.value = err instanceof Error && err.message ? err.message : "Failed to delete badge"
@@ -271,7 +281,8 @@ async function onImagePicked(event: Event) {
   busyId.value = id
   error.value = null
   try {
-    await badgesStore.replaceImage(id, file)
+    await superadminApi.replaceBadgeImage(id, file)
+    await superadmin.loadBadges()
   } catch (err) {
     error.value = err instanceof Error && err.message ? err.message : "Failed to replace image"
   } finally {
@@ -279,8 +290,5 @@ async function onImagePicked(event: Event) {
   }
 }
 
-onMounted(() => {
-  void badgesStore.ensureLoaded()
-  if (usersStore.allUsers.length === 0) void usersStore.fetchAllUsers()
-})
+onMounted(reload)
 </script>

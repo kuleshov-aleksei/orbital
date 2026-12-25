@@ -32,12 +32,12 @@ func TestEmojiSearchScore(t *testing.T) {
 		q    []string
 		want int
 	}{
-		{[]string{"parrot"}, 3},         // exact name word
-		{[]string{"par"}, 2},            // prefix
-		{[]string{"rrot"}, 1},           // substring
-		{[]string{"birb", "party"}, 6},  // alias + name word
-		{[]string{"party", "cat"}, 0},   // every word must match
-		{[]string{"party parrot"}, 3},   // whole lowercased name
+		{[]string{"parrot"}, 3},        // exact name word
+		{[]string{"par"}, 2},           // prefix
+		{[]string{"rrot"}, 1},          // substring
+		{[]string{"birb", "party"}, 6}, // alias + name word
+		{[]string{"party", "cat"}, 0},  // every word must match
+		{[]string{"party parrot"}, 3},  // whole lowercased name
 	}
 	for _, c := range cases {
 		if got := emojiSearchScore(e, c.q); got != c.want {

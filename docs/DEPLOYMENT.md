@@ -37,12 +37,27 @@ SERVER_CORS_ORIGINS=https://your-domain.com,orbital://app
 
 Optional: `CHAT_MEDIA_S3_*` for attachments, `CHAT_ML_URL` for image search, and OAuth client IDs.
 
+### Superadmin key
+
+The superadmin runs the instance: accounts, bots, badges, logs, stats, system settings, and the first role assignments. It is a key, not an account. The backend creates one on its first start (also the first start after upgrading) and prints it once:
+
+```bash
+docker compose logs backend | grep Superadmin
+```
+
+Save it, then:
+
+1. Open `https://your-domain.com/superadmin` and enter the key.
+2. In **Roles**, give the **Moderator** role to whoever looks after the server. Until then nobody can manage roles or rooms.
+
+Only a hash of the key is stored, so it can't be shown again. To replace a lost or leaked key, or to choose your own, set `SUPERADMIN_KEY` (at least 32 characters, e.g. `openssl rand -base64 48`) and restart the backend. While it is set, no other key works. Treat the key like a root password, and clear the first start's log if others can read it.
+
 ### Official bots
 
 The official bots ([official-bots/README.md](../official-bots/README.md)) run as their own containers on the internal network, with no ports, and idle until they have a token. To turn one on, for example the HowLongToBeat bot (`/hltb`):
 
 1. Settings → Developer → New bot, with the intents and permissions from its README (`hltb`: intent `interactions`; permissions `view_room`, `send_messages`), and privacy policy link `https://<server>/legal/bots/<name>` (here `/legal/bots/hltb`). Copy the token.
-2. Admin → Bots: approve it, then "Mark as official" (the checkmark in its BOT badge).
+2. `/superadmin` → Bots: approve it, then "Mark as official" (the checkmark in its BOT badge).
 3. Add `HLTB_BOT_TOKEN=<token>` to `/opt/orbital/.env`, then `docker compose up -d --no-deps bot-hltb`.
 
 Only that variable reaches the bot container; it never sees the rest of `.env`.
@@ -86,7 +101,7 @@ curl -H "Authorization: <the password>" https://nodelink.encamy.com:3612/v4/info
    The bot's container must reach LiveKit at the URL the backend hands bots: the public `wss://` URL works; to stay inside the host, set `LIVEKIT_BOT_URL=ws://172.31.240.1:7880` (the host on `orbital-network`, where LiveKit listens with host networking).
 3. `docker compose up -d --no-deps bot-music` (the next deploy keeps it running, as it reads `COMPOSE_PROFILES` from `.env`).
 
-**Outbound proxy for NodeLink** (optional). NodeLink can't read the outbound proxy set in the admin panel, and it ignores `HTTP(S)_PROXY`. Set `NODELINK_PROXY_URL=socks5://user:pass@proxy:1080` in NodeLink's `.env` (an `http://` proxy works too; the value must not contain a comma, so write one in the password as `%2C`), then run `docker compose up -d` there. Through it: YouTube (search, streams, the signature cipher service, captions) and the lyrics providers that have a proxy hook (LRCLIB). Still direct: Deezer lyrics, SoundCloud, Twitch, other sources and some YouTube fallbacks, plus the source checks at startup. Use `socks5://` and not `socks5h://`: NodeLink resolves host names itself. Details: [specs/AUDIO_BOTS.md §4](specs/AUDIO_BOTS.md#4-nodelink-configuration).
+**Outbound proxy for NodeLink** (optional). NodeLink can't read the outbound proxy set in the superadmin console, and it ignores `HTTP(S)_PROXY`. Set `NODELINK_PROXY_URL=socks5://user:pass@proxy:1080` in NodeLink's `.env` (an `http://` proxy works too; the value must not contain a comma, so write one in the password as `%2C`), then run `docker compose up -d` there. Through it: YouTube (search, streams, the signature cipher service, captions) and the lyrics providers that have a proxy hook (LRCLIB). Still direct: Deezer lyrics, SoundCloud, Twitch, other sources and some YouTube fallbacks, plus the source checks at startup. Use `socks5://` and not `socks5h://`: NodeLink resolves host names itself. Details: [specs/AUDIO_BOTS.md §4](specs/AUDIO_BOTS.md#4-nodelink-configuration).
 
 **Visualizer on the Orange Pi 5 Pro** (optional): the bot streams a music visualization as its screen share, 1080p30, drawn by the Mali GPU and encoded by the RK3588S's hardware encoder. Without a GPU the bot plays audio only.
 

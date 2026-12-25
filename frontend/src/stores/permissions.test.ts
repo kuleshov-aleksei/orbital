@@ -31,7 +31,6 @@ const role = (id: string, position: number, overrides: Partial<Role> = {}): Role
 })
 
 const mine = (overrides: Partial<MyPermissions> = {}): MyPermissions => ({
-  is_owner: false,
   server: Permission.ViewRoom | Permission.Connect,
   rooms: {
     open: Permission.ViewRoom | Permission.Connect | Permission.Screenshare,
@@ -65,9 +64,9 @@ describe("permissions store", () => {
     expect(store.canManageAnyRooms).toBe(true)
   })
 
-  it("lets the owner do everything", async () => {
+  it("lets an administrator do everything", async () => {
     vi.mocked(apiService.getMyPermissions).mockResolvedValue(
-      mine({ is_owner: true, server: 0, rooms: {} }),
+      mine({ server: 0x7fffffff, rooms: { anything: 0x7fffffff } }),
     )
     vi.mocked(apiService.getRoles).mockResolvedValue({ roles: [], user_roles: {} })
     const store = usePermissionsStore()
@@ -75,8 +74,9 @@ describe("permissions store", () => {
 
     expect(store.can(Permission.Administrator)).toBe(true)
     expect(store.can(Permission.Screenshare, { roomId: "anything" })).toBe(true)
-    expect(store.canTarget("someone", false)).toBe(true)
-    expect(store.canTarget("other-owner", true)).toBe(false)
+    expect(store.grantable()).toBe(0x7fffffff)
+    // Rooms the server didn't list (someone else's DM) stay closed.
+    expect(store.can(Permission.ViewRoom, { roomId: "dm" })).toBe(false)
   })
 
   it("mirrors role hierarchy for targeting and role management", async () => {
@@ -102,10 +102,10 @@ describe("permissions store", () => {
     const store = usePermissionsStore()
     await store.refresh()
 
-    expect(store.canTarget("junior", false)).toBe(true)
-    expect(store.canTarget("peer", false)).toBe(false)
-    expect(store.canTarget("boss", false)).toBe(false)
-    expect(store.canTarget("me", false)).toBe(false)
+    expect(store.canTarget("junior")).toBe(true)
+    expect(store.canTarget("peer")).toBe(false)
+    expect(store.canTarget("boss")).toBe(false)
+    expect(store.canTarget("me")).toBe(false)
 
     const byId = (id: string) => store.roles.find((r) => r.id === id)!
     expect(store.canManageRole(byId("low"))).toBe(true)
@@ -115,7 +115,9 @@ describe("permissions store", () => {
   })
 
   it("toggles a user's role and applies the server's answer", async () => {
-    vi.mocked(apiService.getMyPermissions).mockResolvedValue(mine({ is_owner: true }))
+    vi.mocked(apiService.getMyPermissions).mockResolvedValue(
+      mine({ server: Permission.ManageRoles }),
+    )
     vi.mocked(apiService.getRoles).mockResolvedValue({
       roles: [role("mod", 2), role("low", 1)],
       user_roles: { peer: ["low"] },
@@ -135,22 +137,6 @@ describe("permissions store", () => {
     await store.toggleUserRole("peer", "low")
     expect(apiService.setUserRoles).toHaveBeenLastCalledWith("peer", ["mod"])
     expect(store.roleIdsOf("peer")).toEqual(["mod"])
-
-    // The owner may edit their own roles too.
-    expect(store.canEditRolesOf(false)).toBe(true)
-    expect(store.canEditRolesOf(true)).toBe(true)
-  })
-
-  it("keeps the owner's roles locked for non-owners", async () => {
-    vi.mocked(apiService.getMyPermissions).mockResolvedValue(
-      mine({ server: Permission.ManageRoles }),
-    )
-    vi.mocked(apiService.getRoles).mockResolvedValue({ roles: [], user_roles: {} })
-    const store = usePermissionsStore()
-    await store.refresh()
-
-    expect(store.canEditRolesOf(false)).toBe(true)
-    expect(store.canEditRolesOf(true)).toBe(false)
   })
 
   describe("name colour", () => {

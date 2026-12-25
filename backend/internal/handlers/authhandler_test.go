@@ -54,7 +54,7 @@ func newTestAuthHandlerWithConfig(t *testing.T, cfg *config.AuthConfig) (*AuthHa
 	}
 
 	authService := service.NewAuthService(cfg, userRepo)
-	return NewAuthHandler(authService, nil, "", ""), authService, user
+	return NewAuthHandler(authService, "", ""), authService, user
 }
 
 func TestRefreshTokenSlidesExpiry(t *testing.T) {
@@ -220,14 +220,14 @@ func TestAuthMiddlewareUsesFreshDatabaseRole(t *testing.T) {
 		LastSeen:         time.Now(),
 		AuthProvider:     models.AuthProviderPassword,
 		IsGuest:          false,
-		Role:             models.RoleSuperAdmin,
+		Role:             models.RoleGuest,
 	}
 	if err := userRepo.Create(user); err != nil {
 		t.Fatalf("Create user: %v", err)
 	}
 
 	authService := service.NewAuthService(&config.AuthConfig{JWTSecret: "test-secret"}, userRepo)
-	handler := NewAuthHandler(authService, nil, "", "")
+	handler := NewAuthHandler(authService, "", "")
 	token, _, err := authService.GenerateJWT(user)
 	if err != nil {
 		t.Fatalf("GenerateJWT: %v", err)

@@ -9,6 +9,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 )
 
 // fakeSounds maps a sound id to its clip length.
@@ -35,6 +36,9 @@ func newSoundFixture(t *testing.T) *soundFixture {
 		t.Fatal(err)
 	}
 	ps := service.NewPermissionService(nil, rooms, nil, func(id string) *models.User {
+		if id == "owner" {
+			return &models.User{ID: id, Role: models.RoleUser}
+		}
 		u, _ := rooms.GetUserByID(id)
 		return u
 	})
@@ -210,7 +214,7 @@ func TestPlaySoundRequiresMembership(t *testing.T) {
 
 func TestPlaySoundRequiresUseSoundboard(t *testing.T) {
 	f := newSoundFixture(t)
-	owner := service.Subject{UserID: "owner", IsOwner: true}
+	owner := servicetest.GrantAdministrator(t, f.ps, "owner")
 	if _, err := f.ps.SetOverwrite(owner, models.PermissionOverwrite{
 		TargetType: models.OverwriteTargetRoom, TargetID: f.room.ID,
 		SubjectType: models.OverwriteSubjectRole, SubjectID: models.SystemRoleEveryone,

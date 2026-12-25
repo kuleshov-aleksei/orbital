@@ -17,7 +17,7 @@ test("start a DM from a profile, reply, unread badge, block", async ({
   request,
 }) => {
   await skipWithoutTextChannels(request)
-  await ensureAdmin(request) // the first account is the owner; keep it out of the DM
+  await ensureAdmin(request) // an Administrator exists, and stays out of the DM
   const alice = await ensureUser(request, { email: "dm-alice@orbital-e2e.test", nickname: "DmAlice" })
   const bob = await ensureUser(request, { email: "dm-bob@orbital-e2e.test", nickname: "DmBob" })
   const bobContext = await browser.newContext()

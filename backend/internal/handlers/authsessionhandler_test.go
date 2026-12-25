@@ -22,7 +22,9 @@ type recordingCloser struct {
 }
 
 func (c *recordingCloser) CloseSessions(_ string, ids []string) { c.closed = append(c.closed, ids) }
-func (c *recordingCloser) CloseOtherSessions(_, keep string)    { c.closeOthers = append(c.closeOthers, keep) }
+func (c *recordingCloser) CloseOtherSessions(_, keep string) {
+	c.closeOthers = append(c.closeOthers, keep)
+}
 
 type sessionTestEnv struct {
 	router  *mux.Router
@@ -61,7 +63,7 @@ func newSessionTestEnv(t *testing.T) *sessionTestEnv {
 	auth.SetSessionRepository(repository.NewAuthSessionRepository(db))
 	push := repository.NewPushDeviceRepository(db)
 	closer := &recordingCloser{}
-	h := NewAuthHandler(auth, nil, "", "")
+	h := NewAuthHandler(auth, "", "")
 	h.SetSessionHooks(push, closer)
 
 	r := mux.NewRouter()

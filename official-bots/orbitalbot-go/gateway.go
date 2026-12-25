@@ -37,7 +37,7 @@ var errHeartbeatNotAcked = errors.New("heartbeat not acknowledged")
 var fatalCloseCodes = map[int]string{
 	4001: "bad or missing token",
 	4002: "the bot is not approved (pending or rejected review)",
-	4003: "the bot is suspended by the server owner",
+	4003: "the bot is suspended by the superadmin",
 	4004: "an intent is unknown or not approved",
 	4010: "unsupported API version",
 	4011: "the token was regenerated, or the bot moved to a new owner",

@@ -70,6 +70,6 @@ When the server has image search enabled, every image attachment is indexed in t
 - **OCR** reads the text in the image. Searching for a word that appears in a screenshot finds it.
 - **CLIP** understands what the image shows. Searching for `sunset over the sea` finds matching photos even when nobody wrote those words. These "by meaning" results only appear when you search by relevance.
 
-To see what search knows about an image, open its menu and choose **What search sees**. It shows the recognized text and can test how well a phrase matches. Admins can follow indexing progress in **Admin panel → Search indexing**.
+To see what search knows about an image, open its menu and choose **What search sees**. It shows the recognized text and can test how well a phrase matches. The superadmin can follow indexing progress in the console, under **Search indexing**.
 
 Both models run on an existing [Immich](https://immich.app/) machine-learning service. Setup is in [CONFIGURATION.md](CONFIGURATION.md#search-by-image-contents-immich-ml).

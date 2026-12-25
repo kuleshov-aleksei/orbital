@@ -37,7 +37,7 @@ type botFixture struct {
 func newBotFixture(t *testing.T) *botFixture {
 	t.Helper()
 	f := &botFixture{permFixture: newPermFixture(t, nil)}
-	f.user(t, botAdminID, models.RoleSuperAdmin, false)
+	f.administrator(t, botAdminID)
 	f.user(t, botOwnerID, models.RoleUser, false)
 	f.user(t, botOtherID, models.RoleUser, false)
 	f.user(t, botGuestID, models.RoleGuest, true)
@@ -69,7 +69,6 @@ func (f *botFixture) kicked(botID string, code int) bool {
 	}
 	return false
 }
-
 
 func (f *botFixture) create(t *testing.T, perms uint64, intents ...string) (*BotView, string) {
 	t.Helper()
@@ -153,7 +152,7 @@ func TestBotOnlyOwnerManages(t *testing.T) {
 	if _, _, err := f.svc.RegenerateToken(botOtherID, v.ID); !errors.Is(err, ErrBotNotFound) {
 		t.Errorf("token: %v", err)
 	}
-	if err := f.svc.Delete(botOtherID, false, v.ID); !errors.Is(err, ErrBotNotFound) {
+	if err := f.svc.Delete(botOtherID, v.ID); !errors.Is(err, ErrBotNotFound) {
 		t.Errorf("delete: %v", err)
 	}
 	if _, err := f.svc.OfferTransfer(botOtherID, v.ID, botOtherID); err == nil {
@@ -170,7 +169,7 @@ func TestBotApproveGrantsRequestedThroughManagedRole(t *testing.T) {
 	want := uint64(permissions.SendMessages | permissions.ManageRooms)
 	v, _ := f.create(t, want, models.BotIntentPings)
 
-	got, err := f.svc.Approve(botAdminID, v.ID, BotReview{})
+	got, err := f.svc.Approve(v.ID, BotReview{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +193,7 @@ func TestBotApproveGrantsRequestedThroughManagedRole(t *testing.T) {
 func TestBotApproveWithFewerPermissions(t *testing.T) {
 	f := newBotFixture(t)
 	v, _ := f.create(t, uint64(permissions.SendMessages|permissions.Administrator))
-	got, err := f.svc.Approve(botAdminID, v.ID, BotReview{Permissions: ptr(uint64(permissions.SendMessages))})
+	got, err := f.svc.Approve(v.ID, BotReview{Permissions: ptr(uint64(permissions.SendMessages))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +208,7 @@ func TestBotApproveWithFewerPermissions(t *testing.T) {
 func TestBotOwnerIncreaseWaitsDecreaseApplies(t *testing.T) {
 	f := newBotFixture(t)
 	v, _ := f.create(t, uint64(permissions.SendMessages|permissions.ManageRooms), models.BotIntentPings)
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -255,11 +254,11 @@ func TestBotOwnerIncreaseWaitsDecreaseApplies(t *testing.T) {
 		t.Error("dropping an approved intent did not close the connection")
 	}
 
-	// The super admin approves the pending requests.
+	// The superadmin approves the pending requests.
 	if _, err := f.svc.Update(botOwnerID, v.ID, BotInput{Permissions: ptr(uint64(permissions.SendMessages | permissions.KickMembers))}); err != nil {
 		t.Fatal(err)
 	}
-	got, err = f.svc.Approve(botAdminID, v.ID, BotReview{})
+	got, err = f.svc.Approve(v.ID, BotReview{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +270,7 @@ func TestBotOwnerIncreaseWaitsDecreaseApplies(t *testing.T) {
 func TestBotRejectAndDeclineRequests(t *testing.T) {
 	f := newBotFixture(t)
 	v, _ := f.create(t, uint64(permissions.SendMessages))
-	got, err := f.svc.Reject(botAdminID, v.ID, "no description")
+	got, err := f.svc.Reject(v.ID, "no description")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,18 +280,18 @@ func TestBotRejectAndDeclineRequests(t *testing.T) {
 	if !f.svc.UnlistedIDs()[v.ID] {
 		t.Error("a rejected bot must stay out of the member list")
 	}
-	if _, err := f.svc.Reject(botAdminID, v.ID, ""); !errors.Is(err, ErrBotConflict) {
+	if _, err := f.svc.Reject(v.ID, ""); !errors.Is(err, ErrBotConflict) {
 		t.Errorf("rejecting twice: %v", err)
 	}
 
 	// Approved bot with a pending increase: reject declines the request only.
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.Update(botOwnerID, v.ID, BotInput{Permissions: ptr(uint64(permissions.SendMessages | permissions.ManageRoles))}); err != nil {
 		t.Fatal(err)
 	}
-	got, err = f.svc.Reject(botAdminID, v.ID, "not needed")
+	got, err = f.svc.Reject(v.ID, "not needed")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,13 +303,13 @@ func TestBotRejectAndDeclineRequests(t *testing.T) {
 func TestBotSuspendKicksAndSuperAdminCanStrip(t *testing.T) {
 	f := newBotFixture(t)
 	v, _ := f.create(t, uint64(permissions.SendMessages|permissions.KickMembers))
-	if _, err := f.svc.SetSuspended(botAdminID, v.ID, true, ""); !errors.Is(err, ErrBotConflict) {
+	if _, err := f.svc.SetSuspended(v.ID, true, ""); !errors.Is(err, ErrBotConflict) {
 		t.Errorf("suspending a pending bot: %v", err)
 	}
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.svc.SetSuspended(botAdminID, v.ID, true, "spam")
+	got, err := f.svc.SetSuspended(v.ID, true, "spam")
 	if err != nil || got.Status != models.BotStatusSuspended {
 		t.Fatalf("suspend: %+v, %v", got, err)
 	}
@@ -318,13 +317,13 @@ func TestBotSuspendKicksAndSuperAdminCanStrip(t *testing.T) {
 		t.Error("suspension did not close the connection")
 	}
 	// A rogue bot loses rights at once, suspended or not.
-	if _, err := f.svc.SetAccess(botAdminID, v.ID, BotReview{Permissions: ptr(uint64(0))}); err != nil {
+	if _, err := f.svc.SetAccess(v.ID, BotReview{Permissions: ptr(uint64(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if f.botPerms(t, v.ID).Has(permissions.KickMembers) {
 		t.Fatal("stripped permission still applies")
 	}
-	if got, err := f.svc.SetSuspended(botAdminID, v.ID, false, ""); err != nil || got.Status != models.BotStatusApproved {
+	if got, err := f.svc.SetSuspended(v.ID, false, ""); err != nil || got.Status != models.BotStatusApproved {
 		t.Fatalf("unsuspend: %+v, %v", got, err)
 	}
 }
@@ -408,11 +407,11 @@ func TestBotTransferNeedsAcceptance(t *testing.T) {
 func TestBotDeleteErasesAccountAndRole(t *testing.T) {
 	f := newBotFixture(t)
 	v, token := f.create(t, uint64(permissions.SendMessages))
-	got, err := f.svc.Approve(botAdminID, v.ID, BotReview{})
+	got, err := f.svc.Approve(v.ID, BotReview{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.Delete(botOwnerID, false, v.ID); err != nil {
+	if err := f.svc.Delete(botOwnerID, v.ID); err != nil {
 		t.Fatal(err)
 	}
 	u, _ := f.users.GetByID(v.ID)
@@ -462,13 +461,13 @@ func TestOwnerDeletionDeletesTheirBots(t *testing.T) {
 func TestManagedRoleIsProtected(t *testing.T) {
 	f := newBotFixture(t)
 	v, _ := f.create(t, uint64(permissions.SendMessages))
-	got, err := f.svc.Approve(botAdminID, v.ID, BotReview{})
+	got, err := f.svc.Approve(v.ID, BotReview{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A role manager below the owner (Administrator: every bit).
 	mod := f.user(t, "ModrdzLDoqslx8EEy2cM7Q==", models.RoleUser, false)
-	owner := f.ps.SubjectByID(botAdminID)
+	owner := superadmin
 	adminRole, err := f.ps.CreateRole(owner, RoleInput{Name: ptr("Mods"), Permissions: ptr(uint64(permissions.Administrator))})
 	if err != nil {
 		t.Fatal(err)
@@ -503,7 +502,7 @@ func TestManagedRoleIsProtected(t *testing.T) {
 	if len(final) != 1 || final[0] != got.RoleID {
 		t.Fatalf("managed role dropped: %v", final)
 	}
-	// Another role would widen what the super admin approved: only the
+	// Another role would widen what the superadmin approved: only the
 	// owner may add one to a bot.
 	low, err := f.ps.CreateRole(owner, RoleInput{Name: ptr("Helpers"), Permissions: ptr(uint64(permissions.ManageRooms))})
 	if err != nil {
@@ -518,7 +517,7 @@ func TestManagedRoleIsProtected(t *testing.T) {
 	if final, err := f.ps.SetUserRoles(mod, v.ID, nil); err != nil || len(final) != 1 {
 		t.Errorf("manager removing a bot's extra role: %v %v", final, err)
 	}
-	// The super admin may edit its permissions directly.
+	// The superadmin may edit its permissions directly.
 	if _, err := f.ps.UpdateRole(owner, got.RoleID, RoleInput{Permissions: ptr(uint64(0))}); err != nil {
 		t.Errorf("owner: %v", err)
 	}
@@ -546,7 +545,7 @@ func TestBotProfileOnlyOnceListed(t *testing.T) {
 	if _, err := f.svc.Profile(v.ID); !errors.Is(err, ErrBotNotFound) {
 		t.Fatalf("pending bot profile: %v", err)
 	}
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.svc.Profile(v.ID)
@@ -564,17 +563,17 @@ func TestBotOfficialMarkIsSuperAdminsAndClearedOnTransfer(t *testing.T) {
 		f.mu.Unlock()
 	})
 	v, _ := f.create(t, 0)
-	if _, err := f.svc.SetOfficial(botAdminID, v.ID, true); !errors.Is(err, ErrBotConflict) {
+	if _, err := f.svc.SetOfficial(v.ID, true); !errors.Is(err, ErrBotConflict) {
 		t.Errorf("marking a pending bot official: %v", err)
 	}
-	if _, err := f.svc.Approve(botAdminID, v.ID, BotReview{}); err != nil {
+	if _, err := f.svc.Approve(v.ID, BotReview{}); err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()
 	changed = nil
 	f.mu.Unlock()
 
-	got, err := f.svc.SetOfficial(botAdminID, v.ID, true)
+	got, err := f.svc.SetOfficial(v.ID, true)
 	if err != nil || !got.Official {
 		t.Fatalf("set official: %+v, %v", got, err)
 	}
@@ -597,21 +596,21 @@ func TestBotOfficialMarkIsSuperAdminsAndClearedOnTransfer(t *testing.T) {
 		}
 	}
 	// Suspended bots keep it; it can be taken away.
-	if _, err := f.svc.SetSuspended(botAdminID, v.ID, true, ""); err != nil {
+	if _, err := f.svc.SetSuspended(v.ID, true, ""); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := f.svc.SetOfficial(botAdminID, v.ID, false); err != nil || got.Official {
+	if got, err := f.svc.SetOfficial(v.ID, false); err != nil || got.Official {
 		t.Fatalf("unset official: %+v, %v", got, err)
 	}
 	if u, _ := f.users.GetByID(v.ID); u.IsOfficialBot {
 		t.Fatal("the mark is still read after removal")
 	}
-	if _, err := f.svc.SetSuspended(botAdminID, v.ID, false, ""); err != nil {
+	if _, err := f.svc.SetSuspended(v.ID, false, ""); err != nil {
 		t.Fatal(err)
 	}
 
 	// The new owner runs other code: a transfer clears the mark.
-	if _, err := f.svc.SetOfficial(botAdminID, v.ID, true); err != nil {
+	if _, err := f.svc.SetOfficial(v.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.OfferTransfer(botOwnerID, v.ID, botOtherID); err != nil {

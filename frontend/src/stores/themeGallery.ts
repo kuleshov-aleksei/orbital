@@ -1,4 +1,4 @@
-// Theme gallery, the user's submissions and the super admin's review queue
+// Theme gallery, the user's submissions and the review queue
 // (docs/specs/THEMES.md "Sharing"). Server data: kept in memory only.
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
@@ -90,7 +90,7 @@ export const useThemeGalleryStore = defineStore("themeGallery", () => {
     useThemeStore().unlinkServerTheme(id)
   }
 
-  // Review (super admin)
+  // Review (manage_themes)
 
   async function loadPending() {
     pending.value = await apiService.getPendingThemes()

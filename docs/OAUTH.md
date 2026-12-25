@@ -26,8 +26,8 @@ kinds, Android login codes), `frontend/src/services/api.ts` (`initiateOAuthLogin
   only accepts states from its own flow: the web callback rejects app states and
   vice versa.
 - `ConsumeState` deletes the state on first use. The callback then exchanges the
-  provider code with the stored verifier, creates or updates the user and makes the
-  first non-guest user super admin (`completeOAuthLogin`).
+  provider code with the stored verifier, creates or updates the user
+  (`completeOAuthLogin`).
 - The provider redirect URI is chosen per client (`AuthService.clientOAuthConfig`)
   and must be registered in the provider's console.
 

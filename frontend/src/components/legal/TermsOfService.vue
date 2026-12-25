@@ -130,8 +130,8 @@
     <p>
       Orbital has roles and permissions. Administrators, and members they give permissions to, can
       create and delete channels, manage roles and members, delete messages and attachments, and
-      read the channels they have access to. Administrators can also see diagnostic logs you choose
-      to send, and can remove your content.
+      read the channels they have access to. The people who run the server can also see diagnostic
+      logs you choose to send, and can remove your content or your account.
     </p>
     <p>
       Messages and files are not end-to-end encrypted. The people who run the server can technically

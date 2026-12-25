@@ -28,8 +28,11 @@ func rbacForbidden(msg string) error { return fmt.Errorf("%w: %s", ErrPermission
 // Subject identifies who permissions are computed for.
 type Subject struct {
 	UserID  string
-	IsOwner bool // the single super admin
 	IsGuest bool
+	// IsSuperadmin marks a request made with the superadmin key. It has no
+	// UserID and counts only for managing roles: it holds no permission in
+	// any room.
+	IsSuperadmin bool
 	// IsBot marks a bot account. Bots are checked like everyone else,
 	// except that voice permissions never come from @everyone
 	// (permissions.BotVoiceMask).
@@ -40,7 +43,6 @@ type Subject struct {
 func SubjectFromUser(u *models.User) Subject {
 	return Subject{
 		UserID:  u.ID,
-		IsOwner: u.Role == models.RoleSuperAdmin,
 		IsGuest: u.IsGuest || u.Role == models.RoleGuest,
 		IsBot:   u.IsBot,
 	}
@@ -51,7 +53,6 @@ func SubjectFromUser(u *models.User) Subject {
 func SubjectFromClaims(c *models.JWTClaims) Subject {
 	return Subject{
 		UserID:  c.UserID,
-		IsOwner: c.Role == models.RoleSuperAdmin,
 		IsGuest: c.IsGuest || c.Role == models.RoleGuest,
 	}
 }
@@ -65,7 +66,6 @@ type PermissionChange struct {
 
 // MyPermissions is the payload for GET /api/me/permissions.
 type MyPermissions struct {
-	IsOwner    bool              `json:"is_owner"`
 	Server     uint64            `json:"server"`
 	Rooms      map[string]uint64 `json:"rooms"`
 	Categories map[string]uint64 `json:"categories"`
@@ -107,7 +107,7 @@ type DMLookup interface {
 func (ps *PermissionService) SetDirectMessages(dms DMLookup) { ps.dms = dms }
 
 // dmPerms are a user's permissions in a direct message. Only the two members
-// get anything; nobody else does, Administrator and the owner included, so
+// get anything; nobody else does, Administrator included, so
 // this never goes through permissions.Compute (which hands them every bit).
 // A member can always read; sending needs send_direct_messages, no block
 // between the two and a live (not deleted) other member.
@@ -170,8 +170,6 @@ func (ps *PermissionService) LoadFromDB() error {
 			Permissions: uint64(permissions.DefaultEveryone), SystemKey: models.SystemRoleEveryone, CreatedAt: now}
 		ps.roles[models.SystemRoleGuest] = &models.Role{ID: models.SystemRoleGuest, Name: "Guest",
 			DenyPermissions: uint64(permissions.DefaultGuestDeny), SystemKey: models.SystemRoleGuest, CreatedAt: now}
-		ps.roles[models.SystemRoleOwner] = &models.Role{ID: models.SystemRoleOwner, Name: "Owner",
-			Position: models.OwnerRolePosition, SystemKey: models.SystemRoleOwner, CreatedAt: now}
 		return nil
 	}
 
@@ -259,7 +257,7 @@ func (ps *PermissionService) heldRoleIDsLocked(sub Subject) []string {
 }
 
 func (ps *PermissionService) baseInputLocked(sub Subject) (permissions.Input, []string) {
-	in := permissions.Input{IsOwner: sub.IsOwner, IsBot: sub.IsBot}
+	in := permissions.Input{IsBot: sub.IsBot}
 	if ev, ok := ps.roles[models.SystemRoleEveryone]; ok {
 		in.Everyone = permissions.Permission(ev.Permissions)
 	}
@@ -288,6 +286,9 @@ func (ps *PermissionService) baseInputLocked(sub Subject) (permissions.Input, []
 }
 
 func (ps *PermissionService) computeWithTargetLocked(sub Subject, targetType, targetID string) permissions.Permission {
+	if sub.IsSuperadmin {
+		return 0 // runs the instance, has no place in its rooms
+	}
 	in, held := ps.baseInputLocked(sub)
 	set := ps.overwrites[targetKey(targetType, targetID)]
 	if set != nil {
@@ -410,7 +411,7 @@ func (ps *PermissionService) CanSeeCategory(sub Subject, categoryID string) bool
 }
 
 func (ps *PermissionService) topPositionLocked(sub Subject) int {
-	if sub.IsOwner {
+	if sub.IsSuperadmin {
 		return math.MaxInt
 	}
 	top := 0
@@ -430,13 +431,9 @@ func (ps *PermissionService) TopPosition(sub Subject) int {
 }
 
 // CanTarget reports whether actor outranks target (for kick/mute/move).
-// Nobody can target the owner; the owner can target anyone but themself.
 func (ps *PermissionService) CanTarget(actor, target Subject) bool {
-	if actor.UserID == target.UserID || target.IsOwner {
+	if actor.UserID == target.UserID {
 		return false
-	}
-	if actor.IsOwner {
-		return true
 	}
 	ps.mu.RLock()
 	defer ps.mu.RUnlock()
@@ -446,7 +443,6 @@ func (ps *PermissionService) CanTarget(actor, target Subject) bool {
 // Me builds the full permission snapshot for a subject.
 func (ps *PermissionService) Me(sub Subject) MyPermissions {
 	out := MyPermissions{
-		IsOwner:    sub.IsOwner,
 		Server:     uint64(ps.ServerPerms(sub)),
 		Rooms:      make(map[string]uint64),
 		Categories: make(map[string]uint64),
@@ -454,9 +450,6 @@ func (ps *PermissionService) Me(sub Subject) MyPermissions {
 		TopPos:     ps.TopPosition(sub),
 
 		PrivateRooms: []string{},
-	}
-	if out.TopPos == math.MaxInt {
-		out.TopPos = math.MaxInt32
 	}
 	for _, room := range ps.roomService.GetRooms() {
 		perms := ps.RoomPerms(sub, room.ID)
@@ -530,8 +523,7 @@ func (ps *PermissionService) ColorRoles() map[string]string {
 
 // SetColorRole picks which of the user's own roles colors their nickname.
 // An empty roleID means automatic (the highest colored role). The role must
-// be colored and held by the user: assigned to them, or the implicit Owner
-// role for the super admin.
+// be colored and assigned to the user.
 func (ps *PermissionService) SetColorRole(sub Subject, roleID string) error {
 	if sub.IsGuest {
 		return rbacForbidden("guests cannot pick a name color")
@@ -547,7 +539,7 @@ func (ps *PermissionService) SetColorRole(sub Subject, roleID string) error {
 			ps.mu.Unlock()
 			return rbacInvalid("role has no color")
 		}
-		held := role.SystemKey == models.SystemRoleOwner && sub.IsOwner
+		held := false
 		if role.SystemKey == "" {
 			for _, id := range ps.userRoles[sub.UserID] {
 				if id == roleID {
@@ -581,9 +573,6 @@ func (ps *PermissionService) dropColorRoleLocked(userID string, held []string) {
 	picked, ok := ps.colorRoles[userID]
 	if !ok {
 		return
-	}
-	if r, exists := ps.roles[picked]; exists && r.SystemKey == models.SystemRoleOwner {
-		return // the Owner role is implicit, never assigned
 	}
 	for _, id := range held {
 		if id == picked {
@@ -619,6 +608,9 @@ func (ps *PermissionService) Overwrites(targetType, targetID string) []models.Pe
 // requireManageRoles checks the actor can manage roles and returns their
 // server permissions and top position.
 func (ps *PermissionService) requireManageRolesLocked(actor Subject) (permissions.Permission, int, error) {
+	if actor.IsSuperadmin {
+		return permissions.All, ps.topPositionLocked(actor), nil
+	}
 	in, _ := ps.baseInputLocked(actor)
 	perms := permissions.Base(in)
 	if !perms.Has(permissions.ManageRoles) {
@@ -738,8 +730,7 @@ func (ps *PermissionService) CreateRole(actor Subject, in RoleInput) (*models.Ro
 }
 
 // UpdateRole edits name/color/permissions of a role below the actor.
-// @everyone and Guest may be edited by anyone with manage_roles. The Owner
-// role may only be edited by the owner, and only its name and colour.
+// @everyone and Guest may be edited by anyone with manage_roles.
 func (ps *PermissionService) UpdateRole(actor Subject, roleID string, in RoleInput) (*models.Role, error) {
 	ps.mu.Lock()
 	actorPerms, top, err := ps.requireManageRolesLocked(actor)
@@ -756,13 +747,8 @@ func (ps *PermissionService) UpdateRole(actor Subject, roleID string, in RoleInp
 		ps.mu.Unlock()
 		return nil, rbacForbidden("cannot edit a role at or above your highest role")
 	}
-	isOwnerRole := role.SystemKey == models.SystemRoleOwner
-	if isOwnerRole && !actor.IsOwner {
-		ps.mu.Unlock()
-		return nil, rbacForbidden("only the owner can edit the Owner role")
-	}
 	// A bot's managed role: its name follows the bot, and its permissions
-	// are the bot's approved ones, which only the super admin may change
+	// are the bot's approved ones, which only the superadmin may change
 	// here. Its colour is free.
 	if role.ManagedBy != "" {
 		if in.Name != nil && *in.Name != role.Name {
@@ -771,13 +757,12 @@ func (ps *PermissionService) UpdateRole(actor Subject, roleID string, in RoleInp
 		}
 		permsChanged := (in.Permissions != nil && *in.Permissions&uint64(permissions.All) != role.Permissions) ||
 			(in.DenyPermissions != nil && *in.DenyPermissions&uint64(permissions.All) != role.DenyPermissions)
-		if permsChanged && !actor.IsOwner {
+		if permsChanged && !actor.IsSuperadmin {
 			ps.mu.Unlock()
-			return nil, rbacForbidden("only the owner can change a bot's permissions")
+			return nil, rbacForbidden("only the superadmin can change a bot's permissions")
 		}
 	}
-	// Customisable roles: custom roles and Owner (name and colour).
-	customisable := role.SystemKey == "" || isOwnerRole
+	customisable := role.SystemKey == ""
 	updated := *role
 	if in.Name != nil || in.Color != nil {
 		if !customisable && in.Name != nil && *in.Name != role.Name {
@@ -812,10 +797,6 @@ func (ps *PermissionService) UpdateRole(actor Subject, roleID string, in RoleInp
 	if role.SystemKey == models.SystemRoleEveryone {
 		// @everyone is the base layer: there is nothing below it to deny.
 		updated.DenyPermissions = 0
-	}
-	if isOwnerRole {
-		// The owner bypasses permission checks; bits here would be meaningless.
-		updated.Permissions, updated.DenyPermissions = 0, 0
 	}
 	if updated.Permissions&updated.DenyPermissions != 0 {
 		ps.mu.Unlock()
@@ -949,10 +930,6 @@ func (ps *PermissionService) SetUserRoles(actor Subject, targetUserID string, ro
 			return nil, ErrRBACNotFound
 		}
 		targetIsBot = target.IsBot
-		// Only the owner may change the owner's roles (e.g. for a name colour).
-		if target.Role == models.RoleSuperAdmin && !actor.IsOwner {
-			return nil, rbacForbidden("only the owner can change the owner's roles")
-		}
 	}
 	ps.mu.Lock()
 	_, top, err := ps.requireManageRolesLocked(actor)
@@ -990,14 +967,14 @@ func (ps *PermissionService) SetUserRoles(actor Subject, targetUserID string, ro
 			want[id] = true
 		}
 	}
-	// A bot may do only what the super admin approved: another role would
-	// widen that, so only the owner adds one. Removing is open to anyone
+	// A bot may do only what the superadmin approved: another role would
+	// widen that, so only the superadmin adds one. Removing is open to anyone
 	// who may manage the role.
-	if targetIsBot && !actor.IsOwner {
+	if targetIsBot && !actor.IsSuperadmin {
 		for id := range want {
 			if !have[id] {
 				ps.mu.Unlock()
-				return nil, rbacForbidden("only the server owner can give a bot another role")
+				return nil, rbacForbidden("only the superadmin can give a bot another role")
 			}
 		}
 	}
@@ -1111,13 +1088,10 @@ func (ps *PermissionService) SetOverwrite(actor Subject, o models.PermissionOver
 	switch o.SubjectType {
 	case models.OverwriteSubjectRole:
 		ps.mu.RLock()
-		r, ok := ps.roles[o.SubjectID]
+		_, ok := ps.roles[o.SubjectID]
 		ps.mu.RUnlock()
 		if !ok {
 			return nil, rbacInvalid("unknown role")
-		}
-		if r.SystemKey == models.SystemRoleOwner {
-			return nil, rbacInvalid("the Owner role cannot have overwrites")
 		}
 	case models.OverwriteSubjectUser:
 		if ps.userLookup != nil && ps.userLookup(o.SubjectID) == nil {
@@ -1289,7 +1263,7 @@ func (ps *PermissionService) ForgetUser(userID string) {
 // ---- bots' managed roles -------------------------
 //
 // These skip the actor checks of the roles API: the bot service calls them
-// after its own checks (bot owner, super admin review).
+// after its own checks (bot owner, superadmin review).
 
 // managedRoleName turns a bot name into a valid role name.
 func managedRoleName(botName string) string {

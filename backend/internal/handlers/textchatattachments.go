@@ -573,7 +573,7 @@ type extractionProblem struct {
 	UpdatedAt     int64  `json:"updated_at"`
 }
 
-// ExtractionStatus handles GET /api/admin/attachments/extraction (super
+// ExtractionStatus handles GET /api/superadmin/attachments/extraction (super
 // admin): the image content extraction queue (docs/specs/CHAT_SYSTEM.md §7.13).
 func (h *TextChatHandler) ExtractionStatus(w http.ResponseWriter, _ *http.Request) {
 	st, err := h.media.ExtractionStats()
@@ -607,8 +607,8 @@ func (h *TextChatHandler) ExtractionStatus(w http.ResponseWriter, _ *http.Reques
 	})
 }
 
-// RetryFailedExtractions handles POST /api/admin/attachments/extraction/retry-failed
-// (super admin): failed images get fresh attempts.
+// RetryFailedExtractions handles POST /api/superadmin/attachments/extraction/retry-failed
+// (superadmin): failed images get fresh attempts.
 func (h *TextChatHandler) RetryFailedExtractions(w http.ResponseWriter, _ *http.Request) {
 	n, err := h.media.RetryFailedExtractions()
 	if err != nil {

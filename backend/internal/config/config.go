@@ -263,9 +263,14 @@ type RateLimitConfig struct {
 	DebugLogQuotaMB      int `yaml:"debug_log_quota_mb"`
 }
 
+// minSuperadminKeyLength keeps a configured key out of guessing range.
+const minSuperadminKeyLength = 32
+
 // AuthConfig holds OAuth and JWT configuration
 type AuthConfig struct {
-	JWTSecret                  string              `yaml:"jwt_secret"`
+	JWTSecret string `yaml:"jwt_secret"`
+	// SuperadminKey overrides the generated superadmin key (service.SuperadminService).
+	SuperadminKey              string              `yaml:"superadmin_key"`
 	Discord                    OAuthProviderConfig `yaml:"discord"`
 	Google                     OAuthProviderConfig `yaml:"google"`
 	DiscordElectronRedirectURL string              `yaml:"discord_electron_redirect_url"`
@@ -510,6 +515,9 @@ func (c *Config) loadFromEnv() {
 	// Auth config
 	if v := os.Getenv("JWT_SECRET"); v != "" {
 		c.Auth.JWTSecret = v
+	}
+	if v := strings.TrimSpace(os.Getenv("SUPERADMIN_KEY")); v != "" {
+		c.Auth.SuperadminKey = v
 	}
 
 	// Discord OAuth config
@@ -780,6 +788,9 @@ func (c *Config) Validate() error {
 	}
 	if c.IsProduction() && c.Auth.JWTSecret == "change-this-in-production" {
 		return fmt.Errorf("default JWT secret must be changed in production")
+	}
+	if k := c.Auth.SuperadminKey; k != "" && len(k) < minSuperadminKeyLength {
+		return fmt.Errorf("SUPERADMIN_KEY must be at least %d characters", minSuperadminKeyLength)
 	}
 	if err := c.RateLimit.Validate(); err != nil {
 		return err

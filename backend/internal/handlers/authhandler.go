@@ -17,7 +17,6 @@ import (
 // AuthHandler handles authentication-related HTTP requests
 type AuthHandler struct {
 	authService         *service.AuthService
-	roleService         *service.RoleService
 	externalURL         string
 	electronRedirectURL string
 	sessionPush         SessionPushStore
@@ -27,10 +26,9 @@ type AuthHandler struct {
 }
 
 // NewAuthHandler creates a new auth handler
-func NewAuthHandler(authService *service.AuthService, roleService *service.RoleService, externalURL string, electronRedirectURL string) *AuthHandler {
+func NewAuthHandler(authService *service.AuthService, externalURL string, electronRedirectURL string) *AuthHandler {
 	return &AuthHandler{
 		authService:         authService,
-		roleService:         roleService,
 		externalURL:         externalURL,
 		electronRedirectURL: electronRedirectURL,
 	}
@@ -240,18 +238,6 @@ func (h *AuthHandler) completeOAuthLogin(w http.ResponseWriter, r *http.Request,
 		return nil, false
 	}
 
-	// Check if this user should be made super_admin (first non-guest user)
-	if err := h.roleService.AssignSuperAdminIfFirst(user.ID); err != nil {
-		// Log error but don't fail the login; the user keeps the default role.
-		log.Printf("Failed to assign super admin if first: %v", err)
-	}
-
-	// Refresh user data in case role was changed
-	user, err = h.authService.GetUserByID(user.ID)
-	if err != nil || user == nil {
-		http.Error(w, "Failed to get user", http.StatusInternalServerError)
-		return nil, false
-	}
 	return user, true
 }
 
@@ -547,25 +533,6 @@ func (h *AuthHandler) AuthMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// RequireSuperAdmin creates a middleware that requires super_admin role
-func (h *AuthHandler) RequireSuperAdmin(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
-		if !ok || claims == nil {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
-			return
-		}
-
-		// Check if user is super_admin
-		if claims.Role != models.RoleSuperAdmin {
-			http.Error(w, "Super admin access required", http.StatusForbidden)
-			return
-		}
-
-		next.ServeHTTP(w, r)
-	})
-}
-
 // GetAuthStatus returns authentication status and available providers
 func (h *AuthHandler) GetAuthStatus(w http.ResponseWriter, r *http.Request) {
 	status := map[string]interface{}{
@@ -607,12 +574,6 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if this user should be made super_admin (first non-guest user)
-	if err := h.roleService.AssignSuperAdminIfFirst(user.ID); err != nil {
-		// Log error but don't fail the login; the user keeps the default role.
-		log.Printf("Failed to assign super admin if first: %v", err)
-	}
-
 	if req.AcceptedTerms {
 		if _, err := h.authService.AcceptTerms(user.ID); err != nil {
 			// The client asks again after sign-in while it is still NULL.
@@ -620,7 +581,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Refresh user data in case role or terms acceptance changed
+	// Refresh user data in case terms acceptance changed
 	user, err = h.authService.GetUserByID(user.ID)
 	if err != nil || user == nil {
 		http.Error(w, "Failed to get user", http.StatusInternalServerError)
@@ -629,8 +590,6 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	h.sendVerificationAfterRegister(user)
 
-	// Generate JWT after the bootstrap role assignment so the first
-	// super_admin receives a token with the correct role.
 	token, expiry, err := h.authService.StartSession(user, sessionMetaFromRequest(r))
 	if err != nil {
 		http.Error(w, "Failed to generate token: "+err.Error(), http.StatusInternalServerError)

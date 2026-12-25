@@ -206,7 +206,7 @@ type Role struct {
 	Permissions     uint64 `json:"permissions"`
 	DenyPermissions uint64 `json:"deny_permissions,omitempty"`
 	ManagedBy       string `json:"managed_by,omitempty"`
-	// System is set on built-in roles: everyone, guest, owner (treat
+	// System is set on built-in roles: everyone, guest (treat
 	// unknown values as a role you can't assign).
 	System string `json:"system,omitempty"`
 }

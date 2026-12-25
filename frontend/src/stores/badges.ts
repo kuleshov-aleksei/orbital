@@ -40,7 +40,7 @@ function badgeImageUrl(dto: BadgeDto): string {
   return mediaUrl(badgeMediaKey(dto.id, version), src)
 }
 
-function toBadge(dto: BadgeDto): Badge {
+export function toBadge(dto: BadgeDto): Badge {
   const sourceUrl = apiService.getBadgeImageUrl(dto)
   return {
     id: dto.id,
@@ -156,52 +156,6 @@ export const useBadgesStore = defineStore("badges", () => {
     return { badges: definitions.value, assignments: assignments.value }
   }
 
-  // --- Admin mutations (super admin only; the backend enforces it)
-  async function upload(input: {
-    file: File
-    name: string
-    description: string
-  }): Promise<BadgeDto> {
-    const badge = await apiService.uploadBadge(input)
-    definitions.value = [...definitions.value, badge]
-    bump()
-    return badge
-  }
-
-  async function update(
-    id: string,
-    patch: { name?: string; description?: string },
-  ): Promise<BadgeDto> {
-    const badge = await apiService.updateBadge(id, patch)
-    definitions.value = definitions.value.map((b) => (b.id === id ? badge : b))
-    bump()
-    return badge
-  }
-
-  async function replaceImage(id: string, file: File): Promise<BadgeDto> {
-    const badge = await apiService.replaceBadgeImage(id, file)
-    definitions.value = definitions.value.map((b) => (b.id === id ? badge : b))
-    bump()
-    return badge
-  }
-
-  async function remove(id: string): Promise<void> {
-    await apiService.deleteBadge(id)
-    definitions.value = definitions.value.filter((b) => b.id !== id)
-    const next: Record<string, UserBadgeDto[]> = {}
-    for (const [userId, badges] of Object.entries(assignments.value)) {
-      const kept = badges.filter((b) => b.badge_id !== id)
-      if (kept.length) next[userId] = kept
-    }
-    assignments.value = next
-    bump()
-  }
-
-  async function setUserBadges(userId: string, badgeIds: string[]): Promise<void> {
-    const res = await apiService.setUserBadges(userId, badgeIds)
-    applyUserBadges(userId, res.badges ?? [])
-  }
-
   /** Pins one of the caller's own badges next to their nickname (null = newest). */
   async function setDisplayedBadge(badgeId: string | null): Promise<void> {
     const res = await apiService.setDisplayedBadge(badgeId)
@@ -224,11 +178,6 @@ export const useBadgesStore = defineStore("badges", () => {
     holderIDs,
     hydrateFromCache,
     snapshot,
-    upload,
-    update,
-    replaceImage,
-    remove,
-    setUserBadges,
     setDisplayedBadge,
   }
 })

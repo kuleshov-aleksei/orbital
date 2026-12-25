@@ -19,6 +19,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 	orbws "github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
@@ -42,11 +43,14 @@ type manageFixture struct {
 
 func newManage(t *testing.T, intents ...string) *manageFixture {
 	t.Helper()
-	f := &manageFixture{t: t, owner: service.Subject{UserID: "owner", IsOwner: true}, users: map[string]*models.User{
+	f := &manageFixture{t: t, users: map[string]*models.User{
 		aliceID:   {ID: aliceID, Nickname: "Alice", Role: models.RoleUser},
 		testBotID: {ID: testBotID, Nickname: "Helper Bot", Role: models.RoleUser, IsBot: true},
 	}}
 	lookup := func(id string) *models.User {
+		if id == "owner" {
+			return &models.User{ID: id, Role: models.RoleUser}
+		}
 		f.usersM.Lock()
 		defer f.usersM.Unlock()
 		return f.users[id]
@@ -58,6 +62,7 @@ func newManage(t *testing.T, intents ...string) *manageFixture {
 	if err := f.ps.LoadFromDB(); err != nil {
 		t.Fatal(err)
 	}
+	f.owner = servicetest.GrantAdministrator(t, f.ps, "owner")
 	role, err := f.ps.CreateManagedRole(testBotID, "Helper Bot")
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +149,7 @@ func TestBotRoles(t *testing.T) {
 	f.want(http.StatusOK, "PATCH", "/roles/"+dj.ID, `{"name":"Disc Jockey"}`)
 	f.want(http.StatusNotFound, "PATCH", "/roles/missing", `{"name":"x"}`)
 
-	// Its own role is the super admin's to change.
+	// Its own role is the superadmin's to change.
 	f.want(http.StatusForbidden, "PATCH", "/roles/"+f.role.ID, `{"color":"#00ff00"}`)
 	f.want(http.StatusForbidden, "DELETE", "/roles/"+f.role.ID, "")
 
@@ -171,7 +176,7 @@ func TestBotRoles(t *testing.T) {
 		t.Fatal("alice kept the role")
 	}
 	f.want(http.StatusNotFound, "PUT", "/members/nobody/roles/"+dj.ID, "")
-	// Only the server owner gives a bot another role.
+	// Only the superadmin gives a bot another role.
 	f.want(http.StatusForbidden, "PUT", "/members/"+testBotID+"/roles/"+dj.ID, "")
 
 	var roles []Role
@@ -401,7 +406,7 @@ func TestServerEvents(t *testing.T) {
 		t.Fatalf("member_remove %+v", rm)
 	}
 
-	// The super admin takes voice_states away: voice events stop at once.
+	// The superadmin takes voice_states away: voice events stop at once.
 	f.bots.set(func(b *models.Bot) {
 		b.ApprovedIntents = []string{models.BotIntentMembers, models.BotIntentRooms}
 	})

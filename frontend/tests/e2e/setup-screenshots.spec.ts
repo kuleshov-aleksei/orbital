@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import { test, type APIRequestContext } from "@playwright/test"
 import { loginUser, registerUser } from "./_helpers"
+import { grantAdministrator, superadminAuth } from "./_superadmin"
 import {
   ADMIN,
   BACKEND_URL,
@@ -24,6 +25,10 @@ import {
 //
 // Images come from fixtures/screenshots/{avatars,emojis,badges}; a missing
 // file is skipped. Text channels need Meilisearch (make meili-up).
+
+// The key the seeded backend runs with (scripts/screenshots-seed.sh).
+const SUPERADMIN_KEY = process.env.SUPERADMIN_KEY ?? ""
+const superadminHeaders = superadminAuth(SUPERADMIN_KEY)
 
 const MIME: Record<string, string> = {
   png: "image/png",
@@ -156,12 +161,12 @@ class ChatSocket {
 async function ensureAdmin(request: APIRequestContext) {
   let admin = await loginUser(request, ADMIN.nickname, SCREENSHOT_PASSWORD)
   if (!admin) {
-    // The first registered account becomes the owner (super_admin).
     await registerUser(request, ADMIN.email, ADMIN.nickname, SCREENSHOT_PASSWORD)
     admin = await loginUser(request, ADMIN.email, SCREENSHOT_PASSWORD)
     console.log(`Created user: ${ADMIN.nickname}`)
   }
   if (!admin) throw new Error(`Failed to log in as ${ADMIN.nickname}`)
+  await grantAdministrator(request, BACKEND_URL, admin.id, SUPERADMIN_KEY)
   return admin
 }
 
@@ -310,8 +315,8 @@ async function ensureBadges(request: APIRequestContext, token: string, users: Lo
     const file = files.find((f) => f.base === badge.file)
     if (!file || existing.some((b) => b.name === badge.name)) continue
     await check(
-      await request.post(`${BACKEND_URL}/api/admin/badges`, {
-        headers: auth(token),
+      await request.post(`${BACKEND_URL}/api/superadmin/badges`, {
+        headers: superadminHeaders,
         multipart: {
           name: badge.name,
           description: badge.description,
@@ -328,8 +333,8 @@ async function ensureBadges(request: APIRequestContext, token: string, users: Lo
     const badgeId = user.badge && idOf.get(user.badge)
     if (!badgeId) continue
     await check(
-      await request.put(`${BACKEND_URL}/api/admin/users/${encodeURIComponent(user.id)}/badges`, {
-        headers: auth(token),
+      await request.put(`${BACKEND_URL}/api/superadmin/users/${encodeURIComponent(user.id)}/badges`, {
+        headers: superadminHeaders,
         data: { badge_ids: [badgeId] },
       }),
       `Grant badge to ${user.nickname}`,
@@ -515,10 +520,10 @@ async function ensureBots(
     })
     await check(createRes, `Create bot ${def.name}`)
     const { bot, token } = (await createRes.json()) as { bot: { id: string }; token: string }
-    const path = `${BACKEND_URL}/api/admin/bots/${encodeURIComponent(bot.id)}`
-    await check(await request.post(`${path}/approve`, { headers: auth(admin.token), data: {} }), `Approve ${def.name}`)
+    const path = `${BACKEND_URL}/api/superadmin/bots/${encodeURIComponent(bot.id)}`
+    await check(await request.post(`${path}/approve`, { headers: superadminHeaders, data: {} }), `Approve ${def.name}`)
     if (def.official) {
-      await check(await request.post(`${path}/official`, { headers: auth(admin.token), data: {} }), `Mark ${def.name} official`)
+      await check(await request.post(`${path}/official`, { headers: superadminHeaders, data: {} }), `Mark ${def.name} official`)
     }
     if (general) {
       await check(
@@ -537,13 +542,6 @@ test("setup: seed a demo server for screenshots @screenshot", async ({ request }
   test.setTimeout(180_000)
 
   const adminLogin = await ensureAdmin(request)
-  if (adminLogin.role !== "super_admin") {
-    console.log(
-      `${ADMIN.nickname} has role '${adminLogin.role}', not super_admin. ` +
-        "Run this against a fresh database (the first account becomes the owner).",
-    )
-    return
-  }
   const admin: LoggedInUser = { ...ADMIN, id: adminLogin.id, token: adminLogin.token, role: adminLogin.role }
   console.log("Admin user OK")
 

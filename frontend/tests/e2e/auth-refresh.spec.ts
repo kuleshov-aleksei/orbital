@@ -20,9 +20,6 @@ function fakeUser(overrides: Partial<TestUser>): TestUser {
 }
 
 test.describe("JWT refresh lifecycle", () => {
-  // This spec runs first on a fresh e2e DB, where the first registered account
-  // is promoted to super_admin (other specs rely on that). Claim the admin slot
-  // here so registering a throwaway user never steals it.
   test("refresh endpoint issues a new working token", async ({ request }) => {
     const user = await ensureAdmin(request)
 

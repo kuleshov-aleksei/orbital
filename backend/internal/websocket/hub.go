@@ -41,9 +41,7 @@ type Hub struct {
 
 	// Stats manager fields
 	statsEnabledRooms map[string]bool                               // room_id -> enabled
-	statsAdminSubs    map[string]map[*Client]bool                   // room_id -> admin clients subscribed
 	statsRoomData     map[string]map[string]models.ClientStatsBatch // room_id -> reporter_id -> latest batch
-	pendingAdminSubs  map[string]map[string]bool                    // userID -> roomID -> pending subscription
 
 	// Soundboard (see soundboard.go)
 	soundboard SoundLookup
@@ -145,9 +143,7 @@ func NewHub(roomService *service.RoomService, authService *service.AuthService, 
 		sessionRepo:       sessionRepo,
 		cfg:               cfg,
 		statsEnabledRooms: make(map[string]bool),
-		statsAdminSubs:    make(map[string]map[*Client]bool),
 		statsRoomData:     make(map[string]map[string]models.ClientStatsBatch),
-		pendingAdminSubs:  make(map[string]map[string]bool),
 		interactions:      newInteractionRegistry(),
 	}
 	hub.upgrader = websocket.Upgrader{CheckOrigin: hub.checkOrigin}
@@ -325,9 +321,6 @@ func (h *Hub) HandleWebSocket(roomID string, w http.ResponseWriter, r *http.Requ
 	} else {
 		log.Printf("WebSocket client connected for global broadcasts (user: %s, total clients: %d)", userID, clientCount)
 	}
-
-	// Apply any pending admin stats subscriptions for this user
-	h.applyPendingAdminSubs(client, userID)
 
 	// Mark user as online (userID is guaranteed non-empty: unauthenticated
 	// connections are rejected above)
@@ -642,9 +635,6 @@ func (c *Client) readPump() {
 		roomID := c.roomID
 		c.mu.RUnlock()
 
-		// Clean up admin stats subscription
-		c.hub.UnsubscribeAdmin(c)
-
 		// Leave live co-editing sessions (community posts)
 		c.hub.leaveCollabAll(c)
 
@@ -762,8 +752,6 @@ func (c *Client) handleMessage(message models.WebSocketMessage) {
 		c.handleClientStatsBatch(message.Data)
 	case "request_stats_state":
 		c.handleRequestStatsState(message.Data)
-	case "request_logs":
-		c.handleRequestLogs(message.Data)
 	case "text_message_send":
 		c.handleTextMessageSend(message.Data)
 	case "text_message_edit":

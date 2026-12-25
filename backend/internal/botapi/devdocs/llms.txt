@@ -16,7 +16,7 @@
 ## Ground rules
 
 1. **The token is a password.** Read it from the environment (`ORBITAL_BOT_TOKEN`). Never print it, log it, commit it, put it in a URL or a query string, or send it anywhere but the gateway `identify` frame and the `Authorization: Bot <token>` header to the bot's own server. If it leaks, the owner makes a new one in Settings → Developer (the old one stops at once and the live connection closes with `4011`).
-2. **A bot only hears what concerns it.** It never receives all messages: only messages that ping it (a mention, a mention of its role, a reply to it, a DM), its slash commands and button clicks, and the event families ("intents") the server owner approved. Design around that: to talk to the bot, people ping it or use its commands.
+2. **A bot only hears what concerns it.** It never receives all messages: only messages that ping it (a mention, a mention of its role, a reply to it, a DM), its slash commands and button clicks, and the event families ("intents") the superadmin approved. Design around that: to talk to the bot, people ping it or use its commands.
 3. **A bot is a member.** It has its own role holding the permissions the owner approved, and every action runs the checks a member would get. A room it can't view answers `404`. It can join voice rooms and connect to LiveKit itself (see "Voice").
 4. **Ignore what you don't know.** v1 only grows: new optional fields, new enum values, new events and ops. Never fail on an unknown field, event, op or enum value (each type in `schemas.json` says how to treat unknown values).
 5. **Missed events are lost.** No resume, no replay. After a reconnect, re-read what you need from `ready`, `GET /rooms`, `GET /members`.
@@ -25,7 +25,7 @@
 ## Getting a bot running
 
 1. The owner creates the bot in Orbital: Settings → Developer → New bot, with the permissions and intents it needs. The token is shown once.
-2. The server owner reviews it. Until it is approved, the gateway closes with `4002`. Asking for more permissions or intents later goes to review again; removing them applies at once.
+2. The superadmin (whoever runs the Orbital instance) reviews it. Until it is approved, the gateway closes with `4002`. Asking for more permissions or intents later goes to review again; removing them applies at once.
 3. Run the bot with `ORBITAL_URL=https://the.server ORBITAL_BOT_TOKEN=... go run .` (Go) or `... node bot.mjs` (Node). One running copy per bot: a second connection takes over and closes the first with `4005`.
 
 `<server>` below is the server's public `https://` URL. A bot running next to the server on a private network (say, a container on the server's Docker network) may use the backend's plain `http://host:port` instead; the gateway URL is then `ws://`. The gateway accepts any `Origin`.
@@ -47,7 +47,7 @@ Close codes. Don't reconnect after these (fix the cause first):
 |---|---|
 | 4001 | Bad or missing token |
 | 4002 | Not approved (pending or rejected review) |
-| 4003 | Suspended by the server owner |
+| 4003 | Suspended by the superadmin |
 | 4004 | An intent is unknown or not approved. The close reason names them, e.g. `intent not approved: voice_states` or `intent awaiting review: rooms` (asked for, not yet approved) |
 | 4010 | Unsupported `?v=` version |
 | 4011 | The token was regenerated, or the bot moved to a new owner |
@@ -65,7 +65,7 @@ Any other close (`4000` unknown error, `4005` another connection took over, `400
 | `voice_states` | `voice_state_update` | `VoiceStateUpdate {user_id, room_id, prev_room_id}`: a join (`room_id` set) or a leave (`room_id` null). A move arrives as a leave then a join |
 | `members` | `member_add`, `member_update`, `member_remove` | `Member {user, role_ids}`; `MemberRemove {user_id}` (the account was deleted). Also allows `GET /members` |
 | `rooms` | `room_create`, `room_update`, `room_delete` | `Room` (only rooms the bot can view; a room it stops seeing arrives as `room_delete`) |
-| always | `bot_permissions_update` | `PermissionsUpdate {permissions, intents}`: the owner or server owner changed what the bot may do. Applies at once |
+| always | `bot_permissions_update` | `PermissionsUpdate {permissions, intents}`: the owner or superadmin changed what the bot may do. Applies at once |
 
 Edits that add a mention of the bot don't count as a ping.
 
@@ -216,7 +216,7 @@ A bot can be in one voice room at a time and streams through LiveKit (the SFU Or
 5. Permissions change live: losing `connect` (or `view_room`) removes the bot from the room and LiveKit, losing `speak` or `screenshare` mutes those tracks, losing `listen_voice` stops its subscriptions. `rooms` intent bots see the new `permissions` in `room_update`.
 6. `DELETE /rooms/{id}/voice` when done. People with `kick_members` can remove the bot like anyone; the LiveKit connection then closes.
 
-Voice permissions never come from `@everyone`: `connect`, `speak`, `video`, `screenshare`, `use_boombox`, `use_soundboard` and `listen_voice` reach a bot only through its own role (what the owner asked for and the server owner approved), another role it holds, or a room overwrite for one of those or for the bot. Ask for `connect`, `speak` (and `screenshare` for video, `listen_voice` to hear) when creating the bot.
+Voice permissions never come from `@everyone`: `connect`, `speak`, `video`, `screenshare`, `use_boombox`, `use_soundboard` and `listen_voice` reach a bot only through its own role (what the owner asked for and the superadmin approved), another role it holds, or a room overwrite for one of those or for the bot. Ask for `connect`, `speak` (and `screenshare` for video, `listen_voice` to hear) when creating the bot.
 
 Errors: `404 not_found` (no such room, or the bot can't view it), `400 invalid` (a text channel), `403 forbidden` (no `connect`; `screen_sharing` without `screenshare`), `409 not_connected`, `409 room_full`, `409 not_in_voice` (PATCH outside the room), `503 unavailable` (the server runs without LiveKit).
 
@@ -246,6 +246,7 @@ Errors: `404 not_found` (no such room, or the bot can't view it), `400 invalid` 
 | 1 << 10 | `speak` | | 1 << 22 | `add_reactions` |
 | 1 << 11 | `video` | | 1 << 23 | `submit_themes` |
 | | | | 1 << 24 | `listen_voice` |
+| | | | 1 << 25 | `manage_themes` |
 
 Treat unknown bits as permissions you don't need to understand.
 

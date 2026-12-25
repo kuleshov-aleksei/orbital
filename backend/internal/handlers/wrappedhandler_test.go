@@ -46,13 +46,11 @@ func TestWrappedHandler(t *testing.T) {
 	svc.Run(context.Background())
 	perms := service.NewPermissionService(nil, rooms, service.NewCategoryService(nil), func(string) *models.User { return nil })
 	h := NewWrappedHandler(svc, perms)
-	auth := &AuthHandler{}
 
 	router := mux.NewRouter()
 	router.HandleFunc("/api/wrapped/me", h.Me).Methods("GET")
 	router.HandleFunc("/api/wrapped/seen", h.Seen).Methods("POST")
-	admin := router.PathPrefix("/api/admin").Subrouter()
-	admin.Use(auth.RequireSuperAdmin)
+	admin := router.PathPrefix("/api/superadmin").Subrouter()
 	admin.HandleFunc("/wrapped-message", h.GetMessage).Methods("GET")
 	admin.HandleFunc("/wrapped-message", h.UpdateMessage).Methods("PUT")
 
@@ -74,19 +72,15 @@ func TestWrappedHandler(t *testing.T) {
 		return v
 	}
 
-	const msg = "/api/admin/wrapped-message"
+	const msg = "/api/superadmin/wrapped-message"
 	for _, c := range []struct {
 		name, user, role, method, path, body string
 		want                                 int
 	}{
 		{"no auth", "", "", "GET", "/api/wrapped/me", "", http.StatusUnauthorized},
 		{"seen without auth", "", "", "POST", "/api/wrapped/seen", "", http.StatusUnauthorized},
-		{"message as a user", bob, "user", "PUT", msg, `{"message":"hi"}`, http.StatusForbidden},
-		{"message as an admin", bob, "admin", "PUT", msg, `{"message":"hi"}`, http.StatusForbidden},
-		{"read as a user", bob, "user", "GET", msg, "", http.StatusForbidden},
-		{"message without auth", "", "", "PUT", msg, `{"message":"hi"}`, http.StatusUnauthorized},
-		{"bad body", bob, models.RoleSuperAdmin, "PUT", msg, `{`, http.StatusBadRequest},
-		{"too long", bob, models.RoleSuperAdmin, "PUT", msg, `{"message":"` + strings.Repeat("a", 1001) + `"}`, http.StatusBadRequest},
+		{"bad body", bob, "user", "PUT", msg, `{`, http.StatusBadRequest},
+		{"too long", bob, "user", "PUT", msg, `{"message":"` + strings.Repeat("a", 1001) + `"}`, http.StatusBadRequest},
 	} {
 		if got := do(c.user, c.role, c.method, c.path, c.body).Code; got != c.want {
 			t.Errorf("%s: status %d, want %d", c.name, got, c.want)
@@ -99,7 +93,7 @@ func TestWrappedHandler(t *testing.T) {
 	if v := me(bob); v.Voice != nil {
 		t.Error("bob got somebody else's stats")
 	}
-	if got := do(bob, models.RoleSuperAdmin, "PUT", msg, `{"message":" Thanks! "}`); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"Thanks!"`) {
+	if got := do(bob, "user", "PUT", msg, `{"message":" Thanks! "}`); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"Thanks!"`) {
 		t.Errorf("save: %d %s", got.Code, got.Body)
 	}
 	if do(alice, "user", "POST", "/api/wrapped/seen", "").Code != http.StatusNoContent {

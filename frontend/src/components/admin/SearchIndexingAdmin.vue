@@ -139,7 +139,8 @@ import {
   PhWarning,
 } from "@phosphor-icons/vue"
 import EmojiText from "@/components/common/EmojiText.vue"
-import { apiService, type ExtractionStatus } from "@/services/api"
+import { superadminApi } from "@/services/superadminApi"
+import type { ExtractionStatus } from "@/services/api"
 
 const REFRESH_MS = 5000
 
@@ -257,7 +258,7 @@ function lastRunText(s: ExtractionStatus): string {
 async function load() {
   loading.value = true
   try {
-    status.value = await apiService.getExtractionStatus()
+    status.value = await superadminApi.getExtractionStatus()
     error.value = null
   } catch {
     error.value = "Could not load the indexing status."
@@ -269,7 +270,7 @@ async function load() {
 async function retryFailed() {
   retrying.value = true
   try {
-    const res = await apiService.retryFailedExtractions()
+    const res = await superadminApi.retryFailedExtractions()
     retryNote.value = `${res.requeued} image${res.requeued === 1 ? "" : "s"} queued again.`
     await load()
   } catch {

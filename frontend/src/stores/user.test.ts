@@ -70,18 +70,16 @@ describe("setUser", () => {
 })
 
 describe("role derivation", () => {
-  it("maps backend roles to owner / guest flags", () => {
+  it("maps backend roles to signed-in / guest flags", () => {
     const user = useUserStore()
 
-    user.setUser(session({ role: "super_admin" }))
-    expect(user.isSuperAdmin).toBe(true)
+    user.setUser(session({ role: "user" }))
     expect(user.isGuest).toBe(false)
     expect(user.isLoggedIn).toBe(true)
 
     user.setUser(session({ authProvider: "guest", isGuest: true, role: "guest" }))
     expect(user.isGuest).toBe(true)
     expect(user.isLoggedIn).toBe(false)
-    expect(user.isSuperAdmin).toBe(false)
   })
 })
 
@@ -100,7 +98,7 @@ describe("loadUserFromStorage", () => {
       nickname: "Fresh Name",
       email: "fresh@example.com",
       avatar_url: "https://cdn.example.com/avatar.png",
-      role: "super_admin",
+      role: "user",
       sound_pack: "minecraft",
     } as unknown as User)
 
@@ -109,8 +107,7 @@ describe("loadUserFromStorage", () => {
 
     expect(loaded?.nickname).toBe("Fresh Name")
     expect(user.currentUser?.nickname).toBe("Fresh Name")
-    expect(user.isSuperAdmin).toBe(true)
-    expect(localStorage.getItem("orbital_user_role")).toBe("super_admin")
+    expect(localStorage.getItem("orbital_user_role")).toBe("user")
   })
 
   it("drops an expired session but keeps it through a transient failure", async () => {

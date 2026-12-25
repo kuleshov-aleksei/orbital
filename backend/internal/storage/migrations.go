@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 )
 
@@ -406,7 +405,7 @@ UPDATE users SET role = 'user' WHERE role = 'admin';`,
 		// top and carries no permissions (the owner bypasses checks); it exists
 		// so the owner's name/colour can be customised like any other role.
 		SQL: fmt.Sprintf(`INSERT OR IGNORE INTO roles (id, name, position, permissions, deny_permissions, system_key) VALUES
-			('owner', 'Owner', %d, 0, 0, 'owner');`, models.OwnerRolePosition),
+			('owner', 'Owner', %d, 0, 0, 'owner');`, 1<<30),
 	},
 	{
 		Version: 36,
@@ -1043,6 +1042,25 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_bot_commands_name ON bot_commands(name);`,
 			WHERE duration > 16 * 3600
 				OR (duration > 3600 AND uptime < 120 AND duration > uptime + 60)
 		);`,
+	},
+	{
+		Version: 78,
+		Name:    "superadmin_becomes_a_key",
+		// The super admin is a key now, not an account
+		// (docs/adr/0002-superadmin-is-a-key-not-a-user.md). The Admin role
+		// becomes Moderator (its id stays 'admin': overwrites refer to it)
+		// and the former super admin is an ordinary user holding it. The
+		// Owner role, held implicitly by the super admin, goes away.
+		SQL: fmt.Sprintf(`INSERT INTO roles (id, name, position, permissions, deny_permissions, system_key)
+			SELECT 'admin', 'Moderator', 1, %d, 0, NULL WHERE NOT EXISTS (SELECT 1 FROM roles WHERE id = 'admin');
+UPDATE roles SET name = 'Moderator' WHERE id = 'admin' AND name = 'Admin';
+UPDATE roles SET permissions = permissions | %d, deny_permissions = deny_permissions & ~%d WHERE id = 'admin';
+INSERT OR IGNORE INTO user_roles (user_id, role_id) SELECT id, 'admin' FROM users WHERE role = 'super_admin';
+UPDATE users SET role = 'user' WHERE role = 'super_admin';
+DELETE FROM user_color_roles WHERE role_id = 'owner';
+DELETE FROM roles WHERE id = 'owner';`,
+			permissions.DefaultAdmin|permissions.ModeratorExtra,
+			permissions.ModeratorExtra, permissions.ModeratorExtra),
 	},
 }
 

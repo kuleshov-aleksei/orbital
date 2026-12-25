@@ -17,6 +17,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
+	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 )
 
 // fakeImageFetcher serves a PNG for known URLs.
@@ -138,13 +139,23 @@ func TestThemeReviewFlow(t *testing.T) {
 	if names := f.galleryNames(t); len(names) != 0 {
 		t.Fatalf("gallery before approval: %v", names)
 	}
-	// Only the super admin reviews.
+	// Reviewing needs manage_themes; the queue shows unpublished themes.
 	for _, as := range []string{"user", "mod"} {
+		if rec := f.do(t, as, f.h.Pending, http.MethodGet, nil, nil); rec.Code != http.StatusForbidden {
+			t.Fatalf("review queue as %s: %d, want 403", as, rec.Code)
+		}
 		if rec := f.do(t, as, f.h.Review("approve"), http.MethodPost, map[string]string{"id": id}, nil); rec.Code != http.StatusForbidden {
 			t.Fatalf("approve as %s: %d, want 403", as, rec.Code)
 		}
 	}
-	if rec := f.do(t, "owner", f.h.Review("approve"), http.MethodPost, map[string]string{"id": id}, nil); rec.Code != http.StatusOK {
+	// A Moderator can (the permission alone is enough).
+	if _, err := f.ps.SetUserRoles(servicetest.Superadmin, "mod", []string{f.modRole.ID, "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := f.do(t, "mod", f.h.Get, http.MethodGet, map[string]string{"id": id}, nil); rec.Code != http.StatusOK {
+		t.Fatalf("reviewer preview: %d", rec.Code)
+	}
+	if rec := f.do(t, "mod", f.h.Review("approve"), http.MethodPost, map[string]string{"id": id}, nil); rec.Code != http.StatusOK {
 		t.Fatalf("approve: %d %s", rec.Code, rec.Body.String())
 	}
 	if names := f.galleryNames(t); len(names) != 1 || names[0] != "Sunset" {

@@ -133,7 +133,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, useTemplateRef } from "vue"
 import { PhImage, PhX } from "@phosphor-icons/vue"
-import { useBadgesStore } from "@/stores"
+import { useSuperadminStore } from "@/stores"
+import { superadminApi } from "@/services/superadminApi"
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -145,7 +146,7 @@ const MAX_NAME = 48
 const MAX_DESCRIPTION = 200
 const ACCEPTED_TYPES = ["image/png", "image/gif", "image/webp"]
 
-const badgesStore = useBadgesStore()
+const superadmin = useSuperadminStore()
 
 const fileInput = useTemplateRef<HTMLInputElement>("fileInput")
 const file = ref<File | null>(null)
@@ -209,11 +210,12 @@ async function submit() {
   isUploading.value = true
   error.value = null
   try {
-    await badgesStore.upload({
+    await superadminApi.uploadBadge({
       file: file.value,
       name: name.value.trim(),
       description: description.value.trim(),
     })
+    await superadmin.loadBadges()
     emit("close")
   } catch (err) {
     error.value = err instanceof Error && err.message ? err.message : "Failed to upload badge"

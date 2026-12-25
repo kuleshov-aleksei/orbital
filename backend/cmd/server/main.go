@@ -203,7 +203,10 @@ func main() {
 	if authSessions != nil {
 		authService.SetSessionRepository(authSessions)
 	}
-	roleService := service.NewRoleService(userRepo)
+	superadminService, err := service.NewSuperadminService(appSettings, cfg.Auth.SuperadminKey)
+	if err != nil {
+		log.Fatalf("Failed to set up the superadmin key: %v", err)
+	}
 
 	// QR device linking needs the database; it stays disabled in memory-only mode
 	var qrLoginService *service.QRLoginService
@@ -367,16 +370,16 @@ func main() {
 		roomHandler.SetTextChat(textChat)
 	}
 	categoryHandler := handlers.NewCategoryHandler(categoryService, roomService, roomHandler, permissionService, wsHub)
-	authHandler := handlers.NewAuthHandler(authService, roleService, cfg.Server.ExternalURL, cfg.Server.ElectronRedirectURL)
+	authHandler := handlers.NewAuthHandler(authService, cfg.Server.ExternalURL, cfg.Server.ElectronRedirectURL)
 	if pushDevices != nil {
 		authHandler.SetSessionHooks(pushDevices, wsHub)
 	} else {
 		authHandler.SetSessionHooks(nil, wsHub)
 	}
-	adminHandler := handlers.NewAdminHandlerWithHub(roleService, userRepo, debugLogService, analyticsService, wsHub)
+	adminHandler := handlers.NewAdminHandlerWithHub(roomService, userRepo, debugLogService, analyticsService, wsHub)
 	adminHandler.SetPermissionService(permissionService)
 	// Themes (docs/specs/THEMES.md "Sharing"): submissions reviewed by the
-	// super admin; images live in S3 (none without CHAT_MEDIA_S3_*).
+	// superadmin; images live in S3 (none without CHAT_MEDIA_S3_*).
 	var themeService *service.ThemeService
 	if appDB != nil {
 		themeService = service.NewThemeService(repository.NewThemeRepository(appDB), newThemeMedia(cfg),
@@ -388,7 +391,7 @@ func main() {
 	}
 
 	// Bots: accounts owned by users, approved by the
-	// super admin, connected through the bot gateway.
+	// superadmin, connected through the bot gateway.
 	var botService *service.BotService
 	var botGateway *botapi.Gateway
 	if appDB != nil && userRepo != nil {
@@ -548,13 +551,6 @@ func main() {
 		}
 		return cfg.RateLimit.UserUploadPerHour, time.Hour
 	}
-	// The owner fills the emoji library in batches; don't throttle them.
-	emojiUploadLimit := func(r *http.Request) (int, time.Duration) {
-		if handlers.IsSuperAdminFromContext(r.Context()) {
-			return 0, 0 // Limiter.Allow treats <=0 as unlimited
-		}
-		return audioUploadLimit(r)
-	}
 	withRateLimit := func(name string, max int, window time.Duration, key ratelimit.KeyFunc, next http.Handler) http.Handler {
 		return limiter.Middleware(name, ratelimit.Every(max, window), key, next)
 	}
@@ -566,6 +562,18 @@ func main() {
 
 	// Apps below the minimum version get 426 (see ClientVersionGate).
 	r.Use(handlers.ClientVersionGate(clientVersions))
+
+	// Everything that runs the instance: only the superadmin key opens it, a
+	// user's token never does (and the key opens nothing else).
+	superadminRouter := r.PathPrefix("/api/superadmin").Subrouter()
+	superadminRouter.Use(handlers.RequireSuperadmin(superadminService, limiter))
+	superadminRouter.HandleFunc("/session", handlers.SuperadminSession).Methods("GET")
+	superadminRouter.HandleFunc("/roles", rbacHandler.ListRoles).Methods("GET")
+	superadminRouter.HandleFunc("/roles", rbacHandler.CreateRole).Methods("POST")
+	superadminRouter.HandleFunc("/roles/order", rbacHandler.ReorderRoles).Methods("PUT")
+	superadminRouter.HandleFunc("/roles/{id}", rbacHandler.UpdateRole).Methods("PUT")
+	superadminRouter.HandleFunc("/roles/{id}", rbacHandler.DeleteRole).Methods("DELETE")
+	superadminRouter.HandleFunc("/users/{id}/roles", rbacHandler.SetUserRoles).Methods("PUT")
 
 	// API routes
 	r.HandleFunc("/api/health", healthHandler(textChat)).Methods("GET")
@@ -724,9 +732,8 @@ func main() {
 			r.Handle("/api/attachments/{id}", auth(http.HandlerFunc(textChatHandler.DeleteAttachment))).Methods("DELETE")
 			r.Handle("/api/attachments/{id}/content", auth(http.HandlerFunc(textChatHandler.AttachmentContent))).Methods("GET")
 			r.Handle("/api/attachments/{id}/content/retry", auth(http.HandlerFunc(textChatHandler.RetryAttachmentContent))).Methods("POST")
-			superAdmin := func(h http.HandlerFunc) http.Handler { return auth(authHandler.RequireSuperAdmin(h)) }
-			r.Handle("/api/admin/attachments/extraction", superAdmin(textChatHandler.ExtractionStatus)).Methods("GET")
-			r.Handle("/api/admin/attachments/extraction/retry-failed", superAdmin(textChatHandler.RetryFailedExtractions)).Methods("POST")
+			superadminRouter.HandleFunc("/attachments/extraction", textChatHandler.ExtractionStatus).Methods("GET")
+			superadminRouter.HandleFunc("/attachments/extraction/retry-failed", textChatHandler.RetryFailedExtractions).Methods("POST")
 			r.Handle("/api/me/attachments", auth(http.HandlerFunc(textChatHandler.ListMyAttachments))).Methods("GET")
 			r.Handle("/api/me/attachments/usage", auth(http.HandlerFunc(textChatHandler.MyAttachmentUsage))).Methods("GET")
 			r.Handle("/api/me/attachments/bulk", auth(http.HandlerFunc(textChatHandler.BulkMyAttachments))).Methods("POST")
@@ -790,7 +797,7 @@ func main() {
 			}
 			return textChat.Previews
 		}())).Methods("GET")
-		emojiUploadHandler := limiter.Middleware("emoji-upload", emojiUploadLimit, userOrIPKey, http.HandlerFunc(emojiHandler.UploadEmoji))
+		emojiUploadHandler := limiter.Middleware("emoji-upload", audioUploadLimit, userOrIPKey, http.HandlerFunc(emojiHandler.UploadEmoji))
 		r.Handle("/api/emojis", auth(emojiUploadHandler)).Methods("POST")
 		r.Handle("/api/admin/emojis/{id}", auth(http.HandlerFunc(emojiHandler.UpdateEmoji))).Methods("PATCH")
 		r.Handle("/api/admin/emojis/{id}", auth(http.HandlerFunc(emojiHandler.DeleteEmoji))).Methods("DELETE")
@@ -798,7 +805,7 @@ func main() {
 
 	// Badges: definitions and who holds them are visible to every signed-in
 	// user (profile cards, member list); images are public like emoji images.
-	// Mutations live on the super-admin router below.
+	// Mutations are the superadmin's.
 	if badgeHandler != nil {
 		r.Handle("/api/badges", auth(http.HandlerFunc(badgeHandler.ListBadges))).Methods("GET")
 		r.Handle("/api/badges/assignments", auth(http.HandlerFunc(badgeHandler.GetAssignments))).Methods("GET")
@@ -830,9 +837,8 @@ func main() {
 	// Themes: gallery and submissions need auth; asset images are public
 	// like emoji images (CSS url() sends no Authorization header; ids are
 	// random). submit_themes is checked in the handler.
-	var themeHandler *handlers.ThemeHandler
 	if themeService != nil {
-		themeHandler = handlers.NewThemeHandler(themeService, permissionService)
+		themeHandler := handlers.NewThemeHandler(themeService, permissionService)
 		themeID := "{id:[0-9a-f-]{36}}"
 		r.Handle("/api/themes", auth(http.HandlerFunc(themeHandler.Gallery))).Methods("GET")
 		r.Handle("/api/themes", auth(withRateLimit("theme-submit", 10, 24*time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.Submit)))).Methods("POST")
@@ -843,10 +849,14 @@ func main() {
 		r.Handle("/api/themes/"+themeID, auth(http.HandlerFunc(themeHandler.Get))).Methods("GET")
 		r.Handle("/api/themes/"+themeID, auth(withRateLimit("theme-submit", 10, 24*time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.Submit)))).Methods("PUT")
 		r.Handle("/api/themes/"+themeID, auth(http.HandlerFunc(themeHandler.Delete))).Methods("DELETE")
+		// Review (manage_themes, checked in the handler)
+		r.Handle("/api/admin/themes", auth(http.HandlerFunc(themeHandler.Pending))).Methods("GET")
+		for _, action := range []string{"approve", "deny", "takedown"} {
+			r.Handle("/api/admin/themes/"+themeID+"/"+action, auth(themeHandler.Review(action))).Methods("POST")
+		}
 		r.Handle("/api/themes/"+themeID+"/install", auth(withRateLimit("theme-install", 60, time.Hour, userOrIPKey, http.HandlerFunc(themeHandler.Install)))).Methods("POST")
 	}
 
-	// Admin management routes (super_admin only)
 	// Developer portal: a user's own bots. Guests
 	// are refused in the handler; ownership is checked in the service.
 	if botService != nil {
@@ -867,61 +877,51 @@ func main() {
 		r.Handle("/api/developers/transfers/"+handlers.BotIDPattern+"/decline", auth(botHandler.AnswerTransfer(false))).Methods("POST")
 	}
 
-	superAdminRouter := r.PathPrefix("/api/admin").Subrouter()
-	superAdminRouter.Use(authHandler.AuthMiddleware)
-	superAdminRouter.Use(authHandler.RequireSuperAdmin)
-	superAdminRouter.HandleFunc("/self-check", securityHandler.GetSelfCheck).Methods("GET")
-	superAdminRouter.HandleFunc("/users", adminHandler.ListUsers).Methods("GET")
-	superAdminRouter.HandleFunc("/users/guests", adminHandler.DeleteAllGuests).Methods("DELETE")
-	superAdminRouter.HandleFunc("/users/{id}/role", adminHandler.GetUserRole).Methods("GET")
-	superAdminRouter.HandleFunc("/users/{id}", adminHandler.DeleteUser).Methods("DELETE")
-	superAdminRouter.HandleFunc("/logs", adminHandler.ListDebugLogs).Methods("GET")
-	superAdminRouter.HandleFunc("/logs/{id}", adminHandler.GetDebugLog).Methods("GET")
-	superAdminRouter.HandleFunc("/client-versions", clientVersionHandler.Get).Methods("GET")
-	superAdminRouter.HandleFunc("/client-versions", clientVersionHandler.Update).Methods("PUT")
+	superadminRouter.HandleFunc("/self-check", securityHandler.GetSelfCheck).Methods("GET")
+	superadminRouter.HandleFunc("/users", adminHandler.ListUsers).Methods("GET")
+	superadminRouter.HandleFunc("/users/guests", adminHandler.DeleteAllGuests).Methods("DELETE")
+	superadminRouter.HandleFunc("/users/{id}", adminHandler.DeleteUser).Methods("DELETE")
+	superadminRouter.HandleFunc("/logs", adminHandler.ListDebugLogs).Methods("GET")
+	superadminRouter.HandleFunc("/logs/{id}", adminHandler.GetDebugLog).Methods("GET")
+	superadminRouter.HandleFunc("/client-versions", clientVersionHandler.Get).Methods("GET")
+	superadminRouter.HandleFunc("/client-versions", clientVersionHandler.Update).Methods("PUT")
 	outboundProxyHandler := handlers.NewOutboundProxyHandler(outboundProxy)
-	superAdminRouter.HandleFunc("/outbound-proxy", outboundProxyHandler.Get).Methods("GET")
-	superAdminRouter.HandleFunc("/outbound-proxy", outboundProxyHandler.Update).Methods("PUT")
-	superAdminRouter.HandleFunc("/outbound-proxy/test", outboundProxyHandler.Test).Methods("POST")
+	superadminRouter.HandleFunc("/outbound-proxy", outboundProxyHandler.Get).Methods("GET")
+	superadminRouter.HandleFunc("/outbound-proxy", outboundProxyHandler.Update).Methods("PUT")
+	superadminRouter.HandleFunc("/outbound-proxy/test", outboundProxyHandler.Test).Methods("POST")
 	if wrappedHandler != nil {
-		superAdminRouter.HandleFunc("/wrapped-message", wrappedHandler.GetMessage).Methods("GET")
-		superAdminRouter.HandleFunc("/wrapped-message", wrappedHandler.UpdateMessage).Methods("PUT")
+		superadminRouter.HandleFunc("/wrapped-message", wrappedHandler.GetMessage).Methods("GET")
+		superadminRouter.HandleFunc("/wrapped-message", wrappedHandler.UpdateMessage).Methods("PUT")
 	}
-	superAdminRouter.HandleFunc("/emails", authHandler.ListEmailLog).Methods("GET")
-	superAdminRouter.HandleFunc("/emails/test", authHandler.SendTestEmail).Methods("POST")
-	if themeHandler != nil {
-		superAdminRouter.HandleFunc("/themes", themeHandler.Pending).Methods("GET")
-		for _, action := range []string{"approve", "deny", "takedown"} {
-			superAdminRouter.HandleFunc("/themes/{id:[0-9a-f-]{36}}/"+action, themeHandler.Review(action)).Methods("POST")
-		}
-	}
-	superAdminRouter.HandleFunc("/logs/{id}", adminHandler.DeleteDebugLog).Methods("DELETE")
+	superadminRouter.HandleFunc("/emails", authHandler.ListEmailLog).Methods("GET")
+	superadminRouter.HandleFunc("/emails/test", authHandler.SendTestEmail).Methods("POST")
+	superadminRouter.HandleFunc("/logs/{id}", adminHandler.DeleteDebugLog).Methods("DELETE")
 	if botService != nil {
 		botAdmin := handlers.NewBotHandler(botService)
-		superAdminRouter.HandleFunc("/bots", botAdmin.AdminList).Methods("GET")
-		superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminUpdate).Methods("PATCH")
-		superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminDelete).Methods("DELETE")
+		superadminRouter.HandleFunc("/bots", botAdmin.AdminList).Methods("GET")
+		superadminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminUpdate).Methods("PATCH")
+		superadminRouter.HandleFunc("/bots/"+handlers.BotIDPattern, botAdmin.AdminDelete).Methods("DELETE")
 		for _, action := range []string{"approve", "reject", "suspend", "unsuspend", "official", "unofficial"} {
-			superAdminRouter.HandleFunc("/bots/"+handlers.BotIDPattern+"/"+action, botAdmin.AdminAction(action)).Methods("POST")
+			superadminRouter.HandleFunc("/bots/"+handlers.BotIDPattern+"/"+action, botAdmin.AdminAction(action)).Methods("POST")
 		}
 	}
 	if badgeHandler != nil {
-		badgeUploadHandler := limiter.Middleware("badge-upload", emojiUploadLimit, userOrIPKey, http.HandlerFunc(badgeHandler.UploadBadge))
-		superAdminRouter.Handle("/badges", badgeUploadHandler).Methods("POST")
-		superAdminRouter.HandleFunc("/badges/{id}", badgeHandler.UpdateBadge).Methods("PATCH")
-		badgeImageHandler := limiter.Middleware("badge-upload", emojiUploadLimit, userOrIPKey, http.HandlerFunc(badgeHandler.ReplaceBadgeImage))
-		superAdminRouter.Handle("/badges/{id}/image", badgeImageHandler).Methods("PUT")
-		superAdminRouter.HandleFunc("/badges/{id}", badgeHandler.DeleteBadge).Methods("DELETE")
-		superAdminRouter.HandleFunc("/users/{id}/badges", badgeHandler.SetUserBadges).Methods("PUT")
+		superadminRouter.HandleFunc("/badges", badgeHandler.ListBadges).Methods("GET")
+		superadminRouter.HandleFunc("/badges/assignments", badgeHandler.GetAssignments).Methods("GET")
+		superadminRouter.HandleFunc("/badges", badgeHandler.UploadBadge).Methods("POST")
+		superadminRouter.HandleFunc("/badges/{id}", badgeHandler.UpdateBadge).Methods("PATCH")
+		superadminRouter.HandleFunc("/badges/{id}/image", badgeHandler.ReplaceBadgeImage).Methods("PUT")
+		superadminRouter.HandleFunc("/badges/{id}", badgeHandler.DeleteBadge).Methods("DELETE")
+		superadminRouter.HandleFunc("/users/{id}/badges", badgeHandler.SetUserBadges).Methods("PUT")
 	}
 
-	// Stats collection routes (super_admin only)
-	superAdminRouter.HandleFunc("/stats/rooms/{id}/enable", adminHandler.EnableStats).Methods("POST")
-	superAdminRouter.HandleFunc("/stats/rooms/{id}/disable", adminHandler.DisableStats).Methods("POST")
-	superAdminRouter.HandleFunc("/stats/rooms/{id}/subscribe", adminHandler.StatsSubscribe).Methods("POST")
-	superAdminRouter.HandleFunc("/stats/rooms/{id}/unsubscribe", adminHandler.StatsUnsubscribe).Methods("POST")
-	superAdminRouter.HandleFunc("/stats/status", adminHandler.GetStatsStatus).Methods("GET")
-	superAdminRouter.HandleFunc("/analytics/report", adminHandler.GetAnalyticsReport).Methods("GET")
+	// Stats collection routes
+	superadminRouter.HandleFunc("/stats/rooms", adminHandler.ListStatsRooms).Methods("GET")
+	superadminRouter.HandleFunc("/stats/rooms/{id}", adminHandler.GetRoomStats).Methods("GET")
+	superadminRouter.HandleFunc("/stats/rooms/{id}/enable", adminHandler.EnableStats).Methods("POST")
+	superadminRouter.HandleFunc("/stats/rooms/{id}/disable", adminHandler.DisableStats).Methods("POST")
+	superadminRouter.HandleFunc("/stats/status", adminHandler.GetStatsStatus).Methods("GET")
+	superadminRouter.HandleFunc("/analytics/report", adminHandler.GetAnalyticsReport).Methods("GET")
 
 	// Debug log upload route (authenticated users)
 	debugLogUploadHandler := limiter.Middleware("debug-log-upload", ratelimit.Every(cfg.RateLimit.DebugLogPerMinute, time.Minute), userOrIPKey, http.HandlerFunc(adminHandler.UploadDebugLog))

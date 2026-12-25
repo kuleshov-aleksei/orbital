@@ -50,7 +50,9 @@ func decodeIntents(s string) []string {
 	return out
 }
 
-func scanBot(scanner interface{ Scan(dest ...interface{}) error }) (*models.Bot, error) {
+func scanBot(scanner interface {
+	Scan(dest ...interface{}) error
+}) (*models.Bot, error) {
 	b := &models.Bot{}
 	var tokenCreated, created int64
 	var reviewedAt, lastOnline sql.NullInt64
@@ -129,7 +131,7 @@ func (r *BotRepository) ListByOwner(ownerID string) ([]*models.Bot, error) {
 	return r.list(`WHERE owner_id = ?`, ownerID)
 }
 
-// ListAll returns every bot (super admin review).
+// ListAll returns every bot (superadmin review).
 func (r *BotRepository) ListAll() ([]*models.Bot, error) {
 	return r.list(``)
 }

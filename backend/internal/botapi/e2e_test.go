@@ -16,6 +16,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
+	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
@@ -30,7 +31,12 @@ func TestBotRoundTrip(t *testing.T) {
 		aliceID:   {ID: aliceID, Nickname: "Alice", Role: models.RoleUser},
 		testBotID: {ID: testBotID, Nickname: "Helper Bot", Role: models.RoleUser, IsBot: true},
 	}
-	lookup := func(id string) *models.User { return users[id] }
+	lookup := func(id string) *models.User {
+		if id == "owner" {
+			return &models.User{ID: id, Role: models.RoleUser}
+		}
+		return users[id]
+	}
 	rooms := service.NewRoomService(nil, nil)
 	general, _ := rooms.CreateRoom("general", "general", 10, models.RoomTypeText)
 	secret, _ := rooms.CreateRoom("secret", "general", 10, models.RoomTypeText)
@@ -42,7 +48,7 @@ func TestBotRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := service.Subject{UserID: "owner", IsOwner: true}
+	owner := servicetest.GrantAdministrator(t, ps, "owner")
 	if _, err := ps.SetOverwrite(owner, models.PermissionOverwrite{
 		TargetType: models.OverwriteTargetRoom, TargetID: secret.ID,
 		SubjectType: models.OverwriteSubjectRole, SubjectID: role.ID, Deny: uint64(permissions.ViewRoom),

@@ -60,6 +60,18 @@ A simple, blazingly fast voice chat app for 5–10 people (LiveKit SFU), with Di
 
 The backend (Go) uses **snake_case** JSON fields (`max_users`); the frontend uses camelCase. Types coming FROM the backend keep **snake_case**: don't apply the frontend convention to them. When sending data to the backend, convert camelCase to snake_case in the API layer (`frontend/src/services/api.ts`, e.g. `updateRoom`). Otherwise fields are silently ignored (zero values) or rejected.
 
+### Empty lists are `[]`, never `null`
+
+A nil Go slice encodes as `null`, which crashes frontend code that reads `.length` or iterates. `handlers.writeJSON` fixes a response that is itself a list; a list **inside** a struct or map must be initialized (`out := []T{}`, not `var out []T`).
+
+### The superadmin is a key, not a user
+
+Whoever holds the superadmin key runs the instance (`/superadmin`, `/api/superadmin/*`, `handlers.RequireSuperadmin`; [ADR 0002](docs/adr/0002-superadmin-is-a-key-not-a-user.md)). No account is special, the first one included, and no permission may stand in for the key.
+
+- What concerns the whole installation goes behind `superadminRouter`; what concerns the community gets a role permission. Handlers behind the key have no user id: use `service.SuperadminActor` where an author is stored.
+- `Subject.IsSuperadmin` counts only for managing roles. It must never give access to a room.
+- Never log the key (except once when it is generated), store it in plain text or put it in a URL. The console calls `services/superadminApi.ts`, never `apiRequest` (a refused key would sign the user out).
+
 ### Permissions (RBAC) must be enforced on the backend
 
 Every feature that can be locked behind a role permission MUST be validated on the backend, not only hidden in the UI. Frontend checks (`usePermissionsStore().can(...)`) are UX hints only.
@@ -96,7 +108,7 @@ On the client, everything that starts or ends the local user's call goes through
 
 ### Call history must stay truthful
 
-`user_sessions` (one row per call) feeds both Admin → Analytics and Orbital Wrapped. Only extend a call that was active within `sessionDedupeWindow`: pass `since` to `SessionRepository.UpdateLastSeen`. Pings and leaves can arrive without a recorded join, and once stretched finished calls by weeks. Before building stats on this table, check real data for impossible values (calls lasting days, the same time in every hour of the day).
+`user_sessions` (one row per call) feeds both Analytics (superadmin console) and Orbital Wrapped. Only extend a call that was active within `sessionDedupeWindow`: pass `since` to `SessionRepository.UpdateLastSeen`. Pings and leaves can arrive without a recorded join, and once stretched finished calls by weeks. Before building stats on this table, check real data for impossible values (calls lasting days, the same time in every hour of the day).
 
 ### Keep the Privacy Policy true
 

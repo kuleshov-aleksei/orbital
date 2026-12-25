@@ -30,9 +30,9 @@ export interface RoomPreviewUser {
 }
 
 // PublicUser interface - limited user data for global user list
-// Account kind from users.role. Everything beyond "is the owner" comes from
-// RBAC roles/permissions (see types/permissions.ts).
-export type UserRole = "guest" | "user" | "super_admin"
+// Account kind from users.role. What someone may do comes from RBAC
+// roles/permissions (see types/permissions.ts).
+export type UserRole = "guest" | "user"
 
 export interface PublicUser {
   id: string
@@ -52,7 +52,7 @@ export interface PublicUser {
   mobile?: boolean
   // A bot account: shown with a BOT badge
   is_bot?: boolean
-  // An official bot (super admin's mark): a checkmark in the BOT badge
+  // An official bot (superadmin's mark): a checkmark in the BOT badge
   is_official_bot?: boolean
 }
 
@@ -120,8 +120,6 @@ export type WebSocketMessageType =
   | "client_stats"
   | "client_stats_batch"
   | "request_stats_state"
-  | "room_stats"
-  | "request_logs"
   | "play_sound"
   | "text_message_send"
   | "text_message_edit"
@@ -800,7 +798,7 @@ export interface CustomEmojiLookupDto {
   shortcodes?: Record<string, string>
 }
 
-// Profile badge (shared achievement definition), super-admin managed
+// Profile badge (shared achievement definition), managed by the superadmin
 export interface BadgeDto {
   id: string
   name: string

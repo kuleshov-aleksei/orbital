@@ -234,7 +234,7 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import type { ClientStatsBatch, PerPairObservation } from "@/types"
-import { useUsersStore } from "@/stores"
+import { useSuperadminStore } from "@/stores"
 import UserAvatar from "@/components/UserAvatar.vue"
 import LineChart from "./LineChart.vue"
 import { POPUP_WIDTH, POPUP_HEIGHT, CHART_HEIGHT } from "./statsConstants"
@@ -262,11 +262,11 @@ defineEmits<{
   (e: "popup-leave"): void
 }>()
 
-const usersStore = useUsersStore()
+const superadmin = useSuperadminStore()
 
 const getUserDisplay = (userId: string): { nickname: string } => {
-  const user = usersStore.allUsers.find((u) => u.id === userId)
-  return { nickname: user?.nickname ?? `User_${userId.slice(0, 8)}` }
+  const nickname = superadmin.nicknameOf(userId)
+  return { nickname: nickname ?? `User_${userId.slice(0, 8)}` }
 }
 
 const otherUserIds = computed(() => props.allUserIds.filter((id) => id !== props.hoveredUserId))

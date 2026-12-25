@@ -301,7 +301,7 @@ func (s *Service) MarkSeen(userID string) error {
 	return s.Store.MarkSeen(userID, Year, s.Now())
 }
 
-// Message is the server owner's text on the last slide ("" = none).
+// Message is the superadmin's text on the last slide ("" = none).
 func (s *Service) Message() (string, error) { return s.Settings.Get(messageKey) }
 
 // SetMessage stores the outro message; an empty one removes it.

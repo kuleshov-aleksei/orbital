@@ -162,7 +162,7 @@
       <SettingsSection
         id="gallery"
         title="Gallery"
-        description="Themes shared on this server. Every one was checked by the server owner before it appeared here.">
+        description="Themes shared on this server. Every one was checked before it appeared here.">
         <div class="mb-3 flex flex-wrap items-center gap-2">
           <input
             v-model="galleryQuery"

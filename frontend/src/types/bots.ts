@@ -40,7 +40,7 @@ export interface BotTransfer {
   created_at: string
 }
 
-/** A bot as its owner and the super admin see it (service.BotView). */
+/** A bot as its owner and the superadmin see it (service.BotView). */
 export interface Bot {
   id: string
   name: string
@@ -55,7 +55,7 @@ export interface Bot {
   reviewed_at?: string
   /** Approved permissions (bits of types/permissions.ts). */
   permissions: number
-  /** Permissions waiting for the super admin. */
+  /** Permissions waiting for the superadmin. */
   requested_permissions: number
   intents: BotIntent[]
   requested_intents: BotIntent[]
@@ -63,7 +63,7 @@ export interface Bot {
   token_created_at: string
   last_online_at?: string
   online: boolean
-  /** Marked official by the super admin: a checkmark in its BOT badge. */
+  /** Marked official by the superadmin: a checkmark in its BOT badge. */
   official: boolean
   created_at: string
   /** Pending ownership transfer (to the recipient: the offer itself). */
@@ -97,7 +97,7 @@ export interface BotInput {
   intents?: BotIntent[]
 }
 
-/** What the super admin grants; omitted fields mean "as requested" / "unchanged". */
+/** What the superadmin grants; omitted fields mean "as requested" / "unchanged". */
 export interface BotReviewInput {
   permissions?: number
   intents?: BotIntent[]

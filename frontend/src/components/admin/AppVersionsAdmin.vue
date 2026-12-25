@@ -70,7 +70,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
 import { PhDeviceMobile } from "@phosphor-icons/vue"
-import { apiService, type ClientVersions } from "@/services/api"
+import { superadminApi } from "@/services/superadminApi"
+import type { ClientVersions } from "@/services/api"
 import { parseVersion } from "@/services/appVersion"
 
 const versions = ref<ClientVersions | null>(null)
@@ -96,7 +97,7 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    versions.value = await apiService.getClientVersions()
+    versions.value = await superadminApi.getClientVersions()
     draft.value = versions.value.android_min_version
   } catch (err) {
     error.value = errorText(err, "Failed to load app versions")
@@ -109,7 +110,7 @@ async function submit(value: string) {
   saving.value = true
   error.value = null
   try {
-    versions.value = await apiService.updateClientVersions(value)
+    versions.value = await superadminApi.updateClientVersions(value)
     draft.value = versions.value.android_min_version
   } catch (err) {
     error.value = errorText(err, "Failed to save the minimum version")

@@ -27,13 +27,13 @@ description: Use before declaring any Orbital code change complete. Selects the 
 7. If the diff touches `mobile/android/` (Java, manifest, Gradle files), run `make build-android-dev`: `make build` and `make lint` never compile the native code. When the manifest changed, check the merged result in `mobile/android/app/build/intermediates/merged_manifest*/**/AndroidManifest.xml` (e.g. that a `tools:node="remove"` took effect and that only one app service handles `com.google.firebase.MESSAGING_EVENT`; Firebase's own fallback at priority -500 is expected).
 8. Report exactly what ran, what passed, and what was skipped.
 
-## Live API checks with an owner account
+## Live API checks with an administrator or the superadmin
 
-There is no dev seed user. When a check needs the owner (super admin), do not touch the user's dev database (`backend/data/orbital.db`); run a throwaway instance instead:
+There is no dev seed user and no special account. Do not touch the user's dev database (`backend/data/orbital.db`); run a throwaway instance instead:
 
-1. From `backend/`: `SERVER_PORT=8091 DATABASE_PATH=<scratch>/e2e.db MEILI_INDEX=text_messages_e2e go run ./cmd/server` (background).
+1. From `backend/`: `SUPERADMIN_KEY=<at least 32 characters> SERVER_PORT=8091 DATABASE_PATH=<scratch>/e2e.db MEILI_INDEX=text_messages_e2e go run ./cmd/server` (background).
 2. Register users with `POST /api/auth/register` (`email`, `nickname`, `password`).
-3. Promote one in the scratch DB: `UPDATE users SET role='super_admin' WHERE nickname='owner'`.
+3. Call `/api/superadmin/*` with `Authorization: Superadmin <key>`. To give a user every permission, create a role with `permissions: 1`, move it to the top and assign it (`grantAdministrator` in `scripts/lib-superadmin.mjs`).
 4. Log in with `POST /api/auth/login` (`login`, `password`) to get fresh tokens; WS uses `/ws?token=...`.
 5. Afterwards stop the instance, delete the scratch index (`DELETE /indexes/text_messages_e2e` on Meilisearch) and the scratch directory.
 

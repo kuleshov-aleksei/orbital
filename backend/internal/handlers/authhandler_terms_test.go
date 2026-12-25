@@ -31,7 +31,7 @@ func newTermsTestHandler(t *testing.T) (*AuthHandler, *repository.UserRepository
 	}
 	userRepo := repository.NewUserRepository(db)
 	authService := service.NewAuthService(&config.AuthConfig{JWTSecret: "test-secret"}, userRepo)
-	return NewAuthHandler(authService, service.NewRoleService(userRepo), "", ""), userRepo
+	return NewAuthHandler(authService, "", ""), userRepo
 }
 
 func decodeLoginUser(t *testing.T, rec *httptest.ResponseRecorder) models.User {

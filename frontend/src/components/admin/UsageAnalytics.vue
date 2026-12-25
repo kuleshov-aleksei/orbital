@@ -263,7 +263,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue"
-import { apiService } from "@/services/api"
+import { superadminApi } from "@/services/superadminApi"
 import { PhChartBar } from "@phosphor-icons/vue"
 import type { AnalyticsReport } from "@/types"
 import SankeyDiagram from "@/components/admin/SankeyDiagram.vue"
@@ -419,7 +419,7 @@ const formatHours = (value: number): string => {
 const loadReport = async () => {
   loading.value = true
   try {
-    report.value = await apiService.getAnalyticsReport()
+    report.value = await superadminApi.getAnalyticsReport()
   } catch (error) {
     console.error("Failed to load analytics report:", error)
   } finally {

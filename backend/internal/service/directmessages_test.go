@@ -42,7 +42,7 @@ func newDMFixture(t *testing.T) *dmFixture {
 
 	f.alice = f.user(t, dmAliceID, models.RoleUser, false)
 	f.bob = f.user(t, dmBobID, models.RoleUser, false)
-	f.owner = f.user(t, dmOwnerID, models.RoleSuperAdmin, false)
+	f.owner = f.administrator(t, dmOwnerID)
 	f.admin = f.user(t, dmAdminID, models.RoleUser, false)
 	f.eve = f.user(t, dmEveID, models.RoleUser, false)
 	f.guest = f.user(t, dmGuestID, models.RoleUser, true)

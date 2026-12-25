@@ -42,7 +42,7 @@ type Bot struct {
 	ReviewedBy   string
 	ReviewedAt   *time.Time
 
-	// RequestedPermissions are permission bits waiting for the super admin's
+	// RequestedPermissions are permission bits waiting for the superadmin's
 	// approval. Approved bits live on the bot's managed role (RoleID).
 	RequestedPermissions uint64
 	// RequestedIntents wait for approval; ApprovedIntents may be used.
@@ -51,10 +51,10 @@ type Bot struct {
 
 	RoleID       string
 	LastOnlineAt *time.Time
-	// Official marks a bot we ship (official-bots/): set by the super admin,
+	// Official marks a bot we ship (official-bots/): set by the superadmin,
 	// cleared on transfer.
-	Official     bool
-	CreatedAt    time.Time
+	Official  bool
+	CreatedAt time.Time
 }
 
 // BotTransfer is a pending ownership transfer: the recipient must accept it.

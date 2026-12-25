@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test"
 import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test"
+import { E2E_SUPERADMIN_KEY, grantAdministrator } from "./_superadmin"
 
 // make screenshots-seed points the helpers at its throwaway backend.
 const BACKEND_URL = process.env.SEED_BACKEND_URL ?? "http://127.0.0.1:8080"
@@ -88,25 +89,14 @@ async function register(
   return toTestUser(data, email, password)
 }
 
-// The register endpoint stamps `role` into the JWT before the first-user
-// super_admin promotion runs, so the register token never carries the admin
-// role. Log back in to obtain a token for the owner (bypasses all RBAC checks).
+/** An ordinary account holding a role with every permission. */
 export async function ensureAdmin(request: APIRequestContext): Promise<TestUser> {
-  const registered = await register(request, ADMIN_EMAIL, ADMIN_NICKNAME, TEST_PASSWORD)
-  if (registered) {
-    const relogin = await login(request, ADMIN_EMAIL, TEST_PASSWORD)
-    if (relogin) {
-      return relogin
-    }
-    return registered
-  }
-
-  const existing = await login(request, ADMIN_EMAIL, TEST_PASSWORD)
-  if (existing) {
-    return existing
-  }
-
-  throw new Error("Failed to register or login as the E2E admin user")
+  const admin =
+    (await register(request, ADMIN_EMAIL, ADMIN_NICKNAME, TEST_PASSWORD)) ??
+    (await login(request, ADMIN_EMAIL, TEST_PASSWORD))
+  if (!admin) throw new Error("Failed to register or login as the E2E admin user")
+  await grantAdministrator(request, BACKEND_URL, admin.id, E2E_SUPERADMIN_KEY)
+  return admin
 }
 
 export async function ensureUser(

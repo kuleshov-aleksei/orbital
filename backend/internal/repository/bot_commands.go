@@ -17,7 +17,9 @@ func (e *ErrCommandNameTaken) Error() string { return "command name taken: " + e
 
 const commandColumns = `bot_id, name, description, options, default_permission, updated_at`
 
-func scanCommand(scanner interface{ Scan(dest ...interface{}) error }) (*models.BotCommand, error) {
+func scanCommand(scanner interface {
+	Scan(dest ...interface{}) error
+}) (*models.BotCommand, error) {
 	c := &models.BotCommand{}
 	var options string
 	var perm, updated int64

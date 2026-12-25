@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"time"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
@@ -78,175 +79,11 @@ func (h *Hub) GetEnabledRooms() []models.StatsStatus {
 	return statuses
 }
 
-func (h *Hub) SubscribeAdmin(client *Client, roomID string) {
-	h.mu.Lock()
-	if h.statsAdminSubs[roomID] == nil {
-		h.statsAdminSubs[roomID] = make(map[*Client]bool)
-	}
-	h.statsAdminSubs[roomID][client] = true
-	h.mu.Unlock()
-
-	log.Printf("[Stats] Admin client %s subscribed to room %s stats", client.userID, roomID)
-
-	h.sendRoomStatsToAdmin(client, roomID)
-}
-
-func (h *Hub) UnsubscribeAdmin(client *Client) {
-	h.mu.Lock()
-	for roomID, subs := range h.statsAdminSubs {
-		delete(subs, client)
-		if len(subs) == 0 {
-			delete(h.statsAdminSubs, roomID)
-		}
-	}
-	h.mu.Unlock()
-	log.Printf("[Stats] Admin client %s unsubscribed from all stats", client.userID)
-}
-
-// clientsForUser returns every live connection of a user. One browser tab holds a
-// global connection plus a room connection while in a room, and an admin may have
-// several tabs open, so callers must not assume a single client per user.
-func (h *Hub) clientsForUser(userID string) []*Client {
+// RoomStats returns the latest batch of every participant of a room.
+func (h *Hub) RoomStats(roomID string) models.RoomStatsMessage {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	var clients []*Client
-	for client := range h.clients {
-		client.mu.RLock()
-		cid := client.userID
-		client.mu.RUnlock()
-		if cid == userID {
-			clients = append(clients, client)
-		}
-	}
-	return clients
-}
-
-// SubscribeAdminByUserID subscribes all of the admin's connections: the HTTP request
-// does not say which one is the stats page, and only that one listens for room_stats.
-// Subscribing a single arbitrary client (map order is random) silently lost stats.
-func (h *Hub) SubscribeAdminByUserID(userID, roomID string) {
-	clients := h.clientsForUser(userID)
-	if len(clients) > 0 {
-		for _, client := range clients {
-			h.SubscribeAdmin(client, roomID)
-		}
-	} else {
-		// Store pending subscription for when the WS client connects/authenticates
-		h.mu.Lock()
-		if h.pendingAdminSubs[userID] == nil {
-			h.pendingAdminSubs[userID] = make(map[string]bool)
-		}
-		h.pendingAdminSubs[userID][roomID] = true
-		h.mu.Unlock()
-		log.Printf("[Stats] No WS client found for user %s, pending subscription to room %s", userID, roomID)
-	}
-}
-
-func (h *Hub) applyPendingAdminSubs(client *Client, userID string) {
-	h.mu.Lock()
-	pending, exists := h.pendingAdminSubs[userID]
-	if exists {
-		delete(h.pendingAdminSubs, userID)
-	}
-	h.mu.Unlock()
-
-	if !exists || len(pending) == 0 {
-		return
-	}
-
-	for roomID := range pending {
-		h.SubscribeAdmin(client, roomID)
-		log.Printf("[Stats] Applied pending subscription: user %s -> room %s", userID, roomID)
-	}
-}
-
-func (h *Hub) UnsubscribeAdminByUserID(userID, roomID string) {
-	clients := h.clientsForUser(userID)
-
-	if len(clients) > 0 {
-		h.mu.Lock()
-		if subs, ok := h.statsAdminSubs[roomID]; ok {
-			for _, client := range clients {
-				delete(subs, client)
-			}
-			if len(subs) == 0 {
-				delete(h.statsAdminSubs, roomID)
-			}
-		}
-		h.mu.Unlock()
-		log.Printf("[Stats] User %s unsubscribed from room %s stats", userID, roomID)
-	} else {
-		log.Printf("[Stats] No WebSocket client found for user %s to unsubscribe from room %s", userID, roomID)
-	}
-}
-
-func (h *Hub) sendRoomStatsToAdmin(client *Client, roomID string) {
-	h.mu.RLock()
-	roomData, hasRoom := h.statsRoomData[roomID]
-	if !hasRoom || len(roomData) == 0 {
-		h.mu.RUnlock()
-		return
-	}
-
-	reports := make(map[string]models.ClientStatsBatch, len(roomData))
-	for reporterID, batch := range roomData {
-		reports[reporterID] = batch
-	}
-	h.mu.RUnlock()
-
-	msg := models.WebSocketMessage{
-		Type: "room_stats",
-		Data: models.RoomStatsMessage{
-			RoomID:  roomID,
-			Reports: reports,
-		},
-	}
-
-	select {
-	case client.send <- marshalMessage(msg):
-	default:
-		log.Printf("[Stats] Failed to send stats snapshot to admin client %s: channel blocked", client.userID)
-	}
-}
-
-func (h *Hub) broadcastRoomStats(roomID string) {
-	h.mu.RLock()
-	roomData, hasRoom := h.statsRoomData[roomID]
-	subs := h.statsAdminSubs[roomID]
-
-	if !hasRoom || len(roomData) == 0 || len(subs) == 0 {
-		h.mu.RUnlock()
-		return
-	}
-
-	reports := make(map[string]models.ClientStatsBatch, len(roomData))
-	for reporterID, batch := range roomData {
-		reports[reporterID] = batch
-	}
-
-	subList := make([]*Client, 0, len(subs))
-	for client := range subs {
-		subList = append(subList, client)
-	}
-	h.mu.RUnlock()
-
-	msg := models.WebSocketMessage{
-		Type: "room_stats",
-		Data: models.RoomStatsMessage{
-			RoomID:  roomID,
-			Reports: reports,
-		},
-	}
-
-	data := marshalMessage(msg)
-
-	for _, client := range subList {
-		select {
-		case client.send <- data:
-		default:
-			log.Printf("[Stats] Failed to send stats to admin client %s: channel blocked", client.userID)
-		}
-	}
+	return models.RoomStatsMessage{RoomID: roomID, Reports: maps.Clone(h.statsRoomData[roomID])}
 }
 
 func decodeStatsBatch(dataStr string) ([]byte, error) {
@@ -328,15 +165,12 @@ func (c *Client) handleClientStatsBatch(data interface{}) {
 
 	roomData[userID] = batch
 	c.hub.mu.Unlock()
-
-	c.hub.broadcastRoomStats(roomID)
 }
 
 func (h *Hub) CleanupRoomStats(roomID string) {
 	h.mu.Lock()
 	delete(h.statsEnabledRooms, roomID)
 	delete(h.statsRoomData, roomID)
-	delete(h.statsAdminSubs, roomID)
 	h.mu.Unlock()
 	log.Printf("[Stats] Cleaned up stats data for room %s", roomID)
 }

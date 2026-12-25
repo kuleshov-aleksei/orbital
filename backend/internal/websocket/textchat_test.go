@@ -11,6 +11,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
+	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 )
 
 type textFixture struct {
@@ -26,7 +27,8 @@ type textFixture struct {
 	nonceSeq int
 }
 
-var ownerSubject = service.Subject{UserID: "owner", IsOwner: true}
+// ownerSubject is an Administrator.
+var ownerSubject = service.Subject{UserID: "owner"}
 
 func newTextFixture(t *testing.T) *textFixture {
 	t.Helper()
@@ -36,7 +38,7 @@ func newTextFixture(t *testing.T) *textFixture {
 	hidden, _ := rooms.CreateRoom("secret", "general", 10, models.RoomTypeText)
 	voice, _ := rooms.CreateRoom("voice", "general", 10, models.RoomTypeVoice)
 	ps := service.NewPermissionService(nil, rooms, nil, func(id string) *models.User {
-		if id == "alice" || id == "bob" {
+		if id == "alice" || id == "bob" || id == ownerSubject.UserID {
 			return &models.User{ID: id, Nickname: id, Role: models.RoleUser}
 		}
 		return nil
@@ -44,6 +46,7 @@ func newTextFixture(t *testing.T) *textFixture {
 	if err := ps.LoadFromDB(); err != nil {
 		t.Fatal(err)
 	}
+	servicetest.GrantAdministrator(t, ps, ownerSubject.UserID)
 	hub := NewHub(rooms, nil, nil, nil, nil, cfg)
 	hub.SetPermissionService(ps)
 	store := chatstore.New(chatstore.NewMemoryEngine(), chatstore.Options{})

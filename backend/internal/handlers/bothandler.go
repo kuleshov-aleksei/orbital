@@ -13,7 +13,7 @@ import (
 )
 
 // BotHandler serves the developer portal (/api/developers/...: a user's own
-// bots) and the super admin's bot review (/api/admin/bots/...). The service
+// bots) and the superadmin's bot review (/api/superadmin/bots/...). The service
 // checks ownership; guests are refused here and again in the service.
 type BotHandler struct {
 	bots *service.BotService
@@ -196,7 +196,7 @@ func (h *BotHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.bots.Delete(userID, false, mux.Vars(r)["id"]); err != nil {
+	if err := h.bots.Delete(userID, mux.Vars(r)["id"]); err != nil {
 		writeBotError(w, err)
 		return
 	}
@@ -314,9 +314,9 @@ func (h *BotHandler) AnswerTransfer(accept bool) http.HandlerFunc {
 	}
 }
 
-// ---- super admin (routes on the super-admin router) --------------------------
+// ---- superadmin (routes behind RequireSuperadmin) ---------------------------
 
-// AdminList handles GET /api/admin/bots.
+// AdminList handles GET /api/superadmin/bots.
 func (h *BotHandler) AdminList(w http.ResponseWriter, r *http.Request) {
 	list, err := h.bots.ListAll()
 	if err != nil {
@@ -336,15 +336,10 @@ func (req botReviewRequest) review() service.BotReview {
 	return service.BotReview{Permissions: req.Permissions, Intents: req.Intents, Reason: req.Reason}
 }
 
-// AdminAction returns the handler of POST /api/admin/bots/{id}/{action}:
+// AdminAction returns the handler of POST /api/superadmin/bots/{id}/{action}:
 // approve, reject, suspend, unsuspend, official, unofficial.
 func (h *BotHandler) AdminAction(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		adminID := UserIDFromContext(r.Context())
-		if adminID == "" || !IsSuperAdminFromContext(r.Context()) {
-			http.Error(w, "Forbidden", http.StatusForbidden)
-			return
-		}
 		var req botReviewRequest
 		if !readBody(w, r, &req) {
 			return
@@ -356,17 +351,17 @@ func (h *BotHandler) AdminAction(action string) http.HandlerFunc {
 		)
 		switch action {
 		case "approve":
-			v, err = h.bots.Approve(adminID, id, req.review())
+			v, err = h.bots.Approve(id, req.review())
 		case "reject":
-			v, err = h.bots.Reject(adminID, id, req.Reason)
+			v, err = h.bots.Reject(id, req.Reason)
 		case "suspend":
-			v, err = h.bots.SetSuspended(adminID, id, true, req.Reason)
+			v, err = h.bots.SetSuspended(id, true, req.Reason)
 		case "unsuspend":
-			v, err = h.bots.SetSuspended(adminID, id, false, "")
+			v, err = h.bots.SetSuspended(id, false, "")
 		case "official":
-			v, err = h.bots.SetOfficial(adminID, id, true)
+			v, err = h.bots.SetOfficial(id, true)
 		case "unofficial":
-			v, err = h.bots.SetOfficial(adminID, id, false)
+			v, err = h.bots.SetOfficial(id, false)
 		default:
 			http.NotFound(w, r)
 			return
@@ -379,18 +374,13 @@ func (h *BotHandler) AdminAction(action string) http.HandlerFunc {
 	}
 }
 
-// AdminUpdate handles PATCH /api/admin/bots/{id} {permissions?, intents?}.
+// AdminUpdate handles PATCH /api/superadmin/bots/{id} {permissions?, intents?}.
 func (h *BotHandler) AdminUpdate(w http.ResponseWriter, r *http.Request) {
-	adminID := UserIDFromContext(r.Context())
-	if adminID == "" || !IsSuperAdminFromContext(r.Context()) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 	var req botReviewRequest
 	if !readBody(w, r, &req) {
 		return
 	}
-	v, err := h.bots.SetAccess(adminID, mux.Vars(r)["id"], req.review())
+	v, err := h.bots.SetAccess(mux.Vars(r)["id"], req.review())
 	if err != nil {
 		writeBotError(w, err)
 		return
@@ -398,14 +388,9 @@ func (h *BotHandler) AdminUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, v)
 }
 
-// AdminDelete handles DELETE /api/admin/bots/{id}.
+// AdminDelete handles DELETE /api/superadmin/bots/{id}.
 func (h *BotHandler) AdminDelete(w http.ResponseWriter, r *http.Request) {
-	adminID := UserIDFromContext(r.Context())
-	if adminID == "" || !IsSuperAdminFromContext(r.Context()) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-	if err := h.bots.Delete(adminID, true, mux.Vars(r)["id"]); err != nil {
+	if err := h.bots.DeleteAny(mux.Vars(r)["id"]); err != nil {
 		writeBotError(w, err)
 		return
 	}

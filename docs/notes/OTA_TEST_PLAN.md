@@ -561,14 +561,14 @@ derives from `RELEASES_URL` and the `latest.yml` found there.
    adb shell monkey -p app.orbital.dev -c android.intent.category.LAUNCHER 1
    ```
    - [ ] `adb logcat -d -s OtaBundle` shows `Staged 1.3.0`, and the app hasn't reloaded.
-2. In Admin → App versions, set the Android minimum to `1.3.0`.
+2. In the superadmin console → App versions, set the Android minimum to `1.3.0`.
    - [ ] The app shows the blocking "Update required" screen.
    - [ ] Tapping **Check again** switches to the staged bundle: the **OTA 1.3.0**
      banner shows and `adb logcat -d -s OtaBundle` shows `Applying 1.3.0`.
    - [ ] The app then opens normally. That means the backend accepted its
      `X-Orbital-Client: android/1.3.0` header; a lower version gets 426 and the
      blocking screen again.
-3. Clear the minimum in Admin → App versions afterwards.
+3. Clear the minimum in the superadmin console → App versions afterwards.
 
 ### B8. APK without OTA (backward compatibility)
 
@@ -636,4 +636,4 @@ adb shell pm clear app.orbital.dev        # or: adb uninstall app.orbital.dev
 rm -rf ~/ota-test
 ```
 
-Also clear the Android minimum version in Admin → App versions if you set one.
+Also clear the Android minimum version in the superadmin console → App versions if you set one.

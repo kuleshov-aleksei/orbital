@@ -82,7 +82,6 @@ export const useUserStore = defineStore("user", () => {
   const email = computed(() => currentUser.value?.email)
   const avatarUrl = computed(() => currentUser.value?.avatarUrl)
   const role = computed(() => currentUser.value?.role || "guest")
-  const isSuperAdmin = computed(() => role.value === "super_admin")
   const needsTermsAcceptance = computed(
     () => isAuthenticated.value && currentUser.value?.acceptedTermsAt === null,
   )
@@ -528,7 +527,6 @@ export const useUserStore = defineStore("user", () => {
     isLoggedIn,
     isGuest,
     role,
-    isSuperAdmin,
     needsTermsAcceptance,
     acceptTerms,
     needsEmailVerification,

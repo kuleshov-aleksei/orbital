@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"errors"
 	"log"
 	"net/http"
 
@@ -22,7 +21,7 @@ type deleteAccountRequest struct {
 
 // DeleteAccount handles DELETE /api/auth/account: the caller deletes their
 // own account. Password accounts confirm with the password, every other kind
-// by typing the current nickname. The server owner is refused.
+// by typing the current nickname.
 func (h *AuthHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value(userContextKey).(*models.JWTClaims)
 	if !ok || claims == nil {
@@ -49,20 +48,12 @@ func (h *AuthHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "User not found", http.StatusNotFound)
 		return
 	}
-	if user.Role == models.RoleSuperAdmin {
-		http.Error(w, service.ErrCannotDeleteOwner.Error(), http.StatusForbidden)
-		return
-	}
 	if err := service.ConfirmDelete(user, req.Password, req.Nickname); err != nil {
 		http.Error(w, "Confirmation does not match", http.StatusForbidden)
 		return
 	}
 
 	if err := h.accounts.Erase(user.ID); err != nil {
-		if errors.Is(err, service.ErrCannotDeleteOwner) {
-			http.Error(w, err.Error(), http.StatusForbidden)
-			return
-		}
 		log.Printf("[Account] Failed to delete account %s: %v", user.ID, err)
 		http.Error(w, "Failed to delete account", http.StatusInternalServerError)
 		return

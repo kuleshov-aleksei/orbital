@@ -40,7 +40,7 @@ func newAccountTestEnv(t *testing.T) *accountTestEnv {
 	}
 	userRepo := repository.NewUserRepository(db)
 	authService := service.NewAuthService(&config.AuthConfig{JWTSecret: "test-secret"}, userRepo)
-	handler := NewAuthHandler(authService, service.NewRoleService(userRepo), "", "")
+	handler := NewAuthHandler(authService, "", "")
 	debugLogs := service.NewDebugLogService(repository.NewDebugLogRepository(db), t.TempDir(), 1<<20)
 	accounts := service.NewAccountService(userRepo, debugLogs, nil)
 	live := &fakeAccountLive{}
@@ -82,7 +82,7 @@ func (e *accountTestEnv) count(t *testing.T, query string, args ...interface{}) 
 
 func TestDeleteAccount_ErasesPersonalDataAndKeepsTombstone(t *testing.T) {
 	env := newAccountTestEnv(t)
-	owner, _ := env.register(t, "owner@example.com", "Owner") // first account becomes super_admin
+	owner, _ := env.register(t, "owner@example.com", "Owner")
 	user, token := env.register(t, "alice@example.com", "Alice")
 	const roomID = "20261110145113MiTbtB"
 
@@ -178,17 +178,21 @@ func TestDeleteAccount_ErasesPersonalDataAndKeepsTombstone(t *testing.T) {
 	}
 }
 
-func TestDeleteAccount_OwnerRefused(t *testing.T) {
+// Nobody is special: the first account is an ordinary user and may leave.
+func TestDeleteAccount_FirstAccountIsOrdinary(t *testing.T) {
 	env := newAccountTestEnv(t)
-	owner, _ := env.register(t, "owner@example.com", "Owner")
-	if owner.Role != models.RoleSuperAdmin {
-		t.Fatalf("first account role = %q, want super_admin", owner.Role)
+	first, _ := env.register(t, "owner@example.com", "Owner")
+	if first.Role != models.RoleUser {
+		t.Fatalf("first account role = %q, want user", first.Role)
 	}
-	if rec := env.deleteAccount(owner.ID, deleteAccountRequest{Password: "s3cret-pass!"}); rec.Code != http.StatusForbidden {
-		t.Fatalf("owner delete: status %d, want 403", rec.Code)
+	if n := env.count(t, `SELECT COUNT(*) FROM user_roles WHERE user_id = ?`, first.ID); n != 0 {
+		t.Fatalf("first account holds %d roles, want none", n)
 	}
-	if u, _ := env.userRepo.GetByID(owner.ID); u == nil || u.DeletedAt != nil {
-		t.Fatalf("owner account was deleted")
+	if rec := env.deleteAccount(first.ID, deleteAccountRequest{Password: "s3cret-pass!"}); rec.Code != http.StatusOK && rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: status %d (%s)", rec.Code, rec.Body)
+	}
+	if u, _ := env.userRepo.GetByID(first.ID); u == nil || u.DeletedAt == nil {
+		t.Fatal("account was not deleted")
 	}
 }
 

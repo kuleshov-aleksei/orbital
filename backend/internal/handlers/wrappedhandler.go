@@ -58,12 +58,12 @@ func (h *WrappedHandler) Seen(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// WrappedMessage is the body of GET/PUT /api/admin/wrapped-message.
+// WrappedMessage is the body of GET/PUT /api/superadmin/wrapped-message.
 type WrappedMessage struct {
 	Message string `json:"message"`
 }
 
-// GetMessage handles GET /api/admin/wrapped-message (super admin).
+// GetMessage handles GET /api/superadmin/wrapped-message (superadmin).
 func (h *WrappedHandler) GetMessage(w http.ResponseWriter, _ *http.Request) {
 	message, err := h.svc.Message()
 	if err != nil {
@@ -75,7 +75,7 @@ func (h *WrappedHandler) GetMessage(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, WrappedMessage{Message: message})
 }
 
-// UpdateMessage handles PUT /api/admin/wrapped-message (super admin; "" =
+// UpdateMessage handles PUT /api/superadmin/wrapped-message (superadmin; "" =
 // no message).
 func (h *WrappedHandler) UpdateMessage(w http.ResponseWriter, r *http.Request) {
 	var req WrappedMessage

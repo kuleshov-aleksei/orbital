@@ -12,7 +12,8 @@ import (
 
 // RBACHandler serves role, assignment and permission-overwrite endpoints.
 // Every mutation is authorized inside PermissionService (manage_roles,
-// hierarchy, and "cannot grant what you don't have").
+// hierarchy, and "cannot grant what you don't have"). The role mutations are
+// also served to the superadmin, under /api/superadmin.
 type RBACHandler struct {
 	ps        *service.PermissionService
 	broadcast func(message interface{}) // optional: WS broadcast to every client
@@ -106,7 +107,7 @@ func (req roleRequest) toInput() service.RoleInput {
 
 // CreateRole handles POST /api/roles
 func (h *RBACHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
-	sub, ok := subjectFromRequest(r)
+	sub, ok := roleActorFromRequest(r)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -127,7 +128,7 @@ func (h *RBACHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 
 // UpdateRole handles PUT /api/roles/{id}
 func (h *RBACHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
-	sub, ok := subjectFromRequest(r)
+	sub, ok := roleActorFromRequest(r)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -147,7 +148,7 @@ func (h *RBACHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 
 // DeleteRole handles DELETE /api/roles/{id}
 func (h *RBACHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
-	sub, ok := subjectFromRequest(r)
+	sub, ok := roleActorFromRequest(r)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -161,7 +162,7 @@ func (h *RBACHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
 
 // ReorderRoles handles PUT /api/roles/order with {"positions": {role_id: position}}
 func (h *RBACHandler) ReorderRoles(w http.ResponseWriter, r *http.Request) {
-	sub, ok := subjectFromRequest(r)
+	sub, ok := roleActorFromRequest(r)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -182,7 +183,7 @@ func (h *RBACHandler) ReorderRoles(w http.ResponseWriter, r *http.Request) {
 
 // SetUserRoles handles PUT /api/users/{id}/roles with {"role_ids": [...]}
 func (h *RBACHandler) SetUserRoles(w http.ResponseWriter, r *http.Request) {
-	sub, ok := subjectFromRequest(r)
+	sub, ok := roleActorFromRequest(r)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return

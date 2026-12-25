@@ -53,22 +53,6 @@ export const useUsersStore = defineStore("users", () => {
     })
   })
 
-  const usersByRole = computed(() => {
-    const grouped: Record<string, PublicUser[]> = {
-      guest: [],
-      user: [],
-      super_admin: [],
-    }
-
-    sortedUsers.value.forEach((user) => {
-      if (grouped[user.role]) {
-        grouped[user.role].push(user)
-      }
-    })
-
-    return grouped
-  })
-
   // Actions
   async function fetchAllUsers() {
     if (isLoading.value) return
@@ -379,7 +363,6 @@ export const useUsersStore = defineStore("users", () => {
     // Getters
     userCount,
     sortedUsers,
-    usersByRole,
     aliases,
     displayName,
     presenceOf,

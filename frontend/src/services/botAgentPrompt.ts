@@ -30,11 +30,11 @@ function statusLine(bot: Bot): string {
     case "approved":
       return "approved: it can connect"
     case "pending":
-      return "waiting for the server owner's review. Until it is approved the gateway closes with 4002; write the code meanwhile"
+      return "waiting for the superadmin's review. Until it is approved the gateway closes with 4002; write the code meanwhile"
     case "rejected":
-      return "rejected by the server owner. It can't connect (4002) until it is approved"
+      return "rejected by the superadmin. It can't connect (4002) until it is approved"
     case "suspended":
-      return "suspended by the server owner. It can't connect (4003)"
+      return "suspended by the superadmin. It can't connect (4003)"
     default:
       return bot.status
   }
@@ -118,7 +118,7 @@ export function buildBotAgentPrompt(
     "",
     "## How to work",
     "",
-    "1. Before writing code, sum up the plan: the slash commands, events and REST calls the bot uses, and whether it needs intents or permissions it doesn't have yet. If it does, tell me which ones and why: I request them in Orbital (Settings → Developer) and the server owner reviews them.",
+    "1. Before writing code, sum up the plan: the slash commands, events and REST calls the bot uses, and whether it needs intents or permissions it doesn't have yet. If it does, tell me which ones and why: I request them in Orbital (Settings → Developer) and the superadmin reviews them.",
     `2. Unless I ask for another language, use Go 1.27 or later with the orbitalbot-go client library (\`go get ${go.module}@${go.version}\`, the version this server runs; package \`orbitalbot\`: \`New\`, \`OnReady\`, \`OnInteraction\`, \`On\`, \`Run\`, \`RegisterCommands\`, \`SendMessage\`, \`Callback\`, \`Followup\`, \`Do\`); read its source for the exact API. If I ask for Node.js, use Node.js 22 or later with no dependencies, built on examples/orbital-bot.mjs (download it next to the bot). For any other language, port the client as the guide's "Porting the client" section describes.`,
     "3. Read the server URL from ORBITAL_URL and the bot token from ORBITAL_BOT_TOKEN. I set them myself: never ask me to paste the token, and never print it, log it, commit it or put it in a URL. Keep any .env file out of git.",
     "4. Follow the guide's checklist: register commands with PUT /commands after every ready, answer every interaction within 3 s (defer slow work), wait out 429s, reconnect with backoff but stop on the fatal close codes, ignore unknown fields and events, and ignore messages from other bots.",

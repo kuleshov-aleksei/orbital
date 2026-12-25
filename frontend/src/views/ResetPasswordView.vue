@@ -133,7 +133,7 @@ const TEXT = {
     doneBody: "Your email is back and your password is new.",
     incomplete: "The link is incomplete. Open it again from the email.",
     expired:
-      "This link has expired or was already used. If you still can't sign in, contact the server owner.",
+      "This link has expired or was already used. If you still can't sign in, contact whoever runs this server.",
   },
 }
 const text = computed(() => TEXT[props.mode])
@@ -175,7 +175,7 @@ async function submit() {
     const err = error as ApiError
     if (err.status === 409) {
       errorMessage.value =
-        "That address now belongs to another account, so it can't come back. Contact the server owner."
+        "That address now belongs to another account, so it can't come back. Contact whoever runs this server."
     } else if (err.status === 400) {
       errorMessage.value = err.message.includes("expired") ? text.value.expired : err.message.trim()
     } else {

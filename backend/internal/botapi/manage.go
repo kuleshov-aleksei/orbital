@@ -188,7 +188,7 @@ func (a *REST) createRole(w http.ResponseWriter, r *http.Request, b *authed) {
 }
 
 // ownRole refuses changes to the bot's own managed role: its permissions
-// are what the super admin approved.
+// are what the superadmin approved.
 func ownRole(w http.ResponseWriter, b *authed, role models.Role) bool {
 	if role.ManagedBy == b.bot.UserID {
 		writeError(w, http.StatusForbidden, "forbidden", "a bot can't change its own role")
@@ -275,7 +275,7 @@ func (a *REST) member(w http.ResponseWriter, r *http.Request, _ *authed) {
 }
 
 // memberRole handles PUT (add) and DELETE /members/{user_id}/roles/{role_id}.
-// Both are idempotent. The hierarchy applies; only the server owner may give
+// Both are idempotent. The hierarchy applies; only the superadmin may give
 // a bot another role.
 func (a *REST) memberRole(add bool) func(w http.ResponseWriter, r *http.Request, b *authed) {
 	return func(w http.ResponseWriter, r *http.Request, b *authed) {
@@ -457,7 +457,7 @@ func (a *REST) listOverwrites(w http.ResponseWriter, r *http.Request, b *authed)
 }
 
 // ownSubject refuses overwrites on the bot itself or its own role: they
-// would change what the super admin approved.
+// would change what the superadmin approved.
 func ownSubject(w http.ResponseWriter, b *authed, subjectType, subjectID string) bool {
 	if (subjectType == models.OverwriteSubjectUser && subjectID == b.bot.UserID) ||
 		(subjectType == models.OverwriteSubjectRole && subjectID == b.bot.RoleID) {

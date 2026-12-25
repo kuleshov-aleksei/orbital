@@ -8,7 +8,7 @@ import (
 )
 
 // Direct messages over the socket: events and pings reach the two members
-// only; nobody else (the owner included) can post into one.
+// only; nobody else (Administrator included) can post into one.
 func TestDMEventsReachOnlyTheMembers(t *testing.T) {
 	f := newTextFixture(t)
 	dms := service.NewDirectMessageService(nil, f.hub.roomService)
@@ -19,7 +19,7 @@ func TestDMEventsReachOnlyTheMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := f.connect("owner")
-	owner.subject = service.Subject{UserID: "owner", IsOwner: true}
+	owner.subject = ownerSubject
 	carol := f.connect("carol")
 
 	f.send(f.alice, room.ID, "just between us")

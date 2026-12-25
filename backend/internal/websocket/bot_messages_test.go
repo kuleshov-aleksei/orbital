@@ -11,6 +11,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/ratelimit"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
+	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 )
 
 const testBotID = "Rb0tdzLDoqslx8EEy2cM7Q=="
@@ -79,14 +80,16 @@ func newBotFixture(t *testing.T) *botFixture {
 	t.Helper()
 	f := newTextFixture(t)
 	users := map[string]*models.User{
-		"alice":   {ID: "alice", Nickname: "alice", Role: models.RoleUser},
-		"bob":     {ID: "bob", Nickname: "bob", Role: models.RoleUser},
-		testBotID: {ID: testBotID, Nickname: "Robo", Role: models.RoleUser, IsBot: true},
+		"alice":             {ID: "alice", Nickname: "alice", Role: models.RoleUser},
+		"bob":               {ID: "bob", Nickname: "bob", Role: models.RoleUser},
+		testBotID:           {ID: testBotID, Nickname: "Robo", Role: models.RoleUser, IsBot: true},
+		ownerSubject.UserID: {ID: ownerSubject.UserID, Role: models.RoleUser},
 	}
 	ps := service.NewPermissionService(nil, f.hub.roomService, nil, func(id string) *models.User { return users[id] })
 	if err := ps.LoadFromDB(); err != nil {
 		t.Fatal(err)
 	}
+	servicetest.GrantAdministrator(t, ps, ownerSubject.UserID)
 	f.ps = ps
 	f.hub.SetPermissionService(ps)
 	f.overwrite(f.hidden.ID, models.OverwriteSubjectRole, models.SystemRoleEveryone, 0, permissions.ViewRoom)

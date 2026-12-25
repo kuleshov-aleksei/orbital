@@ -65,8 +65,8 @@ func TestNormalizeGIFNilStaysNil(t *testing.T) {
 func TestNormalizeGIFRejectsBadReferences(t *testing.T) {
 	base := func() *GIF { return validGIF() }
 	cases := []struct {
-		name  string
-		edit  func(g *GIF)
+		name string
+		edit func(g *GIF)
 	}{
 		{"unknown provider", func(g *GIF) { g.Provider = "tenor" }},
 		{"empty provider", func(g *GIF) { g.Provider = "" }},
