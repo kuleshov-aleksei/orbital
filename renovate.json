@@ -43,9 +43,9 @@
       "groupName": "capacitor-major"
     },
     {
-      "description": "Base images: majors only, so minor/patch bumps don't invalidate the Docker build cache",
+      "description": "Base images (Node.js has its own rule below): majors only, so minor/patch bumps don't invalidate the Docker build cache",
       "matchManagers": ["dockerfile"],
-      "matchPackageNames": ["node", "golang", "alpine"],
+      "matchPackageNames": ["golang", "alpine"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "enabled": false
     },
@@ -56,9 +56,21 @@
       "enabled": false
     },
     {
-      "description": "Node.js (base images, actions/setup-node, @types/node): majors only, same as the other base images",
-      "matchPackageNames": ["node", "@types/node"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "description": "Node.js (base images, actions/setup-node, @types/node): majors and minors, no patches. actions/node-versions is the packageName Renovate gives setup-node's node-version",
+      "matchPackageNames": ["node", "actions/node-versions", "@types/node"],
+      "matchUpdateTypes": ["patch", "digest"],
+      "enabled": false
+    },
+    {
+      "description": "Electron: majors and minors, no patches. Every Electron version change needs a shell-api.json bump, which forces every desktop user through a full installer update",
+      "matchPackageNames": ["electron"],
+      "matchUpdateTypes": ["patch", "digest"],
+      "enabled": false
+    },
+    {
+      "description": "Vue ecosystem (core, router, Pinia, Vue plugins and component libraries, build and lint tooling): majors and minors, no patches. Vite itself is not included",
+      "matchPackageNames": ["vue", "vue-*", "@vue/**", "@vueuse/**", "pinia", "@vitejs/plugin-vue", "eslint-plugin-vue", "@phosphor-icons/vue"],
+      "matchUpdateTypes": ["patch", "digest"],
       "enabled": false
     },
     {
