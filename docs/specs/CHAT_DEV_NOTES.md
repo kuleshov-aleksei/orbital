@@ -4,6 +4,13 @@ Implementation traps for text channels, direct messages and everything built on 
 
 Text channels are rooms with `type: "text"`; their messages live **only in Meilisearch** (`backend/internal/service/chatstore/`), never in SQLite. The in-call chat (`ChatService`, `send_message`) is a separate, ephemeral feature.
 
+## Message actions
+
+- Everything that creates, changes or removes a message goes through `backend/internal/service/chatactions`, for people and bots alike: send (with nonces and slash commands), edit, delete, react, vote, pin, community settings, uploads, due reminders and polls. It checks visibility, permission and rate limit, stores the change and runs what follows (viewers, pings, pushes, bot events, previews). Never call a changing `chatstore` method from a handler.
+- The WebSocket handlers (`websocket/textchat_messages.go`), the Bot API and the upload endpoint only decode input and translate errors. The hub shows the results (`websocket/textchat_delivery.go`, the `Delivery` interface).
+- Test rules against the module (`chatactions_test.go`, no Hub needed); add a new action to its permission table. Tests in `websocket` are for payloads and live co-editing.
+- A nil `*chatactions.Actions` means text channels are disabled.
+
 ## Local services
 
 - Meilisearch: `make meili-up` (the backend's development defaults point at it).
@@ -44,7 +51,7 @@ Text channel WS events (`text_*`) go to the global socket only; listen with `wsS
 
 - Edited only through the live co-editing session (`text_collab_*`, `websocket/textchat_collab.go`, `composables/useCollabEdit.ts`); a plain `text_message_edit` is refused while a session is open.
 - The hub relays Yjs updates as opaque base64 and never parses them, so the text is stored only through a client's `text_collab_commit`.
-- Edit rights come from `Hub.canEditCommunity` (author, granted user or role, plus `SendMessages`); only the author changes grants.
+- Edit rights come from `chatactions.CanEdit` (author, granted user or role, plus `SendMessages`); only the author changes grants.
 - Client logic lives in `services/collab/session.ts` (`CollabSession`, tested in node against a fake hub mirroring the Go rules): change both together.
 - Never merge a Yjs document into a session other than the one it came from (`session_id`); it duplicates the text.
 

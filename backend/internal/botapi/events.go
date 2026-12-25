@@ -11,7 +11,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
-// Message events. The hub (websocket.BotEvents) decides
+// Message events. The message actions module (chatactions.BotEvents) decides
 // which bots a new message pings; the gateway delivers to connected bots
 // with the pings intent. message_update and message_delete reach a bot
 // only for messages it received as a ping on this connection, or wrote.
@@ -129,7 +129,7 @@ func (g *Gateway) canView(c *conn, roomID string) bool {
 	return g.perms == nil || g.perms.CanInRoom(service.SubjectFromUser(c.user), roomID, permissions.ViewRoom)
 }
 
-// MessagePing delivers a new message that pings a bot (websocket.BotEvents).
+// MessagePing delivers a new message that pings a bot (chatactions.BotEvents).
 func (g *Gateway) MessagePing(botID, reason string, msg *chatstore.Message) {
 	c := g.get(botID)
 	if c == nil || !c.hasIntent(models.BotIntentPings) {
@@ -160,7 +160,7 @@ func (g *Gateway) followers(msg *chatstore.Message) []*conn {
 	return out
 }
 
-// MessageUpdated sends message_update (websocket.BotEvents).
+// MessageUpdated sends message_update (chatactions.BotEvents).
 func (g *Gateway) MessageUpdated(msg *chatstore.Message) {
 	lookup := g.userLookup()
 	for _, c := range g.followers(msg) {
@@ -168,7 +168,7 @@ func (g *Gateway) MessageUpdated(msg *chatstore.Message) {
 	}
 }
 
-// MessageDeleted sends message_delete (websocket.BotEvents).
+// MessageDeleted sends message_delete (chatactions.BotEvents).
 func (g *Gateway) MessageDeleted(msg *chatstore.Message) {
 	for _, c := range g.followers(msg) {
 		c.dispatch(EventMessageDelete, MessageDelete{ID: msg.ID, RoomID: msg.RoomID})
@@ -176,7 +176,7 @@ func (g *Gateway) MessageDeleted(msg *chatstore.Message) {
 }
 
 // InteractionCreate delivers a new interaction to its bot
-// (websocket.BotEvents). False when the bot is offline, lacks the
+// (websocket.BotInteractions). False when the bot is offline, lacks the
 // interactions intent or can't view the channel: the user is then told the
 // bot didn't respond.
 func (g *Gateway) InteractionCreate(ev *websocket.InteractionEvent) bool {

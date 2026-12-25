@@ -8,6 +8,7 @@ import (
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -278,14 +279,14 @@ func TestInteractionDeferAndFollowups(t *testing.T) {
 		t.Fatal("a later follow-up dismissed a line")
 	}
 
-	edited, err := f.hub.EditFollowupAs(ctx, testBotID, ev.Token, "n1", ActorEdit{Content: strp("Cloudy")})
+	edited, err := f.hub.EditFollowupAs(ctx, testBotID, ev.Token, "n1", chatactions.Edit{Content: strp("Cloudy")})
 	if err != nil || edited.Ephemeral == nil || edited.Ephemeral.Content != "Cloudy" {
 		t.Fatalf("edit ephemeral: %+v %v", edited, err)
 	}
 	if got := ephemerals(t, f.bob); len(got) != 1 || got[0]["content"] != "Cloudy" || got[0]["id"] != "n1" {
 		t.Fatalf("edited line = %+v", got)
 	}
-	if _, err := f.hub.EditFollowupAs(ctx, testBotID, ev.Token, second.Message.ID, ActorEdit{Content: strp("Shared: cloudy")}); err != nil {
+	if _, err := f.hub.EditFollowupAs(ctx, testBotID, ev.Token, second.Message.ID, chatactions.Edit{Content: strp("Shared: cloudy")}); err != nil {
 		t.Fatalf("edit public: %v", err)
 	}
 	if err := f.hub.DeleteFollowupAs(ctx, testBotID, ev.Token, "n1"); err != nil {
@@ -294,7 +295,7 @@ func TestInteractionDeferAndFollowups(t *testing.T) {
 	if got := messagesOfType(t, f.bob, "text_ephemeral_dismiss"); len(got) != 1 {
 		t.Fatalf("delete ephemeral: %+v", got)
 	}
-	if _, err := f.hub.EditFollowupAs(ctx, testBotID, ev.Token, "someone-elses", ActorEdit{Content: strp("x")}); !errors.Is(err, chatstore.ErrNotFound) {
+	if _, err := f.hub.EditFollowupAs(ctx, testBotID, ev.Token, "someone-elses", chatactions.Edit{Content: strp("x")}); !errors.Is(err, chatstore.ErrNotFound) {
 		t.Fatalf("edit of an unknown answer: %v", err)
 	}
 	// After 15 minutes the token is dead.

@@ -47,7 +47,7 @@ func newVoiceFixture(t *testing.T, voice Voice) *restFixture {
 	t.Helper()
 	f := &restFixture{bots: &fakeBots{bot: &models.Bot{UserID: testBotID, Status: models.BotStatusApproved}}, chat: &fakeChat{}}
 	r := mux.NewRouter()
-	NewREST(RESTDeps{Bots: f.bots, Chat: f.chat, Voice: voice, Users: func(string) *models.User { return nil }}).Register(r)
+	NewREST(RESTDeps{Bots: f.bots, Messages: f.chat, Chat: f.chat, Voice: voice, Users: func(string) *models.User { return nil }}).Register(r)
 	f.srv = httptest.NewServer(r)
 	t.Cleanup(f.srv.Close)
 	return f

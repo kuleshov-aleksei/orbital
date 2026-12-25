@@ -1,10 +1,7 @@
 package websocket
 
 import (
-	"log"
-
 	"github.com/kuleshov-aleksei/orbital/internal/models"
-	"github.com/kuleshov-aleksei/orbital/internal/service/chatcmd"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -48,21 +45,10 @@ func (c *Client) sendEphemeralLine(tc *TextChat, roomID, id, nonce string, body 
 	c.hub.trySend(c, marshalMessage(models.WebSocketMessage{Type: "text_ephemeral", Data: data}))
 }
 
-// listReminders answers /reminders with the sender's pending reminders in
-// this channel, soonest first.
-func (c *Client) listReminders(tc *TextChat, userID, roomID, nonce string, inv *chatcmd.Invocation) {
-	if inv.Args != "" {
-		c.sendTextError(textErrInvalid, chatcmd.Usage(inv.Name), nonce, "")
-		return
-	}
-	if tc.Reminders == nil {
-		c.sendTextError(textErrUnavailable, "Reminders are unavailable", nonce, "")
-		return
-	}
-	pending, err := tc.Reminders.ListPending(userID, roomID)
-	if err != nil {
-		log.Printf("[TextChat] Failed to list reminders of %s: %v", userID, err)
-		c.sendTextError(textErrWriteFailed, "Couldn't load your reminders", nonce, "")
+// sendReminders answers /reminders with the sender's pending reminders.
+func (c *Client) sendReminders(roomID, nonce string, pending []chatstore.Reminder) {
+	tc := c.hub.textChatService()
+	if tc == nil {
 		return
 	}
 	rows := make([]ephemeralReminder, 0, len(pending))

@@ -9,6 +9,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
@@ -16,6 +17,7 @@ import (
 // TextChatHandler serves text channel history (docs/specs/CHAT_SYSTEM.md §8).
 // Writes go over WebSocket (websocket/textchat.go).
 type TextChatHandler struct {
+	actions     *chatactions.Actions
 	store       *chatstore.Service
 	readState   chatstore.ReadStateStore
 	notify      chatstore.NotifyStore
@@ -44,6 +46,8 @@ type TextChatDeps struct {
 	Events      TextEventSender
 	// Media serves attachments; nil when S3 is not configured.
 	Media *chatmedia.Service
+	// Actions accepts uploads.
+	Actions *chatactions.Actions
 	// DMs names direct messages after the other member (search in:); may be nil.
 	DMs *service.DirectMessageService
 }
@@ -57,7 +61,7 @@ func NewTextChatHandler(d TextChatDeps) *TextChatHandler {
 	}
 	return &TextChatHandler{
 		store: d.Store, readState: d.ReadState, notify: d.Notify, roomService: d.RoomService,
-		permissions: d.Permissions, users: d.Users, events: d.Events, media: d.Media, dms: d.DMs,
+		permissions: d.Permissions, users: d.Users, events: d.Events, media: d.Media, actions: d.Actions, dms: d.DMs,
 	}
 }
 

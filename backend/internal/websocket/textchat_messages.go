@@ -2,15 +2,17 @@ package websocket
 
 import (
 	"context"
-	"errors"
 	"log"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
-	"github.com/kuleshov-aleksei/orbital/internal/permissions"
-	"github.com/kuleshov-aleksei/orbital/internal/service/chatcmd"
-	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
+
+// Socket handlers of the message actions: they decode the request, run the
+// action (internal/service/chatactions, which has every rule) and answer a
+// refusal with text_error. The result reaches the sender like everyone else,
+// through chatDelivery.
 
 type textSendRequest struct {
 	RoomID    string   `json:"room_id"`
@@ -33,246 +35,32 @@ type textSendRequest struct {
 }
 
 func (c *Client) handleTextMessageSend(data interface{}) {
-	tc := c.hub.textChatService()
-	userID := c.identity()
 	var req textSendRequest
-	if err := decodeData(data, &req); err != nil || userID == "" {
+	if err := decodeData(data, &req); err != nil || c.identity() == "" {
 		return
 	}
 	if len(req.Nonce) > 64 {
 		req.Nonce = req.Nonce[:64]
 	}
-	if tc == nil {
-		c.sendTextError(textErrUnavailable, "Text channels are disabled", req.Nonce, "")
-		return
-	}
-	if _, ok := c.textRoom(req.RoomID); !ok {
-		c.sendTextError(textErrNotFound, "Channel not found", req.Nonce, "")
-		return
-	}
-	if !c.hub.canInRoom(c.hub.permissionService(), c, req.RoomID, permissions.SendMessages) {
-		sendPermissionDenied(c, "text_message_send", req.RoomID)
-		c.sendTextError(textErrForbidden, "You don't have permission to send messages here", req.Nonce, "")
-		return
-	}
-	if req.Nonce != "" {
-		switch existingID, state := c.hub.textNonces.claim(userID, req.Nonce); state {
-		case nonceDone:
-			// A resend after a lost echo: confirm the original message.
-			c.ackExistingMessage(tc, existingID, req.Nonce)
-			return
-		case nonceInFlight:
-			// The first copy is still being stored; its broadcast is the answer.
-			return
-		}
-	}
-	created := false
-	defer func() {
-		if req.Nonce != "" && !created {
-			c.hub.textNonces.release(userID, req.Nonce)
-		}
-	}()
-	if ok, _ := c.hub.textLimiter.Allow(userID+"|"+req.RoomID, textSendLimit, textSendWindow); !ok {
-		c.sendTextError(textErrRateLimited, "You are sending messages too fast", req.Nonce, "")
-		return
-	}
-
-	replyPing := req.ReplyPing == nil || *req.ReplyPing
-	gif, err := chatstore.NormalizeGIF(req.GIF)
-	if err != nil {
-		c.sendTextError(textErrInvalid, err.Error(), req.Nonce, "")
-		return
-	}
-	poll, err := chatstore.NormalizePoll(req.Poll, tc.Store.Now())
-	if err != nil {
-		c.sendTextError(textErrInvalid, err.Error(), req.Nonce, "")
-		return
-	}
-	if poll != nil && (len(req.UploadIDs) > 0 || gif != nil) {
-		c.sendTextError(textErrInvalid, "Polls can't have attachments or GIFs", req.Nonce, "")
-		return
-	}
-	in := chatstore.CreateInput{
-		RoomID: req.RoomID, SenderID: userID, Content: req.Content,
-		ReplyToID: req.ReplyToID, ReplyPing: replyPing, GIF: gif, Poll: poll,
-		Community: req.Community && poll == nil,
-	}
-	var reminder *chatcmd.ReminderSpec
-	if poll == nil {
-		// A poll's text is a caption, never a slash command.
-		var ok bool
-		if reminder, ok = c.runCommand(tc, userID, &req, &in); !ok {
-			return
-		}
-		if in.Command != nil {
-			in.Community = false // a command result is never edited
-		}
-	}
-	var msg *chatstore.Message
-	if len(req.UploadIDs) == 0 {
-		msg, err = tc.Store.Create(context.Background(), in)
-	} else {
-		if tc.Media == nil {
-			c.sendTextError(textErrUnavailable, "Attachments are disabled", req.Nonce, "")
-			return
-		}
-		if !c.hub.canInRoom(c.hub.permissionService(), c, req.RoomID, permissions.AttachFiles) {
-			sendPermissionDenied(c, "text_message_send", req.RoomID)
-			c.sendTextError(textErrForbidden, "You don't have permission to attach files here", req.Nonce, "")
-			return
-		}
-		err = tc.Media.Attach(context.Background(), userID, req.RoomID, req.UploadIDs,
-			func(atts []chatstore.Attachment) (string, error) {
-				markSpoilers(atts, req.SpoilerIDs)
-				in.Attachments = atts
-				m, err := tc.Store.Create(context.Background(), in)
-				if err != nil {
-					return "", err
-				}
-				msg = m
-				return m.ID, nil
-			})
-		if errors.Is(err, chatmedia.ErrInvalid) {
-			c.sendTextError(textErrInvalid, err.Error(), req.Nonce, "")
-			return
-		}
-		if err != nil && msg != nil {
-			// The message exists; only the bookkeeping update failed.
-			log.Printf("[TextChat] Failed to mark uploads attached to %s: %v", msg.ID, err)
-			err = nil
-		}
-	}
-	if err != nil {
-		c.sendStoreError(err, req.Nonce, "")
-		return
-	}
-	if req.Nonce != "" {
-		created = true
-		c.hub.textNonces.complete(userID, req.Nonce, msg.ID)
-	}
-	if reminder != nil {
-		err := tc.Reminders.Add(chatstore.Reminder{
-			UserID: userID, RoomID: msg.RoomID, MessageID: msg.ID,
-			DueAtMS: reminder.DueAt.UnixMilli(), TZ: reminder.TZ, Note: reminder.Note,
-		})
-		if err != nil {
-			log.Printf("[TextChat] Failed to store reminder of message %s: %v", msg.ID, err)
-		}
-	}
-	if msg.Poll != nil && msg.Poll.ClosesAtTS != nil {
-		err := tc.PollDeadlines.Add(chatstore.PollDeadline{MessageID: msg.ID, RoomID: msg.RoomID, DueAtMS: *msg.Poll.ClosesAtTS})
-		if err != nil {
-			log.Printf("[TextChat] Failed to store the due date of poll %s: %v", msg.ID, err)
-		}
-	}
-	c.hub.publishNewMessage(tc, msg, req.Nonce)
-}
-
-// publishNewMessage broadcasts a stored message and sends its mention pings
-// and pushes (user sends and fired reminders).
-func (h *Hub) publishNewMessage(tc *TextChat, msg *chatstore.Message, nonce string) {
-	var replied map[string]chatstore.PublicMessage
-	if msg.ReplyToID != nil {
-		if r, err := tc.Store.Replied(context.Background(), msg); err == nil {
-			replied = r
-		}
-	}
-	h.broadcastMessageEvent(msg, "text_message_new", func(pub chatstore.PublicMessage) map[string]any {
-		payload := map[string]any{"room_id": msg.RoomID, "message": pub}
-		if nonce != "" {
-			payload["nonce"] = nonce
-		}
-		if replied != nil {
-			payload["replied"] = replied
-		}
-		return payload
+	sent, err := c.hub.chatActions().Send(context.Background(), c.permSubject(), chatactions.Message{
+		RoomID: req.RoomID, Content: req.Content, ReplyToID: req.ReplyToID,
+		ReplyPing: req.ReplyPing == nil || *req.ReplyPing, UploadIDs: req.UploadIDs, SpoilerIDs: req.SpoilerIDs,
+		Nonce: req.Nonce, TZ: req.TZ, GIF: req.GIF, Poll: req.Poll, Community: req.Community,
 	})
-	h.pushMessage(tc, msg, h.pingMentions(tc, msg))
-	h.pingBots(tc, msg)
-	if msg.Command == nil && msg.Poll == nil {
-		tc.Previews.Schedule(msg, h.broadcastUpdated)
-	}
-}
-
-// maxPendingReminders caps /remindme per user.
-const maxPendingReminders = 25
-
-// runCommand turns a slash command into its result on in.Command. It
-// returns false after answering the sender with an error. A /remindme
-// returns the reminder to store once the message exists.
-func (c *Client) runCommand(tc *TextChat, userID string, req *textSendRequest, in *chatstore.CreateInput) (*chatcmd.ReminderSpec, bool) {
-	inv, ok := chatcmd.Parse(req.Content)
-	if !ok {
-		return nil, true
-	}
-	if len(req.UploadIDs) > 0 {
-		c.sendTextError(textErrInvalid, "Commands can't have attachments", req.Nonce, "")
-		return nil, false
-	}
-	if inv.Name == chatstore.CommandReminders {
-		// Answered privately; nothing is stored.
-		c.listReminders(tc, userID, req.RoomID, req.Nonce, inv)
-		return nil, false
-	}
-	if inv.Name == chatstore.CommandRemindMe {
-		n, err := tc.Reminders.CountPending(userID)
-		if err != nil {
-			log.Printf("[TextChat] Failed to count reminders of %s: %v", userID, err)
-			c.sendTextError(textErrWriteFailed, "Couldn't save the reminder", req.Nonce, "")
-			return nil, false
-		}
-		if n >= maxPendingReminders {
-			c.sendTextError(textErrInvalid, "You have too many pending reminders", req.Nonce, "")
-			return nil, false
-		}
-	}
-	cmd, reminder, err := chatcmd.Execute(inv, tc.Store.Now(), req.TZ)
 	if err != nil {
-		if chatcmd.IsUsage(err) {
-			c.sendTextError(textErrInvalid, err.Error(), req.Nonce, "")
-		} else {
-			log.Printf("[TextChat] Command /%s failed: %v", inv.Name, err)
-			c.sendTextError(textErrWriteFailed, "The command failed", req.Nonce, "")
-		}
-		return nil, false
-	}
-	in.Command = cmd
-	return reminder, true
-}
-
-// markSpoilers flags the images and videos whose ids the sender listed.
-func markSpoilers(atts []chatstore.Attachment, ids []string) {
-	if len(ids) == 0 {
+		c.refuse(err, refusal{action: "text_message_send", denied: "send messages", tooFast: "sending messages",
+			nonce: req.Nonce, messageID: sent.OriginalID})
 		return
 	}
-	set := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		set[id] = true
+	switch sent.Outcome {
+	case chatactions.Resent:
+		// To this client only: everyone else has the message already.
+		c.hub.trySend(c, marshalMessage(models.WebSocketMessage{Type: "text_message_new",
+			Data: newMessagePayload(sent.Message.PublicFor(c.identity()), sent.Replied, req.Nonce)}))
+	case chatactions.Reminders:
+		c.sendReminders(req.RoomID, req.Nonce, sent.Reminders)
+	case chatactions.Created, chatactions.InFlight:
 	}
-	for i := range atts {
-		k := atts[i].Kind
-		if set[atts[i].ID] && (k == chatmedia.KindImage || k == chatmedia.KindVideo) {
-			atts[i].Spoiler = true
-		}
-	}
-}
-
-// ackExistingMessage answers a duplicate send with the message the nonce
-// already created, to this client only (everyone else has it already).
-func (c *Client) ackExistingMessage(tc *TextChat, messageID, nonce string) {
-	msg, err := c.visibleMessage(tc, messageID)
-	if err != nil {
-		// Deleted (or hidden) since: nothing to resend, and nothing to retry.
-		c.sendTextError(textErrNotFound, "Message not found", nonce, messageID)
-		return
-	}
-	payload := map[string]any{"room_id": msg.RoomID, "message": msg.PublicFor(c.identity()), "nonce": nonce}
-	if msg.ReplyToID != nil {
-		if replied, err := tc.Store.Replied(context.Background(), msg); err == nil {
-			payload["replied"] = replied
-		}
-	}
-	c.hub.trySend(c, marshalMessage(models.WebSocketMessage{Type: "text_message_new", Data: payload}))
 }
 
 type textEditRequest struct {
@@ -280,160 +68,139 @@ type textEditRequest struct {
 	Content   string `json:"content"`
 }
 
-// visibleMessage loads a message the client can see (its channel is visible).
-func (c *Client) visibleMessage(tc *TextChat, id string) (*chatstore.Message, error) {
-	msg, err := tc.Store.Get(context.Background(), id)
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := c.textRoom(msg.RoomID); !ok {
-		return nil, chatstore.ErrNotFound
-	}
-	return msg, nil
-}
-
 func (c *Client) handleTextMessageEdit(data interface{}) {
-	tc := c.hub.textChatService()
-	userID := c.identity()
 	var req textEditRequest
-	if err := decodeData(data, &req); err != nil || userID == "" || req.MessageID == "" {
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
 		return
 	}
-	if tc == nil {
-		c.sendTextError(textErrUnavailable, "Text channels are disabled", "", req.MessageID)
-		return
-	}
-	current, err := c.visibleMessage(tc, req.MessageID)
-	if err != nil {
-		c.sendStoreError(err, "", req.MessageID)
-		return
-	}
-	// An edit publishes new text, so it needs the same permission as a send.
-	if !c.hub.canInRoom(c.hub.permissionService(), c, current.RoomID, permissions.SendMessages) {
-		sendPermissionDenied(c, "text_message_edit", current.RoomID)
-		c.sendTextError(textErrForbidden, "You don't have permission to send messages here", "", req.MessageID)
-		return
-	}
-	// Community posts are edited live; a plain edit would be overwritten
-	// by the session's next commit.
-	if current.Community && c.hub.collabActive(current.ID) {
-		c.sendTextError(textErrInvalid, "This post is being edited live; open the editor to join", "", req.MessageID)
-		return
-	}
-	msg, err := tc.Store.EditAs(context.Background(), req.MessageID, userID, req.Content, func(m *chatstore.Message) bool {
-		return c.hub.canEditCommunity(c, m)
-	})
-	if err != nil {
-		c.sendStoreError(err, "", req.MessageID)
-		return
-	}
-	c.hub.afterEdit(tc, msg)
+	_, err := c.hub.chatActions().Edit(context.Background(), c.permSubject(), req.MessageID, chatactions.Edit{Content: &req.Content})
+	c.refuse(err, refusal{action: "text_message_edit", denied: "send messages", messageID: req.MessageID})
 }
 
-// afterEdit publishes an edited message (user and bot edits).
-func (h *Hub) afterEdit(tc *TextChat, msg *chatstore.Message) {
-	h.broadcastUpdated(msg)
-	tc.Previews.Schedule(msg, h.broadcastUpdated)
-	if ev := h.botEventSink(); ev != nil {
-		ev.MessageUpdated(msg)
-	}
-}
-
-type textSuppressEmbedsRequest struct {
+type textMessageRequest struct {
 	MessageID string `json:"message_id"`
 }
 
-// handleTextMessageSuppressEmbeds removes a message's link previews. The
-// author may always; others need ManageMessages in the channel.
+// handleTextMessageSuppressEmbeds removes a message's link previews.
 func (c *Client) handleTextMessageSuppressEmbeds(data interface{}) {
-	tc := c.hub.textChatService()
-	userID := c.identity()
-	var req textSuppressEmbedsRequest
-	if err := decodeData(data, &req); err != nil || userID == "" || req.MessageID == "" {
+	var req textMessageRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
 		return
 	}
-	if tc == nil {
-		c.sendTextError(textErrUnavailable, "Text channels are disabled", "", req.MessageID)
-		return
-	}
-	if _, err := c.visibleMessage(tc, req.MessageID); err != nil {
-		c.sendStoreError(err, "", req.MessageID)
-		return
-	}
-	ps := c.hub.permissionService()
-	msg, err := tc.Store.SuppressEmbeds(context.Background(), req.MessageID, userID, func(roomID string) bool {
-		return c.hub.canInRoom(ps, c, roomID, permissions.ManageMessages)
-	})
-	if err != nil {
-		if errors.Is(err, chatstore.ErrForbidden) {
-			sendPermissionDenied(c, "text_message_suppress_embeds", "")
-		}
-		c.sendStoreError(err, "", req.MessageID)
-		return
-	}
-	c.hub.broadcastUpdated(msg)
-}
-
-type textDeleteRequest struct {
-	MessageID string `json:"message_id"`
+	_, err := c.hub.chatActions().HidePreviews(context.Background(), c.permSubject(), req.MessageID)
+	c.refuse(err, refusal{action: "text_message_suppress_embeds", forbidden: true, messageID: req.MessageID})
 }
 
 func (c *Client) handleTextMessageDelete(data interface{}) {
-	tc := c.hub.textChatService()
-	userID := c.identity()
-	var req textDeleteRequest
-	if err := decodeData(data, &req); err != nil || userID == "" || req.MessageID == "" {
+	var req textMessageRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
 		return
 	}
-	if tc == nil {
-		c.sendTextError(textErrUnavailable, "Text channels are disabled", "", req.MessageID)
-		return
-	}
-	if _, err := c.visibleMessage(tc, req.MessageID); err != nil {
-		c.sendStoreError(err, "", req.MessageID)
-		return
-	}
-	ps := c.hub.permissionService()
-	msg, err := tc.Store.Delete(context.Background(), req.MessageID, userID, func(roomID string) bool {
-		return c.hub.canInRoom(ps, c, roomID, permissions.ManageMessages)
-	})
-	if err != nil {
-		if errors.Is(err, chatstore.ErrForbidden) {
-			sendPermissionDenied(c, "text_message_delete", "")
-		}
-		c.sendStoreError(err, "", req.MessageID)
-		return
-	}
-	c.hub.afterDelete(tc, msg)
+	err := c.hub.chatActions().Delete(context.Background(), c.permSubject(), req.MessageID)
+	c.refuse(err, refusal{action: "text_message_delete", forbidden: true, messageID: req.MessageID})
 }
 
-// afterDelete cleans up after a deleted message and tells clients (user
-// and bot deletes).
-func (h *Hub) afterDelete(tc *TextChat, msg *chatstore.Message) {
-	if msg.Poll != nil {
-		if err := tc.PollDeadlines.DeleteByMessage(msg.ID); err != nil {
-			log.Printf("[TextChat] Failed to cancel the due date of poll %s: %v", msg.ID, err)
-		}
+type textReactionRequest struct {
+	MessageID string `json:"message_id"`
+	Emoji     string `json:"emoji"`
+}
+
+func (c *Client) handleTextReactionToggle(data interface{}) {
+	var req textReactionRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
+		return
 	}
-	if msg.Command != nil && msg.Command.Name == chatstore.CommandRemindMe {
-		// Deleting a /remindme cancels it.
-		if err := tc.Reminders.DeleteByMessage(msg.ID); err != nil {
-			log.Printf("[TextChat] Failed to cancel reminder of message %s: %v", msg.ID, err)
-		}
+	_, err := c.hub.chatActions().React(context.Background(), c.permSubject(), req.MessageID, req.Emoji, chatactions.ToggleReaction)
+	c.refuse(err, refusal{action: "text_reaction_toggle", denied: "react", tooFast: "reacting", messageID: req.MessageID})
+}
+
+type textPollVoteRequest struct {
+	MessageID string   `json:"message_id"`
+	OptionIDs []string `json:"option_ids"`
+}
+
+// handleTextPollVote replaces the sender's vote; no options retracts it.
+func (c *Client) handleTextPollVote(data interface{}) {
+	var req textPollVoteRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
+		return
 	}
-	h.broadcastText(msg.RoomID, models.WebSocketMessage{
-		Type: "text_message_deleted",
-		Data: map[string]any{"room_id": msg.RoomID, "id": msg.ID, "newest_seq": tc.Store.NewestSeq(msg.RoomID)},
-	})
-	h.closeCollab(msg.ID, "deleted")
-	if tc.Media != nil && len(msg.Attachments) > 0 {
-		if err := tc.Media.RemoveForMessage(msg.ID); err != nil {
-			log.Printf("[TextChat] Failed to remove attachments of deleted message %s: %v", msg.ID, err)
-		}
+	_, err := c.hub.chatActions().Vote(context.Background(), c.permSubject(), req.MessageID, req.OptionIDs)
+	c.refuse(err, refusal{action: "text_poll_vote", denied: "vote", tooFast: "voting", messageID: req.MessageID})
+}
+
+// handleTextPollClose ends a poll early.
+func (c *Client) handleTextPollClose(data interface{}) {
+	var req textMessageRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
+		return
 	}
-	if ev := h.botEventSink(); ev != nil {
-		ev.MessageDeleted(msg)
+	_, err := c.hub.chatActions().ClosePoll(context.Background(), c.permSubject(), req.MessageID)
+	c.refuse(err, refusal{action: "text_poll_close", forbidden: true, messageID: req.MessageID})
+}
+
+type textPinRequest struct {
+	MessageID string `json:"message_id"`
+	Pinned    bool   `json:"pinned"`
+}
+
+func (c *Client) handleTextPin(data interface{}) {
+	var req textPinRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
+		return
 	}
+	_, err := c.hub.chatActions().Pin(context.Background(), c.permSubject(), req.MessageID, req.Pinned)
+	c.refuse(err, refusal{action: "text_pin", denied: "pin messages", messageID: req.MessageID})
+}
+
+// textReminderUpdateRequest reschedules (DueAtTS, TZ) or cancels a pending
+// /remindme (docs/specs/CHAT_SYSTEM.md §7.16).
+type textReminderUpdateRequest struct {
+	MessageID string `json:"message_id"`
+	DueAtTS   int64  `json:"due_at_ts"`
+	TZ        string `json:"tz"`
+	Cancel    bool   `json:"cancel"`
+}
+
+func (c *Client) handleTextReminderUpdate(data interface{}) {
+	var req textReminderUpdateRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
+		return
+	}
+	_, err := c.hub.chatActions().UpdateReminder(context.Background(), c.permSubject(), req.MessageID,
+		chatactions.ReminderUpdate{DueAtMS: req.DueAtTS, TZ: req.TZ, Cancel: req.Cancel})
+	c.refuse(err, refusal{action: "text_reminder_update", tooFast: "changing reminders", messageID: req.MessageID})
+}
+
+type textCommunitySetRequest struct {
+	MessageID string `json:"message_id"`
+	Community bool   `json:"community"`
+}
+
+// handleTextCommunitySet turns a message into a community post or back.
+func (c *Client) handleTextCommunitySet(data interface{}) {
+	var req textCommunitySetRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
+		return
+	}
+	_, err := c.hub.chatActions().SetCommunity(context.Background(), c.permSubject(), req.MessageID, req.Community)
+	c.refuse(err, refusal{action: "text_community_set", denied: "send messages", messageID: req.MessageID})
+}
+
+type textCommunityEditorsRequest struct {
+	MessageID string   `json:"message_id"`
+	UserIDs   []string `json:"user_ids"`
+	RoleIDs   []string `json:"role_ids"`
+}
+
+// handleTextCommunityEditors replaces who may edit a community post.
+func (c *Client) handleTextCommunityEditors(data interface{}) {
+	var req textCommunityEditorsRequest
+	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
+		return
+	}
+	_, err := c.hub.chatActions().SetEditors(context.Background(), c.permSubject(), req.MessageID, req.UserIDs, req.RoleIDs)
+	c.refuse(err, refusal{action: "text_community_editors", messageID: req.MessageID})
 }
 
 type textReadRequest struct {
@@ -448,7 +215,7 @@ func (c *Client) handleTextChannelRead(data interface{}) {
 	if err := decodeData(data, &req); err != nil || userID == "" || tc == nil || req.Seq <= 0 {
 		return
 	}
-	if _, ok := c.textRoom(req.RoomID); !ok {
+	if !c.canViewChat(req.RoomID) {
 		return
 	}
 	// Never record a position beyond the newest message.

@@ -28,7 +28,7 @@ Rules:
 
 ## Outbox
 
-Text messages are always written to the outbox first, then sent; offline they show as `queued` and are flushed on reconnect (`textChatStore.flushOutbox`). **Every send must carry a client `nonce`**: the backend dedupes resends per (user, nonce) (`websocket/textchat_nonce.go`), answering a duplicate with the original message, so an outbox resend after a lost echo never duplicates.
+Text messages are always written to the outbox first, then sent; offline they show as `queued` and are flushed on reconnect (`textChatStore.flushOutbox`). **Every send must carry a client `nonce`**: the backend dedupes resends per (user, nonce) (`service/chatactions/nonce.go`), answering a duplicate with the original message, so an outbox resend after a lost echo never duplicates.
 
 ## Voice failures
 

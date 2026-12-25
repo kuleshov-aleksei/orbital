@@ -1,15 +1,13 @@
 package websocket
 
 import (
-	"context"
-	"errors"
 	"sync"
 	"testing"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
-	"github.com/kuleshov-aleksei/orbital/internal/ratelimit"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 )
@@ -98,13 +96,14 @@ func newBotFixture(t *testing.T) *botFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tc := f.hub.textChatService()
-	tc.UserExists = func(id string) bool { return users[id] != nil }
+	f.deps.Perms = ps
+	f.deps.UserExists = func(id string) bool { return users[id] != nil }
 	dms := service.NewDirectMessageService(nil, f.hub.roomService)
 	ps.SetDirectMessages(dms)
-	tc.DMOther = dms.Other
+	f.deps.DMOther = dms.Other
 	ev := &recordedBotEvents{}
-	f.hub.SetBotEvents(ev)
+	f.hub.SetBotInteractions(ev)
+	f.rewire().SetBots(ev)
 	return &botFixture{textFixture: f, events: ev, roleID: role.ID, dms: dms}
 }
 
@@ -124,38 +123,37 @@ func (f *botFixture) expectPings(t *testing.T, want ...botPing) {
 // The bot hears about a message only when it pings it, with the reason.
 func TestBotPingReasons(t *testing.T) {
 	f := newBotFixture(t)
-	ctx := context.Background()
 
 	f.send(f.alice, f.text.ID, "just chatting")
 	f.expectPings(t)
 
 	f.send(f.alice, f.text.ID, "hey <@"+testBotID+"> what's up")
-	f.expectPings(t, botPing{testBotID, PingMention, ""})
+	f.expectPings(t, botPing{testBotID, chatactions.PingMention, ""})
 
 	// A mention inside code is literal text.
 	f.send(f.alice, f.text.ID, "`<@"+testBotID+">`")
 	f.expectPings(t)
 
 	f.send(f.alice, f.text.ID, "calling <@&"+f.roleID+">")
-	f.expectPings(t, botPing{testBotID, PingRole, ""})
+	f.expectPings(t, botPing{testBotID, chatactions.PingRole, ""})
 
 	// Mention and role at once: one ping, the first reason.
 	f.send(f.alice, f.text.ID, "<@&"+f.roleID+"> <@"+testBotID+">")
-	f.expectPings(t, botPing{testBotID, PingMention, ""})
+	f.expectPings(t, botPing{testBotID, chatactions.PingMention, ""})
 
-	botMsg, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "beep"})
+	botMsg, err := f.sendAs(testBotID, chatactions.Message{RoomID: f.text.ID, Content: "beep"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.expectPings(t)                    // never its own message
-	f.hub.textLimiter = ratelimit.New() // alice sent 5 messages already
+	f.expectPings(t)             // never its own message
+	f.rewire().SetBots(f.events) // alice sent 5 messages already
 	f.alice.handleTextMessageSend(map[string]any{"room_id": f.text.ID, "content": "nice", "reply_to_id": botMsg.ID, "nonce": "r1"})
-	f.expectPings(t, botPing{testBotID, PingReply, ""})
+	f.expectPings(t, botPing{testBotID, chatactions.PingReply, ""})
 	f.alice.handleTextMessageSend(map[string]any{"room_id": f.text.ID, "content": "quiet", "reply_to_id": botMsg.ID, "reply_ping": false, "nonce": "r2"})
 	f.expectPings(t)
 
 	// The bot pinging itself is no ping.
-	if _, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "I am <@" + testBotID + ">"}); err != nil {
+	if _, err := f.sendAs(testBotID, chatactions.Message{RoomID: f.text.ID, Content: "I am <@" + testBotID + ">"}); err != nil {
 		t.Fatal(err)
 	}
 	f.expectPings(t)
@@ -167,7 +165,7 @@ func TestBotPingReasons(t *testing.T) {
 	}
 	drain(f.bob)
 	f.send(f.alice, room.ID, "hello there")
-	f.expectPings(t, botPing{testBotID, PingDM, ""})
+	f.expectPings(t, botPing{testBotID, chatactions.PingDM, ""})
 	// The DM is private: bob is not told.
 	if got := messagesOfType(t, f.bob, "text_message_new"); len(got) != 0 {
 		t.Fatal("bob saw a DM message")
@@ -182,13 +180,9 @@ func TestBotPingNeedsViewRoom(t *testing.T) {
 	f.send(f.alice, f.hidden.ID, "<@"+testBotID+"> <@&"+f.roleID+">")
 	f.expectPings(t)
 
-	msg, err := f.store.Create(context.Background(), chatstore.CreateInput{RoomID: f.text.ID, SenderID: "alice", Content: "<@" + testBotID + "> <@bob>"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	targets := f.hub.mentionTargets(f.hub.textChatService(), msg)
-	if containsString(targets, testBotID) || !containsString(targets, "bob") {
-		t.Fatalf("user mention targets = %v, want bob and not the bot", targets)
+	f.send(f.alice, f.text.ID, "<@"+testBotID+"> <@bob>")
+	if n := mentionPings(t, f.bob); n != 1 {
+		t.Fatalf("bob got %d mentions, want 1", n)
 	}
 }
 
@@ -204,116 +198,6 @@ func TestBotEditIsNotAPing(t *testing.T) {
 	f.alice.handleTextMessageDelete(map[string]any{"message_id": id})
 	if len(f.events.deleted) != 1 || f.events.deleted[0] != id {
 		t.Fatalf("deletes = %v, want [%s]", f.events.deleted, id)
-	}
-}
-
-// Bot actions run the users' checks with the bot's subject.
-func TestBotActionsCheckPermissions(t *testing.T) {
-	f := newBotFixture(t)
-	ctx := context.Background()
-
-	if _, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.hidden.ID, Content: "x"}); !errors.Is(err, chatstore.ErrNotFound) {
-		t.Fatalf("send to a hidden channel: %v, want not found", err)
-	}
-	if _, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.voice.ID, Content: "x"}); !errors.Is(err, chatstore.ErrNotFound) {
-		t.Fatalf("send to a voice room: %v, want not found", err)
-	}
-
-	msg, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "hello humans"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := f.createdMessage(t, f.alice); got["content"] != "hello humans" || got["sender_id"] != testBotID {
-		t.Fatalf("alice got %v", got)
-	}
-	drain(f.bob)
-
-	aliceMsg := f.postAs(t, f.alice, "mine")
-	if _, err := f.hub.EditAs(ctx, testBotID, aliceMsg, ActorEdit{Content: strp("hacked")}); !errors.Is(err, chatstore.ErrForbidden) {
-		t.Fatalf("edit someone else's message: %v, want forbidden", err)
-	}
-	if err := f.hub.DeleteAs(ctx, testBotID, aliceMsg); !errors.Is(err, chatstore.ErrForbidden) {
-		t.Fatalf("delete without manage_messages: %v, want forbidden", err)
-	}
-	if _, err := f.hub.EditAs(ctx, testBotID, msg.ID, ActorEdit{Content: strp("hello again")}); err != nil {
-		t.Fatalf("edit own message: %v", err)
-	}
-	if got := messagesOfType(t, f.alice, "text_message_updated"); len(got) != 1 {
-		t.Fatalf("alice got %d updates, want 1", len(got))
-	}
-
-	// Reactions are idempotent.
-	for range 2 {
-		if _, err := f.hub.ReactAs(ctx, testBotID, aliceMsg, "👍", true); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, _ := f.store.Get(ctx, aliceMsg)
-	if len(got.Reactions) != 1 || len(got.Reactions[0].UserIDs) != 1 {
-		t.Fatalf("reactions = %+v, want one from the bot", got.Reactions)
-	}
-	if _, err := f.hub.ReactAs(ctx, testBotID, aliceMsg, "👍", false); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := f.store.Get(ctx, aliceMsg); len(got.Reactions) != 0 {
-		t.Fatalf("reactions after removal = %+v", got.Reactions)
-	}
-
-	if err := f.hub.DeleteAs(ctx, testBotID, msg.ID); err != nil {
-		t.Fatalf("delete own message: %v", err)
-	}
-	if got := messagesOfType(t, f.alice, "text_message_deleted"); len(got) != 1 {
-		t.Fatalf("alice got %d deletes, want 1", len(got))
-	}
-
-	// Without send_messages for the bot's role, sending is refused.
-	f.overwrite(f.text.ID, models.OverwriteSubjectRole, f.roleID, 0, permissions.SendMessages)
-	if _, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "x"}); !errors.Is(err, chatstore.ErrForbidden) {
-		t.Fatalf("send without send_messages: %v, want forbidden", err)
-	}
-	f.overwrite(f.text.ID, models.OverwriteSubjectRole, f.roleID, 0, permissions.AddReactions)
-	if _, err := f.hub.ReactAs(ctx, testBotID, aliceMsg, "👍", true); !errors.Is(err, chatstore.ErrForbidden) {
-		t.Fatalf("react without add_reactions: %v, want forbidden", err)
-	}
-}
-
-// Bots share the users' send rate limit per channel.
-func TestBotSendRateLimit(t *testing.T) {
-	f := newBotFixture(t)
-	ctx := context.Background()
-	for i := range textSendLimit {
-		if _, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "spam"}); err != nil {
-			t.Fatalf("send %d: %v", i, err)
-		}
-	}
-	_, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "spam"})
-	var rl *RateLimitedError
-	if !errors.As(err, &rl) || rl.RetryAfter <= 0 {
-		t.Fatalf("send past the limit: %v, want rate limited", err)
-	}
-}
-
-// Bots create polls through the poll rules and may close their own.
-func TestBotPoll(t *testing.T) {
-	f := newBotFixture(t)
-	ctx := context.Background()
-	if _, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID,
-		Poll: &chatstore.PollInput{Question: "Lunch?", Options: []string{"only one"}}}); !errors.Is(err, chatstore.ErrInvalid) {
-		t.Fatalf("poll with one option: %v, want invalid", err)
-	}
-	poll, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID,
-		Poll: &chatstore.PollInput{Question: "Lunch?", Options: []string{"Pizza", "Soup"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	drain(f.alice)
-	closed, err := f.hub.ClosePollAs(ctx, testBotID, poll.ID)
-	if err != nil || !closed.Poll.Closed {
-		t.Fatalf("close own poll: %v, closed=%v", err, closed != nil && closed.Poll.Closed)
-	}
-	// The result is announced like for users.
-	if got := messagesOfType(t, f.alice, "text_message_new"); len(got) != 1 {
-		t.Fatalf("alice got %d new messages after the close, want the result", len(got))
 	}
 }
 

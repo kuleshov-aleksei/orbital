@@ -14,6 +14,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
@@ -32,6 +33,8 @@ func newMediaFixture(t *testing.T) *mediaFixture {
 		MaxImageBytes: 1 << 20, MaxAudioBytes: 1 << 20, MaxVideoBytes: 1 << 20, QuotaBytes: 10 << 20,
 	})
 	f.text.media = f.media
+	f.text.actions = chatactions.New(chatactions.Deps{Store: f.store, Rooms: f.rooms, Perms: f.ps,
+		Delivery: f.hub.ChatDelivery(), Media: f.media})
 	f.room.SetTextChat(&websocket.TextChat{Store: f.store, ReadState: f.text.readState, Notify: f.notify, Media: f.media})
 	// "mod" moderates the open text channel.
 	if _, err := f.ps.SetOverwrite(f.ownerSub, models.PermissionOverwrite{TargetType: models.OverwriteTargetRoom, TargetID: f.openText.ID,

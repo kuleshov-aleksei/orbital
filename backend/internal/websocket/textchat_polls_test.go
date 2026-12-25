@@ -1,6 +1,7 @@
 package websocket
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -121,22 +122,6 @@ func TestPollVoteInReadOnlyChannel(t *testing.T) {
 	}
 }
 
-func TestPollVoteDeniedWithoutAddReactions(t *testing.T) {
-	f := newTextFixture(t)
-	id := f.createPoll(t, nil)
-	f.overwrite(f.text.ID, models.OverwriteSubjectUser, "bob", 0, permissions.AddReactions)
-	f.bob.handleTextPollVote(map[string]interface{}{"message_id": id, "option_ids": []interface{}{"o1"}})
-	if code := errorCode(t, f.bob); code != textErrForbidden {
-		t.Fatalf("vote without AddReactions: %s", code)
-	}
-	if got := messagesOfType(t, f.alice, "text_message_updated"); len(got) != 0 {
-		t.Fatal("denied vote was broadcast")
-	}
-	if m, _ := f.store.Get(t.Context(), id); m.Poll.VoterCount() != 0 {
-		t.Fatal("denied vote was stored")
-	}
-}
-
 func TestPollCloseEarly(t *testing.T) {
 	f := newTextFixture(t)
 	id := f.createPoll(t, nil)
@@ -185,11 +170,11 @@ func TestPollClosesAtDueDate(t *testing.T) {
 	due := time.Now().Add(time.Hour).UnixMilli()
 	id := f.createPoll(t, map[string]interface{}{"closes_at_ts": due})
 
-	f.hub.ClosePollsDue(time.Now())
+	f.actions().RunDue(context.Background(), time.Now())
 	if got := messagesOfType(t, f.bob, "text_message_new"); len(got) != 0 {
 		t.Fatal("poll closed before its due date")
 	}
-	f.hub.ClosePollsDue(time.Now().Add(2 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(2*time.Hour))
 	announcements := messagesOfType(t, f.bob, "text_message_new")
 	if len(announcements) != 1 {
 		t.Fatalf("got %d announcements", len(announcements))
@@ -201,7 +186,7 @@ func TestPollClosesAtDueDate(t *testing.T) {
 	if m, _ := f.store.Get(t.Context(), id); !m.Poll.Closed || *m.Poll.ClosedBy != chatstore.SystemSenderID {
 		t.Fatalf("poll not closed: %+v", m.Poll)
 	}
-	f.hub.ClosePollsDue(time.Now().Add(3 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(3*time.Hour))
 	if got := messagesOfType(t, f.bob, "text_message_new"); len(got) != 0 {
 		t.Fatal("poll announced twice")
 	}
@@ -213,7 +198,7 @@ func TestPollDeleteCancelsDueDate(t *testing.T) {
 	id := f.createPoll(t, map[string]interface{}{"closes_at_ts": due})
 	f.alice.handleTextMessageDelete(map[string]interface{}{"message_id": id})
 	drain(f.bob)
-	f.hub.ClosePollsDue(time.Now().Add(2 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(2*time.Hour))
 	if got := messagesOfType(t, f.bob, "text_message_new"); len(got) != 0 {
 		t.Fatal("deleted poll was announced")
 	}

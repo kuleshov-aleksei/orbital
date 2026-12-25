@@ -33,6 +33,16 @@ _Avoid_: Engine, model, filter
 The **noise suppression algorithm** used for the rest of one call when the picked one can't run on the device. It never replaces the user's choice.
 _Avoid_: Default algorithm
 
+### Chat
+
+**Message action**:
+Something an **actor** does that creates, changes or removes a message, for example sending, editing or reacting.
+_Avoid_: Operation, command
+
+**Actor**:
+The person or bot performing a **message action**.
+_Avoid_: Sender (only who wrote the message), client
+
 ### Administration
 
 **Instance**:

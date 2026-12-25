@@ -10,17 +10,15 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/ratelimit"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/service/immichml"
-	"github.com/kuleshov-aleksei/orbital/internal/service/linkpreview"
 	"github.com/kuleshov-aleksei/orbital/internal/service/push"
 )
 
-// Text channel send rate limit, per user and channel.
+// Text channel timings.
 const (
-	textSendLimit  = 5
-	textSendWindow = 5 * time.Second
 	// One typing event per user and channel every 3 s.
 	textTypingWindow = 3 * time.Second
 	// How often expired mutes are pushed to their owners.
@@ -30,14 +28,12 @@ const (
 // TextChat bundles the text channel store, read state and notification
 // settings for the hub.
 type TextChat struct {
+	// Actions sends, edits and deletes messages (built with ChatDelivery).
+	Actions   *chatactions.Actions
 	Store     *chatstore.Service
 	ReadState chatstore.ReadStateStore
 	Notify    chatstore.NotifyStore
-	// Reminders holds pending /remindme reminders (textchat_reminders.go).
-	Reminders chatstore.ReminderStore
-	// PollDeadlines holds the due dates of open polls (textchat_polls.go).
-	PollDeadlines chatstore.PollDeadlineStore
-	// UserExists filters mentions of unknown users; nil accepts every id.
+	// UserExists checks the user options of bot commands; nil accepts every id.
 	UserExists func(userID string) bool
 	// Media stores attachments; nil when S3 is not configured.
 	Media *chatmedia.Service
@@ -56,15 +52,10 @@ type TextChat struct {
 	// Aliases returns the private names a user gave others (target id →
 	// name), so their pushes read like their app; nil disables them.
 	Aliases func(ownerID string) map[string]string
-	// Previews makes link previews (embeds); nil disables them.
-	Previews *linkpreview.Service
 	// GIFProvider is the configured third-party GIF search provider ("klipy"
 	// or "giphy"; empty when GIF search is off). The search itself runs in
 	// the client, see docs/specs/CHAT_SYSTEM.md §7.17.
 	GIFProvider string
-	// DMOther returns the other member of a direct message ("" if roomID is
-	// not a DM or userID not in it); nil disables DM pings.
-	DMOther func(roomID, userID string) string
 }
 
 // SetTextChat enables text channel messaging over WebSocket.
@@ -74,39 +65,12 @@ func (h *Hub) SetTextChat(tc *TextChat) {
 	if h.textLimiter == nil {
 		h.textLimiter = ratelimit.New()
 	}
-	if h.textNonces == nil {
-		h.textNonces = newSentNonces()
-	}
 	if h.textPushes == nil {
 		h.textPushes = newPushThrottle(pushCooldown)
 	}
 	h.mu.Unlock()
-	if tc != nil && tc.Store != nil {
-		tc.Store.SetRevertHandler(h.onTextRevert)
-		tc.Store.SetMentionResolver(func(roomID string, users, roles []string) ([]string, []string) {
-			return h.resolveMentions(tc, roomID, users, roles)
-		})
-	}
 	if tc != nil && tc.Notify == nil {
 		tc.Notify = chatstore.NewMemoryNotify()
-	}
-	if tc != nil && tc.Reminders == nil {
-		tc.Reminders = chatstore.NewMemoryReminders()
-	}
-	if tc != nil && tc.PollDeadlines == nil {
-		tc.PollDeadlines = chatstore.NewMemoryPollDeadlines()
-	}
-	if tc != nil && tc.Media != nil && tc.Store != nil {
-		tc.Media.SetMessageHook(func(ctx context.Context, rec *chatmedia.Record, apply func(a *chatstore.Attachment) bool) {
-			msg, err := tc.Store.SetAttachmentState(ctx, rec.MessageID, rec.ID, apply)
-			if err != nil {
-				if !errors.Is(err, chatstore.ErrNotFound) {
-					log.Printf("[TextChat] Failed to update attachment %s in message %s: %v", rec.ID, rec.MessageID, err)
-				}
-				return
-			}
-			h.broadcastUpdated(msg)
-		})
 	}
 	if tc != nil && tc.Media != nil && tc.Store != nil && tc.ML != nil {
 		ml, store := tc.ML, tc.Store
@@ -228,18 +192,70 @@ func (c *Client) sendTextError(code, message, nonce, messageID string) {
 	c.hub.trySend(c, marshalMessage(models.WebSocketMessage{Type: "text_error", Data: data}))
 }
 
-// sendStoreError maps chatstore errors onto text_error codes.
-func (c *Client) sendStoreError(err error, nonce, messageID string) {
+// refusal is how a handler words a refused action.
+type refusal struct {
+	// action names the request in permission_denied.
+	action string
+	// denied completes "You don't have permission to ... here".
+	denied string
+	// tooFast completes "You are ... too fast".
+	tooFast string
+	// forbidden also sends permission_denied when the store refuses the
+	// actor (someone else's message without the permission for it).
+	forbidden        bool
+	nonce, messageID string
+}
+
+// refuse answers a failed action with text_error (and permission_denied for
+// a missing permission). It does nothing without an error.
+func (c *Client) refuse(err error, r refusal) {
+	var perm *chatactions.PermissionError
+	var limited *chatactions.RateLimitedError
+	var told *chatactions.Error
+	fail := func(code, text string) { c.sendTextError(code, text, r.nonce, r.messageID) }
 	switch {
-	case errors.Is(err, chatstore.ErrInvalid):
-		c.sendTextError(textErrInvalid, err.Error(), nonce, messageID)
+	case err == nil:
+	case errors.As(err, &perm):
+		sendPermissionDenied(c, r.action, perm.RoomID)
+		switch perm.Permission {
+		case "":
+			fail(textErrForbidden, "You can't do that")
+		case chatactions.NeedAttachFiles:
+			fail(textErrForbidden, "You don't have permission to attach files here")
+		default:
+			fail(textErrForbidden, "You don't have permission to "+r.denied+" here")
+		}
+	case errors.As(err, &limited):
+		fail(textErrRateLimited, "You are "+r.tooFast+" too fast")
+	case errors.As(err, &told):
+		fail(textErrorCode(told.Kind), told.Text)
+	case errors.Is(err, chatactions.ErrUnavailable):
+		fail(textErrUnavailable, "Text channels are disabled")
+	case errors.Is(err, chatstore.ErrInvalid), errors.Is(err, chatmedia.ErrInvalid):
+		fail(textErrInvalid, err.Error())
 	case errors.Is(err, chatstore.ErrNotFound):
-		c.sendTextError(textErrNotFound, "Message not found", nonce, messageID)
+		fail(textErrNotFound, "Message not found")
 	case errors.Is(err, chatstore.ErrForbidden):
-		c.sendTextError(textErrForbidden, "You can't do that", nonce, messageID)
+		if r.forbidden {
+			sendPermissionDenied(c, r.action, "")
+		}
+		fail(textErrForbidden, "You can't do that")
 	default:
 		log.Printf("[TextChat] Store error: %v", err)
-		c.sendTextError(textErrUnavailable, "Chat is temporarily unavailable", nonce, messageID)
+		fail(textErrUnavailable, "Chat is temporarily unavailable")
+	}
+}
+
+func textErrorCode(kind error) string {
+	switch kind {
+	case chatstore.ErrInvalid:
+		return textErrInvalid
+	case chatstore.ErrNotFound:
+		return textErrNotFound
+	case chatactions.ErrFailed:
+		return textErrWriteFailed
+	default:
+		return textErrUnavailable
 	}
 }
 
@@ -257,42 +273,19 @@ func (c *Client) identity() string {
 	return c.userID
 }
 
-// textRoom returns the room if it exists and is a text channel the client
-// can see. Hidden channels are reported as not found.
-func (c *Client) textRoom(roomID string) (*models.Room, bool) {
-	if roomID == "" || c.hub.roomService == nil {
-		return nil, false
+// chatActions is the message actions module; nil (every action then
+// answers "unavailable") while text channels are disabled.
+func (h *Hub) chatActions() *chatactions.Actions {
+	if tc := h.textChatService(); tc != nil {
+		return tc.Actions
 	}
-	room, ok := c.hub.roomService.GetRoom(roomID)
-	if !ok || !room.HasChat() {
-		return nil, false
-	}
-	if !c.hub.canInRoom(c.hub.permissionService(), c, roomID, permissions.ViewRoom) {
-		return nil, false
-	}
-	return room, true
+	return nil
 }
 
-// onTextRevert tells clients about a write Meilisearch failed to apply.
-func (h *Hub) onTextRevert(rv chatstore.Revert) {
-	if rv.Message == nil {
-		data := map[string]any{"room_id": rv.RoomID, "id": rv.ID}
-		if tc := h.textChatService(); tc != nil {
-			data["newest_seq"] = tc.Store.NewestSeq(rv.RoomID)
-		}
-		h.broadcastText(rv.RoomID, models.WebSocketMessage{Type: "text_message_deleted", Data: data})
-	} else {
-		h.broadcastMessageEvent(rv.Message, "text_message_updated", func(pub chatstore.PublicMessage) map[string]any {
-			return map[string]any{"room_id": rv.RoomID, "id": rv.ID, "message": pub}
-		})
-	}
-	if rv.SenderID != "" {
-		h.sendTextToUser(rv.SenderID, models.WebSocketMessage{
-			Type: "text_error",
-			Data: map[string]string{"code": textErrWriteFailed, "message_id": rv.ID,
-				"message": "A message change could not be saved"},
-		})
-	}
+// canViewChat: the room exists, is a text channel or DM, and the client can
+// see it.
+func (c *Client) canViewChat(roomID string) bool {
+	return c.hub.chatActions().CanView(c.permSubject(), roomID)
 }
 
 // BroadcastTextEvent lets REST handlers emit text channel events.
@@ -313,10 +306,4 @@ func containsString(list []string, v string) bool {
 		}
 	}
 	return false
-}
-
-func (h *Hub) broadcastUpdated(msg *chatstore.Message) {
-	h.broadcastMessageEvent(msg, "text_message_updated", func(pub chatstore.PublicMessage) map[string]any {
-		return map[string]any{"room_id": msg.RoomID, "id": msg.ID, "message": pub}
-	})
 }

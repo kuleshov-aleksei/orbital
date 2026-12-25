@@ -10,12 +10,14 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/service/servicetest"
 )
 
 type textFixture struct {
 	hub    *Hub
+	deps   chatactions.Deps // change and rewire()
 	ps     *service.PermissionService
 	store  *chatstore.Service
 	text   *models.Room
@@ -53,10 +55,15 @@ func newTextFixture(t *testing.T) *textFixture {
 	if err := store.Bootstrap(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
-	hub.SetTextChat(&TextChat{Store: store, ReadState: chatstore.NewMemoryReadState(),
-		UserExists: func(id string) bool { return id == "alice" || id == "bob" }})
+	hub.SetTextChat(&TextChat{Store: store, ReadState: chatstore.NewMemoryReadState()})
 
 	f := &textFixture{hub: hub, ps: ps, store: store, text: text, hidden: hidden, voice: voice}
+	f.deps = chatactions.Deps{
+		Store: store, Rooms: rooms, Perms: ps, Delivery: hub.ChatDelivery(), Notify: hub.textChatService().Notify,
+		Reminders: chatstore.NewMemoryReminders(), PollDeadlines: chatstore.NewMemoryPollDeadlines(),
+		UserExists: func(id string) bool { return id == "alice" || id == "bob" },
+	}
+	f.rewire()
 	f.alice = f.connect("alice")
 	f.bob = f.connect("bob")
 	// Only alice may see the secret channel.
@@ -64,6 +71,15 @@ func newTextFixture(t *testing.T) *textFixture {
 	f.overwrite(hidden.ID, models.OverwriteSubjectUser, "alice", permissions.ViewRoom, 0)
 	return f
 }
+
+// rewire builds the message actions from deps, with fresh rate limits.
+func (f *textFixture) rewire() *chatactions.Actions {
+	tc := f.hub.textChatService()
+	tc.Actions, tc.UserExists, tc.Media = chatactions.New(f.deps), f.deps.UserExists, f.deps.Media
+	return tc.Actions
+}
+
+func (f *textFixture) actions() *chatactions.Actions { return f.hub.chatActions() }
 
 func (f *textFixture) connect(userID string) *Client {
 	c := &Client{hub: f.hub, send: make(chan []byte, 64), userID: userID, subject: service.Subject{UserID: userID}}
@@ -163,3 +179,11 @@ func (f *textFixture) createdMessage(t *testing.T, c *Client) map[string]interfa
 	}
 	return got[0].Data.(map[string]interface{})["message"].(map[string]interface{})
 }
+
+// sendAs sends a message as someone without a socket (a bot).
+func (f *textFixture) sendAs(userID string, m chatactions.Message) (*chatstore.Message, error) {
+	sent, err := f.actions().Send(context.Background(), f.actor(userID), m)
+	return sent.Message, err
+}
+
+func (f *textFixture) actor(userID string) chatactions.Actor { return f.deps.Perms.SubjectByID(userID) }

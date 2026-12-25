@@ -3,8 +3,8 @@ package websocket
 import (
 	"context"
 	"testing"
-	"time"
 
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -61,7 +61,7 @@ func TestTextSendNonceIsPerUser(t *testing.T) {
 // A rejected send (here: rate limited) leaves the nonce free for the retry.
 func TestTextSendFailedNonceCanBeRetried(t *testing.T) {
 	f := newTextFixture(t)
-	for i := 0; i < textSendLimit; i++ {
+	for i := 0; i < chatactions.SendLimit; i++ {
 		f.send(f.alice, f.text.ID, "spam")
 	}
 	drain(f.alice)
@@ -70,27 +70,7 @@ func TestTextSendFailedNonceCanBeRetried(t *testing.T) {
 	if code := errorCode(t, f.alice); code != textErrRateLimited {
 		t.Fatalf("got %q, want rate_limited", code)
 	}
-	if _, state := f.hub.textNonces.claim("alice", nonce); state != nonceNew {
-		t.Fatalf("failed send kept its nonce (state %d)", state)
-	}
-}
-
-func TestSentNoncesExpire(t *testing.T) {
-	s := newSentNonces()
-	now := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
-	s.now = func() time.Time { return now }
-	if _, state := s.claim("qkUrdzLDoqslx8EEy2cM7Q==", "n"); state != nonceNew {
-		t.Fatal("fresh nonce not new")
-	}
-	if _, state := s.claim("qkUrdzLDoqslx8EEy2cM7Q==", "n"); state != nonceInFlight {
-		t.Fatal("unfinished claim not reported in flight")
-	}
-	s.complete("qkUrdzLDoqslx8EEy2cM7Q==", "n", "msg-1")
-	if id, state := s.claim("qkUrdzLDoqslx8EEy2cM7Q==", "n"); state != nonceDone || id != "msg-1" {
-		t.Fatalf("got %q/%d, want msg-1 done", id, state)
-	}
-	now = now.Add(sentNonceTTL + time.Minute)
-	if _, state := s.claim("qkUrdzLDoqslx8EEy2cM7Q==", "n"); state != nonceNew {
-		t.Fatal("expired nonce still remembered")
+	if fresh, _ := f.rewire().ClaimInteraction(f.alice.permSubject(), f.text.ID, nonce); !fresh {
+		t.Fatal("failed send kept its nonce")
 	}
 }

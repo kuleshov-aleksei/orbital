@@ -29,9 +29,8 @@ func withMedia(t *testing.T, f *textFixture) *chatmedia.Service {
 	media := chatmedia.New(db, chatmedia.NewMemoryStore(), chatmedia.Limits{
 		MaxImageBytes: 1 << 20, MaxAudioBytes: 1 << 20, MaxVideoBytes: 1 << 20, QuotaBytes: 1 << 20,
 	})
-	tc := f.hub.textChatService()
-	tc.Media = media
-	f.hub.SetTextChat(tc)
+	f.deps.Media = media
+	f.rewire()
 	return media
 }
 

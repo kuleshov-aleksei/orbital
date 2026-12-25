@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -42,7 +43,7 @@ func TestComponentClick(t *testing.T) {
 	link := chatstore.Component{Type: chatstore.ComponentButton, Style: chatstore.ButtonLink, Label: "Docs", URL: "https://example.com"}
 	off := button("off")
 	off.Disabled = true
-	msg, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "Pick",
+	msg, err := f.sendAs(testBotID, chatactions.Message{RoomID: f.text.ID, Content: "Pick",
 		Components: []chatstore.Component{buttonRow(button("go"), off, link)}})
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +87,7 @@ func TestComponentClick(t *testing.T) {
 	// update_message edits the clicked message and settles the click.
 	done := []chatstore.Component{buttonRow(chatstore.Component{Type: chatstore.ComponentButton, Label: "Done", CustomID: "go", Disabled: true})}
 	text := "Picked"
-	ans, err := f.hub.InteractionUpdateAs(ctx, testBotID, ev.ID, ev.Token, ActorEdit{Content: &text, Components: &done})
+	ans, err := f.hub.InteractionUpdateAs(ctx, testBotID, ev.ID, ev.Token, chatactions.Edit{Content: &text, Components: &done})
 	if err != nil || ans.Message == nil || ans.Message.Content != "Picked" || !ans.Message.Components[0].Children[0].Disabled {
 		t.Fatalf("update: %+v %v", ans, err)
 	}
@@ -107,7 +108,7 @@ func TestUpdateMessageNeedsAClick(t *testing.T) {
 	f.invoke(f.bob, "weather", "n1", map[string]any{"city": "Oslo"})
 	ev := f.interactions()[0]
 	text := "x"
-	if _, err := f.hub.InteractionUpdateAs(ctx, testBotID, ev.ID, ev.Token, ActorEdit{Content: &text}); !errors.Is(err, chatstore.ErrInvalid) {
+	if _, err := f.hub.InteractionUpdateAs(ctx, testBotID, ev.ID, ev.Token, chatactions.Edit{Content: &text}); !errors.Is(err, chatstore.ErrInvalid) {
 		t.Fatalf("update of a command: %v", err)
 	}
 	if err := f.hub.InteractionDeferUpdateAs(testBotID, ev.ID, ev.Token); !errors.Is(err, chatstore.ErrInvalid) {
@@ -117,7 +118,7 @@ func TestUpdateMessageNeedsAClick(t *testing.T) {
 		t.Fatalf("reply after refused updates: %v", err)
 	}
 
-	msg, err := f.hub.SendAs(ctx, testBotID, ActorMessage{RoomID: f.text.ID, Content: "Pick",
+	msg, err := f.sendAs(testBotID, chatactions.Message{RoomID: f.text.ID, Content: "Pick",
 		Components: []chatstore.Component{buttonRow(button("go"))}})
 	if err != nil {
 		t.Fatal(err)
@@ -172,7 +173,7 @@ func TestEphemeralButtons(t *testing.T) {
 		t.Fatalf("click %+v", got)
 	}
 	text := "Sunny all week"
-	ans, err := f.hub.InteractionUpdateAs(ctx, testBotID, got[0].ID, got[0].Token, ActorEdit{Content: &text, Components: &[]chatstore.Component{}})
+	ans, err := f.hub.InteractionUpdateAs(ctx, testBotID, got[0].ID, got[0].Token, chatactions.Edit{Content: &text, Components: &[]chatstore.Component{}})
 	if err != nil || ans.Ephemeral == nil || ans.Ephemeral.ID != "n1" {
 		t.Fatalf("update: %+v %v", ans, err)
 	}

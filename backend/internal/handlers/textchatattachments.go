@@ -63,20 +63,33 @@ type evictedFile struct {
 	StoredBytes int64  `json:"stored_bytes"`
 }
 
+// writeUploadError answers a refused upload: the action's refusals like
+// requireRoomPerm, storage errors like the other attachment routes.
+func writeUploadError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, chatstore.ErrNotFound):
+		http.Error(w, "Text channel not found", http.StatusNotFound)
+	case errors.Is(err, chatstore.ErrForbidden):
+		http.Error(w, "Missing permission", http.StatusForbidden)
+	default:
+		writeMediaError(w, err)
+	}
+}
+
 // UploadAttachment handles POST /api/rooms/{id}/attachments (multipart:
 // file, plus optional peaks, duration_ms, width, height measured by the
 // client, and original=1 to store an image uncompressed). Needs SendMessages
 // and AttachFiles in the channel.
 func (h *TextChatHandler) UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	roomID := mux.Vars(r)["id"]
-	if !h.requireTextRoom(w, r, roomID) {
-		return
-	}
-	if _, ok := requireRoomPerm(w, r, h.permissions, roomID, permissions.SendMessages); !ok {
-		return
-	}
-	sub, ok := requireRoomPerm(w, r, h.permissions, roomID, permissions.AttachFiles)
+	sub, ok := subjectFromRequest(r)
 	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	// Refused before the file is read.
+	if err := h.actions.CheckUpload(sub, roomID); err != nil {
+		writeUploadError(w, err)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, h.media.MaxUploadBytes()+(1<<20))
@@ -105,13 +118,13 @@ func (h *TextChatHandler) UploadAttachment(w http.ResponseWriter, r *http.Reques
 	meta.Width, _ = strconv.Atoi(r.FormValue("width"))
 	meta.Height, _ = strconv.Atoi(r.FormValue("height"))
 
-	res, err := h.media.Upload(r.Context(), chatmedia.UploadInput{
-		RoomID: roomID, UploaderID: sub.UserID, Filename: header.Filename,
+	res, err := h.actions.Upload(r.Context(), sub, chatmedia.UploadInput{
+		RoomID: roomID, Filename: header.Filename,
 		File: file, Size: header.Size, Meta: meta,
 		Original: r.FormValue("original") == "1",
 	})
 	if err != nil {
-		writeMediaError(w, err)
+		writeUploadError(w, err)
 		return
 	}
 	evicted := make([]evictedFile, len(res.Evicted))

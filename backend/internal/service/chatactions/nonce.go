@@ -1,4 +1,4 @@
-package websocket
+package chatactions
 
 import (
 	"sync"
@@ -7,7 +7,7 @@ import (
 
 // A client resends a queued message (offline outbox) with the same nonce when
 // it never saw the server's echo, e.g. the link died right after sending. The
-// hub remembers which message each (user, nonce) created so a resend gets the
+// module remembers which message each (user, nonce) created so a resend gets the
 // original message back instead of creating a duplicate.
 const (
 	sentNonceTTL = 24 * time.Hour

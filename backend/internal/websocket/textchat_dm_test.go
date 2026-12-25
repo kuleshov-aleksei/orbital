@@ -13,7 +13,8 @@ func TestDMEventsReachOnlyTheMembers(t *testing.T) {
 	f := newTextFixture(t)
 	dms := service.NewDirectMessageService(nil, f.hub.roomService)
 	f.ps.SetDirectMessages(dms)
-	f.hub.textChatService().DMOther = dms.Other
+	f.deps.DMOther = dms.Other
+	f.rewire()
 	room, _, err := dms.GetOrCreate("alice", "bob")
 	if err != nil {
 		t.Fatal(err)

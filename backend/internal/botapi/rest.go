@@ -16,14 +16,15 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/ratelimit"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
 
 // REST API v1: /api/bot/v1/..., authenticated with
-// "Authorization: Bot <token>". Handlers are thin: every action goes
-// through the hub's *As methods, which run the users' permission checks
+// "Authorization: Bot <token>". Handlers are thin: every message action goes
+// through the message actions module, which runs the users' permission checks
 // with the bot's subject.
 
 // Base is the path prefix of API v1.
@@ -37,23 +38,28 @@ const (
 	multipartMemory = 8 << 20
 )
 
-// Chat is what the REST API needs from the hub (websocket.Hub).
-type Chat interface {
-	SendAs(ctx context.Context, actorID string, in websocket.ActorMessage) (*chatstore.Message, error)
-	GetAs(ctx context.Context, actorID, messageID string) (*chatstore.Message, error)
-	EditAs(ctx context.Context, actorID, messageID string, e websocket.ActorEdit) (*chatstore.Message, error)
-	DeleteAs(ctx context.Context, actorID, messageID string) error
-	ReactAs(ctx context.Context, actorID, messageID, emoji string, on bool) (*chatstore.Message, error)
-	ClosePollAs(ctx context.Context, actorID, messageID string) (*chatstore.Message, error)
-	UploadAs(ctx context.Context, actorID, roomID, filename string, file chatmedia.File, size int64) (*chatmedia.UploadResult, error)
+// Messages are the message actions (chatactions.Actions; a nil one answers
+// that text channels are disabled).
+type Messages interface {
+	Send(ctx context.Context, actor chatactions.Actor, in chatactions.Message) (chatactions.Sent, error)
+	Get(ctx context.Context, actor chatactions.Actor, messageID string) (*chatstore.Message, error)
+	Edit(ctx context.Context, actor chatactions.Actor, messageID string, e chatactions.Edit) (*chatstore.Message, error)
+	Delete(ctx context.Context, actor chatactions.Actor, messageID string) error
+	React(ctx context.Context, actor chatactions.Actor, messageID, emoji string, change chatactions.Reaction) (*chatstore.Message, error)
+	ClosePoll(ctx context.Context, actor chatactions.Actor, messageID string) (*chatstore.Message, error)
+	Upload(ctx context.Context, actor chatactions.Actor, in chatmedia.UploadInput) (*chatmedia.UploadResult, error)
 	MaxUploadBytes() int64
+}
+
+// Chat answers interactions and reaches users' sockets (websocket.Hub).
+type Chat interface {
 	SendTextToUser(userID string, message models.WebSocketMessage)
 
 	InteractionReplyAs(ctx context.Context, botID, id, token string, r websocket.InteractionReply) (websocket.InteractionAnswer, error)
 	InteractionDeferAs(botID, id, token string, ephemeral bool) error
 	FollowupAs(ctx context.Context, botID, token string, r websocket.InteractionReply, ephemeral *bool) (websocket.InteractionAnswer, error)
-	EditFollowupAs(ctx context.Context, botID, token, id string, e websocket.ActorEdit) (websocket.InteractionAnswer, error)
-	InteractionUpdateAs(ctx context.Context, botID, id, token string, e websocket.ActorEdit) (websocket.InteractionAnswer, error)
+	EditFollowupAs(ctx context.Context, botID, token, id string, e chatactions.Edit) (websocket.InteractionAnswer, error)
+	InteractionUpdateAs(ctx context.Context, botID, id, token string, e chatactions.Edit) (websocket.InteractionAnswer, error)
 	InteractionDeferUpdateAs(botID, id, token string) error
 	InteractionModalAs(botID, id, token string, m websocket.Modal) error
 	DeleteFollowupAs(ctx context.Context, botID, token, id string) error
@@ -67,9 +73,10 @@ type DMs interface {
 
 // RESTDeps are the REST API's collaborators.
 type RESTDeps struct {
-	Bots  Bots
-	Chat  Chat
-	Perms *service.PermissionService
+	Bots     Bots
+	Messages Messages
+	Chat     Chat
+	Perms    *service.PermissionService
 	// DMs may be nil (direct messages disabled).
 	DMs DMs
 	// Users returns a live user or nil.
@@ -171,12 +178,12 @@ func writeRateLimited(w http.ResponseWriter, retry time.Duration) {
 
 // writeActionError maps hub, store and media errors to responses.
 func writeActionError(w http.ResponseWriter, err error) {
-	var rl *websocket.RateLimitedError
+	var rl *chatactions.RateLimitedError
 	var compErr *chatstore.ComponentError
 	switch {
 	case errors.As(err, &rl):
 		writeRateLimited(w, rl.RetryAfter)
-	case errors.Is(err, websocket.ErrTextUnavailable):
+	case errors.Is(err, chatactions.ErrUnavailable):
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "text channels or attachments are disabled")
 	case errors.Is(err, chatstore.ErrNotFound), errors.Is(err, chatmedia.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "not found")
@@ -361,8 +368,8 @@ type EditMessage struct {
 	Components *[]Component `json:"components"`
 }
 
-func (e EditMessage) actorEdit() websocket.ActorEdit {
-	return websocket.ActorEdit{Content: e.Content, Components: componentsEdit(e.Components)}
+func (e EditMessage) actorEdit() chatactions.Edit {
+	return chatactions.Edit{Content: e.Content, Components: componentsEdit(e.Components)}
 }
 
 func (a *REST) message(w http.ResponseWriter, status int, msg *chatstore.Message, b *authed) {
@@ -374,22 +381,22 @@ func (a *REST) createMessage(w http.ResponseWriter, r *http.Request, b *authed) 
 	if !decode(w, r, &req) {
 		return
 	}
-	in := websocket.ActorMessage{
+	in := chatactions.Message{
 		RoomID: mux.Vars(r)["id"], Content: req.Content, ReplyToID: req.ReplyToID,
 		ReplyPing: req.ReplyPing == nil || *req.ReplyPing, UploadIDs: req.UploadIDs, SpoilerIDs: req.SpoilerIDs,
 		Components: componentsIn(req.Components),
 	}
 	in.Poll = pollIn(req.Poll)
-	msg, err := a.deps.Chat.SendAs(r.Context(), b.user.ID, in)
+	sent, err := a.deps.Messages.Send(r.Context(), b.subject(), in)
 	if err != nil {
 		writeActionError(w, err)
 		return
 	}
-	a.message(w, http.StatusCreated, msg, b)
+	a.message(w, http.StatusCreated, sent.Message, b)
 }
 
 func (a *REST) getMessage(w http.ResponseWriter, r *http.Request, b *authed) {
-	msg, err := a.deps.Chat.GetAs(r.Context(), b.user.ID, mux.Vars(r)["id"])
+	msg, err := a.deps.Messages.Get(r.Context(), b.subject(), mux.Vars(r)["id"])
 	if err != nil {
 		writeActionError(w, err)
 		return
@@ -406,7 +413,7 @@ func (a *REST) editMessage(w http.ResponseWriter, r *http.Request, b *authed) {
 		writeError(w, http.StatusBadRequest, "invalid", "send content or components")
 		return
 	}
-	msg, err := a.deps.Chat.EditAs(r.Context(), b.user.ID, mux.Vars(r)["id"], req.actorEdit())
+	msg, err := a.deps.Messages.Edit(r.Context(), b.subject(), mux.Vars(r)["id"], req.actorEdit())
 	if err != nil {
 		writeActionError(w, err)
 		return
@@ -415,7 +422,7 @@ func (a *REST) editMessage(w http.ResponseWriter, r *http.Request, b *authed) {
 }
 
 func (a *REST) deleteMessage(w http.ResponseWriter, r *http.Request, b *authed) {
-	if err := a.deps.Chat.DeleteAs(r.Context(), b.user.ID, mux.Vars(r)["id"]); err != nil {
+	if err := a.deps.Messages.Delete(r.Context(), b.subject(), mux.Vars(r)["id"]); err != nil {
 		writeActionError(w, err)
 		return
 	}
@@ -425,9 +432,13 @@ func (a *REST) deleteMessage(w http.ResponseWriter, r *http.Request, b *authed) 
 // react handles PUT (on) and DELETE /messages/{id}/reactions/{emoji}. The
 // emoji is URL-encoded: a unicode emoji or custom:<id>.
 func (a *REST) react(on bool) func(w http.ResponseWriter, r *http.Request, b *authed) {
+	change := chatactions.RemoveReaction
+	if on {
+		change = chatactions.AddReaction
+	}
 	return func(w http.ResponseWriter, r *http.Request, b *authed) {
 		vars := mux.Vars(r)
-		if _, err := a.deps.Chat.ReactAs(r.Context(), b.user.ID, vars["id"], vars["emoji"], on); err != nil {
+		if _, err := a.deps.Messages.React(r.Context(), b.subject(), vars["id"], vars["emoji"], change); err != nil {
 			writeActionError(w, err)
 			return
 		}
@@ -436,7 +447,7 @@ func (a *REST) react(on bool) func(w http.ResponseWriter, r *http.Request, b *au
 }
 
 func (a *REST) closePoll(w http.ResponseWriter, r *http.Request, b *authed) {
-	msg, err := a.deps.Chat.ClosePollAs(r.Context(), b.user.ID, mux.Vars(r)["id"])
+	msg, err := a.deps.Messages.ClosePoll(r.Context(), b.subject(), mux.Vars(r)["id"])
 	if err != nil {
 		writeActionError(w, err)
 		return
@@ -454,9 +465,9 @@ type Upload struct {
 }
 
 func (a *REST) upload(w http.ResponseWriter, r *http.Request, b *authed) {
-	limit := a.deps.Chat.MaxUploadBytes()
+	limit := a.deps.Messages.MaxUploadBytes()
 	if limit <= 0 {
-		writeActionError(w, websocket.ErrTextUnavailable)
+		writeActionError(w, chatactions.ErrUnavailable)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit+(1<<20))
@@ -476,7 +487,9 @@ func (a *REST) upload(w http.ResponseWriter, r *http.Request, b *authed) {
 		return
 	}
 	defer func() { _ = file.Close() }()
-	res, err := a.deps.Chat.UploadAs(r.Context(), b.user.ID, mux.Vars(r)["id"], header.Filename, file, header.Size)
+	res, err := a.deps.Messages.Upload(r.Context(), b.subject(), chatmedia.UploadInput{
+		RoomID: mux.Vars(r)["id"], Filename: header.Filename, File: file, Size: header.Size,
+	})
 	if err != nil {
 		writeActionError(w, err)
 		return
@@ -503,7 +516,7 @@ type DM struct {
 
 func (a *REST) openDM(w http.ResponseWriter, r *http.Request, b *authed) {
 	if a.deps.DMs == nil || a.deps.Perms == nil {
-		writeActionError(w, websocket.ErrTextUnavailable)
+		writeActionError(w, chatactions.ErrUnavailable)
 		return
 	}
 	var req OpenDM

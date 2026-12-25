@@ -118,6 +118,8 @@ services:
     build:
       context: ./official-bots
       dockerfile: hltb/Dockerfile
+      # A cached golang:1.27-alpine older than the go line in go.mod fails the build
+      pull: true
     image: orbital-bot-hltb:dev
     container_name: orbital-bot-hltb
     profiles: ["bots"]

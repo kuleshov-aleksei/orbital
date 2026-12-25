@@ -19,7 +19,7 @@ func (c *Client) handleTextTyping(data interface{}) {
 	if err := decodeData(data, &req); err != nil || userID == "" || tc == nil {
 		return
 	}
-	if _, ok := c.textRoom(req.RoomID); !ok {
+	if !c.canViewChat(req.RoomID) {
 		return
 	}
 	if !c.hub.canInRoom(c.hub.permissionService(), c, req.RoomID, permissions.SendMessages) {

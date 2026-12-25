@@ -1,6 +1,7 @@
 package websocket
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -27,11 +28,11 @@ func TestReminderReschedule(t *testing.T) {
 		}
 	}
 	// The old time passes quietly; the new one fires.
-	f.hub.FireReminders(time.Now().Add(3 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(3*time.Hour))
 	if got := messagesOfType(t, f.alice, "text_message_new"); len(got) != 0 {
 		t.Fatal("rescheduled reminder fired at the old time")
 	}
-	f.hub.FireReminders(time.Now().Add(6 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(6*time.Hour))
 	if got := messagesOfType(t, f.alice, "text_message_new"); len(got) != 1 {
 		t.Fatal("rescheduled reminder didn't fire")
 	}
@@ -51,10 +52,10 @@ func TestReminderCancel(t *testing.T) {
 		t.Fatalf("command = %+v", cmd)
 	}
 	drain(f.alice)
-	if n, _ := f.hub.textChatService().Reminders.CountPending("alice"); n != 0 {
+	if n, _ := f.deps.Reminders.CountPending("alice"); n != 0 {
 		t.Fatalf("pending = %d", n)
 	}
-	f.hub.FireReminders(time.Now().Add(3 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(3*time.Hour))
 	if got := messagesOfType(t, f.alice, "text_message_new"); len(got) != 0 {
 		t.Fatal("cancelled reminder fired")
 	}
@@ -75,7 +76,7 @@ func TestReminderUpdateDenied(t *testing.T) {
 	if got := messagesOfType(t, f.alice, "text_message_updated"); len(got) != 0 {
 		t.Fatal("denied change was broadcast")
 	}
-	if n, _ := f.hub.textChatService().Reminders.CountPending("alice"); n != 1 {
+	if n, _ := f.deps.Reminders.CountPending("alice"); n != 1 {
 		t.Fatalf("pending = %d", n)
 	}
 	m, _ := f.store.Get(t.Context(), id)
@@ -106,7 +107,7 @@ func TestReminderRescheduleBounds(t *testing.T) {
 		t.Fatal("out-of-range due time was stored")
 	}
 	// The pending row kept its time too.
-	due, _ := f.hub.textChatService().Reminders.TakeDue(time.Now().Add(3 * time.Hour).UnixMilli())
+	due, _ := f.deps.Reminders.TakeDue(time.Now().Add(3 * time.Hour).UnixMilli())
 	if len(due) != 1 || due[0].DueAtMS != before.Command.DueAtTS {
 		t.Fatalf("pending = %+v", due)
 	}

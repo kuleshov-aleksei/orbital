@@ -17,6 +17,7 @@ import (
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
@@ -24,46 +25,47 @@ import (
 
 const testRoomID = "20261110145113MiTbtB"
 
-// fakeChat records the hub calls.
+// fakeChat records the message actions and hub calls.
 type fakeChat struct {
 	mu    sync.Mutex
-	sends []websocket.ActorMessage
+	sends []chatactions.Message
 	react []string
 	err   error
 }
 
-func (f *fakeChat) SendAs(_ context.Context, actorID string, in websocket.ActorMessage) (*chatstore.Message, error) {
+func (f *fakeChat) Send(_ context.Context, actor chatactions.Actor, in chatactions.Message) (chatactions.Sent, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
-		return nil, f.err
+		return chatactions.Sent{}, f.err
 	}
 	f.sends = append(f.sends, in)
-	return &chatstore.Message{ID: fmt.Sprint(len(f.sends)), RoomID: in.RoomID, SenderID: actorID, Content: in.Content}, nil
+	return chatactions.Sent{Message: &chatstore.Message{ID: fmt.Sprint(len(f.sends)), RoomID: in.RoomID,
+		SenderID: actor.UserID, Content: in.Content}}, nil
 }
 
-func (f *fakeChat) GetAs(context.Context, string, string) (*chatstore.Message, error) {
+func (f *fakeChat) Get(context.Context, chatactions.Actor, string) (*chatstore.Message, error) {
 	return nil, chatstore.ErrNotFound
 }
 
-func (f *fakeChat) EditAs(context.Context, string, string, websocket.ActorEdit) (*chatstore.Message, error) {
+func (f *fakeChat) Edit(context.Context, chatactions.Actor, string, chatactions.Edit) (*chatstore.Message, error) {
 	return nil, chatstore.ErrForbidden
 }
 
-func (f *fakeChat) DeleteAs(context.Context, string, string) error { return nil }
+func (f *fakeChat) Delete(context.Context, chatactions.Actor, string) error { return nil }
 
-func (f *fakeChat) ReactAs(_ context.Context, _, messageID, emoji string, on bool) (*chatstore.Message, error) {
+func (f *fakeChat) React(_ context.Context, _ chatactions.Actor, messageID, emoji string, change chatactions.Reaction) (*chatstore.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.react = append(f.react, fmt.Sprintf("%s %s %v", messageID, emoji, on))
+	f.react = append(f.react, fmt.Sprintf("%s %s %v", messageID, emoji, change == chatactions.AddReaction))
 	return &chatstore.Message{ID: messageID}, nil
 }
 
-func (f *fakeChat) ClosePollAs(context.Context, string, string) (*chatstore.Message, error) {
+func (f *fakeChat) ClosePoll(context.Context, chatactions.Actor, string) (*chatstore.Message, error) {
 	return nil, chatstore.ErrNotFound
 }
 
-func (f *fakeChat) UploadAs(context.Context, string, string, string, chatmedia.File, int64) (*chatmedia.UploadResult, error) {
+func (f *fakeChat) Upload(context.Context, chatactions.Actor, chatmedia.UploadInput) (*chatmedia.UploadResult, error) {
 	return nil, chatmedia.ErrUnsupported
 }
 
@@ -83,11 +85,11 @@ func (f *fakeChat) FollowupAs(context.Context, string, string, websocket.Interac
 	return websocket.InteractionAnswer{}, websocket.ErrInteractionNotAcked
 }
 
-func (f *fakeChat) EditFollowupAs(context.Context, string, string, string, websocket.ActorEdit) (websocket.InteractionAnswer, error) {
+func (f *fakeChat) EditFollowupAs(context.Context, string, string, string, chatactions.Edit) (websocket.InteractionAnswer, error) {
 	return websocket.InteractionAnswer{}, websocket.ErrUnknownInteraction
 }
 
-func (f *fakeChat) InteractionUpdateAs(context.Context, string, string, string, websocket.ActorEdit) (websocket.InteractionAnswer, error) {
+func (f *fakeChat) InteractionUpdateAs(context.Context, string, string, string, chatactions.Edit) (websocket.InteractionAnswer, error) {
 	return websocket.InteractionAnswer{}, websocket.ErrUnknownInteraction
 }
 
@@ -142,7 +144,7 @@ func newRESTFixture(t *testing.T, status string) *restFixture {
 	}
 	f.profile = &fakeProfile{bots: f.bots}
 	r := mux.NewRouter()
-	NewREST(RESTDeps{Bots: f.bots, Chat: f.chat, Profile: f.profile, Users: func(id string) *models.User {
+	NewREST(RESTDeps{Bots: f.bots, Messages: f.chat, Chat: f.chat, Profile: f.profile, Users: func(id string) *models.User {
 		if id == testBotID {
 			return &models.User{ID: testBotID, Nickname: "Helper Bot", IsBot: true}
 		}
@@ -312,7 +314,7 @@ func TestRESTCreateMessage(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden || e.Code != "forbidden" || e.Message != "missing permission send_messages" {
 		t.Fatalf("forbidden: %d %s", resp.StatusCode, body)
 	}
-	f.chat.err = &websocket.RateLimitedError{RetryAfter: 1500 * time.Millisecond}
+	f.chat.err = &chatactions.RateLimitedError{RetryAfter: 1500 * time.Millisecond}
 	resp, body = f.do(t, "POST", "/rooms/"+testRoomID+"/messages", `{"content":"x"}`, nil)
 	_ = json.Unmarshal(body, &e)
 	if resp.StatusCode != http.StatusTooManyRequests || e.Code != "rate_limited" || e.RetryAfterMS != 1500 || resp.Header.Get("Retry-After") != "2" {
@@ -372,7 +374,7 @@ func TestRESTIdempotency(t *testing.T) {
 		t.Fatalf("sent %d messages, want 3", f.chat.sent())
 	}
 	// A rate-limited answer isn't kept: the retry runs anew.
-	f.chat.err = &websocket.RateLimitedError{RetryAfter: time.Second}
+	f.chat.err = &chatactions.RateLimitedError{RetryAfter: time.Second}
 	key3 := http.Header{"Idempotency-Key": {"order-3"}}
 	if resp, _ := f.do(t, "POST", "/rooms/"+testRoomID+"/messages", `{"content":"x"}`, key3); resp.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("want 429, got %d", resp.StatusCode)

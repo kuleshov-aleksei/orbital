@@ -10,6 +10,7 @@ import (
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -171,8 +172,7 @@ func (m *Modal) checkValues(in map[string]string) (map[string]string, error) {
 // user is told when the bot can't get it or doesn't answer in time.
 func (h *Hub) startInteraction(it *interaction) {
 	h.interactions.add(it)
-	h.textNonces.complete(it.UserID, it.nonce, it.ID)
-	ev := h.botEventSink()
+	ev := h.botInteractionSink()
 	if ev == nil || !ev.InteractionCreate(&it.InteractionEvent) {
 		if h.interactions.timeout(it.ID) {
 			h.tellNoResponse(it)
@@ -191,16 +191,12 @@ func (h *Hub) startInteraction(it *interaction) {
 
 // claimInteraction takes the nonce and the send limit; false when the
 // request must stop (a resend, or too fast: the user was told).
-func (h *Hub) claimInteraction(c *Client, userID, roomID, nonce string, fail func(string)) bool {
-	if _, state := h.textNonces.claim(userID, nonce); state != nonceNew {
-		return false
-	}
-	if ok, _ := h.textLimiter.Allow(userID+"|"+roomID, textSendLimit, textSendWindow); !ok {
-		h.textNonces.release(userID, nonce)
+func (h *Hub) claimInteraction(c *Client, roomID, nonce string, fail func(string)) bool {
+	fresh, err := h.chatActions().ClaimInteraction(c.permSubject(), roomID, nonce)
+	if err != nil {
 		fail("You are going too fast")
-		return false
 	}
-	return true
+	return fresh
 }
 
 func interactionNonce(n string) string {
@@ -244,7 +240,7 @@ func (c *Client) handleTextInteractionComponent(data interface{}) {
 	fail := func(msg string) {
 		h.sendBotStatus(c, tc, req.RoomID, req.Nonce, botID, "", botStatusFailed, msg)
 	}
-	if _, ok := c.textRoom(req.RoomID); !ok {
+	if !c.canViewChat(req.RoomID) {
 		fail("Channel not found")
 		return
 	}
@@ -283,7 +279,7 @@ func (c *Client) handleTextInteractionComponent(data interface{}) {
 		fail(componentUnavailable)
 		return
 	}
-	if !h.claimInteraction(c, userID, req.RoomID, req.Nonce, fail) {
+	if !h.claimInteraction(c, req.RoomID, req.Nonce, fail) {
 		return
 	}
 	h.startInteraction(&interaction{
@@ -337,7 +333,7 @@ func (c *Client) handleTextInteractionModal(data interface{}) {
 	fail := func(msg string) {
 		h.sendBotStatus(c, tc, parent.RoomID, req.Nonce, parent.BotID, parent.Command, botStatusFailed, msg)
 	}
-	if _, ok := c.textRoom(parent.RoomID); !ok {
+	if !c.canViewChat(parent.RoomID) {
 		fail("Channel not found")
 		return
 	}
@@ -346,7 +342,7 @@ func (c *Client) handleTextInteractionModal(data interface{}) {
 		c.sendTextError(textErrInvalid, sentence(err.Error()), req.Nonce, "")
 		return
 	}
-	if !h.claimInteraction(c, userID, parent.RoomID, req.Nonce, fail) {
+	if !h.claimInteraction(c, parent.RoomID, req.Nonce, fail) {
 		return
 	}
 	reg.mu.Lock()
@@ -377,7 +373,7 @@ func (c *Client) handleTextInteractionModal(data interface{}) {
 
 // editLine changes an ephemeral answer of the user's and sends it again
 // under the same id.
-func (h *Hub) editLine(_ context.Context, tc *TextChat, it *interaction, id string, e ActorEdit) (InteractionAnswer, error) {
+func (h *Hub) editLine(_ context.Context, tc *TextChat, it *interaction, id string, e chatactions.Edit) (InteractionAnswer, error) {
 	reg := h.interactions
 	reg.mu.Lock()
 	l := reg.lines[it.UserID+"|"+id]
@@ -435,10 +431,10 @@ func (h *Hub) buttonAnswer(botID, id, token string) (*interaction, error) {
 
 // InteractionUpdateAs answers a click by changing the clicked message
 // (callback type update_message).
-func (h *Hub) InteractionUpdateAs(ctx context.Context, botID, id, token string, e ActorEdit) (InteractionAnswer, error) {
+func (h *Hub) InteractionUpdateAs(ctx context.Context, botID, id, token string, e chatactions.Edit) (InteractionAnswer, error) {
 	tc := h.textChatService()
 	if tc == nil {
-		return InteractionAnswer{}, ErrTextUnavailable
+		return InteractionAnswer{}, chatactions.ErrUnavailable
 	}
 	it, err := h.buttonAnswer(botID, id, token)
 	if err != nil {
@@ -449,7 +445,7 @@ func (h *Hub) InteractionUpdateAs(ctx context.Context, botID, id, token string, 
 		ans, err = h.editLine(ctx, tc, it, it.MessageID, e)
 	} else {
 		var msg *chatstore.Message
-		msg, err = h.EditAs(ctx, botID, it.MessageID, e)
+		msg, err = h.chatActions().Edit(ctx, h.botActor(botID), it.MessageID, e)
 		ans.Message = msg
 	}
 	if h.interactions.endAnswer(it, err == nil, nil) {

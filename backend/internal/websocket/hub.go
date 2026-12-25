@@ -51,11 +51,9 @@ type Hub struct {
 	// Text channels (see textchat.go)
 	textChat    *TextChat
 	textLimiter *ratelimit.Limiter
-	// Messages created per (user, nonce), so outbox resends don't duplicate.
-	textNonces *sentNonces
-	// botEvents receives the message events bots get (the bot gateway);
-	// nil without bots.
-	botEvents BotEvents
+	// botInteractions hands interactions to bots (the bot gateway); nil
+	// without bots.
+	botInteractions BotInteractions
 	// botCommands finds bot slash commands; interactions holds the live
 	// ones (bot_interactions.go).
 	botCommands  BotCommandLookup

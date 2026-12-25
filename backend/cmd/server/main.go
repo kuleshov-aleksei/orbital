@@ -25,6 +25,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/ratelimit"
 	"github.com/kuleshov-aleksei/orbital/internal/repository"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatmedia"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/service/immichml"
@@ -259,9 +260,13 @@ func main() {
 
 	// Text channels: messages live in Meilisearch (docs/specs/CHAT_SYSTEM.md).
 	var textChat *websocket.TextChat
+	var linkPreviews *linkpreview.Service // nil: disabled
 	if cfg.Chat.TextChannelsEnabled() {
 		if textReadState == nil {
 			textReadState = chatstore.NewMemoryReadState()
+		}
+		if textNotify == nil {
+			textNotify = chatstore.NewMemoryNotify() // one store for the hub and the actions
 		}
 		store := chatstore.New(chatstore.NewMeili(cfg.Chat.MeiliURL, cfg.Chat.MeiliAPIKey, cfg.Chat.MeiliIndex), chatstore.Options{})
 		store.Start(context.Background(), func() []string {
@@ -274,12 +279,10 @@ func main() {
 			return ids
 		})
 		textChat = &websocket.TextChat{
-			Store: store, ReadState: textReadState, Notify: textNotify, Reminders: textReminders,
-			PollDeadlines: textPolls,
-			UserExists:    func(id string) bool { return userLookup(id) != nil },
-			DMOther:       dmService.Other,
-			Media:         newChatMedia(cfg, appDB),
-			Push:          newPush(cfg, pushDevices, appSettings),
+			Store: store, ReadState: textReadState, Notify: textNotify,
+			UserExists: func(id string) bool { return userLookup(id) != nil },
+			Media:      newChatMedia(cfg, appDB),
+			Push:       newPush(cfg, pushDevices, appSettings),
 			GIFProvider: func() string {
 				if cfg.Chat.GIFSearchEnabled() {
 					return cfg.Chat.GIFProvider
@@ -315,16 +318,22 @@ func main() {
 			if textChat.Media != nil {
 				media = textChat.Media.Store()
 			}
-			textChat.Previews = linkpreview.New(linkpreview.Options{
+			linkPreviews = linkpreview.New(linkpreview.Options{
 				DB: appDB, Messages: store, Media: media, Fetcher: linkpreview.NewFetcher(false, outboundProxy),
 			})
 		}
+		textChat.Actions = chatactions.New(chatactions.Deps{
+			Store: store, Rooms: roomService, Perms: permissionService, Delivery: wsHub.ChatDelivery(),
+			Media: textChat.Media, Previews: linkPreviews,
+			Notify: textNotify, Reminders: textReminders, PollDeadlines: textPolls,
+			UserExists: textChat.UserExists, DMOther: dmService.Other,
+		})
 		wsHub.SetTextChat(textChat)
 		if textChat.Media != nil {
-			textChat.Media.Start(context.Background()) // after SetTextChat wired the hooks
+			textChat.Media.Start(context.Background()) // after the hooks are wired
 		}
 		wsHub.StartMuteExpiry(context.Background())
-		wsHub.StartReminders(context.Background())
+		go textChat.Actions.Run(context.Background())
 		log.Printf("Text channels enabled (Meilisearch at %s, index %s)", cfg.Chat.MeiliURL, cfg.Chat.MeiliIndex)
 	} else {
 		log.Println("MEILI_URL is not set, text channels are disabled")
@@ -413,7 +422,10 @@ func main() {
 		permissionService.Subscribe(func(service.PermissionChange) { botGateway.PermissionsChanged() })
 		// Message pings and updates reach bots through the gateway.
 		botGateway.SetUsers(userLookup)
-		wsHub.SetBotEvents(botGateway)
+		wsHub.SetBotInteractions(botGateway)
+		if textChat != nil {
+			textChat.Actions.SetBots(botGateway)
+		}
 		// Voice, room and member events: the sources report every change,
 		// the gateway works out what each bot may see.
 		roomService.SetObserver(botGateway)
@@ -681,7 +693,7 @@ func main() {
 		textChatHandler := handlers.NewTextChatHandler(handlers.TextChatDeps{
 			Store: textChat.Store, ReadState: textChat.ReadState, Notify: textChat.Notify,
 			RoomService: roomService, Permissions: permissionService, Events: wsHub,
-			Media: textChat.Media, DMs: dmService,
+			Media: textChat.Media, Actions: textChat.Actions, DMs: dmService,
 			Users: func() []*models.User {
 				if userRepo == nil {
 					return nil
@@ -791,12 +803,7 @@ func main() {
 		r.HandleFunc("/api/emojis/{id}/image", emojiHandler.GetEmojiImage).Methods("GET")
 		// Link preview thumbnails: public like emoji images (<img> sends no
 		// Authorization header; ids are random).
-		r.HandleFunc("/api/embeds/{id}/image", handlers.EmbedImage(func() *linkpreview.Service {
-			if textChat == nil {
-				return nil
-			}
-			return textChat.Previews
-		}())).Methods("GET")
+		r.HandleFunc("/api/embeds/{id}/image", handlers.EmbedImage(linkPreviews)).Methods("GET")
 		emojiUploadHandler := limiter.Middleware("emoji-upload", audioUploadLimit, userOrIPKey, http.HandlerFunc(emojiHandler.UploadEmoji))
 		r.Handle("/api/emojis", auth(emojiUploadHandler)).Methods("POST")
 		r.Handle("/api/admin/emojis/{id}", auth(http.HandlerFunc(emojiHandler.UpdateEmoji))).Methods("PATCH")
@@ -939,8 +946,12 @@ func main() {
 	if botGateway != nil {
 		r.Handle("/api/bot/v1/gateway", botGateway)
 		// REST API v1: the same checks as users, with the bot's subject.
+		var messages *chatactions.Actions // nil: text channels are disabled
+		if textChat != nil {
+			messages = textChat.Actions
+		}
 		botapi.NewREST(botapi.RESTDeps{
-			Bots: botService, Chat: wsHub, Perms: permissionService, DMs: dmService, Users: userLookup,
+			Bots: botService, Messages: messages, Chat: wsHub, Perms: permissionService, DMs: dmService, Users: userLookup,
 			RoomActions: roomHandler, RoomState: roomService, Categories: categoryService, Members: botGateway,
 			Profile: usersHandler, Voice: wsHub,
 		}).Register(r)

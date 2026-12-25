@@ -80,10 +80,10 @@ Bots choose event families (**intents**) in `identify`. Every requested intent m
 `bot_permissions_update {permissions, intents}` is always sent, whatever the intents.
 
 - `message_create` carries `ping_reason`: `mention`, `role`, `reply` or `dm` (the first that applies, in that order).
-- `message_update` (the text was edited; for a live co-edited post once, when the last editor leaves) and `message_delete {id, room_id}` are sent only for messages the bot wrote, or received as a ping **on the current connection** (the gateway remembers the latest 2000 per connection; nothing survives a reconnect).
+- `message_update` (the text was edited; for a live co-edited post once, when the last editor leaves) and `message_delete {id, room_id}` are sent only for messages the bot wrote, or received as a ping **on the current connection** (the gateway remembers the latest 2000 per connection; nothing survives a reconnect). A change that could not be saved is taken back with the same events: `message_delete` for a lost message, `message_update` with the stored state otherwise.
 - Messages use the API's own `Message` type: `{id, room_id, author: {id, name, avatar_url, is_bot}, content, created_at_ts, edited_at_ts, reply_to_id, mention_user_ids, mention_role_ids, attachments, reactions: [{emoji, count, me}], poll?, pinned, interaction?, components?}`, times in Unix ms. A poll is the bot's own view (results once it voted or the poll closed).
 - **Live access changes:** when the superadmin takes an intent away, the connection stops getting its events at once (`bot_permissions_update` carries the new list). A newly approved intent needs a reconnect, since `identify` picks the intents.
-- **Sources:** message events come from the hub (`websocket.BotEvents`), voice and room events from `service.RoomObserver` (`RoomService.SetObserver`), member events from `UserRepository.SetOnChange` and permission changes. The gateway diffs rooms per connection and members once (`botapi/server_events.go`), so every path that changes them (user API, bot API, category deletion, timeouts, kicks) is covered.
+- **Sources:** message events come from the message actions module (`chatactions.BotEvents`), voice and room events from `service.RoomObserver` (`RoomService.SetObserver`), member events from `UserRepository.SetOnChange` and permission changes. The gateway diffs rooms per connection and members once (`botapi/server_events.go`), so every path that changes them (user API, bot API, category deletion, timeouts, kicks) is covered.
 - **Every event is filtered per bot through `PermissionService`**: the bot needs `ViewRoom` on the event's room, as a user would. Events from DMs reach only a bot that is a member.
 
 ## 3. REST API
@@ -108,7 +108,7 @@ Base path `/api/bot/v1`. The API has its **own types** (`botapi/types.go`, `rest
 Conventions:
 
 - **Errors:** `{code, message, errors?: {field: reason}, retry_after_ms?}` with the HTTP status (`400`, `401`, `403`, `404`, `409`, `413`, `429`, `503`).
-- **Idempotency:** `POST`s accept `Idempotency-Key` (≤ 64 characters). The same key on the same method and path within 24 h returns the first answer again, with `Idempotent-Replayed: true`, like the message `nonce` (`websocket/textchat_nonce.go`). `5xx` and `429` answers are not kept (the retry runs anew); a retry while the first request still runs gets `409 {code: "idempotency_key_in_use"}`. Keys are kept in memory: a restart forgets them.
+- **Idempotency:** `POST`s accept `Idempotency-Key` (≤ 64 characters). The same key on the same method and path within 24 h returns the first answer again, with `Idempotent-Replayed: true`, like the message `nonce` (`service/chatactions/nonce.go`). `5xx` and `429` answers are not kept (the retry runs anew); a retry while the first request still runs gets `409 {code: "idempotency_key_in_use"}`. Keys are kept in memory: a restart forgets them.
 - **Reactions:** `PUT` adds and `DELETE` removes; both are idempotent. The emoji is URL-encoded in the path (a unicode emoji or `custom:<id>`).
 - **Uploads:** `POST /rooms/{id}/attachments` takes `multipart/form-data` with a `file` field and answers `{upload_id, attachment}`; send the id in `upload_ids` of a message in the same channel. Needs `send_messages` and `attach_files`. A bot's attachment quota is a user's.
 - Bots don't run the built-in slash commands: a message starting with `/` is posted as it is.
@@ -159,8 +159,8 @@ Tables (migrations 73 `create_bots`, 74 `create_bot_commands` and 75 `bots_offic
 
 ### 7.1 Pings and messages
 
-- `publishNewMessage` calls `pingBots` (`backend/internal/websocket/bot_messages.go`), which hands each pinged bot to `BotEvents` (the gateway, `botapi/events.go`). `mentionTargets` skips bots, so they never get `text_mention` or a push.
-- Bot actions go through the hub's `SendAs` / `EditAs` / `DeleteAs` / `ReactAs` / `ClosePollAs` / `UploadAs`: the socket handlers' checks with the bot's subject, and the same per-channel send limit.
+- Every new message goes through `publish` (`backend/internal/service/chatactions/publish.go`), which hands each pinged bot to `BotEvents` (the gateway, `botapi/events.go`). `mentioned` skips bots, so they never get `text_mention` or a push.
+- Bot actions go through the same message actions module as people's (`service/chatactions`), with the bot's subject: the same checks and the same per-channel send limit.
 - System messages (reminders, poll results) never ping a bot.
 - A role mention reaches a bot when the role is the bot's managed role.
 - A reply to a bot message reaches it only when `reply_ping` is on, as for users.

@@ -10,7 +10,7 @@ import (
 // Idempotency keys: a POST with "Idempotency-Key" that is retried
 // with the same key (same bot, method and path) within 24 h gets the first
 // answer again instead of acting twice. Kept in memory: a restart forgets
-// the keys, as it forgets the message nonces (websocket/textchat_nonce.go).
+// the keys, as it forgets the message nonces (service/chatactions/nonce.go).
 // Server errors (5xx) and 429 are not kept, so the retry runs anew.
 
 const (

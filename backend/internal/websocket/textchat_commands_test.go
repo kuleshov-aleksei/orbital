@@ -104,12 +104,12 @@ func TestRemindMeFiresAsReply(t *testing.T) {
 	drain(f.alice)
 	drain(f.bob)
 
-	f.hub.FireReminders(time.Now().Add(time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(time.Hour))
 	if got := messagesOfType(t, f.alice, "text_message_new"); len(got) != 0 {
 		t.Fatal("reminder fired early")
 	}
 
-	f.hub.FireReminders(time.Now().Add(3 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(3*time.Hour))
 	pings := 0
 	var fired map[string]interface{}
 	for _, m := range drainAll(t, f.alice) {
@@ -135,7 +135,7 @@ func TestRemindMeFiresAsReply(t *testing.T) {
 	}
 
 	// It fires once.
-	f.hub.FireReminders(time.Now().Add(4 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(4*time.Hour))
 	if got := messagesOfType(t, f.alice, "text_message_new"); len(got) != 0 {
 		t.Fatal("reminder fired twice")
 	}
@@ -158,7 +158,7 @@ func TestRemindMePingsInMutedChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.postAs(t, f.alice, "/remindme 5min")
-	f.hub.FireReminders(time.Now().Add(time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(time.Hour))
 	if got := mentionPings(t, f.alice); got != 1 {
 		t.Fatalf("pings = %d", got)
 	}
@@ -169,7 +169,7 @@ func TestRemindMeCancelledByDelete(t *testing.T) {
 	id := f.postAs(t, f.alice, "/remindme 2h")
 	f.alice.handleTextMessageDelete(map[string]interface{}{"message_id": id})
 	drain(f.alice)
-	f.hub.FireReminders(time.Now().Add(3 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(3*time.Hour))
 	if got := messagesOfType(t, f.alice, "text_message_new"); len(got) != 0 {
 		t.Fatal("deleted /remindme still fired")
 	}
@@ -179,19 +179,19 @@ func TestRemindMeDroppedWithoutAccess(t *testing.T) {
 	f := newTextFixture(t)
 	f.postAs(t, f.alice, "/remindme 2h")
 	f.overwrite(f.text.ID, models.OverwriteSubjectUser, "alice", 0, permissions.ViewRoom)
-	f.hub.FireReminders(time.Now().Add(3 * time.Hour))
+	f.actions().RunDue(context.Background(), time.Now().Add(3*time.Hour))
 	if got := messagesOfType(t, f.bob, "text_message_new"); len(got) != 0 {
 		t.Fatal("reminder posted for a user who can't see the channel")
 	}
-	if n, _ := f.hub.textChatService().Reminders.CountPending("alice"); n != 0 {
+	if n, _ := f.deps.Reminders.CountPending("alice"); n != 0 {
 		t.Fatalf("pending = %d", n)
 	}
 }
 
 func TestRemindMeCap(t *testing.T) {
 	f := newTextFixture(t)
-	r := f.hub.textChatService().Reminders
-	for i := 0; i < maxPendingReminders; i++ {
+	r := f.deps.Reminders
+	for i := 0; i < 25; i++ {
 		if err := r.Add(chatstore.Reminder{UserID: "alice", RoomID: f.text.ID, MessageID: "x", DueAtMS: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +204,6 @@ func TestRemindMeCap(t *testing.T) {
 
 func TestReminderPostedWithoutReplyWhenOriginalGone(t *testing.T) {
 	f := newTextFixture(t)
-	tc := f.hub.textChatService()
 	msg, err := f.store.Create(context.Background(), chatstore.CreateInput{RoomID: f.text.ID, SenderID: "alice", Content: "x"})
 	if err != nil {
 		t.Fatal(err)
@@ -212,10 +211,10 @@ func TestReminderPostedWithoutReplyWhenOriginalGone(t *testing.T) {
 	if _, err := f.store.Delete(context.Background(), msg.ID, "alice", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := tc.Reminders.Add(chatstore.Reminder{UserID: "alice", RoomID: f.text.ID, MessageID: msg.ID, DueAtMS: 1, Note: "hi"}); err != nil {
+	if err := f.deps.Reminders.Add(chatstore.Reminder{UserID: "alice", RoomID: f.text.ID, MessageID: msg.ID, DueAtMS: 1, Note: "hi"}); err != nil {
 		t.Fatal(err)
 	}
-	f.hub.FireReminders(time.Now())
+	f.actions().RunDue(context.Background(), time.Now())
 	fired := f.createdMessage(t, f.alice)
 	if fired["reply_to_id"] != nil {
 		t.Fatalf("reply_to_id = %v", fired["reply_to_id"])

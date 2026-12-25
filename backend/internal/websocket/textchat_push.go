@@ -158,7 +158,7 @@ func (t *pushThrottle) reset(k pushKey) bool {
 }
 
 // pushMessage sends the pushes for a new message. mentioned are the users
-// pingMentions notified (they can view the channel and want mentions).
+// to ping (they can view the channel and want mentions).
 func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []string) {
 	if !tc.Push.Enabled() {
 		return
@@ -170,7 +170,7 @@ func (h *Hub) pushMessage(tc *TextChat, msg *chatstore.Message, mentioned []stri
 	var mentionNote, previewNote *push.Notification
 	// Presigned once, and only when someone actually gets a push.
 	image := sync.OnceValue(func() string { return h.pushImage(tc, msg) })
-	// A DM's other member is in mentioned (mentionTargets pings them).
+	// A DM's other member is in mentioned (chatactions pings them).
 	for _, userID := range tc.Push.UsersWithDevices() {
 		if userID == msg.SenderID {
 			continue

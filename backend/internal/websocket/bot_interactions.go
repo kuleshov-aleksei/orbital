@@ -15,6 +15,7 @@ import (
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/permissions"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -86,6 +87,31 @@ type InteractionEvent struct {
 	CustomID string
 	// Values are a modal's answers by text input custom_id.
 	Values map[string]string
+}
+
+// BotInteractions hands interactions to bots (the bot gateway).
+type BotInteractions interface {
+	// InteractionCreate hands a new interaction to its bot; false when the
+	// bot can't get it (offline, or no interactions intent).
+	InteractionCreate(ev *InteractionEvent) bool
+}
+
+// SetBotInteractions connects the bot gateway.
+func (h *Hub) SetBotInteractions(b BotInteractions) {
+	h.mu.Lock()
+	h.botInteractions = b
+	h.mu.Unlock()
+}
+
+func (h *Hub) botInteractionSink() BotInteractions {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.botInteractions
+}
+
+// botActor is a bot's permission subject.
+func (h *Hub) botActor(botID string) chatactions.Actor {
+	return h.permissionService().SubjectByID(botID)
 }
 
 // BotCommandLookup finds a command of an approved bot (service.BotService).
@@ -346,7 +372,7 @@ func (c *Client) handleTextInteractionInvoke(data interface{}) {
 	fail := func(msg string) {
 		h.sendBotStatus(c, tc, req.RoomID, req.Nonce, req.BotID, req.Command, botStatusFailed, msg)
 	}
-	if _, ok := c.textRoom(req.RoomID); !ok {
+	if !c.canViewChat(req.RoomID) {
 		fail("Channel not found")
 		return
 	}
@@ -380,7 +406,7 @@ func (c *Client) handleTextInteractionInvoke(data interface{}) {
 		fail(sentence(err.Error()))
 		return
 	}
-	if !h.claimInteraction(c, userID, req.RoomID, req.Nonce, fail) {
+	if !h.claimInteraction(c, req.RoomID, req.Nonce, fail) {
 		return // a resend (the first one is being or was answered), or too fast
 	}
 	h.startInteraction(&interaction{
@@ -519,21 +545,21 @@ func (h *Hub) postAnswer(ctx context.Context, tc *TextChat, it *interaction, r I
 	if it.Command != "" {
 		mark = &chatstore.Interaction{Command: it.Command, UserID: it.UserID}
 	}
-	msg, err := h.SendAs(ctx, it.BotID, ActorMessage{
+	sent, err := h.chatActions().Send(ctx, h.botActor(it.BotID), chatactions.Message{
 		RoomID: it.RoomID, Content: r.Content, Poll: r.Poll, UploadIDs: r.UploadIDs, SpoilerIDs: r.SpoilerIDs,
 		Interaction: mark, Components: r.Components,
 	})
 	if err != nil {
 		return InteractionAnswer{}, err
 	}
-	return InteractionAnswer{Message: msg}, nil
+	return InteractionAnswer{Message: sent.Message}, nil
 }
 
 // InteractionReplyAs answers an interaction (callback type reply).
 func (h *Hub) InteractionReplyAs(ctx context.Context, botID, id, token string, r InteractionReply) (InteractionAnswer, error) {
 	tc := h.textChatService()
 	if tc == nil {
-		return InteractionAnswer{}, ErrTextUnavailable
+		return InteractionAnswer{}, chatactions.ErrUnavailable
 	}
 	if r.Ephemeral {
 		if _, _, err := checkEphemeral(&r); err != nil {
@@ -569,7 +595,7 @@ func (h *Hub) InteractionReplyAs(ctx context.Context, botID, id, token string, r
 func (h *Hub) InteractionDeferAs(botID, id, token string, ephemeral bool) error {
 	tc := h.textChatService()
 	if tc == nil {
-		return ErrTextUnavailable
+		return chatactions.ErrUnavailable
 	}
 	it, err := h.interactions.beginAnswer(botID, id, token)
 	if err != nil {
@@ -588,7 +614,7 @@ func (h *Hub) InteractionDeferAs(botID, id, token string, ephemeral bool) error 
 func (h *Hub) FollowupAs(ctx context.Context, botID, token string, r InteractionReply, ephemeral *bool) (InteractionAnswer, error) {
 	tc := h.textChatService()
 	if tc == nil {
-		return InteractionAnswer{}, ErrTextUnavailable
+		return InteractionAnswer{}, chatactions.ErrUnavailable
 	}
 	it, err := h.interactions.acked(botID, token)
 	if err != nil {
@@ -642,17 +668,17 @@ func (h *Hub) reply(botID, token, id string) (*interaction, bool, error) {
 
 // EditFollowupAs changes the text or components of an answer (the reply or
 // a follow-up).
-func (h *Hub) EditFollowupAs(ctx context.Context, botID, token, id string, e ActorEdit) (InteractionAnswer, error) {
+func (h *Hub) EditFollowupAs(ctx context.Context, botID, token, id string, e chatactions.Edit) (InteractionAnswer, error) {
 	tc := h.textChatService()
 	if tc == nil {
-		return InteractionAnswer{}, ErrTextUnavailable
+		return InteractionAnswer{}, chatactions.ErrUnavailable
 	}
 	it, ephemeral, err := h.reply(botID, token, id)
 	if err != nil {
 		return InteractionAnswer{}, err
 	}
 	if !ephemeral {
-		msg, err := h.EditAs(ctx, botID, id, e)
+		msg, err := h.chatActions().Edit(ctx, h.botActor(botID), id, e)
 		if err != nil {
 			return InteractionAnswer{}, err
 		}
@@ -672,7 +698,7 @@ func (h *Hub) DeleteFollowupAs(ctx context.Context, botID, token, id string) err
 		h.interactions.mu.Lock()
 		delete(h.interactions.lines, it.UserID+"|"+id)
 		h.interactions.mu.Unlock()
-	} else if err := h.DeleteAs(ctx, botID, id); err != nil {
+	} else if err := h.chatActions().Delete(ctx, h.botActor(botID), id); err != nil {
 		return err
 	}
 	h.interactions.mu.Lock()

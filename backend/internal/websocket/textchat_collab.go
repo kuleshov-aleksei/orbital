@@ -5,11 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
-	"log"
 	"sync"
 	"time"
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 )
 
@@ -143,13 +143,14 @@ type textCollabRequest struct {
 
 // collabMessage loads a message the client may edit live, answering with
 // an error otherwise.
-func (c *Client) collabMessage(tc *TextChat, messageID, action string) (*chatstore.Message, bool) {
-	msg, err := c.visibleMessage(tc, messageID)
+func (c *Client) collabMessage(messageID, action string) (*chatstore.Message, bool) {
+	actions := c.hub.chatActions()
+	msg, err := actions.Get(context.Background(), c.permSubject(), messageID)
 	if err != nil {
-		c.sendStoreError(err, "", messageID)
+		c.refuse(err, refusal{messageID: messageID})
 		return nil, false
 	}
-	if !msg.Community || !c.hub.canEditCommunity(c, msg) {
+	if !msg.Community || !actions.CanEdit(c.permSubject(), msg) {
 		sendPermissionDenied(c, action, msg.RoomID)
 		c.sendTextError(textErrForbidden, "You can't edit this post", "", messageID)
 		return nil, false
@@ -157,27 +158,26 @@ func (c *Client) collabMessage(tc *TextChat, messageID, action string) (*chatsto
 	return msg, true
 }
 
-func (c *Client) decodeCollab(data interface{}) (*TextChat, textCollabRequest, bool) {
-	tc := c.hub.textChatService()
+func (c *Client) decodeCollab(data interface{}) (textCollabRequest, bool) {
 	var req textCollabRequest
 	if err := decodeData(data, &req); err != nil || c.identity() == "" || req.MessageID == "" {
-		return nil, req, false
+		return req, false
 	}
-	if tc == nil {
-		c.sendTextError(textErrUnavailable, "Text channels are disabled", "", req.MessageID)
-		return nil, req, false
+	if c.hub.chatActions() == nil {
+		c.refuse(chatactions.ErrUnavailable, refusal{messageID: req.MessageID})
+		return req, false
 	}
-	return tc, req, true
+	return req, true
 }
 
 // handleTextCollabJoin opens (or joins) the live session of a community
 // post and answers with text_collab_state.
 func (c *Client) handleTextCollabJoin(data interface{}) {
-	tc, req, ok := c.decodeCollab(data)
+	req, ok := c.decodeCollab(data)
 	if !ok {
 		return
 	}
-	msg, ok := c.collabMessage(tc, req.MessageID, "text_collab_join")
+	msg, ok := c.collabMessage(req.MessageID, "text_collab_join")
 	if !ok {
 		return
 	}
@@ -221,7 +221,7 @@ func (c *Client) sendNotSeeded(messageID string) {
 
 // handleTextCollabUpdate relays one Yjs update to the other participants.
 func (c *Client) handleTextCollabUpdate(data interface{}) {
-	_, req, ok := c.decodeCollab(data)
+	req, ok := c.decodeCollab(data)
 	if !ok || req.Update == "" {
 		return
 	}
@@ -275,15 +275,14 @@ func (c *Client) handleTextCollabUpdate(data interface{}) {
 // handleTextCollabCommit stores the session's text (sent by a participant
 // together with its full Yjs state) and credits the contributors.
 func (c *Client) handleTextCollabCommit(data interface{}) {
-	tc, req, ok := c.decodeCollab(data)
+	req, ok := c.decodeCollab(data)
 	if !ok {
 		return
 	}
-	if _, ok := c.collabMessage(tc, req.MessageID, "text_collab_commit"); !ok {
+	if _, ok := c.collabMessage(req.MessageID, "text_collab_commit"); !ok {
 		return
 	}
 	h := c.hub
-	userID := c.identity()
 	stateSize := base64.StdEncoding.DecodedLen(len(req.State))
 	if stateSize > collabMaxLog/2 {
 		c.sendTextError(textErrInvalid, "Edit too large", "", req.MessageID)
@@ -306,18 +305,28 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 	contributors := append([]string{}, s.contributors...)
 	h.collab.mu.Unlock()
 
-	msg, changed, err := tc.Store.CommitCollab(context.Background(), req.MessageID, req.Content, contributors)
+	ended := false
+	err := h.chatActions().CommitLiveEdit(context.Background(), req.MessageID, req.Content, contributors, func(msg *chatstore.Message) {
+		ended = h.collabStored(c, session, req, stateSize, contributors, msg.Content)
+	})
 	if err != nil {
-		if !errors.Is(err, chatstore.ErrInvalid) && !errors.Is(err, chatstore.ErrForbidden) && !errors.Is(err, chatstore.ErrNotFound) {
-			log.Printf("[TextChat] Failed to commit live edit of %s: %v", req.MessageID, err)
-		}
-		c.sendStoreError(err, "", req.MessageID)
+		c.refuse(err, refusal{messageID: req.MessageID})
 		return
 	}
+	if ended {
+		h.tellBotsCollabEdited(session)
+	}
+}
 
+// collabStored records a stored commit in its session, relays the state to
+// the other participants and acknowledges it. True when everyone left while
+// the text was being stored.
+func (h *Hub) collabStored(c *Client, session *collabSession, req textCollabRequest, stateSize int, contributors []string, text string) (ended bool) {
+	userID := c.identity()
 	h.collab.mu.Lock()
-	session.text = msg.Content
-	ended := h.collab.sessions[req.MessageID] != session
+	defer h.collab.mu.Unlock()
+	session.text = text
+	ended = h.collab.sessions[req.MessageID] != session
 	if s := h.collab.sessions[req.MessageID]; s != nil {
 		// Only those credited are cleared: updates that raced the commit
 		// keep their author for the next one.
@@ -351,18 +360,7 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 		}
 		h.sendCollab(c, "text_collab_committed", map[string]any{"message_id": req.MessageID})
 	}
-	h.collab.mu.Unlock()
-	if ended {
-		// Everyone left while the text was being stored.
-		defer h.tellBotsCollabEdited(session)
-	}
-	if !changed {
-		return // same text saved by someone else already
-	}
-	h.broadcastUpdated(msg)
-	if tc.Previews != nil {
-		tc.Previews.Schedule(msg, h.broadcastUpdated)
-	}
+	return ended
 }
 
 // handleTextCollabLeave ends the client's part in a session.
@@ -404,18 +402,9 @@ func (h *Hub) tellBotsCollabEdited(s *collabSession) {
 	edited := s.text != s.botText
 	s.botText = s.text
 	h.collab.mu.Unlock()
-	tc, ev := h.textChatService(), h.botEventSink()
-	if !edited || tc == nil || ev == nil {
-		return
+	if edited {
+		h.chatActions().LiveEditEnded(context.Background(), s.messageID)
 	}
-	msg, err := tc.Store.Get(context.Background(), s.messageID)
-	if err != nil {
-		if !errors.Is(err, chatstore.ErrNotFound) {
-			log.Printf("[TextChat] Failed to tell bots about the live edit of %s: %v", s.messageID, err)
-		}
-		return
-	}
-	ev.MessageUpdated(msg)
 }
 
 // leaveCollabLocked removes a participant and reports whether that ended
@@ -522,8 +511,8 @@ func (h *Hub) revalidateCollab(messageID string) {
 		s, ended := h.collab.sessions[id], false
 		if s != nil {
 			for p := range s.participants {
-				// canEditCommunity takes no hub locks besides permissions.
-				if !h.canEditCommunity(p, msg) {
+				// CanEdit takes no hub locks besides permissions.
+				if !h.chatActions().CanEdit(p.permSubject(), msg) {
 					h.trySend(p, collabClosedMessage(id, "access_revoked"))
 					ended = h.leaveCollabLocked(s, p) || ended
 				}
@@ -534,4 +523,12 @@ func (h *Hub) revalidateCollab(messageID string) {
 			h.tellBotsCollabEdited(s)
 		}
 	}
+}
+
+// collabClosedMessage tells a participant their session ended.
+func collabClosedMessage(messageID, reason string) []byte {
+	return marshalMessage(models.WebSocketMessage{
+		Type: "text_collab_closed",
+		Data: map[string]string{"message_id": messageID, "reason": reason},
+	})
 }

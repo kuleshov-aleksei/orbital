@@ -10,6 +10,7 @@ import (
 
 	"github.com/kuleshov-aleksei/orbital/internal/models"
 	"github.com/kuleshov-aleksei/orbital/internal/service"
+	"github.com/kuleshov-aleksei/orbital/internal/service/chatactions"
 	"github.com/kuleshov-aleksei/orbital/internal/service/chatstore"
 	"github.com/kuleshov-aleksei/orbital/internal/websocket"
 )
@@ -212,7 +213,7 @@ func (a *REST) callback(w http.ResponseWriter, r *http.Request, b *authed) {
 			return
 		}
 		_, err = a.deps.Chat.InteractionUpdateAs(r.Context(), b.user.ID, id, token,
-			websocket.ActorEdit{Content: req.Content, Components: componentsEdit(req.Components)})
+			chatactions.Edit{Content: req.Content, Components: componentsEdit(req.Components)})
 	case CallbackDeferUpdate:
 		err = a.deps.Chat.InteractionDeferUpdateAs(b.user.ID, id, token)
 	case CallbackModal:
