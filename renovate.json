@@ -62,6 +62,12 @@
       "enabled": false
     },
     {
+      "description": "Playwright image: updated by the custom manager below. Microsoft's registry gives no release dates, so with minimumReleaseAge the docker update stays pending forever",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["mcr.microsoft.com/playwright"],
+      "enabled": false
+    },
+    {
       "description": "pnpm (CI + Dockerfiles): majors only, so all pins move together and the Docker cache isn't busted weekly",
       "matchPackageNames": ["pnpm"],
       "matchUpdateTypes": ["minor", "patch"],
@@ -75,6 +81,15 @@
       "managerFilePatterns": ["/(^|/)Dockerfile(\\.[^/]*)?$/"],
       "matchStrings": ["npm install -g pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "Playwright image in Dockerfile.playwright, versioned from npm so it always matches @playwright/test (pinned exactly in frontend/package.json): the browsers in the image only work with the same version",
+      "managerFilePatterns": ["/(^|/)Dockerfile\\.playwright$/"],
+      "matchStrings": ["mcr\\.microsoft\\.com/playwright:v(?<currentValue>\\d+\\.\\d+\\.\\d+)-noble"],
+      "depNameTemplate": "@playwright/test",
       "datasourceTemplate": "npm",
       "versioningTemplate": "npm"
     }

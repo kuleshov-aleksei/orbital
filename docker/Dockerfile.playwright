@@ -6,14 +6,15 @@
 #
 #   docker build -t orbital-playwright-tests -f docker/Dockerfile.playwright .
 
-FROM golang:1.27.4-alpine AS go
+FROM golang:1.27-alpine AS go
 
-FROM livekit/livekit-server:v1.13.11 AS livekit
+FROM livekit/livekit-server:v1.14.1 AS livekit
 
-FROM mcr.microsoft.com/playwright:v1.65.1-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
 
-# The Go toolchain comes from the pinned golang image above. Keep it local so
-# `go run` cannot try to download a different toolchain at test time.
+# The Go toolchain comes from the golang image above. Keep it local so `go run`
+# cannot try to download a different toolchain at test time. If the build says
+# go.mod needs a newer Go, run `docker pull golang:1.27-alpine`.
 ENV GOTOOLCHAIN=local
 ENV PATH="/usr/local/go/bin:${PATH}"
 

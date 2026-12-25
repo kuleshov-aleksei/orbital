@@ -4,7 +4,7 @@
 FROM golang:1.27-alpine AS builder
 
 # Release quality gate, as in docker/Dockerfile.backend (same version).
-COPY --from=golangci/golangci-lint:v2.15.0-alpine /usr/bin/golangci-lint /usr/bin/golangci-lint
+COPY --from=golangci/golangci-lint:v2.16.0-alpine /usr/bin/golangci-lint /usr/bin/golangci-lint
 
 WORKDIR /src
 COPY orbitalbot-go/go.mod orbitalbot-go/go.sum* ./orbitalbot-go/

@@ -51,9 +51,10 @@ jobs:
         run: |
           # Build images with version tag using buildx (BuildKit)
           docker buildx build --build-arg VERSION=${{ env.VERSION }} --build-arg APP_URL=${{ vars.APP_URL }} -t orbital-frontend:${{ env.VERSION }} -f docker/Dockerfile.frontend .
-          docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-backend:${{ env.VERSION }} -f docker/Dockerfile.backend .
+          # --pull on the Go images: a cached golang:1.27-alpine older than the go line in go.mod fails the build
+          docker buildx build --pull --build-arg VERSION=${{ env.VERSION }} -t orbital-backend:${{ env.VERSION }} -f docker/Dockerfile.backend .
           # Official bots (official-bots/README.md): the Go ones build from official-bots/
-          docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-hltb:${{ env.VERSION }} -f official-bots/hltb/Dockerfile official-bots
+          docker buildx build --pull --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-hltb:${{ env.VERSION }} -f official-bots/hltb/Dockerfile official-bots
           docker buildx build --build-arg VERSION=${{ env.VERSION }} -t orbital-bot-music:${{ env.VERSION }} official-bots/music
 
       # Only major/minor releases may carry database migrations, so a patch-only

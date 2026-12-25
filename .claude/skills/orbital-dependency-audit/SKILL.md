@@ -56,10 +56,15 @@ Enumerate **every** bump (including transitive duplicates) and classify patch/mi
 - For lint plugins, compare new rules against the enabled presets (`flat/recommended`, `essential`, `strongly-recommended`) and note false-negative fixes that can surface old issues.
 - For icon sets, verify the icons actually used still exist.
 - For runtime images (LiveKit, Playwright, Go), check config-schema or platform-behaviour changes, not just the version.
+- **Pins that must move together** (PR CI builds no images, so it can't catch these):
+  - The Playwright image in `docker/Dockerfile.playwright` must equal the `@playwright/test` version resolved in `frontend/pnpm-lock.yaml`, not just the `package.json` range.
+  - Every Go builder image must be at least the `go` line of the `go.mod` it builds (`backend/`, `official-bots/*/`): they run with `GOTOOLCHAIN=local`.
+- **Shell bump**: run `scripts/check-shell-api.sh origin/main`. Electron and `@capacitor/*` updates and `mobile/android/**` changes need a `shell-api.json` bump, which Renovate never makes. It forces a full reinstall for every user, so confirm it with the user.
 - State explicitly whether any application code change is required. Usually it is **not**.
 
 ## Step 3 — Verification
 
+0. **Disk space:** `df -h / /var/lib/docker`. In the sandbox a cold Go build needs about 5 GB on `/`, and the Playwright image about 10 GB of Docker disk. If short, point `GOCACHE`/`GOTMPDIR` at a git-ignored folder in the repo (delete it afterwards), and ask the user before pruning Docker build cache.
 1. **Install:** `make install`.
    - Then check `git status --short` / `git diff --stat`; there must be no lockfile or `go.sum` drift.
    - If pnpm rewrites the lockfile due to a local/Docker version mismatch, treat it as an environment artifact and verify with `--frozen-lockfile` instead.
