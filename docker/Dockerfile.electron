@@ -11,7 +11,7 @@ RUN make -C /src/native/win-audiocap
 
 # Stage 1: Build environment. This stage is source-independent — CI prewarms it
 # with `docker build --target deps` (docs/notes/build-cache-prewarm.md).
-FROM node:26.13.0-trixie AS deps
+FROM node:26.15.1-trixie AS deps
 
 # System dependencies (rarely changes — cached layer)
 RUN npm install -g pnpm@12.18.0
