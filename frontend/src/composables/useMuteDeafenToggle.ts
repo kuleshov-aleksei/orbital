@@ -47,6 +47,18 @@ export function useMuteDeafenToggle() {
     )
   }
 
+  // The active room doesn't let the user speak (stores/call.ts muteForRoom).
+  // Quiet on join; audible when Speak is taken away mid-call.
+  function muteForRoom(audible: boolean) {
+    if (audible) playMute()
+    callStore.muteForRoom()
+    roomStore.updateUserStatus(
+      userStore.userId,
+      { is_muted: callStore.isMuted, is_deafened: callStore.isDeafened },
+      roomStore.activeRoomId ?? undefined,
+    )
+  }
+
   function toggleDeafen() {
     const newValue = !callStore.isDeafened
 
@@ -72,6 +84,7 @@ export function useMuteDeafenToggle() {
 
   return {
     toggleMute,
+    muteForRoom,
     toggleDeafen,
   }
 }

@@ -41,13 +41,10 @@
 <script setup lang="ts">
 import { onMounted } from "vue"
 import { useAppUpdateStore } from "@/stores/appUpdate"
-import { useCallStore, useRoomStore } from "@/stores"
 import { openExternal } from "@/services/platform"
-import { wsService } from "@/services/websocket"
+import { endCallLocally } from "@/services/callMembership"
 
 const store = useAppUpdateStore()
-const roomStore = useRoomStore()
-const callStore = useCallStore()
 
 function download() {
   if (store.downloadUrl) void openExternal(store.downloadUrl)
@@ -56,12 +53,7 @@ function download() {
 onMounted(() => {
   if (!store.downloadUrl) void store.check()
   // Drop out of a voice call: the backend refuses this build, so the room
-  // can't be left through the API. Clearing the active room unmounts the
-  // call view, which disconnects LiveKit.
-  if (roomStore.activeRoomId) {
-    wsService.disconnect()
-    roomStore.setActiveRoom(null)
-    callStore.resetCallState()
-  }
+  // can't be left through the API.
+  endCallLocally()
 })
 </script>

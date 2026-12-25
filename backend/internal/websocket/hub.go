@@ -649,7 +649,7 @@ func (c *Client) readPump() {
 		c.hub.leaveCollabAll(c)
 
 		// Finalize the call session (abrupt disconnect, e.g. page close)
-		c.hub.updateSessionLastSeen(userID, roomID)
+		c.hub.touchCallRecord(userID, roomID)
 
 		// Remove from hub's client maps, but DO NOT clean up room state
 		// Room cleanup only happens on ping timeout, allowing time for reconnection
@@ -1159,7 +1159,7 @@ func (c *Client) handlePing(data interface{}) {
 	if roomID != "" {
 		c.hub.roomService.UpdateUserPingTime(roomID, userID)
 		// Refresh the call session last_seen
-		c.hub.updateSessionLastSeen(userID, roomID)
+		c.hub.touchCallRecord(userID, roomID)
 	}
 
 	// Update global presence (for users connected via global WebSocket)

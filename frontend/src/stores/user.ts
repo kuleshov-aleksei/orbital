@@ -14,6 +14,7 @@ import { unregisterWebPush } from "@/services/webPush"
 import { clearMediaCache } from "@/services/attachments/mediaCache"
 import { clearOfflineCache, setOfflineCacheUser } from "@/services/offlineCache"
 import { clearAllDrafts } from "@/services/composerDrafts"
+import { endCallLocally, leaveCall } from "@/services/callMembership"
 import type { UserRole } from "@/types"
 
 export type AuthProvider = "guest" | "discord" | "google" | "password"
@@ -276,6 +277,8 @@ export const useUserStore = defineStore("user", () => {
   }
 
   function clearUser() {
+    // Whoever signs in next must not land in this user's call.
+    endCallLocally()
     currentUser.value = null
     hasCompletedAuth.value = false
     token.value = null
@@ -465,7 +468,9 @@ export const useUserStore = defineStore("user", () => {
   async function logout() {
     loggingOut = true
     try {
-      // While the session is still valid, so the server drops this device.
+      // While the session is still valid: the others see us leave the call at
+      // once, and the server drops this device.
+      await leaveCall()
       await Promise.all([unregisterPush(), unregisterWebPush()])
       try {
         // Ends this device's session only; other devices stay signed in.

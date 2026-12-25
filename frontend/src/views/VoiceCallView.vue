@@ -248,7 +248,7 @@ const usersStore = useUsersStore()
 const userStore = useUserStore()
 const soundPackStore = useSoundPackStore()
 const permissionsStore = usePermissionsStore()
-const { toggleMute: setMutedWithSound } = useMuteDeafenToggle()
+const { muteForRoom } = useMuteDeafenToggle()
 
 const currentUserId = computed(() => userStore.userId)
 
@@ -680,6 +680,9 @@ watch(
   [activeRoomPerms, () => callStore.isMuted],
   async ([perms], previous) => {
     if (!permissionsStore.loaded) return
+    // The call just ended and this view is about to go: the user's own mute
+    // choice is back, don't override it again.
+    if (roomStore.activeRoomId !== props.roomId) return
     try {
       if (!perms.screenshare && isScreenSharing.value) {
         await stopScreenShare()
@@ -690,16 +693,7 @@ watch(
       }
       if (!perms.speak && !callStore.isMuted) {
         // Audible feedback only when Speak is revoked mid-call; on join stay quiet.
-        if (previous?.[0]?.speak) {
-          setMutedWithSound(true)
-        } else {
-          callStore.setMuted(true)
-          roomStore.updateUserStatus(
-            userStore.userId,
-            { is_muted: true, is_deafened: callStore.isDeafened },
-            props.roomId,
-          )
-        }
+        muteForRoom(!!previous?.[0]?.speak)
       }
     } catch (error) {
       console.error("[VoiceCallView] Failed to apply revoked permissions:", error)

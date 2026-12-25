@@ -16,7 +16,6 @@ import {
   useDirectMessagesStore,
   useConfigStore,
   useConnectionStore,
-  useCallStore,
 } from "@/stores"
 import { wsService } from "@/services/websocket"
 import type {
@@ -24,6 +23,7 @@ import type {
   DisconnectionCallback,
   MessageCallback,
 } from "@/services/websocket"
+import { endCallLocally, onLeftByServer } from "@/services/callMembership"
 import { apiService, type ServerTheme } from "@/services/api"
 import { useThemeGalleryStore } from "@/stores/themeGallery"
 import { useDeveloperStore } from "@/stores/developer"
@@ -82,17 +82,14 @@ export function useWebSocketHandlers() {
   const dmStore = useDirectMessagesStore()
   const configStore = useConfigStore()
   const connectionStore = useConnectionStore()
-  const callStore = useCallStore()
   const hasConnected = ref(false)
 
-  // We left the active room without this session asking for it. reason comes
-  // from the server (LeaveReason, Hub.LeaveCall): "timeout", "kicked",
-  // "permission_revoked", "room_deleted", or "left" when another session of
-  // the same account left.
-  const logRemovedFromRoom = (roomId: string, reason?: string) => {
-    debugLog(
-      `[WebSocket] Current user was removed from room ${roomId} (reason: ${reason || "none"}), cleaning up...`,
-    )
+  // A call member left. When it is us, the call module decides what that
+  // means. Both sockets deliver this event.
+  const onRoomUserLeft: MessageCallback = (message) => {
+    const data = message.data as { room_id: string; user: User; reason?: string }
+    roomStore.removeUserFromRoom(data.room_id, data.user.id)
+    if (data.user.id === userStore.userId) onLeftByServer(data.room_id, data.reason)
   }
 
   const cleanupFns: Array<() => void> = []
@@ -134,20 +131,6 @@ export function useWebSocketHandlers() {
     wsService.on("nickname_change", onNicknameChange)
     onCleanup(() => wsService.off("nickname_change", onNicknameChange))
 
-    const onRoomUserLeft: MessageCallback = (message) => {
-      const data = message.data as { room_id: string; user: User; reason?: string }
-      roomStore.removeUserFromRoom(data.room_id, data.user.id)
-
-      if (data.user.id === userStore.userId && roomStore.activeRoomId === data.room_id) {
-        // The echo of our own leave: handleLeaveRoom finishes the cleanup.
-        if (callStore.isLeavingRoom) return
-        logRemovedFromRoom(data.room_id, data.reason)
-        roomStore.setActiveRoom(null)
-        if (appStore.isMobile) {
-          appStore.showRoomsView()
-        }
-      }
-    }
     wsService.on("room_user_left", onRoomUserLeft)
     onCleanup(() => wsService.off("room_user_left", onRoomUserLeft))
 
@@ -235,12 +218,13 @@ export function useWebSocketHandlers() {
     onCleanup(() => wsService.offGlobal("color_role_updated", onColorRoleUpdated))
 
     const onPermissionDenied: MessageCallback = (message) => {
-      const data = message.data as { action?: string } | undefined
-      appStore.setError(
-        data?.action === "join_room"
-          ? "You don't have permission to join this room."
-          : "You don't have permission to do that.",
-      )
+      const data = message.data as { action?: string; room_id?: string } | undefined
+      if (data?.action === "join_room" && data.room_id) {
+        // A (re)join was refused: we are not in that call.
+        onLeftByServer(data.room_id, "permission_revoked")
+        return
+      }
+      appStore.setError("You don't have permission to do that.")
     }
     wsService.on("permission_denied", onPermissionDenied)
     onCleanup(() => wsService.off("permission_denied", onPermissionDenied))
@@ -330,22 +314,8 @@ export function useWebSocketHandlers() {
     wsService.onGlobal("room_user_joined", onRoomUserJoined)
     onCleanup(() => wsService.offGlobal("room_user_joined", onRoomUserJoined))
 
-    const onGlobalRoomUserLeft: MessageCallback = (message) => {
-      const data = message.data as { room_id: string; user: User; reason?: string }
-      roomStore.removeUserFromRoom(data.room_id, data.user.id)
-
-      if (data.user.id === userStore.userId && roomStore.activeRoomId === data.room_id) {
-        // The echo of our own leave: handleLeaveRoom finishes the cleanup.
-        if (callStore.isLeavingRoom) return
-        logRemovedFromRoom(data.room_id, data.reason)
-        roomStore.setActiveRoom(null)
-        if (appStore.isMobile) {
-          appStore.showRoomsView()
-        }
-      }
-    }
-    wsService.onGlobal("room_user_left", onGlobalRoomUserLeft)
-    onCleanup(() => wsService.offGlobal("room_user_left", onGlobalRoomUserLeft))
+    wsService.onGlobal("room_user_left", onRoomUserLeft)
+    onCleanup(() => wsService.offGlobal("room_user_left", onRoomUserLeft))
 
     const onCategoryCreated: MessageCallback = (message) => {
       const newCategory = message.data as Category
@@ -414,12 +384,7 @@ export function useWebSocketHandlers() {
       roomStore.removeRoom(data.room_id)
       debugLog("Deleted room:", data.room_id)
 
-      if (roomStore.activeRoomId === data.room_id) {
-        roomStore.setActiveRoom(null)
-        if (appStore.isMobile) {
-          appStore.showRoomsView()
-        }
-      }
+      onLeftByServer(data.room_id, "room_deleted")
     }
     wsService.onGlobal("room_deleted", onRoomDeleted)
     onCleanup(() => wsService.offGlobal("room_deleted", onRoomDeleted))
@@ -910,7 +875,7 @@ export function useWebSocketHandlers() {
 
   onUnmounted(() => {
     stopGlobalPing()
-    wsService.disconnect()
+    endCallLocally()
     hasConnected.value = false
     for (const cleanup of cleanupFns) {
       cleanup()

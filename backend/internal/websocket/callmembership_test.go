@@ -248,6 +248,34 @@ func TestSocketLeaveIsComplete(t *testing.T) {
 	}
 }
 
+// A client that was taken out of the call may keep its room socket open for a
+// while. Neither its pings nor the socket closing may stretch the ended call.
+func TestCallRecordEndsWithMembership(t *testing.T) {
+	record := func(t *testing.T, member bool, use func(*Client)) time.Duration {
+		t.Helper()
+		f := newCallFixture(t)
+		f.join(t, "alice", f.alice) // last seen 20 seconds ago
+		f.alice.roomID = f.voice.ID
+		if !member {
+			f.hub.roomService.LeaveRoom(f.voice.ID, "alice")
+		}
+		use(f.alice)
+		return f.sinceLastSeen(t, "alice")
+	}
+	uses := map[string]func(*Client){
+		"ping":   func(c *Client) { c.handlePing(map[string]any{"user_id": "alice"}) },
+		"closed": func(c *Client) { c.hub.touchCallRecord(c.userID, c.roomID) },
+	}
+	for name, use := range uses {
+		if d := record(t, false, use); d < 15*time.Second {
+			t.Errorf("%s: extended the call of a former member (last seen %v ago)", name, d)
+		}
+		if d := record(t, true, use); d > 10*time.Second {
+			t.Errorf("%s: the call of a member was not kept current (last seen %v ago)", name, d)
+		}
+	}
+}
+
 func TestEndCall(t *testing.T) {
 	f := newCallFixture(t)
 	f.join(t, "alice", f.alice)

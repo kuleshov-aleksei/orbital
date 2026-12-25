@@ -151,6 +151,67 @@ describe("room reconnection", () => {
   })
 })
 
+describe("leaving and reopening the room socket", () => {
+  const state = {
+    isMuted: true,
+    isDeafened: false,
+    isScreenSharing: false,
+    isCameraEnabled: false,
+  }
+
+  it("does not come back when the room is left during the backoff", async () => {
+    const { service, socket } = await connectService()
+    socket.close()
+    service.disconnect()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+
+  it("ignores the late close of a socket that was replaced", async () => {
+    const { service, socket } = await connectService()
+    const lost = vi.fn()
+    service.onDisconnection(lost)
+    // Browsers report the close later, after the next room is connected.
+    const reportClose = socket.onclose
+    socket.onclose = null
+    service.disconnect()
+    const connected = service.connect("room-2", "user-1")
+    lastSocket().open()
+    await connected
+
+    reportClose?.({ wasClean: false })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(lost).not.toHaveBeenCalled()
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
+  it("reopens with the last media state and a fresh retry budget", async () => {
+    const { service, socket } = await connectService()
+    service.sendMediaState("room-1", state)
+    const reopened = service.reopenRoom("room-1", "user-1")
+    expect(socket.readyState).toBe(FakeWebSocket.CLOSED)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+    lastSocket().open()
+    await reopened
+
+    const join = JSON.parse(lastSocket().sent[0])
+    expect(join.type).toBe("join_room")
+    expect(join.data.media_state.is_muted).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
+  it("replaces a pending retry when reopened during the backoff", async () => {
+    const { service, socket } = await connectService()
+    socket.close()
+    const reopened = service.reopenRoom("room-1", "user-1")
+    lastSocket().open()
+    await reopened
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+})
+
 describe("global reconnection", () => {
   it("does not reconnect after a deliberate close", async () => {
     const service = new WebSocketService()

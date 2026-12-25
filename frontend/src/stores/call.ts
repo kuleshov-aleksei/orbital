@@ -4,6 +4,7 @@ import { ref, watch } from "vue"
 // Local storage keys
 const MUTE_STORAGE_KEY = "orbital_mic_muted"
 const DEAFEN_STORAGE_KEY = "orbital_deafened"
+const MUTED_BEFORE_DEAFEN_STORAGE_KEY = "orbital_muted_before_deafen"
 
 // Helper functions for localStorage
 const saveToStorage = (key: string, value: boolean) => {
@@ -25,7 +26,8 @@ const loadFromStorage = (key: string, defaultValue: boolean): boolean => {
 }
 
 export const useCallStore = defineStore("call", () => {
-  // State - initialized from localStorage
+  // Mute and deafen are the user's choice for the whole app, not for one call:
+  // saved on this device, and kept when a call ends.
   const isMuted = ref(loadFromStorage(MUTE_STORAGE_KEY, false))
   const isDeafened = ref(loadFromStorage(DEAFEN_STORAGE_KEY, false))
   const isScreenSharing = ref(false)
@@ -42,7 +44,10 @@ export const useCallStore = defineStore("call", () => {
   // room_user_left before the call view tears down, so both look like a kick
   // unless we know we asked for it. Cleared when the next join starts.
   const isLeavingRoom = ref(false)
-  const wasMutedBeforeDeafen = ref(false)
+  const wasMutedBeforeDeafen = ref(loadFromStorage(MUTED_BEFORE_DEAFEN_STORAGE_KEY, false))
+  // Muted because the room doesn't let this user speak. Not their choice, so it
+  // isn't saved and ends with the call.
+  const isMutedByRoom = ref(false)
   const watchingUserIds = ref<Set<string>>(new Set())
 
   let unsubscribeFnRef: ((userId: string) => Promise<void>) | null = null
@@ -63,8 +68,15 @@ export const useCallStore = defineStore("call", () => {
   }
 
   // Watch for changes and persist to localStorage
-  watch(isMuted, (newValue) => {
-    saveToStorage(MUTE_STORAGE_KEY, newValue)
+  watch(
+    () => isMuted.value && !isMutedByRoom.value,
+    (newValue) => {
+      saveToStorage(MUTE_STORAGE_KEY, newValue)
+    },
+  )
+
+  watch(wasMutedBeforeDeafen, (newValue) => {
+    saveToStorage(MUTED_BEFORE_DEAFEN_STORAGE_KEY, newValue)
   })
 
   watch(isDeafened, (newValue) => {
@@ -74,15 +86,24 @@ export const useCallStore = defineStore("call", () => {
   // Actions
   function setMuted(muted: boolean) {
     isMuted.value = muted
+    isMutedByRoom.value = false
     // Unmuting while deafened auto-undeafens so the user can hear others again
     if (!muted && isDeafened.value) {
       isDeafened.value = false
     }
   }
 
+  /** The active room doesn't let this user speak: mute them while they are in it. */
+  function muteForRoom() {
+    if (isMuted.value) return
+    isMuted.value = true
+    isMutedByRoom.value = true
+  }
+
   function setDeafened(deafened: boolean) {
     if (deafened) {
-      wasMutedBeforeDeafen.value = isMuted.value
+      wasMutedBeforeDeafen.value = isMuted.value && !isMutedByRoom.value
+      isMutedByRoom.value = false
       if (!isMuted.value) {
         isMuted.value = true
       }
@@ -138,9 +159,12 @@ export const useCallStore = defineStore("call", () => {
     }
   }
 
+  /** The call is over. Mute and deafen stay as the user left them. */
   function resetCallState() {
-    isMuted.value = false
-    isDeafened.value = false
+    if (isMutedByRoom.value) {
+      isMutedByRoom.value = false
+      isMuted.value = false
+    }
     isScreenSharing.value = false
     isCameraEnabled.value = false
     isReconnecting.value = false
@@ -179,6 +203,7 @@ export const useCallStore = defineStore("call", () => {
     requestVoiceRetry,
     watchingUserIds,
     setMuted,
+    muteForRoom,
     setDeafened,
     setScreenSharing,
     setCameraEnabled,

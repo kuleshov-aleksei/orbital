@@ -90,6 +90,10 @@ Rules:
 
 `useLiveKit` disconnects from LiveKit in `onUnmounted`, so never unmount `VoiceCallView` / `SpatialWorldView` to show something else. `MainContent.vue` keeps it mounted and hides it with `v-show` (e.g. while a text channel is open); overlays such as `TermsAcceptanceGate` cover it instead.
 
+### One way in and out of a call
+
+On the client, everything that starts or ends the local user's call goes through `frontend/src/services/callMembership.ts` (the counterpart of `Hub.LeaveCall`). Never call `roomStore.setActiveRoom` or `wsService.connect`/`disconnect` elsewhere: a skipped step leaves a room socket that quietly rejoins the call. Mute and deafen are the user's choice for the whole app and survive the end of a call; a room that forbids speaking uses `callStore.muteForRoom()`, never `setMuted`.
+
 ### Call history must stay truthful
 
 `user_sessions` (one row per call) feeds both Admin → Analytics and Orbital Wrapped. Only extend a call that was active within `sessionDedupeWindow`: pass `since` to `SessionRepository.UpdateLastSeen`. Pings and leaves can arrive without a recorded join, and once stretched finished calls by weeks. Before building stats on this table, check real data for impossible values (calls lasting days, the same time in every hour of the day).

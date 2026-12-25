@@ -4,6 +4,7 @@ import { nextTick } from "vue"
 import { useCallStore } from "./call"
 
 beforeEach(() => {
+  localStorage.clear()
   setActivePinia(createPinia())
 })
 
@@ -58,24 +59,77 @@ describe("preferences", () => {
     expect(reloaded.isDeafened).toBe(true)
   })
 
-  it("resetCallState clears live state and persisted preferences", async () => {
+  it("undeafening after a reload keeps a mute from before the deafen", async () => {
+    const call = useCallStore()
+    call.setMuted(true)
+    call.setDeafened(true)
+    await nextTick()
+
+    setActivePinia(createPinia())
+    const reloaded = useCallStore()
+    reloaded.setDeafened(false)
+    expect(reloaded.isMuted).toBe(true)
+  })
+
+  it("the end of a call keeps mute and deafen, and clears the rest", async () => {
     const call = useCallStore()
     call.setMuted(true)
     call.setDeafened(true)
     call.setCameraEnabled(true)
     call.setScreenSharing(true)
     call.setWatchingUsers(new Set(["u2"]))
-    await nextTick()
 
     call.resetCallState()
     await nextTick()
 
-    expect(call.isMuted).toBe(false)
-    expect(call.isDeafened).toBe(false)
+    expect(call.isMuted).toBe(true)
+    expect(call.isDeafened).toBe(true)
     expect(call.isCameraEnabled).toBe(false)
     expect(call.isScreenSharing).toBe(false)
     expect(call.watchingUserIds.size).toBe(0)
-    expect(localStorage.getItem("orbital_mic_muted")).toBe("false")
-    expect(localStorage.getItem("orbital_deafened")).toBe("false")
+    expect(localStorage.getItem("orbital_mic_muted")).toBe("true")
+    expect(localStorage.getItem("orbital_deafened")).toBe("true")
+  })
+})
+
+// A room without the Speak permission mutes the user. That is the room's
+// doing, not a choice to carry into the next call.
+describe("muted by the room", () => {
+  it("is not saved and ends with the call", async () => {
+    const call = useCallStore()
+    call.muteForRoom()
+    await nextTick()
+    expect(call.isMuted).toBe(true)
+    expect(localStorage.getItem("orbital_mic_muted")).not.toBe("true")
+
+    call.resetCallState()
+    expect(call.isMuted).toBe(false)
+  })
+
+  it("leaves the user's own mute alone", () => {
+    const call = useCallStore()
+    call.setMuted(true)
+    call.muteForRoom()
+    call.resetCallState()
+    expect(call.isMuted).toBe(true)
+  })
+
+  it("becomes the user's own when they mute themselves", () => {
+    const call = useCallStore()
+    call.muteForRoom()
+    call.setMuted(true)
+    call.resetCallState()
+    expect(call.isMuted).toBe(true)
+  })
+
+  it("does not count as muted before a deafen", () => {
+    const call = useCallStore()
+    call.muteForRoom()
+    call.setDeafened(true)
+    call.resetCallState()
+    expect(call.isMuted).toBe(true) // still deafened
+
+    call.setDeafened(false)
+    expect(call.isMuted).toBe(false)
   })
 })

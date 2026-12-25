@@ -56,6 +56,7 @@ description: Use when changing or debugging LiveKit join/reconnect, mute/deafen,
 
 ## References
 
+- `frontend/src/services/callMembership.ts` (joining, leaving, removal, rejoin after a dropout; owns the room socket)
 - `frontend/src/composables/useLiveKit*.ts`
 - `frontend/src/services/livekit-audio-processors.ts`, `frontend/src/services/audio/`
 - `frontend/src/stores/call.ts`, `frontend/src/stores/presence.ts`

@@ -56,6 +56,7 @@ export class WebSocketService {
   private reconnectAttempts = 0
   private maxReconnectAttempts = 7
   private reconnectDelay = 200
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private globalReconnectAttempts = 0
   private globalReconnectDelay = 200
   private globalReconnectTimer: ReturnType<typeof setTimeout> | null = null
@@ -88,6 +89,7 @@ export class WebSocketService {
       this.roomQueue = []
       this.lastMediaState = null
     }
+    this.cancelReconnect()
     this.roomId = roomId
     this.userId = userId
 
@@ -105,8 +107,15 @@ export class WebSocketService {
           ws.close()
         }, CONNECT_TIMEOUT_MS)
 
+        // Left or replaced meanwhile: events of an old socket count for nothing.
+        const isCurrent = () => this.ws === ws
+
         this.ws.onopen = (event) => {
           clearTimeout(openTimer)
+          if (!isCurrent()) {
+            ws.close()
+            return
+          }
           console.log("WebSocket connected:", event)
           this.reconnectAttempts = 0
 
@@ -136,12 +145,14 @@ export class WebSocketService {
         }
 
         this.ws.onmessage = (event) => {
-          this.handleMessage(event)
+          if (isCurrent()) this.handleMessage(event)
         }
 
         this.ws.onclose = (event) => {
           clearTimeout(openTimer)
           console.log("WebSocket closed:", event)
+          reject(new Error("WebSocket closed before it opened")) // no-op once open
+          if (!isCurrent()) return
           this.notifyDisconnectionCallbacks(event)
           if (event.code === WS_CLOSE_CLIENT_OUTDATED) {
             // App below the minimum version: retrying can't help.
@@ -254,11 +265,30 @@ export class WebSocketService {
     // Leaving the room drops anything that was waiting for the connection.
     this.roomQueue = []
     this.lastMediaState = null
-    if (this.ws) {
-      this.reconnectAttempts = this.maxReconnectAttempts // Prevent reconnection
-      this.ws.close()
-      this.ws = null
-    }
+    this.dropRoomSocket()
+  }
+
+  /**
+   * Replaces the room socket, whatever state it is in, to join the room again
+   * with a fresh retry budget. Unlike disconnect(), keeps the media state, so
+   * the member comes back with the right mute and camera flags.
+   */
+  reopenRoom(roomId: string, userId: string): Promise<void> {
+    this.dropRoomSocket()
+    this.reconnectAttempts = 0
+    return this.connect(roomId, userId)
+  }
+
+  private dropRoomSocket(): void {
+    this.cancelReconnect()
+    const ws = this.ws
+    this.ws = null // first, so the close isn't taken for a lost connection
+    ws?.close()
+  }
+
+  private cancelReconnect(): void {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = null
   }
 
   // Disconnect from global WebSocket
@@ -623,8 +653,10 @@ export class WebSocketService {
       `Attempting to reconnect... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`,
     )
 
-    setTimeout(
+    this.cancelReconnect()
+    this.reconnectTimer = setTimeout(
       () => {
+        this.reconnectTimer = null
         this.connect(this.roomId, this.userId).catch((error) => {
           console.error("Reconnection failed:", error)
         })

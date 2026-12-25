@@ -1,6 +1,5 @@
 import {
   useRoomStore,
-  useUserStore,
   useAppStore,
   useCallStore,
   usePermissionsStore,
@@ -8,27 +7,19 @@ import {
   useDirectMessagesStore,
 } from "@/stores"
 import { Permission } from "@/types/permissions"
-import { wsService } from "@/services/websocket"
-import { apiService, generateNickname, isNetworkError, type ApiError } from "@/services/api"
-import { collectSystemInfo } from "@/services/systemInfo"
+import { apiService, isNetworkError, type ApiError } from "@/services/api"
+import {
+  JoinAbandonedError,
+  joinCall,
+  JoinTimeoutError,
+  leaveCall,
+  onLeftByServer,
+} from "@/services/callMembership"
 import type { CreateRoomData, UpdateRoomData, RoomType } from "@/types"
 import { loadWorld } from "@/world/WorldData"
-import { debugLog } from "@/utils/debug"
-
-// Room ping interval (20 seconds - must be less than backend timeout of 30s)
-const ROOM_PING_INTERVAL = 20000
-let roomPingInterval: ReturnType<typeof setInterval> | null = null
-
-// Switching rooms (leave + join + socket) gives up after this long, so the
-// "Preparing your experience" overlay can't block the app on a dead network.
-const ROOM_SWITCH_DEADLINE_MS = 20_000
-// Bumped by every switch; a join that finishes after it was superseded or
-// timed out must not make its room active.
-let roomSwitchId = 0
 
 export function useRoomManager() {
   const roomStore = useRoomStore()
-  const userStore = useUserStore()
   const appStore = useAppStore()
   const callStore = useCallStore()
   const permissionsStore = usePermissionsStore()
@@ -36,34 +27,6 @@ export function useRoomManager() {
   const dmStore = useDirectMessagesStore()
 
   const NO_JOIN_PERMISSION = "You don't have permission to join this room."
-
-  // Send ping to room WebSocket to keep connection alive
-  const sendRoomPing = () => {
-    if (wsService.isConnected()) {
-      wsService.sendMessage("ping", {
-        user_id: userStore.userId,
-        timestamp: Date.now(),
-      })
-    }
-  }
-
-  // Start room ping interval
-  const startRoomPing = () => {
-    if (roomPingInterval) {
-      clearInterval(roomPingInterval)
-    }
-    roomPingInterval = setInterval(sendRoomPing, ROOM_PING_INTERVAL)
-    // Send initial ping immediately
-    sendRoomPing()
-  }
-
-  // Stop room ping interval
-  const stopRoomPing = () => {
-    if (roomPingInterval) {
-      clearInterval(roomPingInterval)
-      roomPingInterval = null
-    }
-  }
 
   const loadRooms = async () => {
     // With a cached room list on screen, refresh quietly: an unreachable
@@ -81,83 +44,6 @@ export function useRoomManager() {
       }
     } finally {
       appStore.setLoading(false)
-    }
-  }
-
-  const joinRoom = async (roomId: string, isStale: () => boolean = () => false) => {
-    const userId = userStore.userId
-
-    if (!userId) {
-      console.error("Cannot join room: no user ID available")
-      appStore.setError("Please authenticate before joining a room")
-      return
-    }
-
-    // Disconnect existing connection if any
-    wsService.disconnect()
-    // A new join: removals from here on are not our own leave.
-    callStore.setLeavingRoom(false)
-
-    try {
-      await apiService.joinRoom(roomId, {
-        user_id: userId,
-        nickname: userStore.nickname || generateNickname(userId),
-      })
-
-      // Collect device info for session analytics (non-fatal: the call still joins on failure)
-      let deviceInfo: string | undefined
-      try {
-        const systemInfo = await collectSystemInfo()
-        deviceInfo = JSON.stringify(systemInfo)
-      } catch (error) {
-        console.error("Failed to collect system info:", error)
-      }
-
-      // Connect to WebSocket for new room
-      await wsService.connect(roomId, userId, deviceInfo)
-      if (isStale()) throw new Error("Room switch abandoned")
-      roomStore.setActiveRoom(roomId)
-
-      // Start sending pings to keep room WebSocket connection alive
-      startRoomPing()
-    } catch (error) {
-      console.error("Failed to join room:", error)
-      // A socket that never opened (or belongs to an abandoned switch) must
-      // not keep retrying join_room behind the user's back.
-      if (!roomStore.activeRoomId) wsService.disconnect()
-      throw error
-    }
-  }
-
-  const leaveCurrentRoom = async () => {
-    const roomId = roomStore.activeRoomId
-    const userId = userStore.userId
-
-    if (!roomId || !userId) return
-
-    debugLog(`[RoomManager] Leaving room ${roomId}`)
-    // Must be set before the POST: the server removes us from LiveKit and
-    // broadcasts room_user_left while the request is still in flight.
-    callStore.setLeavingRoom(true)
-
-    try {
-      // Stop room ping interval before disconnecting
-      stopRoomPing()
-
-      try {
-        await apiService.leaveRoom(roomId, userId)
-      } catch (error) {
-        // Offline: leave locally anyway. The server drops the membership at
-        // the ping timeout (a closed socket alone doesn't end it).
-        if (!isNetworkError(error)) throw error
-        console.warn("Leave request failed (network), leaving locally:", error)
-      }
-      wsService.sendMessage("leave_room", { user_id: userId })
-      wsService.disconnect()
-      roomStore.setCurrentRoomUsers([])
-    } catch (error) {
-      console.error("Failed to leave current room:", error)
-      throw error
     }
   }
 
@@ -191,73 +77,28 @@ export function useRoomManager() {
       return false
     }
 
-    const switchId = ++roomSwitchId
-    let deadline: ReturnType<typeof setTimeout> | undefined
     try {
       appStore.setLoading(true)
       appStore.clearError()
-
-      // If already in a room, leave it first using handleLeaveRoom
-      // This ensures proper cleanup including setting activeRoomId to null
-      if (roomStore.activeRoomId) {
-        await handleLeaveRoom()
-        // Even if leaving failed, the old room must not stay active: the
-        // call view would keep its LiveKit session for the wrong room.
-        if (roomStore.activeRoomId) {
-          stopRoomPing()
-          wsService.disconnect()
-          roomStore.setActiveRoom(null)
-          callStore.resetCallState()
-        }
-        // Small delay to ensure cleanup is complete before joining new room
-        await new Promise((resolve) => setTimeout(resolve, 200))
-      }
-
-      const join = joinRoom(roomId, () => switchId !== roomSwitchId)
-      join.catch(() => {}) // may settle after the deadline; reported below
-      await Promise.race([
-        join,
-        new Promise<never>((_, reject) => {
-          deadline = setTimeout(
-            () => reject(new Error("Room switch timed out")),
-            ROOM_SWITCH_DEADLINE_MS,
-          )
-        }),
-      ])
+      await joinCall(roomId)
       return true
     } catch (error) {
+      // Replaced by something newer, which reports for itself.
+      if (error instanceof JoinAbandonedError) return false
       console.error("Failed to switch room:", error)
-      if (switchId === roomSwitchId) roomSwitchId++ // abandon the join in flight
       const status = (error as ApiError).status
       appStore.setError(
         status === 403
           ? NO_JOIN_PERMISSION
           : status === 404
             ? "This room is no longer available."
-            : isNetworkError(error) || (error as Error).message === "Room switch timed out"
+            : isNetworkError(error) || error instanceof JoinTimeoutError
               ? "Can't reach the server. Check your connection and try again."
               : "Failed to switch room. Please try again.",
       )
       return false
     } finally {
-      clearTimeout(deadline)
       appStore.setLoading(false)
-    }
-  }
-
-  const handleLeaveRoom = async () => {
-    try {
-      await leaveCurrentRoom()
-      roomStore.setActiveRoom(null)
-      callStore.resetCallState()
-
-      // On mobile, return to room list view
-      if (appStore.isMobile) {
-        appStore.showRoomsView()
-      }
-    } catch (error) {
-      console.error("Failed to leave room:", error)
-      appStore.setError("Failed to leave room.")
     }
   }
 
@@ -335,14 +176,7 @@ export function useRoomManager() {
       await apiService.deleteRoom(roomId)
       roomStore.removeRoom(roomId)
 
-      // If the deleted room was active, handle cleanup
-      if (roomStore.activeRoomId === roomId) {
-        roomStore.setActiveRoom(null)
-        roomStore.setCurrentRoomUsers([])
-        if (appStore.isMobile) {
-          appStore.showRoomsView()
-        }
-      }
+      onLeftByServer(roomId, "room_deleted")
     } catch (error) {
       console.error("Failed to delete room:", error)
       appStore.setError("Failed to delete room. Please try again.")
@@ -354,10 +188,8 @@ export function useRoomManager() {
 
   return {
     loadRooms,
-    joinRoom,
-    leaveCurrentRoom,
     handleRoomSelected,
-    handleLeaveRoom,
+    handleLeaveRoom: leaveCall,
     handleRoomSelectedMobile,
     createRoom,
     updateRoom,

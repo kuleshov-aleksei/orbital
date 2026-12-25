@@ -127,3 +127,13 @@ func (h *Hub) updateSessionLastSeen(userID, roomID string) {
 		log.Printf("[Session] Failed to update last_seen for user %s in room %s: %v", userID, roomID, err)
 	}
 }
+
+// touchCallRecord keeps the call record of a current member up to date. A
+// socket can outlive the membership (a kick, a client that didn't hang up),
+// and must not stretch a call that is over.
+func (h *Hub) touchCallRecord(userID, roomID string) {
+	if h.roomService == nil || !h.roomService.IsUserInRoom(roomID, userID) {
+		return
+	}
+	h.updateSessionLastSeen(userID, roomID)
+}
