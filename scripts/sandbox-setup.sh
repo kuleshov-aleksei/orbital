@@ -7,6 +7,7 @@
 # Everything here changes only the VM, never the host:
 #   - apt packages for the CGO backend build and the dev scripts (cloc: make dev-stats)
 #   - Node (nvm), pnpm, Go, golangci-lint, Rust (rustup), Playwright Chromium
+#   - JDK 21 and the Android SDK (make build-android), mingw-w64 (make build-win-audiocap)
 #   - container and backend data on VM disk (ORBITAL_DEV_DATA, DATABASE_PATH, DATA_DIR)
 #   - a docker-compose shim (the Makefile calls the v1 binary; the VM has the v2 plugin)
 #   - links node/npm/npx/pnpm/golangci-lint and the Rust tools into ~/.local/bin, because the
@@ -21,7 +22,7 @@ NVM_VERSION="${NVM_VERSION:-v0.42.0}"
 GO_VERSION="${GO_VERSION:-1.27.5}"
 GOLANGCI_LINT_VERSION="${GOLANGCI_LINT_VERSION:-v2.16.0}"
 RUST_VERSION="${RUST_VERSION:-stable}"
-APT_PACKAGES=(gcc make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tools sqlite3 openssl curl cloc)
+APT_PACKAGES=(gcc g++ make pkgconf libvips-dev libopus-dev libopusfile-dev opus-tools sqlite3 openssl curl cloc)
 # The music bot (Rust): LiveKit's crate compiles C++ with clang against the glib
 # headers (21 or newer, and Debian's plain `clang` is 19), and Mesa draws the
 # visualizer without a GPU, with these fonts.
@@ -29,6 +30,9 @@ CLANG_VERSION="${CLANG_VERSION:-22}"
 APT_PACKAGES+=("clang-$CLANG_VERSION" libglib2.0-dev libegl1 libgles2 libgbm1 libegl-mesa0 libgl1-mesa-dri fonts-montserrat fonts-dejavu-core)
 # Running the desktop AppImage (docs/notes/OTA_TEST_PLAN.md): it mounts itself with FUSE.
 APT_PACKAGES+=(fuse3 libfuse2t64 libgtk-3-0t64)
+# The Android app (make build-android) and the Windows audio helper (make build-win-audiocap).
+APT_PACKAGES+=(openjdk-21-jdk-headless ca-certificates-java unzip gcc-mingw-w64-x86-64)
+WIN_RUST_TARGET=x86_64-pc-windows-gnu
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${CLAUDE_ENV_FILE:-/etc/sandbox-persistent.sh}"
@@ -37,6 +41,8 @@ BIN_DIR="$HOME/.local/bin"
 PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
 NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 CARGO_BIN="${CARGO_HOME:-$HOME/.cargo}/bin"
+ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
+ANDROID_JAVA_HOME="${ANDROID_JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}"
 
 step() { echo; echo "== $*"; }
 
@@ -65,7 +71,8 @@ step "Firewall"
 blocked=0
 for url in http://azure.archive.ubuntu.com/ubuntu/ https://mcp.context7.com/mcp \
     https://sh.rustup.rs https://static.rust-lang.org/rustup/release-stable.toml \
-    https://index.crates.io/config.json https://static.crates.io/crates/glow/glow-0.18.0.crate; do
+    https://index.crates.io/config.json https://static.crates.io/crates/glow/glow-0.18.0.crate \
+    https://dl.google.com/android/repository/repository2-3.xml https://services.gradle.org/versions/current; do
     code="$(curl -sS -o /dev/null -w '%{http_code}' -m 15 "$url" 2>/dev/null || true)"
     if [ "$code" = "403" ]; then
         echo "  BLOCKED  $url (see docs/DEVELOPMENT.md, host-side sbx policy commands)"
@@ -141,11 +148,60 @@ if [ ! -x "$CARGO_BIN/cargo-clippy" ] || ! "$CARGO_BIN/cargo" clippy --version >
 fi
 echo "$("$CARGO_BIN/cargo" --version) (to upgrade it: rustup update)"
 
+if ! "$CARGO_BIN/rustup" target list --installed | grep -qx "$WIN_RUST_TARGET"; then
+    "$CARGO_BIN/rustup" target add "$WIN_RUST_TARGET"
+fi
+
+step "Java certificates"
+# The JDK package can leave Java without a truststore; Gradle then fails with
+# "the trustAnchors parameter must be non-empty". The system bundle it is built
+# from includes the sandbox proxy's CA.
+if [ ! -s /etc/ssl/certs/java/cacerts ]; then
+    sudo mkdir -p /etc/ssl/certs/java
+    sudo update-ca-certificates -f >/dev/null
+fi
+if [ -s /etc/ssl/certs/java/cacerts ]; then
+    echo "truststore: /etc/ssl/certs/java/cacerts"
+else
+    echo "Java has no truststore, make build-android would fail" >&2
+    exit 1
+fi
+
+step "Android SDK ($ANDROID_HOME)"
+# Versions come from the CI image, so the two can't drift apart.
+android_dockerfile="$ROOT_DIR/docker/Dockerfile.android"
+sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+if [ ! -x "$sdkmanager" ]; then
+    tools_build="$(sed -n 's/^ARG ANDROID_CMDLINE_TOOLS_BUILD=//p' "$android_dockerfile")"
+    tools_sha="$(sed -n 's/^ARG ANDROID_CMDLINE_TOOLS_SHA256=//p' "$android_dockerfile")"
+    tmp="$(mktemp -d)"
+    curl -fsSL -o "$tmp/tools.zip" "https://dl.google.com/android/repository/commandlinetools-linux-${tools_build}_latest.zip"
+    echo "$tools_sha  $tmp/tools.zip" | sha256sum -c -
+    unzip -q "$tmp/tools.zip" -d "$tmp"
+    mkdir -p "$ANDROID_HOME/cmdline-tools"
+    mv "$tmp/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+    rm -rf "$tmp"
+fi
+mapfile -t sdk_packages < <(grep -oE '"(platform-tools|platforms;[^"]+|build-tools;[^"]+)"' "$android_dockerfile" | tr -d '"' | sort -u)
+[ "${#sdk_packages[@]}" -gt 0 ] || { echo "no SDK packages found in $android_dockerfile" >&2; exit 1; }
+missing_sdk=()
+for p in "${sdk_packages[@]}"; do
+    [ -f "$ANDROID_HOME/${p//;//}/package.xml" ] || missing_sdk+=("$p")
+done
+if [ "${#missing_sdk[@]}" -gt 0 ]; then
+    # `yes` dies of SIGPIPE when sdkmanager is done, which pipefail would report.
+    (yes || true) | JAVA_HOME="$ANDROID_JAVA_HOME" "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+    JAVA_HOME="$ANDROID_JAVA_HOME" "$sdkmanager" --sdk_root="$ANDROID_HOME" --install "${missing_sdk[@]}" >/dev/null
+fi
+echo "installed: ${sdk_packages[*]}"
+
 step "Sandbox environment"
 add_env ORBITAL_DEV_DATA "$DATA_ROOT"
 add_env DATABASE_PATH "$DATA_ROOT/backend/orbital.db"
 add_env DATA_DIR "$DATA_ROOT/backend"
 add_env LIVEKIT_NODE_IP 127.0.0.1
+add_env ANDROID_HOME "$ANDROID_HOME"
+add_env ANDROID_JAVA_HOME "$ANDROID_JAVA_HOME"
 
 # The harness ignores PATH changes in the env file; link into a dir already on PATH.
 for t in node npm npx corepack; do link_tool "$node_bin/$t"; done
@@ -182,7 +238,7 @@ step "Playwright Chromium (for orbital-visual-check; make test-e2e-docker brings
 
 step "Tool check"
 missing=0
-for t in node pnpm go docker docker-compose golangci-lint cargo clang++ sqlite3; do
+for t in node pnpm go docker docker-compose golangci-lint cargo c++ clang++ x86_64-w64-mingw32-gcc java sqlite3; do
     if p="$(command -v "$t")"; then
         echo "  ok       $t ($p)"
     else

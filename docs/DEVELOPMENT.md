@@ -102,8 +102,10 @@ sbx policy allow network --sandbox orbital get.pnpm.io,go.dev,golangci-lint.run
 sbx policy allow network --sandbox orbital sh.rustup.rs,static.rust-lang.org,crates.io,index.crates.io,static.crates.io
 # context7 docs MCP: the MCP endpoint is mcp.context7.com, context7.com alone is not enough
 sbx policy allow network --sandbox orbital context7.com,mcp.context7.com
+# maven build
+sbx policy allow network --sandbox orbital maven.google.com
 # STUN services
-sbx policy allow network --sandbox orbital stun.l.google.com,stun1.l.google.com
+sbx policy allow network --sandbox orbital stun.l.google.com,stun1.l.google.com,global.stun.twilio.com
 # Optional, only for `make ml-up` (Immich ML downloads its models from Hugging Face)
 sbx policy allow network --sandbox orbital huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,us.aws.cdn.hf.co,transfer.xethub.hf.co
 ```
@@ -121,7 +123,7 @@ docker compose -f docker-compose.dev.yml up -d livekit
 make build
 ```
 
-`scripts/sandbox-setup.sh` installs what the VM image lacks, at the versions it pins at the top (override with env vars, e.g. `GO_VERSION=1.27.6`): the apt packages for the CGO backend build and the dev scripts (`gcc`, `libvips-dev`, `libopus-dev`, `libopusfile-dev`, `pkgconf`, `opus-tools`, `sqlite3` for `make e2e-textchat`) and the music bot (`clang-22`: LiveKit needs 21 or newer; `libglib2.0-dev`; Mesa's EGL and GLES; the fonts it draws with), FUSE and GTK (`fuse3`, `libfuse2t64`, `libgtk-3-0t64`) to run the desktop AppImage, nvm and Node 26, pnpm, Go (from go.dev into `/usr/local/go`), golangci-lint, Rust (rustup into `~/.cargo`, with clippy and rustfmt), and Playwright Chromium for the visual-check skill (the e2e image brings its own). It also runs `make install` and checks the firewall for the hosts above. Steps that are already done are skipped; to upgrade Go, `sudo rm -rf /usr/local/go` and rerun; to upgrade Rust, `rustup update`.
+`scripts/sandbox-setup.sh` installs what the VM image lacks, at the versions it pins at the top (override with env vars, e.g. `GO_VERSION=1.27.6`): the apt packages for the CGO backend build and the dev scripts (`gcc`, `g++`, `libvips-dev`, `libopus-dev`, `libopusfile-dev`, `pkgconf`, `opus-tools`, `sqlite3` for `make e2e-textchat`) and the music bot (`clang-22`: LiveKit needs 21 or newer; `libglib2.0-dev`; Mesa's EGL and GLES; the fonts it draws with), FUSE and GTK (`fuse3`, `libfuse2t64`, `libgtk-3-0t64`) to run the desktop AppImage, nvm and Node 26, pnpm, Go (from go.dev into `/usr/local/go`), golangci-lint, Rust (rustup into `~/.cargo`, with clippy and rustfmt), JDK 21 and the Android SDK for `make build-android` (into `~/android-sdk`, at the versions in `docker/Dockerfile.android`), mingw-w64 and the Rust Windows target for `make build-win-audiocap`, and Playwright Chromium for the visual-check skill (the e2e image brings its own). It also runs `make install` and checks the firewall for the hosts above. Steps that are already done are skipped; to upgrade Go, `sudo rm -rf /usr/local/go` and rerun; to upgrade Rust, `rustup update`.
 
 ### 3. Open the app from the host (optional)
 
