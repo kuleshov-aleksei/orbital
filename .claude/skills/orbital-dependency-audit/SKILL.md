@@ -59,6 +59,7 @@ Enumerate **every** bump (including transitive duplicates) and classify patch/mi
 - **Pins that must move together** (PR CI builds no images, so it can't catch these):
   - The Playwright image in `docker/Dockerfile.playwright` must equal the `@playwright/test` version resolved in `frontend/pnpm-lock.yaml`, not just the `package.json` range.
   - Every Go builder image must be at least the `go` line of the `go.mod` it builds (`backend/`, `official-bots/*/`): they run with `GOTOOLCHAIN=local`.
+  - The `eclipse-temurin` major in `docker/Dockerfile.android` must equal the JDK in `ANDROID_JAVA_HOME` (`Makefile`, `scripts/sandbox-setup.sh`).
 - **Shell bump**: run `scripts/check-shell-api.sh origin/main`. Electron and `@capacitor/*` updates and `mobile/android/**` changes need a `shell-api.json` bump, which Renovate never makes. It forces a full reinstall for every user, so confirm it with the user.
 - State explicitly whether any application code change is required. Usually it is **not**.
 
@@ -90,13 +91,36 @@ Enumerate **every** bump (including transitive duplicates) and classify patch/mi
        orbital-playwright-tests
      ```
 7. **Android** (required when `mobile/android/**` or `@capacitor/*` changed): `make build-android`.
-   - This also covers the release variant's ProGuard config: `cd mobile/android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew assembleRelease` (unsigned without a keystore).
+   - This also covers the release variant's ProGuard config: `cd mobile/android && JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew assembleRelease` (unsigned without a keystore).
    - To check the app name, run `aapt2 dump badging` on the APK; expect `application-label:'The Orbital'`.
    - Also check `minSdkVersion`/`targetSdkVersion` in `aapt2 dump badging` after an SDK level change.
    - If Gradle fails with "Failed to install ... SDK directory is not writable", a required build-tools or platform package isn't installed, and `/opt/android-sdk` is root-owned.
      - Gradle prints the exact package name (e.g. compileSdk 37 is `platforms;android-37.0`, not `android-37`). Ask the user to run `sudo sdkmanager --install "<that name>"` and use the same name in `docker/Dockerfile.android`.
      - Meanwhile, verify with a scratchpad Gradle init script that sets `buildToolsVersion` to an installed version (`--init-script <path>`), and delete it afterwards. Report this substitution.
-   - The CI image (`docker/Dockerfile.android`) needs signing/Firebase secrets, so it can't be built locally; check its `sdkmanager` line by reading it.
+   - Build the CI image too when `docker/Dockerfile.android`, the JDK, Gradle/AGP or the SDK packages change: PR CI never builds it. It needs signing and Firebase secrets, but throwaway ones work (never use the real keystore). About 10 minutes with a cold cache, so run it in the background:
+     ```bash
+     T="$(mktemp -d)"   # outside the repo
+     "$ANDROID_JAVA_HOME/bin/keytool" -genkeypair -keystore "$T/test.jks" -storetype PKCS12 \
+       -alias test -storepass throwaway -keyalg RSA -keysize 2048 -validity 30 -dname CN=test
+     cat > "$T/google-services.json" <<'JSON'
+     {"project_info":{"project_number":"123456789012","project_id":"dummy","storage_bucket":"dummy.appspot.com"},
+      "client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef",
+        "android_client_info":{"package_name":"app.orbital"}},
+        "oauth_client":[],"api_key":[{"current_key":"dummy-key"}],
+        "services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],
+      "configuration_version":"1"}
+     JSON
+     KSP=throwaway KSA=test docker build --progress=plain \
+       --secret id=android_keystore,src="$T/test.jks" \
+       --secret id=android_keystore_password,env=KSP \
+       --secret id=android_key_alias,env=KSA \
+       --secret id=google_services,src="$T/google-services.json" \
+       --build-arg VERSION=0.0.1 --build-arg VERSION_CODE=1 \
+       -t orbital-android-test -f docker/Dockerfile.android .
+     docker create --name orbital-android-test orbital-android-test
+     docker cp orbital-android-test:/app/release "$T/release"
+     ```
+     Check `$T/release/Orbital-0.0.1.apk` with `aapt2 dump badging` and `apksigner verify --print-certs` (expect `CN=test`), and that `$T/release/ota` exists. Then clean up: `docker rm orbital-android-test`, `docker rmi orbital-android-test`, `rm -rf "$T"`.
 8. Optional heavy checks: screenshot Playwright suite and `make build-electron-linux` when Electron/venmic/dbus changed.
 
 ## Guardrails

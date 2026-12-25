@@ -12,7 +12,7 @@ The release APK is built in CI by `docker/Dockerfile.android` (job in
 
 ## 1. Create the keystore (once)
 
-Needs a JDK (`keytool`; e.g. `/usr/lib/jvm/java-21-openjdk/bin/keytool`):
+Needs a JDK (`keytool`; e.g. `/usr/lib/jvm/java-25-openjdk/bin/keytool`):
 
 ```sh
 keytool -genkeypair -v \

@@ -503,8 +503,8 @@ build-electron-all:
 # Requires a JDK and the Android SDK (ANDROID_HOME) for the Gradle step.
 ANDROID_BACKEND_URL ?= https://orb.encamy.com
 # Gradle support lags behind new JDK releases, so the Android build uses its own
-# JDK 21 (same as CI, docker/Dockerfile.android) instead of the system default.
-ANDROID_JAVA_HOME ?= /usr/lib/jvm/java-21-openjdk
+# JDK 25 (same as CI, docker/Dockerfile.android) instead of the system default.
+ANDROID_JAVA_HOME ?= /usr/lib/jvm/java-25-openjdk
 
 build-android-web:
 	@echo "Building Android web bundle against $(ANDROID_BACKEND_URL) (version $(VERSION))..."
@@ -513,7 +513,7 @@ build-android-web:
 
 check-android-jdk:
 	@if [ ! -x "$(ANDROID_JAVA_HOME)/bin/java" ]; then \
-		echo "JDK 21 not found at $(ANDROID_JAVA_HOME). Install it (Arch: pacman -S jdk21-openjdk) or pass ANDROID_JAVA_HOME=<path>."; \
+		echo "JDK 25 not found at $(ANDROID_JAVA_HOME). Install it (Arch: pacman -S jdk25-openjdk) or pass ANDROID_JAVA_HOME=<path>."; \
 		exit 1; \
 	fi
 
