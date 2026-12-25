@@ -101,6 +101,7 @@ function toUserSession(response: AuthResponse): UserSession {
     role: response.user.role || "user",
     email: response.user.email,
     avatarUrl: response.user.avatar_url,
+    emailVerified: response.user.email_verified,
   }
 }
 

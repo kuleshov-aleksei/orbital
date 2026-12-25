@@ -68,6 +68,9 @@ type collabSession struct {
 	recent []collabUpdate
 	// contributors sent updates since the last commit, in order.
 	contributors []string
+	// text is the stored text after the last commit; botText is the one bots
+	// know. They hear about a session's edits once, when it ends.
+	text, botText string
 }
 
 func (s *collabSession) logBytes() int {
@@ -188,6 +191,7 @@ func (c *Client) handleTextCollabJoin(data interface{}) {
 	if s == nil {
 		s = &collabSession{
 			id: newCollabSessionID(), messageID: msg.ID, roomID: msg.RoomID, content: msg.Content,
+			text: msg.Content, botText: msg.Content,
 			participants: map[*Client]string{}, states: map[string]collabUpdate{},
 		}
 		h.collab.sessions[msg.ID] = s
@@ -298,6 +302,7 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 		c.sendNotSeeded(req.MessageID)
 		return
 	}
+	session := s
 	contributors := append([]string{}, s.contributors...)
 	h.collab.mu.Unlock()
 
@@ -311,6 +316,8 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 	}
 
 	h.collab.mu.Lock()
+	session.text = msg.Content
+	ended := h.collab.sessions[req.MessageID] != session
 	if s := h.collab.sessions[req.MessageID]; s != nil {
 		// Only those credited are cleared: updates that raced the commit
 		// keep their author for the next one.
@@ -345,6 +352,10 @@ func (c *Client) handleTextCollabCommit(data interface{}) {
 		h.sendCollab(c, "text_collab_committed", map[string]any{"message_id": req.MessageID})
 	}
 	h.collab.mu.Unlock()
+	if ended {
+		// Everyone left while the text was being stored.
+		defer h.tellBotsCollabEdited(session)
+	}
 	if !changed {
 		return // same text saved by someone else already
 	}
@@ -362,33 +373,63 @@ func (c *Client) handleTextCollabLeave(data interface{}) {
 	}
 	h := c.hub
 	h.collab.mu.Lock()
-	defer h.collab.mu.Unlock()
-	if s := h.collab.sessions[req.MessageID]; s != nil {
-		h.leaveCollabLocked(s, c)
+	s := h.collab.sessions[req.MessageID]
+	ended := s != nil && h.leaveCollabLocked(s, c)
+	h.collab.mu.Unlock()
+	if ended {
+		h.tellBotsCollabEdited(s)
 	}
 }
 
 // leaveCollabAll drops a closed socket from every session.
 func (h *Hub) leaveCollabAll(c *Client) {
+	var ended []*collabSession
 	h.collab.mu.Lock()
-	defer h.collab.mu.Unlock()
 	for _, s := range h.collab.sessions {
-		if _, ok := s.participants[c]; ok {
-			h.leaveCollabLocked(s, c)
+		if h.leaveCollabLocked(s, c) {
+			ended = append(ended, s)
 		}
+	}
+	h.collab.mu.Unlock()
+	for _, s := range ended {
+		h.tellBotsCollabEdited(s)
 	}
 }
 
-func (h *Hub) leaveCollabLocked(s *collabSession, c *Client) {
-	if _, ok := s.participants[c]; !ok {
+// tellBotsCollabEdited sends bots the text a finished session left, unless
+// it is the one they know. A deleted post was already reported as deleted.
+// Must not be called with collab.mu held.
+func (h *Hub) tellBotsCollabEdited(s *collabSession) {
+	h.collab.mu.Lock()
+	edited := s.text != s.botText
+	s.botText = s.text
+	h.collab.mu.Unlock()
+	tc, ev := h.textChatService(), h.botEventSink()
+	if !edited || tc == nil || ev == nil {
 		return
+	}
+	msg, err := tc.Store.Get(context.Background(), s.messageID)
+	if err != nil {
+		if !errors.Is(err, chatstore.ErrNotFound) {
+			log.Printf("[TextChat] Failed to tell bots about the live edit of %s: %v", s.messageID, err)
+		}
+		return
+	}
+	ev.MessageUpdated(msg)
+}
+
+// leaveCollabLocked removes a participant and reports whether that ended
+// the session; the caller then calls tellBotsCollabEdited without the lock.
+func (h *Hub) leaveCollabLocked(s *collabSession, c *Client) bool {
+	if _, ok := s.participants[c]; !ok {
+		return false
 	}
 	userID := s.participants[c]
 	delete(s.participants, c)
 	if len(s.participants) == 0 {
 		// The next join seeds again from the stored text.
 		delete(h.collab.sessions, s.messageID)
-		return
+		return true
 	}
 	if s.seeder == c && !s.seeded {
 		// The seeder left before seeding: hand it to someone still waiting.
@@ -412,6 +453,7 @@ func (h *Hub) leaveCollabLocked(s *collabSession, c *Client) {
 		}
 	}
 	h.broadcastParticipantsLocked(s)
+	return false
 }
 
 func (s *collabSession) hasUser(userID string) bool {
@@ -433,9 +475,9 @@ func newCollabSessionID() string {
 // community post).
 func (h *Hub) closeCollab(messageID, reason string) {
 	h.collab.mu.Lock()
-	defer h.collab.mu.Unlock()
 	s := h.collab.sessions[messageID]
 	if s == nil {
+		h.collab.mu.Unlock()
 		return
 	}
 	data := collabClosedMessage(messageID, reason)
@@ -443,6 +485,8 @@ func (h *Hub) closeCollab(messageID, reason string) {
 		h.trySend(p, data)
 	}
 	delete(h.collab.sessions, messageID)
+	h.collab.mu.Unlock()
+	h.tellBotsCollabEdited(s)
 }
 
 // revalidateCollab removes participants of one session (or of all, with
@@ -475,15 +519,19 @@ func (h *Hub) revalidateCollab(messageID string) {
 			continue
 		}
 		h.collab.mu.Lock()
-		if s := h.collab.sessions[id]; s != nil {
+		s, ended := h.collab.sessions[id], false
+		if s != nil {
 			for p := range s.participants {
 				// canEditCommunity takes no hub locks besides permissions.
 				if !h.canEditCommunity(p, msg) {
 					h.trySend(p, collabClosedMessage(id, "access_revoked"))
-					h.leaveCollabLocked(s, p)
+					ended = h.leaveCollabLocked(s, p) || ended
 				}
 			}
 		}
 		h.collab.mu.Unlock()
+		if ended {
+			h.tellBotsCollabEdited(s)
+		}
 	}
 }

@@ -327,6 +327,13 @@ export function useWebSocketHandlers() {
     wsService.onGlobal("category_order_updated", onCategoryOrderUpdated)
     onCleanup(() => wsService.offGlobal("category_order_updated", onCategoryOrderUpdated))
 
+    const onRoomOrderUpdated: MessageCallback = (message) => {
+      const data = message.data as { orders: Record<string, number> }
+      roomStore.reorderRooms(data.orders)
+    }
+    wsService.onGlobal("room_order_updated", onRoomOrderUpdated)
+    onCleanup(() => wsService.offGlobal("room_order_updated", onRoomOrderUpdated))
+
     const onRoomUpdated: MessageCallback = (message) => {
       const data = message.data as {
         room_id: string

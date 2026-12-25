@@ -166,6 +166,7 @@ async function pollOnce() {
       role: opened.user.role || "user",
       email: opened.user.email,
       avatarUrl: opened.user.avatar_url,
+      emailVerified: opened.user.email_verified,
     }
     phase.value = "done"
     userStore.handleOAuthCallback(opened.token, sessionUser, opened.expires_at)

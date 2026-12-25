@@ -453,6 +453,7 @@ export const useUserStore = defineStore("user", () => {
         email: response.user.email,
         avatarUrl: response.user.avatar_url,
         acceptedTermsAt: response.user.accepted_terms_at,
+        emailVerified: response.user.email_verified,
       }
       sessionExpired.value = false
       setUser(user, response.token, response.expires_at)

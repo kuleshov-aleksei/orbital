@@ -15,6 +15,7 @@ vi.mock("@/services/api", async (importOriginal) => {
       ...actual.apiService,
       getCurrentUser: vi.fn(),
       logout: vi.fn(),
+      register: vi.fn(),
     },
   }
 })
@@ -156,6 +157,27 @@ describe("applyAvatarUrl", () => {
     user.applyAvatarUrl("")
     expect(user.avatarUrl).toBeUndefined()
     expect(localStorage.getItem("orbital_user_avatar")).toBeNull()
+  })
+})
+
+describe("register", () => {
+  it("knows the new account's email is not confirmed yet", async () => {
+    vi.mocked(apiService.register).mockResolvedValue({
+      token: "token-1",
+      expires_at: "2030-01-01T00:00:00.000Z",
+      user: {
+        id: "qkUrdzLDoqslx8EEy2cM7Q==",
+        nickname: "Nova",
+        email: "nova@example.com",
+        role: "user",
+        email_verified: false,
+      },
+    } as unknown as Awaited<ReturnType<typeof apiService.register>>)
+    const user = useUserStore()
+
+    await user.register("nova@example.com", "Nova", "secret-password", true)
+
+    expect(user.needsEmailVerification).toBe(true)
   })
 })
 

@@ -811,6 +811,7 @@ let sending = false
 /** community: send as a community post (the mobile Send long-press menu). */
 async function send(opts: { community?: boolean } = {}) {
   if (sending || editTarget.value) return
+  const roomId = props.roomId
   const text = draft.value.trim()
   sending = true
   try {
@@ -818,6 +819,8 @@ async function send(opts: { community?: boolean } = {}) {
   } finally {
     sending = false
   }
+  // Switched channel meanwhile: the text stays as that channel's draft.
+  if (props.roomId !== roomId) return
   const content = encode(text)
   if (!props.canSend) return
   const botCommand = draftBotCommand(text, botCommandsStore.forRoom(props.roomId))

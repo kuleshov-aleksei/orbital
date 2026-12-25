@@ -60,7 +60,7 @@ Any other close (`4000` unknown error, `4005` another connection took over, `400
 | Intent | Events (`t`) | Payload (`schemas.json#/$defs/...`) |
 |---|---|---|
 | `pings` | `message_create` | `MessageCreate`: a `Message` plus `ping_reason`: `mention`, `role`, `reply` or `dm` |
-| `pings` | `message_update`, `message_delete` | `Message`; `MessageDelete {id, room_id}`. Only for messages that pinged the bot on this connection, or that it wrote |
+| `pings` | `message_update`, `message_delete` | `Message`; `MessageDelete {id, room_id}`. Only for messages that pinged the bot on this connection, or that it wrote. A post people edit together sends one `message_update`, when the last editor leaves |
 | `interactions` | `interaction_create` | `Interaction`: a slash command, a button click or a form submit |
 | `voice_states` | `voice_state_update` | `VoiceStateUpdate {user_id, room_id, prev_room_id}`: a join (`room_id` set) or a leave (`room_id` null). A move arrives as a leave then a join |
 | `members` | `member_add`, `member_update`, `member_remove` | `Member {user, role_ids}`; `MemberRemove {user_id}` (the account was deleted). Also allows `GET /members` |
