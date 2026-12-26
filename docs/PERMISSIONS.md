@@ -21,7 +21,7 @@ The **superadmin** runs the instance. It is not a user but a key, used at `/supe
 - It can create, edit and assign every role. On a new server nobody else can, so this is how the first Moderator is appointed.
 - It has no place in rooms: it can't join calls, read channels or direct messages, or change room permissions.
 
-Upgrading from a version with a server owner: the owner's account becomes an ordinary user with the Moderator role, the old **Admin** role is renamed to **Moderator** (unless you had renamed it) and gains Manage Roles and Manage Themes, and the **Owner** role disappears.
+Upgrading from a version with a server owner: the owner's account becomes an ordinary user with the Moderator role, the old **Admin** role is renamed to **Moderator** (unless you had renamed it) and gains Manage Roles, Manage Themes and Manage Webhooks, and the **Owner** role disappears.
 
 ## Permissions
 

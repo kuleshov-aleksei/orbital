@@ -39,7 +39,7 @@ frontend").
 - Kept: everything in `localStorage` / IndexedDB, including saved theme drafts
   and the active theme (`orbital_theme_v2`). The Electron OTA keeps the
   `orbital://app` origin, so storage carries over between bundles.
-- Lost: in-memory state. That covers the call (left via the `unload` cleanup
+- Lost: in-memory state. That covers the call (left via the `pagehide` handler
   in `App.vue`), the theme editor's working copy and live preview, open
   dialogs, and a custom-CSS theme still waiting for "Keep" (it reverts by
   design, `stores/theme.ts` `activate()`).
