@@ -1,5 +1,8 @@
 # Backend Dockerfile
-FROM golang:1.27-alpine AS builder
+# Same Alpine as the runtime stage below, so the binary runs on the libvips it was
+# built against. Alpine 3.25 has libvips 8.19 without vips7compat.h, which bimg
+# v1.1.9 needs: move both stages together, once bimg builds there.
+FROM golang:1.27-alpine3.24 AS builder
 
 # Install build dependencies for libvips, libopus (soundboard encoding) and CGO
 RUN apk add --no-cache \
