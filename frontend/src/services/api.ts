@@ -353,7 +353,7 @@ export interface GIFSearchConfig {
   rating: string
 }
 
-/** GET /api/admin/attachments/extraction: the image content queue. */
+/** GET /api/superadmin/attachments/extraction: the image content queue. */
 export interface ExtractionStatus {
   enabled: boolean
   models: string

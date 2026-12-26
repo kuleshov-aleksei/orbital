@@ -201,7 +201,7 @@
         <input
           ref="fileInput"
           type="file"
-          accept="image/png,image/jpeg,image/gif,image/webp"
+          accept="image/png,image/jpeg"
           class="hidden"
           data-testid="webhook-picture"
           @change="onPicture" />
