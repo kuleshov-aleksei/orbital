@@ -75,11 +75,11 @@
       <span class="truncate flex-1">
         Replying to
         <span class="font-semibold" :style="permissionsStore.nameStyleOf(replyTarget.sender_id)">{{
-          nameOf(replyTarget.sender_id)
+          messageAuthorName(replyTarget, nameOf)
         }}</span>
       </span>
       <button
-        v-if="replyTarget.sender_id !== myUserId"
+        v-if="replyTarget.sender_id !== myUserId && !replyTarget.webhook"
         type="button"
         class="font-semibold px-1.5 rounded transition-colors"
         :class="textChatStore.replyPing ? 'text-theme-accent' : 'text-theme-text-muted'"
@@ -378,6 +378,7 @@
 </template>
 
 <script setup lang="ts">
+import { messageAuthorName } from "@/utils/messageAuthor"
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue"
 import {
   PhCheck,

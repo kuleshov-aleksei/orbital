@@ -263,3 +263,30 @@ func TestFetcherThroughProxy(t *testing.T) {
 		t.Fatal("direct loopback fetch must fail")
 	}
 }
+
+func TestScheduleImages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/a.png" {
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(pngBytes(40, 30))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<title>a page, not a picture</title>"))
+	}))
+	defer srv.Close()
+	urls := []string{srv.URL + "/a.png", srv.URL + "/page"}
+	got := make(chan map[string]chatstore.Embed, 1)
+	New(Options{Media: chatmedia.NewMemoryStore(), Fetcher: NewFetcher(true, nil)}).
+		ScheduleImages(urls, func(images map[string]chatstore.Embed) { got <- images })
+	select {
+	case images := <-got:
+		if len(images) != 1 || images[urls[0]].ImageID == "" || images[urls[0]].ImageWidth != 40 {
+			t.Fatalf("%+v", images)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no answer")
+	}
+	var off *Service
+	off.ScheduleImages(urls, func(map[string]chatstore.Embed) { t.Error("previews are off") })
+}

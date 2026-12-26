@@ -50,7 +50,11 @@ type RoomHandler struct {
 	mediaOrigins []string
 	// themeAssets: theme images can be uploaded (S3 configured).
 	themeAssets bool
+	webhooks    *service.WebhookService // nil without a database
 }
+
+// SetWebhooks removes a channel's webhooks when it is deleted.
+func (h *RoomHandler) SetWebhooks(webhooks *service.WebhookService) { h.webhooks = webhooks }
 
 // SetThemeAssets reports in /api/config whether theme images work.
 func (h *RoomHandler) SetThemeAssets(enabled bool) { h.themeAssets = enabled }
@@ -602,6 +606,11 @@ func (h *RoomHandler) deleteRoom(ctx context.Context, room *models.Room) error {
 		return err
 	}
 	h.permissions.ForgetTarget(models.OverwriteTargetRoom, roomID)
+	if h.webhooks != nil {
+		if err := h.webhooks.DeleteRoom(roomID); err != nil {
+			log.Printf("Failed to delete webhooks of %s: %v", roomID, err)
+		}
+	}
 	if room.HasChat() && h.textChat != nil {
 		if err := h.textChat.Store.DeleteRoom(ctx, roomID); err != nil {
 			log.Printf("Failed to delete messages of text channel %s: %v", roomID, err)

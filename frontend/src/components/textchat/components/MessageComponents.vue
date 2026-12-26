@@ -49,6 +49,8 @@
         :pending="ctx.pending"
         data-testid="bot-media-gallery" />
 
+      <ComponentImage v-else-if="c.type === 'image'" :image="c" />
+
       <p v-else class="text-xs italic text-theme-text-muted" data-testid="bot-component-unknown">
         This message needs a newer version of the app.
       </p>
@@ -59,6 +61,7 @@
 <script setup lang="ts">
 import { PhArrowSquareOut } from "@phosphor-icons/vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
+import ComponentImage from "./ComponentImage.vue"
 import MessageContent from "../MessageContent.vue"
 import MessageAttachments from "../attachments/MessageAttachments.vue"
 import { useBotInteractionsStore } from "@/stores/botInteractions"

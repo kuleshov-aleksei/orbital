@@ -191,9 +191,13 @@ func (c *chatCounter) add(m chatstore.StatsMessage) {
 	if !c.countRoom(m.RoomID) {
 		return
 	}
-	sender := c.user(m.SenderID)
+	// A webhook is nobody's: only the reactions to its messages count.
+	sender := &Chat{}
+	if !chatstore.IsWebhookSender(m.SenderID) {
+		sender = c.user(m.SenderID)
+		c.slots[m.SenderID][m.CreatedAtTS/1000/slotSeconds]++
+	}
 	sender.Messages++
-	c.slots[m.SenderID][m.CreatedAtTS/1000/slotSeconds]++
 	if m.GIF != nil {
 		sender.GIFs++
 	}

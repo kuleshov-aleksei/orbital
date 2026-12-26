@@ -87,26 +87,29 @@
           <EmojiText :text="channelName(hit.message.room_id)" class="truncate" />
         </div>
         <div class="flex items-center gap-2 mb-1">
-          <UserAvatar :user-id="hit.message.sender_id" :size="20" :show-status="false" />
+          <UserAvatar v-bind="authorAvatar(hit.message)" :size="20" :show-status="false" />
           <span
             class="text-sm font-semibold truncate"
             :style="permissionsStore.nameStyleOf(hit.message.sender_id)"
-            >{{ nameOf(hit.message.sender_id) }}</span
+            >{{ messageAuthorName(hit.message, nameOf) }}</span
           >
+          <WebhookBadge v-if="hit.message.webhook" />
           <span
             class="text-[11px] text-theme-text-muted"
             :title="formatFullTime(hit.message.created_at_ts)"
             >{{ formatMessageTime(hit.message.created_at_ts) }}</span
           >
         </div>
-        <div v-if="hit.snippet || hit.message.content" class="text-sm max-h-32 overflow-hidden">
+        <div
+          v-if="hit.snippet || messageText(hit.message)"
+          class="text-sm max-h-32 overflow-hidden">
           <MessageContent v-if="hit.snippet" :content="hit.snippet" highlight />
-          <MessageContent v-else :content="hit.message.content" />
+          <MessageContent v-else :content="messageText(hit.message)" />
         </div>
         <div
           v-if="mediaOf(hit.message).length"
           class="flex gap-1.5"
-          :class="{ 'mt-2': hit.snippet || hit.message.content }">
+          :class="{ 'mt-2': hit.snippet || messageText(hit.message) }">
           <FileThumb
             v-for="(att, i) in mediaOf(hit.message).slice(0, MAX_THUMBS)"
             :key="att.id"
@@ -137,6 +140,8 @@
 </template>
 
 <script setup lang="ts">
+import WebhookBadge from "@/components/badges/WebhookBadge.vue"
+import { authorAvatar, messageAuthorName, messageText } from "@/utils/messageAuthor"
 import { PhSpinner, PhX } from "@phosphor-icons/vue"
 import TextChannelIcon from "@/components/textchat/TextChannelIcon.vue"
 import EmojiText from "@/components/common/EmojiText.vue"

@@ -212,6 +212,7 @@
 </template>
 
 <script setup lang="ts">
+import { messageText } from "@/utils/messageAuthor"
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue"
 import { PhArrowDown, PhPushPin, PhSpinner } from "@phosphor-icons/vue"
 import TextChannelIcon from "@/components/textchat/TextChannelIcon.vue"
@@ -630,7 +631,7 @@ function withActionsMessage(fn: (m: TextMessage) => void) {
 }
 
 function copyMessage(m: TextMessage) {
-  void navigator.clipboard?.writeText(emojiTextToPlain(m.content))
+  void navigator.clipboard?.writeText(emojiTextToPlain(messageText(m)))
 }
 
 // --- Delete ----------------------------------------------------------------

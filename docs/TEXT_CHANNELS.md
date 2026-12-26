@@ -15,6 +15,16 @@ The chat inside a voice call is a different feature: it is temporary and is not 
 - **Pins**: up to 50 per channel, listed in the pin panel in the channel header. Pinning needs the *Manage Messages* permission.
 - **Editing and deleting**: press ↑ in an empty composer to edit your last message. Deleting asks for confirmation; Shift+click skips it. A deleted message disappears for everyone, and its attachments are removed.
 
+## Webhooks
+
+A webhook is a secret address that lets an outside service (a build server, Grafana, a script) post into one channel. Its messages carry a **WEBHOOK** badge, because the sender picks the name.
+
+- Create one from the channel's context menu, **Webhooks** (needs the *Manage Webhooks* permission). Copy the URL right away: it is shown once. If you lose it or it leaks, use **Reset URL**.
+- Post with `curl -H 'Content-Type: application/json' -d '{"content": "Hello"}' '<url>'`. Tools with a "Discord webhook" option work with the same URL.
+- A webhook can't notify anyone until you turn on **Allow mentions** for it.
+
+Every field and limit: [specs/WEBHOOKS.md](specs/WEBHOOKS.md).
+
 ## Unread messages and notifications
 
 - A channel opens at the first message you haven't read, below a "New messages" divider. Esc marks the channel as read.

@@ -324,6 +324,8 @@ var eraseStatements = []string{
 	`DELETE FROM bot_commands WHERE bot_id = ?`,
 	`DELETE FROM bot_ownership_transfers WHERE bot_id = ?`,
 	`DELETE FROM bot_ownership_transfers WHERE to_id = ?`,
+	// Webhooks belong to their channel and outlive whoever made them.
+	`UPDATE webhooks SET created_by = NULL WHERE created_by = ?`,
 }
 
 // Erase turns the user into an anonymous tombstone: the row and its id stay

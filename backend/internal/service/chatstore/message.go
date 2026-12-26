@@ -121,6 +121,8 @@ type Message struct {
 	Interaction *Interaction `json:"interaction,omitempty"`
 	// Components are a bot's layout, buttons and media galleries.
 	Components []Component `json:"components,omitempty"`
+	// Webhook is set on a message a webhook posted.
+	Webhook *Webhook `json:"webhook,omitempty"`
 }
 
 // Interaction names the slash command a bot message answers and who ran
@@ -175,6 +177,7 @@ type PublicMessage struct {
 	EditorRoleIDs []string     `json:"editor_role_ids"`
 	Interaction   *Interaction `json:"interaction,omitempty"`
 	Components    []Component  `json:"components,omitempty"`
+	Webhook       *Webhook     `json:"webhook,omitempty"`
 }
 
 // Public converts a stored message to its client representation for no
@@ -201,6 +204,7 @@ func (m *Message) PublicFor(viewerID string) PublicMessage {
 		EditorRoleIDs: append([]string{}, m.EditorRoleIDs...),
 		Interaction:   m.Interaction.clone(),
 		Components:    cloneComponents(m.Components),
+		Webhook:       m.Webhook.clone(),
 	}
 }
 
@@ -241,6 +245,7 @@ func (m *Message) clone() *Message {
 	c.EditorRoleIDs = append([]string(nil), m.EditorRoleIDs...)
 	c.Interaction = m.Interaction.clone()
 	c.Components = cloneComponents(m.Components)
+	c.Webhook = m.Webhook.clone()
 	c.normalize()
 	return &c
 }

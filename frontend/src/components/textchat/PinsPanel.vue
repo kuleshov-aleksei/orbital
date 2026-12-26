@@ -28,12 +28,13 @@
         class="group relative rounded-lg border border-theme-border bg-theme-bg-primary p-3 hover:border-theme-accent/60 transition-colors"
         data-testid="pinned-message">
         <div class="flex items-center gap-2 mb-1">
-          <UserAvatar :user-id="m.sender_id" :size="20" :show-status="false" />
+          <UserAvatar v-bind="authorAvatar(m)" :size="20" :show-status="false" />
           <span
             class="text-sm font-semibold truncate"
             :style="permissionsStore.nameStyleOf(m.sender_id)"
-            >{{ nameOf(m.sender_id) }}</span
+            >{{ messageAuthorName(m, nameOf) }}</span
           >
+          <WebhookBadge v-if="m.webhook" />
           <span
             class="text-[11px] text-theme-text-muted"
             :title="formatFullTime(m.created_at_ts)"
@@ -42,8 +43,8 @@
         </div>
         <div class="text-sm max-h-40 overflow-hidden">
           <MessageContent
-            v-if="m.content || m.edited_at_ts"
-            :content="m.content"
+            v-if="messageText(m) || m.edited_at_ts"
+            :content="messageText(m)"
             :edited-at="m.edited_at_ts" />
           <p v-if="m.poll" class="flex items-center gap-1.5 text-theme-text-secondary">
             <PhChartBarHorizontal class="w-4 h-4 flex-shrink-0" weight="bold" />
@@ -73,6 +74,8 @@
 </template>
 
 <script setup lang="ts">
+import WebhookBadge from "@/components/badges/WebhookBadge.vue"
+import { authorAvatar, messageAuthorName, messageText } from "@/utils/messageAuthor"
 import { PhChartBarHorizontal, PhPushPin, PhSpinner, PhX } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import MessageContent from "./MessageContent.vue"

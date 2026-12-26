@@ -97,7 +97,7 @@
               <template v-else><PhPushPin class="w-5 h-5" /> Pin</template>
             </button>
             <button
-              v-if="message.content"
+              v-if="messageText(message)"
               type="button"
               role="menuitem"
               :class="row"
@@ -123,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+import { messageText } from "@/utils/messageAuthor"
 import { computed, nextTick, useTemplateRef, watch } from "vue"
 import {
   PhAlarm,

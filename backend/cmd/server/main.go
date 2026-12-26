@@ -752,6 +752,13 @@ func main() {
 		}
 	}
 
+	// Webhooks: managed per channel, posted to with a secret URL (docs/specs/WEBHOOKS.md).
+	if textChat != nil && appDB != nil {
+		webhookService := service.NewWebhookService(repository.NewWebhookRepository(appDB), avatarService)
+		roomHandler.SetWebhooks(webhookService)
+		handlers.NewWebhookHandler(webhookService, textChat.Actions, roomService, permissionService).Routes(r, auth)
+	}
+
 	// Category routes
 	r.Handle("/api/categories", auth(http.HandlerFunc(categoryHandler.GetCategories))).Methods("GET")
 	r.Handle("/api/categories", requirePerm(permissions.ManageRooms, categoryHandler.CreateCategory)).Methods("POST")
@@ -1084,7 +1091,7 @@ func requestLoggingMiddleware(next http.Handler) http.Handler {
 		start := time.Now()
 		next.ServeHTTP(w, r)
 		duration := time.Since(start)
-		log.Printf("[%s] %s %s - %v", r.Method, r.URL.Path, r.RemoteAddr, duration)
+		log.Printf("[%s] %s %s - %v", r.Method, handlers.LoggablePath(r), r.RemoteAddr, duration)
 	})
 }
 

@@ -87,6 +87,9 @@ func MessageFor(msg *chatstore.Message, viewerID string, lookup func(string) *mo
 		MentionRoleIDs: nonNil(pub.MentionRoleIDs), Attachments: []Attachment{},
 		Reactions: []Reaction{}, Pinned: pub.Pinned,
 	}
+	if w := pub.Webhook; w != nil {
+		out.Author = User{ID: pub.SenderID, Name: w.Name, AvatarURL: w.AvatarURL}
+	}
 	if i := pub.Interaction; i != nil {
 		out.Interaction = &MessageInteraction{Command: i.Command, UserID: i.UserID}
 	}

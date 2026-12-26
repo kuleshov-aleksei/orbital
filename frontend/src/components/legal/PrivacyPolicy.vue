@@ -92,6 +92,13 @@
         token.
       </li>
       <li>
+        <strong>Webhooks you make.</strong> A webhook lets an outside service post into a text
+        channel. We store its name, picture, that you made it and when it was last used. Its secret
+        address is stored only in a form that can't be turned back into the address. When a message
+        it posts links pictures from other websites, our server downloads copies, so viewers never
+        contact those sites.
+      </li>
+      <li>
         <strong>Themes you share.</strong> Themes you submit to the gallery, the images you upload
         for them, and copies of any images from other websites that a theme uses (our server
         downloads them when you submit, so viewers never contact those sites). Themes you only keep
@@ -242,6 +249,12 @@
         <strong>Bots:</strong> until their owner deletes them or their own account. Their messages
         stay, like a deleted member's. What a bot received is kept by its operator under the bot's
         own privacy policy.
+      </li>
+      <li>
+        <strong>Webhooks:</strong> until someone who manages the channel's webhooks deletes them, or
+        the channel is deleted. If you delete your account, the webhook stays, but no longer says
+        who made it. Messages a webhook posted stay, with the name and picture they were posted
+        under.
       </li>
       <li>
         <strong>Blocked members:</strong> until you unblock them or either account is deleted.

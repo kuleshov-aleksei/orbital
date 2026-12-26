@@ -1,3 +1,4 @@
+import type { Webhook, WebhookWithToken } from "@/types/webhooks"
 import type { AvailableBotCommand, Bot, BotInput, BotProfile, BotWithToken } from "@/types/bots"
 import {
   Room,
@@ -1432,6 +1433,53 @@ export const apiService = {
       `/${prefix}/${targetId}/overwrites/${subjectType}/${subjectId}`,
       { method: "DELETE" },
     )
+  },
+
+  // Webhooks of a text channel (docs/specs/WEBHOOKS.md).
+  async getWebhooks(roomId: string): Promise<Webhook[]> {
+    return apiRequest<Webhook[]>(`/rooms/${encodeURIComponent(roomId)}/webhooks`)
+  },
+
+  async createWebhook(roomId: string, name: string): Promise<WebhookWithToken> {
+    return apiRequest<WebhookWithToken>(`/rooms/${encodeURIComponent(roomId)}/webhooks`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    })
+  },
+
+  async updateWebhook(
+    roomId: string,
+    id: string,
+    changes: { name?: string; allowMentions?: boolean },
+  ): Promise<Webhook> {
+    return apiRequest<Webhook>(`/rooms/${encodeURIComponent(roomId)}/webhooks/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name: changes.name, allow_mentions: changes.allowMentions }),
+    })
+  },
+
+  async resetWebhookToken(roomId: string, id: string): Promise<WebhookWithToken> {
+    return apiRequest<WebhookWithToken>(
+      `/rooms/${encodeURIComponent(roomId)}/webhooks/${id}/token`,
+      { method: "POST" },
+    )
+  },
+
+  /** Null removes the picture. */
+  async setWebhookAvatar(roomId: string, id: string, file: Blob | null): Promise<Webhook> {
+    let body: FormData | undefined
+    if (file) {
+      body = new FormData()
+      body.append("avatar", file)
+    }
+    return apiRequest<Webhook>(`/rooms/${encodeURIComponent(roomId)}/webhooks/${id}/avatar`, {
+      method: "PUT",
+      body,
+    })
+  },
+
+  async deleteWebhook(roomId: string, id: string): Promise<void> {
+    await apiRequest(`/rooms/${encodeURIComponent(roomId)}/webhooks/${id}`, { method: "DELETE" })
   },
 
   async setRoomPermissionsSynced(

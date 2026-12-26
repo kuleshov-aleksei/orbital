@@ -12,7 +12,7 @@
         </p>
         <div
           class="mb-4 p-3 rounded-lg bg-theme-bg-tertiary border border-theme-border max-h-40 overflow-hidden">
-          <MessageContent :content="message.content" />
+          <MessageContent :content="messageText(message)" />
         </div>
         <p class="text-xs text-theme-text-muted mb-4">
           Tip: hold Shift when clicking delete to skip this confirmation.
@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import { messageText } from "@/utils/messageAuthor"
 import { onMounted, useTemplateRef } from "vue"
 import MessageContent from "./MessageContent.vue"
 import type { TextMessage } from "@/types/textChat"

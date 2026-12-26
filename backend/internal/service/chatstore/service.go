@@ -234,6 +234,11 @@ type CreateInput struct {
 	// Components (bots only) are checked here, against the attachments; a
 	// message with components needs a plain-text content as the fallback.
 	Components []Component
+	// Webhook marks a webhook's message; SenderID is then set from it.
+	// Content may be empty with components.
+	Webhook *Webhook
+	// NoMentions leaves mention tokens without effect: nobody is pinged.
+	NoMentions bool
 }
 
 // Create stores a message and returns it once Meilisearch accepted the write.
@@ -255,11 +260,15 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 	if len(in.Components) > 0 && (in.Poll != nil || in.Command != nil || in.Community || in.GIF != nil) {
 		return nil, invalid("polls, GIFs, commands and community posts can't have components")
 	}
-	components, err := NormalizeComponents(in.Components, attachmentIDs(in.Attachments))
+	if in.Webhook != nil {
+		in.SenderID = in.Webhook.SenderID()
+	}
+	components, err := normalizeComponents(in.Components, attachmentIDs(in.Attachments), in.Webhook != nil)
 	if err != nil {
 		return nil, err
 	}
-	allowEmpty := len(components) == 0 && (len(in.Attachments) > 0 || in.GIF != nil || in.Poll != nil)
+	allowEmpty := len(components) == 0 && (len(in.Attachments) > 0 || in.GIF != nil || in.Poll != nil) ||
+		in.Webhook != nil && len(components) > 0
 	content, err := normalizeContent(in.Content, allowEmpty, in.Community)
 	if err != nil {
 		return nil, err
@@ -276,11 +285,14 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 		}
 		id := parent.ID
 		replyTo = &id
-		if in.ReplyPing && parent.SenderID != in.SenderID {
+		if in.ReplyPing && parent.SenderID != in.SenderID && parent.Webhook == nil {
 			replyPing = append(replyPing, parent.SenderID)
 		}
 	}
-	mentionUsers, mentionRoles := s.mentionsFor(in.RoomID, content, replyPing)
+	var mentionUsers, mentionRoles []string
+	if !in.NoMentions {
+		mentionUsers, mentionRoles = s.mentionsFor(in.RoomID, content, replyPing)
+	}
 
 	// Serialize creates so seq order equals enqueue order.
 	s.createMu.Lock()
@@ -308,6 +320,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Message, error) 
 		Community:      in.Community,
 		Interaction:    in.Interaction.clone(),
 		Components:     components,
+		Webhook:        in.Webhook.clone(),
 	}
 	if msg.Poll != nil {
 		msg.ContentSearch = strings.TrimSpace(SearchText(content + "\n" + msg.Poll.searchText()))

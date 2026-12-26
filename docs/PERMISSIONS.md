@@ -6,7 +6,7 @@ Orbital uses a Discord-style permission system. It is enforced on the backend (R
 
 - **@everyone**: the base layer for every signed-in user, guests included.
 - **Guest**: a system role applied automatically to guest accounts, right above @everyone. By default it denies camera, screen share, uploading soundboard clips and attaching files.
-- **Moderator**: a ready-made custom role for people who look after the server: Manage Roles, Manage Rooms, Kick Members, Manage Messages, and the shared content (audio, soundboard, emojis, themes). It does not hold Administrator, so private rooms stay closed to it. Rename, edit or delete it like any custom role.
+- **Moderator**: a ready-made custom role for people who look after the server: Manage Roles, Manage Rooms, Kick Members, Manage Messages, Manage Webhooks, and the shared content (audio, soundboard, emojis, themes). It does not hold Administrator, so private rooms stay closed to it. Rename, edit or delete it like any custom role.
 - **Custom roles**: ordered by position, above Guest. Each role sets every permission to allow / inherit / deny. Roles apply from lowest to highest, so a higher role's allow or deny wins. You can only manage, assign or kick members below your highest role, and you can't grant permissions you don't have. A role's color can be used for its members' nicknames.
 
 No account is special: the first one to sign up is a member like the others.
@@ -51,6 +51,7 @@ Upgrading from a version with a server owner: the owner's account becomes an ord
 | Add Reactions | role + override | React to messages and vote in polls in text channels; independent of Send Messages, so read-only channels still allow it | ✓ |
 | Attach Files | role + override | Upload images, audio and video in text channels | ✓ (not guests) |
 | Manage Messages | role + override | Delete other members' messages and files, pin messages in text channels | |
+| Manage Webhooks | role + override | Create, edit and delete the webhooks that post into a text channel ([specs/WEBHOOKS.md](specs/WEBHOOKS.md)). Moderator has it by default | |
 | Kick Members | role + override | Disconnect lower-ranked members | |
 
 Speak, Video, Screen Share, Use Boombox and Use Soundboard are enforced through the LiveKit token: the SFU rejects media the user may not publish. Listen (bots) is enforced through the token's subscribe right.

@@ -79,6 +79,9 @@ const (
 	// ManageThemes allows reviewing themes submitted to the gallery
 	// (approve, deny) and taking published ones down. Role-level only.
 	ManageThemes Permission = 1 << 25
+	// ManageWebhooks allows creating, editing and deleting the webhooks of
+	// a text channel. Overwritable per room/category.
+	ManageWebhooks Permission = 1 << 26
 )
 
 // All is every defined permission.
@@ -87,7 +90,7 @@ const All = Administrator | ManageRoles | ManageRooms | ManageAudio |
 	ViewRoom | Connect | Speak | Video | Screenshare | SendMessages |
 	UseBoombox | KickMembers | MuteMembers | MoveMembers | UseSoundboard |
 	ManageMessages | AttachFiles | SendDirectMessages | AddReactions | SubmitThemes | ListenVoice |
-	ManageThemes
+	ManageThemes | ManageWebhooks
 
 // RoleOnly are permissions that cannot be set through overwrites.
 const RoleOnly = Administrator | ManageRoles | ManageAudio | UploadSounds | ManageSoundboard |
@@ -157,6 +160,7 @@ var Names = map[string]Permission{
 	"submit_themes":        SubmitThemes,
 	"listen_voice":         ListenVoice,
 	"manage_themes":        ManageThemes,
+	"manage_webhooks":      ManageWebhooks,
 }
 
 // Overwrite is an allow/deny pair for one subject on one room or category.

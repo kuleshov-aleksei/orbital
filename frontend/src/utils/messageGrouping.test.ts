@@ -42,6 +42,15 @@ describe("isCompact", () => {
     const answer = { ...msg("a", 1000), interaction: { command: "weather", user_id: "b" } }
     expect(isCompact(msg("a", 0), answer)).toBe(false)
   })
+  it("starts a new group when a webhook changes its name or picture", () => {
+    const hook = (name: string, avatar_url = "") => ({
+      ...msg("webhook:1", 0),
+      webhook: { name, avatar_url },
+    })
+    expect(isCompact(hook("CI"), hook("CI"))).toBe(true)
+    expect(isCompact(hook("CI"), hook("Deploy"))).toBe(false)
+    expect(isCompact(hook("CI"), hook("CI", "/api/avatars/x"))).toBe(false)
+  })
   it("breaks at local midnight", () => {
     const lateEvening = new Date(2026, 10, 10, 23, 59, 0).getTime() - base
     const afterMidnight = new Date(2026, 10, 11, 0, 1, 0).getTime() - base

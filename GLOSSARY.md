@@ -40,8 +40,12 @@ Something an **actor** does that creates, changes or removes a message, for exam
 _Avoid_: Operation, command
 
 **Actor**:
-The person or bot performing a **message action**.
+The person, bot or **webhook** performing a **message action**.
 _Avoid_: Sender (only who wrote the message), client
+
+**Webhook**:
+A secret address that lets an outside service post into one text channel. Not a user and not a bot.
+_Avoid_: Integration, hook
 
 ### Administration
 

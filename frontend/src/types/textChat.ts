@@ -51,6 +51,15 @@ export interface TextMessage {
   interaction?: TextMessageInteraction
   /** A bot's layout, buttons and media galleries. */
   components?: TextComponent[]
+  /** Posted by a webhook (docs/specs/WEBHOOKS.md): the author as it was
+   * then. sender_id is no user's. Show it through utils/messageAuthor. */
+  webhook?: TextMessageWebhook
+}
+
+export interface TextMessageWebhook {
+  id: string
+  name: string
+  avatar_url: string
 }
 
 /** One file of a media gallery: an attachment of the same message. */
@@ -79,6 +88,9 @@ export type TextComponent =
       disabled?: boolean
     }
   | { type: "media_gallery"; items: TextGalleryItem[] }
+  /** An outside picture (webhooks only). Without image_id we have no copy
+   * of it (yet): show the link, never load the URL. */
+  | { type: "image"; url: string; image_id?: string; width?: number; height?: number }
 
 /** A field of a bot's form. */
 export interface TextModalInput {

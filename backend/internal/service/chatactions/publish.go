@@ -172,9 +172,9 @@ func (a *Actions) dmOther(msg *chatstore.Message) string {
 // botPings lists the bots a new message pings, with the reason: a mention
 // in the text, a mention of the bot's own (managed) role, a reply with the
 // reply ping on, or any message in a DM with the bot. Never the sender,
-// never a system message, and only bots that can view the channel.
+// never for a system or webhook message, and only bots that can view the channel.
 func (a *Actions) botPings(msg *chatstore.Message) map[string]string {
-	if msg.SenderID == chatstore.SystemSenderID {
+	if msg.SenderID == chatstore.SystemSenderID || msg.Webhook != nil {
 		return nil
 	}
 	out := map[string]string{}

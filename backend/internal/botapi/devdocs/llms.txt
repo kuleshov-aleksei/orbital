@@ -183,6 +183,7 @@ Messages can carry `components` (a tree), always together with a plain-text `con
 - `container` (`children`, `accent_color` as `0xRRGGBB` integer), `row` (`children`: buttons), `text` (`content`, Markdown), `separator` (`spacing`: `small` / `large`, `divider`).
 - `button`: `style` `primary` / `secondary` / `success` / `danger` with a `custom_id` (a click sends an interaction), or `link` with a `url` (a public https URL); `label`, `emoji`, `disabled`.
 - `media_gallery`: `items: [{attachment_id, description?, spoiler?}]`, files uploaded for the same message (`upload_ids`).
+- `image` (received only, in messages of webhooks): `url`, the address of the original picture. Bots can't send it.
 - `text_input` (modals only): `custom_id`, `label`, `style` `short` / `paragraph`, `required`, `min_length`, `max_length`, `placeholder`, `value`.
 
 Limits: 40 components, nesting depth 3, 5 buttons per row, `custom_id` up to 100 characters, button labels up to 80, 10 gallery items. Put state you need on a click into the `custom_id` (for example `roll:20`); the bot gets it back.
@@ -247,6 +248,7 @@ Errors: `404 not_found` (no such room, or the bot can't view it), `400 invalid` 
 | 1 << 11 | `video` | | 1 << 23 | `submit_themes` |
 | | | | 1 << 24 | `listen_voice` |
 | | | | 1 << 25 | `manage_themes` |
+| | | | 1 << 26 | `manage_webhooks` |
 
 Treat unknown bits as permissions you don't need to understand.
 

@@ -68,11 +68,11 @@
           class="flex items-center gap-1.5 min-w-0 hover:text-theme-text-primary"
           data-testid="reply-quote"
           @click="$emit('jump-to-reply', replied.id)">
-          <UserAvatar :user-id="replied.sender_id" :size="16" :show-status="false" />
+          <UserAvatar v-bind="authorAvatar(replied)" :size="16" :show-status="false" />
           <span
             class="font-medium flex-shrink-0"
             :style="permissionsStore.nameStyleOf(replied.sender_id)"
-            >@{{ nameOf(replied.sender_id) }}</span
+            >@{{ authorName(replied) }}</span
           >
           <span class="truncate">{{ replyPreview }}</span>
         </button>
@@ -94,6 +94,11 @@
               weight="bold" />
             <PhAlarm v-else class="w-5 h-5" weight="fill" />
           </div>
+          <UserAvatar
+            v-else-if="!compact && message.webhook"
+            v-bind="authorAvatar(message)"
+            :size="40"
+            :show-status="false" />
           <button
             v-else-if="!compact"
             type="button"
@@ -114,10 +119,11 @@
         <div class="flex-1 min-w-0">
           <div v-if="!compact" class="flex items-baseline gap-2">
             <span
-              v-if="isSystem"
+              v-if="isSystem || message.webhook"
               class="font-semibold text-sm text-theme-text-primary truncate"
               :style="permissionsStore.nameStyleOf(message.sender_id)"
-              >{{ nameOf(message.sender_id) }}</span
+              data-testid="message-sender-plain"
+              >{{ authorName(message) }}</span
             >
             <button
               v-else
@@ -128,9 +134,10 @@
               @click.stop="userProfileStore.openFromEvent(message.sender_id, $event)">
               {{ nameOf(message.sender_id) }}
             </button>
-            <BotBadge v-if="!isSystem" class="self-center" :user-id="message.sender_id" />
+            <WebhookBadge v-if="message.webhook" class="self-center" />
+            <BotBadge v-else-if="!isSystem" class="self-center" :user-id="message.sender_id" />
             <UserBadges
-              v-if="!isSystem"
+              v-if="!isSystem && !message.webhook"
               class="self-center"
               :user-id="message.sender_id"
               :size="15"
@@ -435,6 +442,7 @@ import {
 } from "@phosphor-icons/vue"
 import UserAvatar from "@/components/UserAvatar.vue"
 import BotBadge from "@/components/badges/BotBadge.vue"
+import WebhookBadge from "@/components/badges/WebhookBadge.vue"
 import UserBadges from "@/components/badges/UserBadges.vue"
 import EmojiGlyph from "@/components/EmojiGlyph.vue"
 import MessageContent from "./MessageContent.vue"
@@ -472,6 +480,7 @@ import { markupToPlain, parseMessage } from "@/utils/messageMarkup"
 import type { MentionMap } from "@/utils/mentionText"
 import { buildEdit, editDraftFor } from "./editText"
 import { formatFullTime, formatMessageTime, formatShortTime } from "@/utils/messageGrouping"
+import { authorAvatar, messageAuthorName, messageText } from "@/utils/messageAuthor"
 import { SYSTEM_SENDER_ID, type TextMessage } from "@/types/textChat"
 import { canEditMessage } from "./community/canEdit"
 
@@ -704,6 +713,7 @@ const authorIds = computed(() => [props.message.sender_id, ...(props.message.co_
 function nameOf(userId: string): string {
   return usersStore.displayName(userId)
 }
+const authorName = (m: TextMessage) => messageAuthorName(m, nameOf)
 
 // Highlighted when it mentions you directly or through one of your roles.
 // Gallery theme links render as theme cards (services/theme/links.ts), not link previews.
@@ -729,7 +739,7 @@ function roleName(id: string): string | undefined {
 
 const replyPreview = computed(() => {
   if (!props.replied) return ""
-  const text = markupToPlain(parseMessage(props.replied.content), (kind, id) =>
+  const text = markupToPlain(parseMessage(messageText(props.replied)), (kind, id) =>
     kind === "user" ? nameOf(id) : (roleName(id) ?? "unknown-role"),
   ).slice(0, 200)
   if (text) return text
@@ -790,7 +800,7 @@ async function saveEdit() {
 }
 
 function copyText() {
-  void navigator.clipboard?.writeText(emojiTextToPlain(props.message.content))
+  void navigator.clipboard?.writeText(emojiTextToPlain(messageText(props.message)))
 }
 </script>
 

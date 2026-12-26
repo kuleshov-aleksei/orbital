@@ -475,6 +475,19 @@
         </div>
       </button>
 
+      <button
+        v-if="canManageContextWebhooks"
+        type="button"
+        data-testid="context-room-webhooks"
+        class="orb-menu-item w-full px-4 py-2 text-left text-sm text-theme-text-secondary hover:bg-theme-bg-hover hover:text-theme-text-primary transition-colors"
+        @click="handleRoomWebhooks">
+        <div class="flex items-center gap-2">
+          <PhWebhooksLogo class="w-4 h-4" />
+
+          <span>Webhooks</span>
+        </div>
+      </button>
+
       <div v-if="canManageContextRoom" class="border-t border-theme-border my-1"></div>
 
       <button
@@ -646,6 +659,15 @@
           <PhShieldCheck class="w-5 h-5" /> Permissions
         </button>
         <button
+          v-if="canManageContextWebhooks"
+          type="button"
+          role="menuitem"
+          :class="actionSheetRow"
+          data-testid="sheet-room-webhooks"
+          @click="handleRoomWebhooks">
+          <PhWebhooksLogo class="w-5 h-5" /> Webhooks
+        </button>
+        <button
           v-if="canManageContextRoom"
           type="button"
           role="menuitem"
@@ -669,6 +691,12 @@
       :target-name="permissionsTarget.name"
       :category-id="permissionsTarget.categoryId"
       @close="permissionsTarget = null" />
+
+    <WebhooksModal
+      v-if="webhooksTarget"
+      :room-id="webhooksTarget.id"
+      :room-name="webhooksTarget.name"
+      @close="webhooksTarget = null" />
   </div>
 </template>
 
@@ -677,6 +705,7 @@ import { ref, computed, onBeforeUnmount } from "vue"
 import { storeToRefs } from "pinia"
 import RoomCard from "@/components/RoomCard.vue"
 import PermissionsModal from "@/components/PermissionsModal.vue"
+import WebhooksModal from "@/components/WebhooksModal.vue"
 import ActionSheet, { actionSheetRow } from "@/components/common/ActionSheet.vue"
 import EmojiText from "@/components/common/EmojiText.vue"
 import DirectMessageList from "@/components/DirectMessageList.vue"
@@ -690,6 +719,7 @@ import {
   PhPencil,
   PhTrash,
   PhShieldCheck,
+  PhWebhooksLogo,
   PhArrowsLeftRight,
   PhBell,
   PhBellSimpleSlash,
@@ -1146,6 +1176,18 @@ const permissionsTarget = ref<{
   name: string
   categoryId?: string
 } | null>(null)
+
+const canManageContextWebhooks = computed(
+  () =>
+    !!contextTextRoomId.value &&
+    permissionsStore.can(Permission.ManageWebhooks, { roomId: contextTextRoomId.value }),
+)
+const webhooksTarget = ref<{ id: string; name: string } | null>(null)
+const handleRoomWebhooks = () => {
+  const room = roomContextMenu.value.room
+  if (room) webhooksTarget.value = { id: room.id, name: room.name }
+  closeRoomContextMenu()
+}
 
 const handleRoomPermissions = () => {
   const room = roomContextMenu.value.room

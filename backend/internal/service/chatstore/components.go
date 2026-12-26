@@ -20,6 +20,8 @@ const (
 	ComponentSeparator    = "separator"
 	ComponentButton       = "button"
 	ComponentMediaGallery = "media_gallery"
+	// ComponentImage is an outside picture; only webhooks send it.
+	ComponentImage = "image"
 )
 
 // Button styles.
@@ -77,6 +79,11 @@ type Component struct {
 	Disabled bool   `json:"disabled,omitempty"`
 	// media_gallery
 	Items []GalleryItem `json:"items,omitempty"`
+	// image: URL is the original; ImageID names our copy of it
+	// (GET /api/embeds/{id}/image), empty until it was fetched.
+	ImageID string `json:"image_id,omitempty"`
+	Width   int    `json:"width,omitempty"`
+	Height  int    `json:"height,omitempty"`
 }
 
 func cloneComponents(in []Component) []Component {
@@ -112,16 +119,23 @@ type componentCheck struct {
 	usedFiles   map[string]bool
 	customIDs   map[string]bool
 	count       int
+	// webhook: images are allowed, buttons only as links (nobody would
+	// receive a click).
+	webhook bool
 }
 
 // NormalizeComponents checks a component tree and returns a clean copy.
 // attachmentIDs are the message's files, the only ones a media gallery may
 // show (none for ephemeral replies). An empty tree returns nil.
 func NormalizeComponents(in []Component, attachmentIDs []string) ([]Component, error) {
+	return normalizeComponents(in, attachmentIDs, false)
+}
+
+func normalizeComponents(in []Component, attachmentIDs []string, webhook bool) ([]Component, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
-	c := &componentCheck{attachments: map[string]bool{}, usedFiles: map[string]bool{}, customIDs: map[string]bool{}}
+	c := &componentCheck{attachments: map[string]bool{}, usedFiles: map[string]bool{}, customIDs: map[string]bool{}, webhook: webhook}
 	for _, id := range attachmentIDs {
 		c.attachments[id] = true
 	}
@@ -150,7 +164,7 @@ func allowedIn(parent, typ string) bool {
 	case "":
 		return typ != ComponentButton
 	case ComponentContainer:
-		return typ == ComponentRow || typ == ComponentText || typ == ComponentSeparator || typ == ComponentMediaGallery
+		return typ == ComponentRow || typ == ComponentText || typ == ComponentSeparator || typ == ComponentMediaGallery || typ == ComponentImage
 	case ComponentRow:
 		return typ == ComponentButton
 	}
@@ -168,6 +182,10 @@ func (c *componentCheck) node(n *Component, path string, depth int, parent strin
 	typ := strings.TrimSpace(n.Type)
 	switch typ {
 	case ComponentContainer, ComponentRow, ComponentText, ComponentSeparator, ComponentButton, ComponentMediaGallery:
+	case ComponentImage:
+		if !c.webhook {
+			return Component{}, cerr(path+".type", "unknown component type %q", n.Type)
+		}
 	case "text_input":
 		return Component{}, cerr(path+".type", "text inputs belong in a modal")
 	default:
@@ -235,6 +253,12 @@ func (c *componentCheck) node(n *Component, path string, depth int, parent strin
 			return Component{}, err
 		}
 		out.Items = items
+	case ComponentImage:
+		if !validImageURL(n.URL) {
+			return Component{}, cerr(path+".url", "must be an http(s) URL")
+		}
+		// Whatever the sender says about our copy is dropped.
+		out.URL = n.URL
 	}
 	return out, nil
 }
@@ -275,6 +299,9 @@ func (c *componentCheck) button(n *Component, path string) (Component, error) {
 	}
 	if n.URL != "" {
 		return Component{}, cerr(path+".url", "only link buttons have a url")
+	}
+	if c.webhook {
+		return Component{}, cerr(path+".style", "a webhook can only send link buttons")
 	}
 	id := n.CustomID
 	if id == "" || len(id) > MaxCustomIDLen || !utf8.ValidString(id) {

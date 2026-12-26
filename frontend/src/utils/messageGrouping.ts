@@ -16,6 +16,8 @@ export interface GroupableMessage {
   community?: boolean
   /** A bot's answer to a slash command shows who ran it: never compact. */
   interaction?: unknown
+  /** A webhook can post under several names. */
+  webhook?: { name: string; avatar_url: string }
 }
 
 /** A client-rendered line placed by time (e.g. "X pinned a message"). */
@@ -49,6 +51,8 @@ export function isSameLocalDay(a: number, b: number): boolean {
 export function isCompact(prev: GroupableMessage | undefined, cur: GroupableMessage): boolean {
   if (!prev || cur.reply_to_id || cur.interaction || cur.community || prev.community) return false
   if (prev.sender_id !== cur.sender_id) return false
+  if (prev.webhook?.name !== cur.webhook?.name) return false
+  if (prev.webhook?.avatar_url !== cur.webhook?.avatar_url) return false
   const gap = cur.created_at_ts - prev.created_at_ts
   if (gap < 0 || gap >= GROUP_WINDOW_MS) return false
   return isSameLocalDay(prev.created_at_ts, cur.created_at_ts)

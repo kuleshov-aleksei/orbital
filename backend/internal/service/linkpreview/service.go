@@ -293,3 +293,31 @@ func (s *Service) maybePrune() {
 		log.Printf("[LinkPreview] Cache prune failed: %v", err)
 	}
 }
+
+// ScheduleImages copies outside pictures into our storage in the background
+// and calls done with those that worked, by URL (never with none). Only a
+// URL that is itself a picture counts. The cache is the link previews'.
+func (s *Service) ScheduleImages(urls []string, done func(images map[string]chatstore.Embed)) {
+	if s == nil || s.opts.Media == nil || len(urls) == 0 {
+		return
+	}
+	go func() {
+		s.sem <- struct{}{}
+		defer func() { <-s.sem }()
+		ctx, cancel := context.WithTimeout(context.Background(), messageTimeout)
+		defer cancel()
+		images := map[string]chatstore.Embed{}
+		for _, u := range urls {
+			if e, ok := s.preview(ctx, u); ok && e.Kind == chatstore.EmbedImage && e.ImageID != "" {
+				images[u] = e
+			}
+		}
+		if len(images) > 0 {
+			done(images)
+		}
+		s.maybePrune()
+	}()
+}
+
+// ImagePath is where clients load a stored picture from.
+func ImagePath(id string) string { return "/api/embeds/" + id + "/image" }

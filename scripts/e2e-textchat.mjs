@@ -196,6 +196,65 @@ async function attachmentChecks() {
   check("quota freed", freed.json?.used_bytes === 0, freed.text)
 }
 
+/** Webhooks (docs/specs/WEBHOOKS.md) against real Meilisearch. */
+async function webhookChecks(memberMessageId) {
+  const base = `/api/rooms/${roomId}/webhooks`
+  const denied = await api("POST", base, bob.token, { name: "x" })
+  check("webhook: a member can't create one", denied.status === 403, denied.text)
+  const made = await api("POST", base, owner.token, { name: "CI" })
+  check("webhook: created with a token", made.status === 201 && !!made.json?.token, made.text)
+  const list = await api("GET", base, owner.token)
+  check("webhook: the list has no secret", list.json?.length === 1 && !list.text.includes("token"), list.text)
+  const url = `/api/webhooks/${made.json.id}/${made.json.token}`
+
+  wsBob.take("text_message_new")
+  wsBob.take("text_message_updated")
+  wsBob.take("text_mention")
+  const plain = await api("POST", url, null, { content: `build failed <@${bob.id}>` })
+  await sleep(400)
+  const got = wsBob.take("text_message_new").pop()?.data?.message
+  check("webhook: posts", plain.status === 204 && got?.webhook?.name === "CI" && got.content.startsWith("build"), JSON.stringify(got))
+  check("webhook: mentions are off", wsBob.take("text_mention").length === 0)
+
+  const embed = await api("POST", `${url}?wait=true`, null, {
+    username: "Grafana",
+    embeds: [{ title: "Quokkameter high", color: 16711680, fields: [{ name: "Host", value: "db1" }] }],
+  })
+  check(
+    "webhook: Discord embed",
+    embed.status === 200 && embed.json?.author?.username === "Grafana" && embed.json?.components?.[0]?.type === "container",
+    embed.text,
+  )
+  await sleep(1500)
+  const found = await api("GET", "/api/chat/search?q=quokkameter&tz=Europe/Belgrade", bob.token)
+  check("webhook: embed text is searchable", found.json?.hits?.[0]?.message?.webhook?.name === "Grafana", found.text)
+
+  const message = `${url}/messages/${embed.json?.id}`
+  const edit = await api("PATCH", message, null, { content: "resolved", embeds: [] })
+  await sleep(300)
+  const updated = wsBob.take("text_message_updated").pop()?.data?.message
+  check("webhook: edits its message", edit.status === 200 && updated?.content === "resolved" && !updated.components?.length, JSON.stringify(updated))
+  const page = await api("GET", `/api/rooms/${roomId}/messages`, bob.token)
+  const stored = page.json?.messages?.find((m) => m.id === embed.json?.id)
+  check("webhook: the edit is stored", stored?.content === "resolved" && !stored.components?.length, JSON.stringify(stored))
+  const del = await api("DELETE", message, null)
+  check("webhook: deletes its message", del.status === 204, del.text)
+  const foreign = await api("PATCH", `${url}/messages/${memberMessageId}`, null, { content: "hijack" })
+  check("webhook: can't touch a member's message", foreign.status === 404, foreign.text)
+
+  const reset = await api("POST", `${base}/${made.json.id}/token`, owner.token)
+  const old = await api("POST", url, null, { content: "x" })
+  check("webhook: a reset kills the old URL", reset.status === 200 && old.status === 404, old.text)
+  await sleep(5000) // the send limit's window
+  const fresh = `/api/webhooks/${made.json.id}/${reset.json?.token}`
+  const codes = []
+  for (let i = 0; i < 6; i++) codes.push((await api("POST", fresh, null, { content: `n${i}` })).status)
+  check("webhook: sixth message in 5 s is refused", codes.join() === "204,204,204,204,204,429", codes.join())
+  const gone = await api("DELETE", `${base}/${made.json.id}`, owner.token)
+  const after = await api("POST", fresh, null, { content: "x" })
+  check("webhook: deleted", gone.status === 204 && after.status === 404, after.text)
+}
+
 /**
  * Search by image contents (spec §7.13) against a real Immich ML: image by
  * meaning. Runs only with CHAT_ML_URL (E2E_ML=1).
@@ -711,6 +770,7 @@ try {
   await outboundProxyChecks()
   await attachmentChecks()
   await contentSearchChecks()
+  await webhookChecks(created.id)
 } finally {
   for (const s of sockets) s.ws.close()
   await api("DELETE", `/api/rooms/${roomId}`, owner.token)

@@ -28,6 +28,7 @@ export const Permission = {
   SubmitThemes: 1 << 23,
   ListenVoice: 1 << 24,
   ManageThemes: 1 << 25,
+  ManageWebhooks: 1 << 26,
 } as const
 
 /**
@@ -154,6 +155,12 @@ export const PERMISSION_INFO: Array<{
     key: "ManageMessages",
     label: "Manage Messages",
     description: "Delete other members' messages and pin messages in text channels",
+    group: "room",
+  },
+  {
+    key: "ManageWebhooks",
+    label: "Manage Webhooks",
+    description: "Create, edit and delete the webhooks that post into a text channel",
     group: "room",
   },
   {

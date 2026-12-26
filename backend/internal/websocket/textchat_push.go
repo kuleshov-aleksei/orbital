@@ -402,10 +402,17 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 			sender = "Poll"
 		}
 	}
+	if msg.Webhook != nil {
+		sender = msg.Webhook.Name
+	}
 	if sender == "" {
 		sender = "Someone"
 	}
-	text := strings.Join(strings.Fields(chatstore.PlainText(msg.Content, userName, roleName)), " ")
+	content := msg.Content
+	if content == "" && msg.Webhook != nil {
+		content = chatstore.ComponentsText(msg.Components)
+	}
+	text := strings.Join(strings.Fields(chatstore.PlainText(content, userName, roleName)), " ")
 	// The message's own text, drawn as a line under the image (the app shows
 	// an image line without its text).
 	caption := text
@@ -461,7 +468,11 @@ func (h *Hub) messageNotification(tc *TextChat, msg *chatstore.Message, mention 
 	}
 	// The app draws it as the sender's icon; usually a relative /api/avatars/
 	// path, which the app resolves against its backend URL.
-	if tc.UserAvatar != nil {
+	if msg.Webhook != nil {
+		if msg.Webhook.AvatarURL != "" {
+			n.Conversation["sender_avatar"] = msg.Webhook.AvatarURL
+		}
+	} else if tc.UserAvatar != nil {
 		if avatar := tc.UserAvatar(msg.SenderID); avatar != "" {
 			n.Conversation["sender_avatar"] = avatar
 		}

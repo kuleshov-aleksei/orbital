@@ -1062,6 +1062,26 @@ DELETE FROM roles WHERE id = 'owner';`,
 			permissions.DefaultAdmin|permissions.ModeratorExtra,
 			permissions.ModeratorExtra, permissions.ModeratorExtra),
 	},
+	{
+		Version: 79,
+		Name:    "create_webhooks",
+		// Incoming webhooks (docs/specs/WEBHOOKS.md): a secret URL that posts
+		// into one text channel. Only the token's hash is stored. Times are
+		// unix ms. The Moderator role (id 'admin') may manage them.
+		SQL: fmt.Sprintf(`CREATE TABLE IF NOT EXISTS webhooks (
+			id TEXT PRIMARY KEY,
+			room_id TEXT NOT NULL,
+			name TEXT NOT NULL,
+			avatar_url TEXT NOT NULL DEFAULT '',
+			token_hash BLOB NOT NULL,
+			allow_mentions INTEGER NOT NULL DEFAULT 0,
+			created_by TEXT,
+			created_at INTEGER NOT NULL,
+			last_used_at INTEGER
+		);
+CREATE INDEX IF NOT EXISTS idx_webhooks_room ON webhooks(room_id);
+UPDATE roles SET permissions = permissions | %d WHERE id = 'admin';`, permissions.ManageWebhooks),
+	},
 }
 
 // RunMigrationsUpTo applies migrations up to and including maxVersion.
