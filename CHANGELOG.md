@@ -1,5 +1,68 @@
 # Changelog
 
+## 3.20.0 — 2026-12-26
+
+### Upgrading (server owners)
+
+- **Breaking:** the server is no longer run by the first account that signed up. It is run with a superadmin key, entered at `/superadmin`. The backend creates the key on its first start after the upgrade and prints it once in its log: `docker compose logs backend | grep Superadmin`. Save it, because it can't be shown again. To choose your own key or replace a lost one, set `SUPERADMIN_KEY` (at least 32 characters) and restart the backend.
+- The former owner's account becomes an ordinary account with the **Moderator** role. It no longer sees private rooms unless a role or room override lets it in, and it can now be deleted like any other account.
+- The **Admin** role is renamed to **Moderator** (unless you had renamed it) and gains Manage Roles, Manage Themes and Manage Webhooks. The **Owner** role is gone. Keep any role with Administrator above Moderator: people with Manage Roles can give themselves any role below their own.
+- Users, badges, bot review, stats, analytics, debug logs, the security check, network settings, the Wrapped message, emails, app versions and search indexing moved from the Admin panel to `/superadmin`. No role opens them, not even Administrator. The Admin panel keeps roles, audio, soundboard, emojis and themes.
+- On a new server nobody can manage roles or rooms until you give someone the Moderator role in `/superadmin` → Roles.
+- Removed "Request Logs" from the user context menu.
+- The deploy compose file moves to Meilisearch 1.60.2, which upgrades the message database on its next start. Take a snapshot and a dump first.
+
+### Webhooks
+
+- Added webhooks: secret URLs that let an outside service (a build server, Grafana, a script) post into a text channel. Create them from the channel's context menu → Webhooks, up to 10 per channel. The URL is shown once, and "Reset URL" replaces it.
+- Tools with a "Discord webhook" option work with the same URL, embeds included. Files can't be sent.
+- A webhook can edit and delete its own messages. They carry a **WEBHOOK** badge, and can't mention anyone until you turn on "Allow mentions" for that webhook.
+- New **Manage Webhooks** permission, which can also be set per room or category. Moderator has it by default.
+- Updated the Privacy Policy to cover webhooks and the superadmin.
+
+### Noise suppression
+
+- Added DeepFilterNet3, the strongest filter for typing, fans and other background noise. RNNoise stays the default, so pick it in the voice settings to use it. It downloads about 13 MB the first time, adds a little delay and uses more battery on phones. If your device can't run it, the app tells you and uses RNNoise or Speex for that call.
+- Removed the "LiveKit Native" option, which never filtered anything on a self-hosted server. Anyone who had it selected is switched to RNNoise, the default.
+
+### Updates
+
+- The desktop app now applies most updates after 5 seconds without input, instead of 2 minutes. It waits while a dialog is open or you are typing. Ctrl+R also switches to an update that is already downloaded.
+- After this release, updates that need a new desktop installer install and restart the app on their own. If that fails, you get the "Install & Restart" button.
+- No automatic update or reload interrupts a call, unsaved theme edits or attachments you haven't sent yet.
+- The AppImage now downloads as `Orbital.AppImage`, so updates replace it in place and shortcuts keep working. If you use an older AppImage, download it once more to get this.
+- The desktop and Android apps need a full update (new installer or APK) for this release.
+
+### Calls
+
+- Mute and deafen now stay as you set them when a call ends. If a room mutes you because you may not speak there, that ends with the call.
+- When you are kicked, lose access or the room is deleted, the app now tells you why the call ended.
+- After a short connection loss, the app rejoins the call instead of dropping you from it.
+- Fixed the app sometimes quietly rejoining a call after you had been removed from it.
+- Closing or reloading the tab, or signing out, now takes you out of the call right away.
+
+### Bots
+
+- The Music bot's visualizer has a fourth style: a flight through a fractal tunnel whose colors pulse on the beat, with karaoke-style lyrics.
+- Bots now get one `message_update` when people finish editing a community post together. If the server fails to save a message or an edit, bots are told that it was taken back.
+
+### Fixes
+
+- Fixed a new room order not showing for other people until they reloaded.
+- Deleting a category together with its rooms now also deletes the messages and files in its text channels. It is refused if you may not delete every room in it.
+- Fixed rooms not moving in other people's room lists when their category was deleted.
+- Fixed the "confirm your email" banner not showing right after signing up.
+- Fixed a message that could go to the wrong channel if you switched channels while it was being sent.
+- Signing out as a guest now also clears cached chats and drafts from the device.
+
+### Theming
+
+- New `orb-webhook-badge` hook on the WEBHOOK badge next to a webhook's name in messages, pins and search results.
+- The `orb-bot-components`, `orb-bot-container` and `orb-bot-button` hooks now also apply to webhook messages. Discord embeds show as an `orb-bot-container` panel, and the sender may set the color of its left edge.
+- Themes with custom CSS are now reviewed by members with the new **Manage Themes** permission instead of the server owner. Existing themes need no changes.
+
+[Compare with 3.19.0](https://github.com/kuleshov-aleksei/orbital/compare/3.19.0...3.20.0)
+
 ## 3.19.0 — 2026-12-23
 
 ### Orbital Wrapped
